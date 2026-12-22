@@ -9,18 +9,25 @@ const BORDER_COLOUR = {
   pass: [196, 138, 74, 255], wall: [120, 22, 16, 255],
 };
 
+// Eight hues that stay apart for colour-blind readers, each paired with a texture.
+// Hue i % 8 with texture i % 5 repeats only after 40 players, and the number is always shown too.
+const HUES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+const DASHES = ["none", "7 3", "2 3", "10 3 2 3", "4 2"];
+
 export function playerColour(i) {
-  const hue = (i * 137.508 + 8) % 360;
-  return { css: `hsl(${hue} ${i % 2 ? 62 : 74}% ${[58, 70, 48][i % 3]}%)`, rgb: hsl(hue, i % 2 ? 0.62 : 0.74, [0.58, 0.7, 0.48][i % 3]) };
+  const css = HUES[i % 8], n = parseInt(css.slice(1), 16), dark = "rgb(0 0 0 / .38)";
+  const fill = [css, `repeating-linear-gradient(45deg, ${css} 0 3px, ${dark} 3px 5px), ${css}`,
+    `repeating-linear-gradient(-45deg, ${css} 0 3px, ${dark} 3px 5px), ${css}`,
+    `radial-gradient(${dark} 32%, transparent 36%) 0 0 / 6px 6px, ${css}`,
+    `repeating-linear-gradient(0deg, ${css} 0 3px, ${dark} 3px 5px), ${css}`][i % 5];
+  return { css, rgb: [n >> 16, (n >> 8) & 255, n & 255], fill, dash: DASHES[i % 5] };
 }
 
-function hsl(h, s, l) {
-  const f = (n) => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-  };
-  return [f(0), f(8), f(4)];
-}
+// Is this pixel on the dark part of texture k?
+const TEXTURE = [
+  () => false, (x, y) => (x + y) % 16 < 5, (x, y) => (x - y + 65536) % 16 < 5,
+  (x, y) => ((x % 14) - 7) ** 2 + ((y % 14) - 7) ** 2 < 11, (x, y) => y % 14 < 4,
+];
 
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -30,7 +37,7 @@ export class MapView {
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.onPick = onPick;
     this.onHover = onHover;
-    this.layers = { spheres: false, borders: true, names: false, marks: true };
+    this.layers = { spheres: false, borders: false, names: false, marks: true };
     this.plane = null;
     this.image = null;
     this.selected = -1;
@@ -48,6 +55,7 @@ export class MapView {
     this.plane = plane;
     this.labels = labels;
     this.selected = this.hovered = -1;
+    this.war = null;
     this.outline = null;
     this.edges = new Map(plane.borders.map(([a, b, k]) => [a * 4096 + b, k]));
     this.cache = {};
@@ -216,7 +224,7 @@ export class MapView {
   }
 
   bordersLayer() {
-    const { wrap_x, wrap_y } = this.plane;
+    const { wrap_x, wrap_y } = this.plane, rock = this.plane.provinces.map((p) => p.wall);
     return this.paint("borders", (px, ids, w, h) => {
       const put = (at, c) => px.set(c, at * 4);
       for (let y = 0; y < h; y++) {
@@ -226,7 +234,8 @@ export class MapView {
             if ((nx >= w && !wrap_x) || (ny >= h && !wrap_y)) continue;
             const to = (ny % h) * w + (nx % w), b = ids[to];
             if (a === b) continue;
-            const kind = this.edges.get((Math.min(a, b) - 1) * 4096 + Math.max(a, b) - 1) || "open";
+            if (rock[a - 1] && rock[b - 1]) continue;
+            const kind = rock[a - 1] || rock[b - 1] ? "open" : this.edges.get((Math.min(a, b) - 1) * 4096 + Math.max(a, b) - 1) || "open";
             put(at, BORDER_COLOUR[kind]);
             if (kind !== "open") {
               put(to, BORDER_COLOUR[kind]);
@@ -240,13 +249,96 @@ export class MapView {
   }
 
   spheresLayer() {
-    const look = this.plane.provinces.map((p) => (p.region >= 0 && !p.wall ? playerColour(p.region).rgb : null));
-    return this.paint("spheres", (px, ids) => {
-      for (let i = 0; i < ids.length; i++) {
-        const c = look[ids[i] - 1];
-        if (c) px.set([c[0], c[1], c[2], 105], i * 4);
+    return this.paint("spheres", (px, ids, w) => this.tint(px, ids, w, (i) => this.plane.provinces[i].region));
+  }
+
+  // Colour every province by who holds it, with a strong line where holders meet.
+  tint(px, ids, w, holder) {
+    const who = this.plane.provinces.map((p, i) => (p.wall ? -1 : holder(i)));
+    const look = who.map((k) => (k >= 0 ? playerColour(k).rgb : null));
+    for (let at = 0; at < ids.length; at++) {
+      const i = ids[at] - 1, c = look[i];
+      if (!c) continue;
+      const k = who[i], x = at % w, y = (at / w) | 0;
+      const edge = [at + 2, at - 2, at + 2 * w, at - 2 * w].some((n) => ids[n] && who[ids[n] - 1] !== k);
+      const q = at * 4, shade = !edge && TEXTURE[k % 5](x, y) ? 0.45 : 1;
+      px[q] = c[0] * shade; px[q + 1] = c[1] * shade; px[q + 2] = c[2] * shade;
+      px[q + 3] = edge ? 255 : 118;
+    }
+  }
+
+  // -- war replay ------------------------------------------------------------
+  // war = {owners: player index per province or -1, events: [{kind, province}]}, or null to leave.
+  setWar(war) {
+    const before = this.war?.canvas;
+    this.war = war && this.labels ? war : null;
+    if (this.war) {
+      delete this.cache.war;
+      war.canvas = this.paint("war", (px, ids, w) => this.tint(px, ids, w, (i) => war.owners[i]));
+      war.before = before;
+      war.since = matchMedia("(prefers-reduced-motion: reduce)").matches ? -1e9 : performance.now();
+    }
+    this.draw();
+  }
+
+  warLayer(blit) {
+    const { canvas, before, since } = this.war, t = Math.min(1, (performance.now() - since) / 450);
+    if (t < 1 && before) {
+      this.ctx.globalAlpha = 1 - t;
+      blit(before);
+    }
+    this.ctx.globalAlpha = before ? t : 1;
+    blit(canvas);
+    this.ctx.globalAlpha = 1;
+    if (t < 1) this.draw();
+  }
+
+  // In a replay every held province shows its holder's number, so colour is never the only clue.
+  warMark(g, p, i, x, y, cell) {
+    const k = this.war.owners[i], happened = this.war.events.filter((e) => e.province === i);
+    const r = Math.max(7, Math.min(15, cell * 0.17));
+    if (happened.some((e) => e.kind === "throne")) {
+      g.beginPath();
+      g.arc(x, y, r * 1.9, 0, 7);
+      g.lineWidth = 3;
+      g.strokeStyle = "#f0b93f";
+      g.stroke();
+    }
+    if (p.start !== null) this.shield(g, x, y, r, k >= 0 ? playerColour(k).css : "#8b9a94", k >= 0 ? String(k + 1) : "");
+    else {
+      if (p.throne) this.crown(g, x, y, r);
+      if (k >= 0 && cell > 34) {
+        g.font = `700 ${Math.max(11, r * 1.05)}px "Segoe UI", sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.lineWidth = 3;
+        g.strokeStyle = "rgba(8, 12, 11, .85)";
+        g.fillStyle = "#ffffff";
+        const ty = p.throne ? y + r * 1.9 : y;
+        g.strokeText(String(k + 1), x, ty);
+        g.fillText(String(k + 1), x, ty);
       }
-    });
+    }
+    if (happened.some((e) => e.kind === "battle")) this.swords(g, x, y - r * 2.1, r * 1.1);
+  }
+
+  swords(g, x, y, r) {
+    g.beginPath();
+    g.arc(x, y, r * 1.25, 0, 7);
+    g.fillStyle = "#7d1a0e";
+    g.fill();
+    g.lineWidth = 1.5;
+    g.strokeStyle = "#fff4e6";
+    g.stroke();
+    g.beginPath();
+    for (const s of [1, -1]) {
+      g.moveTo(x - s * r * 0.7, y - r * 0.7);
+      g.lineTo(x + s * r * 0.7, y + r * 0.7);
+      g.moveTo(x + s * r * 0.15, y + r * 0.65);
+      g.lineTo(x + s * r * 0.65, y + r * 0.15);
+    }
+    g.lineWidth = 2;
+    g.stroke();
   }
 
   paintOutline(i) {
@@ -300,23 +392,28 @@ export class MapView {
     }
     const tw = aspect * v.k, th = v.k;
     const blit = (img) => {
-      for (const [x, y] of tiles) g.drawImage(img, x, y, tw + 0.6, th + 0.6);
+      for (const [x, y] of tiles) {           // whole pixels, so neighbouring tiles neither gap nor overlap
+        const px = (v) => Math.round(v * this.dpr) / this.dpr;
+        g.drawImage(img, px(x), px(y), px(x + tw) - px(x), px(y + th) - px(y));
+      }
     };
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     if (this.image) blit(this.image);
     if (this.labels) {
-      if (this.layers.spheres) blit(this.spheresLayer());
+      if (this.war) this.warLayer(blit);
+      else if (this.layers.spheres) blit(this.spheresLayer());
       if (this.layers.borders) blit(this.bordersLayer());
       if (this.outline) blit(this.outline);
     }
     const cell = Math.sqrt(aspect / provinces.length) * v.k;
     for (const [ox, oy] of tiles) {
-      for (const p of provinces) {
+      for (const [i, p] of provinces.entries()) {
         const x = ox + p.x * v.k, y = oy + p.y * v.k;
         if (x < -60 || y < -40 || x > this.w + 60 || y > this.h + 40 || p.wall) continue;
-        if (this.layers.marks) this.mark(g, p, x, y, cell);
-        if (this.layers.names && cell > 52) this.nameTag(g, p, x, y, cell);
+        if (this.war) this.warMark(g, p, i, x, y, cell);
+        else if (this.layers.marks) this.mark(g, p, x, y, cell);
+        if (this.layers.names && cell > 64 && !this.war) this.nameTag(g, p, x, y, cell);
       }
     }
   }
@@ -324,38 +421,9 @@ export class MapView {
   mark(g, p, x, y, cell) {
     const r = Math.max(7, Math.min(15, cell * 0.17));
     g.lineWidth = 2;
-    if (p.start !== null) {
-      g.beginPath();                        // a shield in the player's colour
-      g.moveTo(x - r, y - r);
-      g.lineTo(x + r, y - r);
-      g.lineTo(x + r, y + r * 0.2);
-      g.quadraticCurveTo(x + r * 0.8, y + r, x, y + r * 1.35);
-      g.quadraticCurveTo(x - r * 0.8, y + r, x - r, y + r * 0.2);
-      g.closePath();
-      g.fillStyle = playerColour(p.start).css;
-      g.fill();
-      g.strokeStyle = "#0b1312";
-      g.stroke();
-      g.fillStyle = "#0b1312";
-      g.font = `700 ${r * 1.35}px "Segoe UI", sans-serif`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(String(p.start + 1), x, y + r * 0.08);
-    } else if (p.throne) {
-      g.beginPath();                        // a three-pointed crown
-      g.moveTo(x - r, y + r * 0.7);
-      g.lineTo(x - r * 1.1, y - r * 0.6);
-      g.lineTo(x - r * 0.45, y);
-      g.lineTo(x, y - r);
-      g.lineTo(x + r * 0.45, y);
-      g.lineTo(x + r * 1.1, y - r * 0.6);
-      g.lineTo(x + r, y + r * 0.7);
-      g.closePath();
-      g.fillStyle = "#f0b93f";
-      g.fill();
-      g.strokeStyle = "#2a1a05";
-      g.stroke();
-    } else if (p.gates.length) {
+    if (p.start !== null) this.shield(g, x, y, r, playerColour(p.start).css, String(p.start + 1));
+    else if (p.throne) this.crown(g, x, y, r);
+    else if (p.gates.length) {
       g.beginPath();                        // a cave mouth
       g.arc(x, y, r * 0.72, Math.PI, 0);
       g.lineTo(x + r * 0.72, y + r * 0.6);
@@ -368,6 +436,43 @@ export class MapView {
     }
   }
 
+  shield(g, x, y, r, colour, text) {
+    g.beginPath();
+    g.moveTo(x - r, y - r);
+    g.lineTo(x + r, y - r);
+    g.lineTo(x + r, y + r * 0.2);
+    g.quadraticCurveTo(x + r * 0.8, y + r, x, y + r * 1.35);
+    g.quadraticCurveTo(x - r * 0.8, y + r, x - r, y + r * 0.2);
+    g.closePath();
+    g.fillStyle = colour;
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = "#0b1312";
+    g.stroke();
+    g.fillStyle = "#0b1312";
+    g.font = `700 ${r * 1.35}px "Segoe UI", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, x, y + r * 0.08);
+  }
+
+  crown(g, x, y, r) {
+    g.beginPath();
+    g.moveTo(x - r, y + r * 0.7);
+    g.lineTo(x - r * 1.1, y - r * 0.6);
+    g.lineTo(x - r * 0.45, y);
+    g.lineTo(x, y - r);
+    g.lineTo(x + r * 0.45, y);
+    g.lineTo(x + r * 1.1, y - r * 0.6);
+    g.lineTo(x + r, y + r * 0.7);
+    g.closePath();
+    g.fillStyle = "#f0b93f";
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = "#2a1a05";
+    g.stroke();
+  }
+
   nameTag(g, p, x, y, cell) {
     const size = Math.max(11, Math.min(18, cell * 0.13));
     const ty = y + (p.start !== null || p.throne || p.gates.length ? Math.max(20, cell * 0.3) : 0);
@@ -377,17 +482,33 @@ export class MapView {
     g.lineWidth = 3.5;
     g.lineJoin = "round";
     g.strokeStyle = "rgba(8, 12, 11, .82)";
-    g.strokeText(p.name, x, ty, cell * 1.25);
+    const lines = this.wrapName(g, p.name, cell * 1.02);
     g.fillStyle = "#f6eed8";
-    g.fillText(p.name, x, ty, cell * 1.25);
+    lines.forEach((line, k) => {
+      const ly = ty + (k - (lines.length - 1) / 2) * size * 1.05;
+      g.strokeText(line, x, ly);
+      g.fillText(line, x, ly);
+    });
+  }
+
+  wrapName(g, name, room) {
+    const words = name.split(" ");
+    if (words.length < 2 || g.measureText(name).width <= room) return [name];
+    let best = null;
+    for (let k = 1; k < words.length; k++) {
+      const pair = [words.slice(0, k).join(" "), words.slice(k).join(" ")];
+      const wide = Math.max(...pair.map((s) => g.measureText(s).width));
+      if (!best || wide < best.wide) best = { wide, pair };
+    }
+    return best.pair;
   }
 }
 
 export async function loadImage(url) {
   const img = new Image();
-  img.src = url;
   try {
-    await img.decode();
+    // Not img.decode(): that waits while the window is hidden.
+    await new Promise((done, fail) => { img.onload = done; img.onerror = fail; img.src = url; });
   } catch {
     let why = "The picture could not be painted.";
     try {

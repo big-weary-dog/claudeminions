@@ -221,55 +221,33 @@ def stalagmite(px, rng, outline=0.0) -> Sprite:
     return p.done()
 
 
-def castle(px, rng, outline=0.02) -> Sprite:
-    """Capital: a walled keep. Roofs take the cap colour."""
-    p = Pad(px, 0.95)
+def stone_ring(px, rng, outline=0.012) -> Sprite:
+    """Throne site: a worn dais in a ring of standing stones. Open in the middle, where the game draws its own."""
+    p = Pad(px, 0.72)
+    p.disc(0.5, 0.40, 0.47, 0.42, 0.42, ry=0.28)
+    p.disc(0.5, 0.40, 0.36, 0.95, 0.50, cap=0.30, ry=0.205)
+    p.disc(0.5, 0.40, 0.31, 0.62, 0.46, ry=0.175)
+    p.disc(0.5, 0.40, 0.15, 0.95, 0.42, cap=0.4, ry=0.085)
+    p.disc(0.5, 0.40, 0.115, 0.55, 0.42, ry=0.065)
 
-    def tower(x, y, w, h, roof):
-        p.poly([(x - w - outline, y + outline), (x - w - outline, y - h), (x + w + outline, y - h), (x + w + outline, y + outline)], 0.16)
-        p.poly([(x - w, y), (x - w, y - h), (x + w, y - h), (x + w, y)], 0.72)
-        p.poly([(x - w, y), (x - w, y - h), (x + w * 0.1, y - h), (x + w * 0.1, y)], 1.12)
-        p.poly([(x - w * 1.45, y - h + 0.01), (x, y - h - roof), (x + w * 1.45, y - h + 0.01)], 0.16)
-        p.poly([(x - w * 1.2, y - h), (x, y - h - roof * 0.86), (x + w * 1.2, y - h)], 0.62, cap=1.0)
-        p.poly([(x - w * 1.2, y - h), (x, y - h - roof * 0.86), (x, y - h)], 1.1, cap=0.85)
+    def stone(x, y, h, w=0.042):
+        p.poly([(x - w - outline, y + outline), (x - w - outline * 0.5, y - h - outline),
+                (x + w, y - h - outline), (x + w + outline, y + outline)], 0.15)
+        p.poly([(x - w, y), (x - w * 0.8, y - h), (x + w * 0.8, y - h * 0.94), (x + w, y)], 0.60)
+        p.poly([(x - w, y), (x - w * 0.8, y - h), (x, y - h), (x, y)], 1.12, cap=0.25)
 
-    tower(0.30, 0.62, 0.075, 0.22, 0.16)
-    tower(0.70, 0.62, 0.075, 0.22, 0.16)
-    tower(0.50, 0.66, 0.11, 0.34, 0.24)
-    p.poly([(0.08, 0.90), (0.08, 0.60), (0.92, 0.60), (0.92, 0.90)], 0.16)
-    p.poly([(0.10, 0.88), (0.10, 0.63), (0.90, 0.63), (0.90, 0.88)], 0.95)
-    p.poly([(0.55, 0.88), (0.55, 0.63), (0.90, 0.63), (0.90, 0.88)], 0.78)
-    for i in range(8):
-        x = 0.10 + i * 0.105
-        p.poly([(x, 0.64), (x, 0.57), (x + 0.06, 0.57), (x + 0.06, 0.64)], 1.0 if i < 4 else 0.8)
-    tower(0.10, 0.90, 0.075, 0.33, 0.17)
-    tower(0.90, 0.90, 0.075, 0.33, 0.17)
-    p.disc(0.5, 0.80, 0.07, 0.18)
-    p.poly([(0.43, 0.88), (0.43, 0.80), (0.57, 0.80), (0.57, 0.88)], 0.18)
+    for a in sorted(np.linspace(0, 2 * np.pi, 10)[:-1] + 0.2, key=np.sin):
+        stone(0.5 + 0.44 * np.cos(a), 0.42 + 0.25 * np.sin(a), rng.uniform(0.13, 0.19))
     return p.done()
 
-
-def throne(px, rng, outline=0.02) -> Sprite:
-    """Throne site: a ring of standing stones round a gilded seat of power."""
-    p = Pad(px, 0.92)
-    p.disc(0.5, 0.60, 0.47, 0.50, 0.45, ry=0.27)
-    p.disc(0.5, 0.60, 0.38, 0.92, 0.75, cap=0.25, ry=0.21)
-
-    def stone(x, y, h, w=0.045):
-        p.poly([(x - w - outline, y + outline), (x - w - outline * 0.5, y - h - outline), (x + w, y - h - outline), (x + w + outline, y + outline)], 0.15)
-        p.poly([(x - w, y), (x - w * 0.8, y - h), (x + w * 0.8, y - h * 0.95), (x + w, y)], 0.66)
-        p.poly([(x - w, y), (x - w * 0.8, y - h), (x, y - h), (x, y)], 1.15)
-
-    for a in np.linspace(np.pi * 1.08, np.pi * 1.92, 5):
-        stone(0.5 + 0.42 * np.cos(a), 0.60 + 0.23 * np.sin(a), 0.24)
-    p.poly([(0.36, 0.72), (0.36, 0.40), (0.41, 0.17), (0.50, 0.03), (0.59, 0.17), (0.64, 0.40), (0.64, 0.72)], 0.15)
-    p.poly([(0.385, 0.70), (0.385, 0.40), (0.43, 0.20), (0.50, 0.07), (0.57, 0.20), (0.615, 0.40), (0.615, 0.70)], 0.80, cap=1.0)
-    p.poly([(0.385, 0.70), (0.385, 0.40), (0.43, 0.20), (0.50, 0.07), (0.49, 0.70)], 1.25, cap=1.0)
-    p.poly([(0.44, 0.54), (0.44, 0.28), (0.56, 0.28), (0.56, 0.54)], 0.45, cap=0.6)
-    p.poly([(0.36, 0.72), (0.36, 0.56), (0.64, 0.56), (0.64, 0.72)], 0.62, cap=1.0)
-    p.poly([(0.38, 0.60), (0.38, 0.555), (0.62, 0.555), (0.62, 0.60)], 1.45, cap=0.9)
-    for x, y in ((0.10, 0.70), (0.25, 0.83), (0.75, 0.83), (0.90, 0.70)):
-        stone(x, y, 0.20)
+def cottage(px, rng, outline=0.05) -> Sprite:
+    p = Pad(px, 0.95)
+    p.poly([(0.04, 0.94), (0.04, 0.48), (0.24, 0.02), (0.84, 0.02), (0.98, 0.48), (0.98, 0.94)], 0.16)
+    p.poly([(0.10, 0.88), (0.10, 0.48), (0.42, 0.48), (0.42, 0.88)], 1.15)
+    p.poly([(0.42, 0.88), (0.42, 0.48), (0.92, 0.48), (0.92, 0.88)], 0.74)
+    p.poly([(0.06, 0.52), (0.26, 0.08), (0.44, 0.52)], 1.0, cap=0.6)
+    p.poly([(0.26, 0.08), (0.80, 0.08), (0.97, 0.52), (0.44, 0.52)], 0.92, cap=1.0)
+    p.poly([(0.19, 0.88), (0.19, 0.64), (0.32, 0.64), (0.32, 0.88)], 0.25)
     return p.done()
 
 
@@ -292,6 +270,64 @@ def kelp(px, rng, outline=0.0) -> Sprite:
         p.stroke([(x - 0.02, y) for x, y in pts[3:]], 0.035, 1.35)
     return p.done()
 
+
+def hill(px, rng, outline=0.03) -> Sprite:
+    """A round hill drawn with one bold line and a few hatches on its dark side."""
+    p = Pad(px, 0.55)
+    a = np.linspace(np.pi, 0, 15)
+    lump = rng.uniform(0.92, 1.05)
+    dome = [(0.5 + 0.46 * np.cos(t), 0.50 - 0.40 * lump * np.sin(t) ** 0.8) for t in a]
+    p.poly(dome, 1.0)
+    p.poly([(0.56, 0.12), *dome[8:], (0.62, 0.50)], 0.80)
+    for k in range(4):
+        x = 0.62 + 0.075 * k
+        p.stroke([(x, 0.18 + 0.055 * k), (x + 0.05, 0.36 + 0.03 * k)], 0.018, 0.30)
+    if outline:
+        p.stroke(dome, outline, 0.14)
+    return p.done()
+
+
+def wavelet(px, rng, outline=0.0) -> Sprite:
+    p = Pad(px, 0.32)
+    t = np.linspace(0, 1, 15)
+    p.stroke(list(zip(0.06 + 0.88 * t, 0.17 + 0.09 * np.sin(t * 2 * np.pi * 1.5))), 0.055, 1.0, 0.95)
+    return p.done()
+
+
+def serpent(px, rng, outline=0.0) -> Sprite:
+    """Here be monsters: three coils, a head and a tail above the waves."""
+    p = Pad(px, 0.55)
+    for x, r in ((0.40, 0.115), (0.62, 0.095), (0.80, 0.070)):
+        t = np.linspace(np.pi, 0, 14)
+        for w, v in ((0.070, 0.16), (0.042, 1.0)):
+            p.stroke([(x + r * np.cos(a), 0.47 - r * 1.75 * np.sin(a)) for a in t], w, v)
+    neck = [(0.22, 0.47), (0.20, 0.33), (0.225, 0.20), (0.19, 0.11), (0.12, 0.10)]
+    for w, v in ((0.080, 0.16), (0.050, 1.0)):
+        p.stroke(neck, w, v)
+    p.poly([(0.20, 0.03), (0.06, 0.10), (0.03, 0.155), (0.12, 0.165), (0.21, 0.15)], 0.16)
+    p.poly([(0.185, 0.055), (0.08, 0.108), (0.075, 0.135), (0.18, 0.135)], 1.0)
+    p.disc(0.145, 0.092, 0.012, 0.1)
+    for w, v in ((0.05, 0.16), (0.026, 1.0)):
+        p.stroke([(0.90, 0.47), (0.93, 0.34), (0.975, 0.28)], w, v)
+    for x in np.linspace(0.05, 0.95, 7):
+        p.stroke([(x - 0.05, 0.50), (x, 0.475), (x + 0.05, 0.50)], 0.016, 0.16)
+    return p.done()
+
+
+def compass(px, rng, outline=0.0) -> Sprite:
+    p = Pad(px, 1.0)
+    for r, w in ((0.36, 0.012), (0.33, 0.006), (0.16, 0.008)):
+        t = np.linspace(0, 2 * np.pi, 60)
+        p.stroke(list(zip(0.5 + r * np.cos(t), 0.5 + r * np.sin(t))), w, 0.16)
+    for k, (ln, wd) in [(i, (0.27, 0.05)) for i in range(1, 8, 2)] + [(i, (0.48, 0.075)) for i in range(0, 8, 2)]:
+        a = k * np.pi / 4
+        tip = (0.5 + ln * np.sin(a), 0.5 - ln * np.cos(a))
+        side = (wd * np.cos(a), wd * np.sin(a))
+        b = (0.5 + wd * np.sin(a), 0.5 - wd * np.cos(a))
+        p.poly([tip, (b[0] + side[0], b[1] + side[1]), (0.5, 0.5)], 0.16)
+        p.poly([tip, (b[0] - side[0], b[1] - side[1]), (0.5, 0.5)], 1.0)
+        p.stroke([tip, (b[0] - side[0], b[1] - side[1]), (0.5, 0.5)], 0.008, 0.16)
+    return p.done()
 
 # -- placing ------------------------------------------------------------------
 

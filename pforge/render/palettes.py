@@ -3,6 +3,8 @@ theme may override single entries with ``"palette": {"colours": {"grass": "88aa4
 """
 from __future__ import annotations
 
+from ..core import registry
+
 BASE = {
     # land
     "grass": "8fa552", "grass2": "a7b463", "farm": ["cdb35a", "b9a447", "9dab4c", "c79d53", "86993f", "d8c477"],
@@ -15,7 +17,7 @@ BASE = {
     "sea0": "6fb8b0", "sea1": "3f8aa0", "sea2": "24587d", "deep": "15304f", "foam": "e6f1ea",
     "kelp": "2f6f55", "kelpleaf": ["3f8a55", "57a05a", "2f7350"], "gorge": "3e6480", "river": "4c91a8",
     # works
-    "road": "d9bf8a", "border": "2a2116", "seaborder": "cfe8ea", "pass": "f1d9a0", "roof": "a83a2c", "gold": "f2c14a",
+    "ash": "8d877e", "ash2": "6f6b68", "road": "d9bf8a", "border": "2a2116", "borderline": "d8cfae", "seaborder": "cfe8ea", "pass": "f1d9a0", "roof": "a83a2c", "gold": "f2c14a",
     "stone": "cfc6b4",
     # underworld
     "wall": "262129", "wall2": "3b323b", "cave": "80715f", "cave2": "665a50", "cave_forest": "3f5a50",
@@ -63,6 +65,34 @@ MOODS: dict[str, dict] = {
 
 def merged(style_colours: dict, theme) -> dict:
     """Base, then style, then the theme's mood, then its own explicit colours."""
-    extra = theme.palette.get("colours", theme.palette.get("colors", {})) if theme else {}
-    mood = MOODS.get(theme.palette.get("mood", ""), {}) if theme else {}
+    if theme is None:
+        return {**BASE, **style_colours}
+    extra = theme.palette.get("colours", {})
+    parents = theme.palette.get("blend")
+    mood = blend(parents) if isinstance(parents, (list, tuple)) else MOODS.get(theme.palette.get("mood", ""), {})
     return {**BASE, **mood, **style_colours, **extra}
+
+
+def blend(theme_names) -> dict:
+    """Mix the colours of several themes, the first counting most. Unknown names are skipped."""
+    sets = []
+    for n in theme_names:
+        if n in registry.themes:
+            sets.append({**BASE, **MOODS.get(registry.themes.get(n).palette.get("mood", ""), {})})
+    if not sets:
+        return {}
+    w = [1 / (k + 1.4) for k in range(len(sets))]
+    total = sum(w)
+
+    def avg(cols):
+        v = [sum(k * int(c[i:i + 2], 16) for k, c in zip(w, cols)) / total for i in (0, 2, 4)]
+        return "".join(f"{round(x):02x}" for x in v)
+
+    out = {}
+    for key, first in sets[0].items():
+        vals = [s.get(key, first) for s in sets]
+        if isinstance(first, list):          # keep every theme's trees and crops side by side
+            out[key] = [c for v in vals for c in v]
+        else:
+            out[key] = avg(vals)
+    return out

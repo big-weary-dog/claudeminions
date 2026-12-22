@@ -8,8 +8,9 @@ from __future__ import annotations
 import importlib
 import io
 import random
-import re
+import threading
 import zipfile
+from collections import OrderedDict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Callable
@@ -17,11 +18,13 @@ from typing import Any, Callable
 import numpy as np
 
 from ..core import economy
-from ..core.config import ConfigError, MapConfig, schema
+from ..core.config import ConfigError, MapConfig
 from ..core.model import World
 from ..core.registry import load_plugins
+from . import replay, sharing
 
 Progress = Callable[[float, str], None]
+DRAFT_WIDTH, MAX_PREVIEW = 900, 4000
 
 
 class PartMissing(RuntimeError):
@@ -36,14 +39,16 @@ def part(module: str, attr: str) -> Any:
 
 
 _loaded: list[str] | None = None
+_boot_lock = threading.Lock()
 
 
 def boot() -> list[str]:
     """Register built-ins and plugins once. Returns plugin names."""
     global _loaded
-    if _loaded is None:
-        part("bootstrap", "bootstrap")()
-        _loaded = load_plugins(part("bootstrap", "PLUGIN_DIR"))      # already imported, so this only lists them
+    with _boot_lock:                   # the page asks for several things at once
+        if _loaded is None:
+            part("bootstrap", "bootstrap")()
+            _loaded = load_plugins(part("bootstrap", "PLUGIN_DIR"))      # already imported, so this only lists them
     return _loaded
 
 
@@ -59,52 +64,71 @@ def report(world: World) -> dict:
     return world.scores.to_dict()
 
 
-# Options that change how long you wait or what the files are called, not the world.
-NOT_SURPRISING = {"name", "nations", "options", "candidates", "province_px", "winter", "borders", "fairness", "players",
-                  "provinces_per_player", "team_size", "seed", "thrones"}
+# "Surprise me" leaves these as they are, locked or not.
+KEPT = ("name", "nations", "options", "candidates", "province_px", "winter", "borders", "fairness", "thrones")
 
 
 def surprise(config: MapConfig, locked: set[str], rng: random.Random | None = None) -> MapConfig:
-    """Roll every unlocked world option, staying inside tasteful ranges. Always valid."""
+    """Roll every unlocked world option. The result is always valid."""
     boot()
-    rng = rng or random.Random()
-    base = config.to_dict()
-    taste = {"water": (0.05, 0.5), "mountains": (0.4, 1.8), "rivers": (0.4, 1.8), "roads": (0.0, 1.0),
-             "aspect": (1.3, 1.9), "underworld_size": (0.25, 0.5), "cap_ring": (5, 6),
-             "water_players": (0, max(0, config.players // 4)), "cave_players": (0, max(0, config.players // 5))}
-    for _ in range(200):
-        new = dict(base)
-        for item in schema():
-            key = item["key"]
-            if key in locked or key in NOT_SURPRISING:
-                continue
-            if item.get("choices"):
-                names = [c["name"] for c in item["choices"]]
-                new[key] = "none" if key == "symmetry" and rng.random() < 0.8 else rng.choice(names)
-            elif item["type"] == "bool":
-                new[key] = rng.random() < 0.4
-            elif item["type"] in ("int", "float") and "min" in item and "max" in item:
-                lo, hi = taste.get(key, (item["min"], item["max"]))
-                if key == "water" and rng.random() < 0.6:
-                    new[key] = -1.0
-                elif item["type"] == "int":
-                    new[key] = rng.randint(int(lo), int(hi))
-                else:
-                    step = item.get("step", 0.1)
-                    new[key] = round(round(rng.uniform(lo, hi) / step) * step, 4)
-        if new["wrap"] == "none" and "wrap" not in locked and rng.random() < 0.7:
-            new["wrap"] = "both"       # corners make unfair starts, so keep them rare
-        if not new["underworld"] and "cave_players" not in locked:
-            new["cave_players"] = 0
-        if new["water_players"] and "water" not in locked and 0 <= new["water"] < 0.2:
-            new["water"] = -1.0
-        if "seed" not in locked:
-            new["seed"] = rng.randrange(1, 2**31 - 1)
+    rng, mix = rng or random.Random(), part("pipeline", "mix")
+    now = config.to_dict()
+    keep = {k: now[k] for k in {*KEPT, *locked} if k in now and k != "seed"}
+    if config.nations:
+        keep["players"] = config.players
+    why = ""
+    for _ in range(60):
         try:
-            return MapConfig.from_dict(new).validate()
-        except ConfigError:
-            continue
-    raise ConfigError("The locked options contradict each other, so nothing could be rolled. Unlock one and try again.")
+            rolled = mix(rng.randrange(1, 2**31 - 1), **keep)
+            return rolled.replace(seed=config.seed) if "seed" in locked else rolled
+        except ConfigError as exc:
+            why = str(exc)
+    raise ConfigError(f"The locked options rule out every roll ({why}). Unlock one and try again.")
+
+
+# -- optional parts: the app shows these only when they exist -----------------------
+def rerolls() -> dict[str, str]:
+    """What can be rolled again while the rest of a world stays put, as {part: label}.
+
+    Filled by ``pforge.pipeline.REROLLS`` together with ``reroll(config, part) -> MapConfig``.
+    """
+    try:
+        part("pipeline", "reroll")
+        return dict(part("pipeline", "REROLLS"))
+    except PartMissing:
+        return {}
+
+
+def reroll(config: MapConfig, what: str) -> MapConfig:
+    if what not in rerolls():
+        raise ConfigError(f"'{what}' cannot be rolled on its own.")
+    return part("pipeline", "reroll")(config.validate(), what)
+
+
+def arena(world: World) -> dict | None:
+    """Results of games the computer played on this map, from ``pforge.arena.summary(world)``:
+    {"headline": str, "rows": [{"player": int, "wins": int, "games": int, "note": str}]}, or None."""
+    try:
+        return part("arena", "summary")(world)
+    except PartMissing:
+        return None
+
+
+# -- wars ------------------------------------------------------------------------
+def wars() -> list[str]:
+    """Kinds of war this copy can play out. "real" needs ``pforge.arena.replay.war(world, progress)``,
+    which returns a log as described in replay.py and calls ``progress`` often, since that is how it is stopped."""
+    try:
+        part("arena.replay", "war")
+        return ["simulation", "real"]
+    except PartMissing:
+        return ["simulation"]
+
+
+def war(world: World, kind: str, tick: Progress) -> dict:
+    boot()
+    log = replay.simulate(world, tick) if kind == "simulation" else part("arena.replay", "war")(world, progress=tick)
+    return replay.prepare(log, world)
 
 
 # -- describing worlds ---------------------------------------------------------
@@ -138,7 +162,9 @@ def describe(world: World) -> dict:
             } for p in plane.provinces],
         })
     return {"name": world.name, "description": world.description, "notes": list(world.notes),
-            "config": world.config.to_dict(), "planes": planes,
+            "config": world.config.to_dict(), "planes": planes, "code": sharing.share_code(world.config),
+            "setup": game_settings(world),
+            "theme": getattr(getattr(world, "theme", None), "label", ""),
             "players": [{"player": i, "nation": nation_name(world.config, i)} for i in range(world.config.players)]}
 
 
@@ -163,23 +189,77 @@ def encode(image: Any, fmt: str) -> bytes:
     return buf.getvalue()
 
 
-def picture(world: World, plane: int, season: str, max_width: int) -> bytes:
-    """The painting without borders, shrunk to at most *max_width* pixels across."""
-    size = part("render", "image_size")(world, plane)
-    scale = min(1.0, max_width / size[0])
-    image = part("render", "render")(world, plane, season=season, scale=scale, borders=False)
-    return encode(image, "JPEG")
+class Studio:
+    """Paints each picture once and keeps the latest few, since a full painting takes many seconds."""
+
+    def __init__(self, keep_bytes: int = 300_000_000):
+        self.keep_bytes = keep_bytes
+        self._done: OrderedDict[tuple, tuple[World, np.ndarray]] = OrderedDict()
+        self._busy: dict[tuple, threading.Lock] = {}
+        self._lock = threading.Lock()
+        self._big = threading.Semaphore(2)
+
+    def render(self, world: World, plane: int = 0, winter: bool = False, width: int | None = None,
+               height: int | None = None) -> np.ndarray:
+        key = (id(world), plane, winter, height, width)      # the entry holds the world, so its id stays unique
+        with self._lock:
+            busy = self._busy.setdefault(key, threading.Lock())
+        with busy:
+            with self._lock:
+                if key in self._done:
+                    self._done.move_to_end(key)
+                    return self._done[key][1].copy()
+            with self._big:
+                img = part("render", "render")(world, plane=plane, winter=winter, width=width, height=height)
+            with self._lock:
+                self._done[key] = (world, img)
+                self._busy.pop(key, None)
+                while len(self._done) > 1 and sum(i.nbytes for _, i in self._done.values()) > self.keep_bytes:
+                    self._done.popitem(last=False)
+            return img.copy()
+
+
+studio = Studio()
+
+
+def picture(world: World, plane: int, winter: bool, draft: bool) -> bytes:
+    """The painting as the game will show it. A draft is the same scene, small and quick."""
+    from PIL import Image
+
+    winter = winter and not world.planes[plane].is_cave
+    h, w = part("dominions.writer", "image_size")(world, plane)
+    if draft or w > MAX_PREVIEW:
+        img = part("render", "render")(world, plane=plane, winter=winter, width=min(w, DRAFT_WIDTH if draft else MAX_PREVIEW))
+    else:
+        img = studio.render(world, plane, winter, w, h)       # same size as the export, which can then reuse it
+    return encode(Image.fromarray(img), "JPEG")
+
+
+def poster(world: World, plane: int, winter: bool, names: bool) -> bytes:
+    winter = winter and not world.planes[plane].is_cave
+    h, w = part("dominions.writer", "image_size")(world, plane)
+    if w > MAX_PREVIEW:
+        img = part("render", "render")(world, plane=plane, winter=winter, width=MAX_PREVIEW)
+    else:
+        img = studio.render(world, plane, winter, w, h)
+    cfg = world.config
+    count = sum(p.passable for p in world.planes[plane].provinces)
+    text = f"{cfg.players} players, {count} provinces, {len(world.thrones())} thrones. Forged with Pantokrator Forge."
+    return sharing.poster(world, img, plane, names, text)
+
+
+def shrink(jpeg: bytes, width: int) -> bytes:
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(jpeg))
+    img.thumbnail((width, width))
+    return encode(img, "JPEG")
 
 
 # -- game files ------------------------------------------------------------------
-def safe_name(name: str) -> str:
-    """Dominions wants plain letters: no spaces, digits or accents."""
-    return re.sub(r"[^A-Za-z_]", "", name.replace(" ", "_").replace("-", "_"))[:40].strip("_") or "Pantokrator_Map"
-
-
 def export(world: World, folder: Path) -> Path:
     """Write the map folder inside *folder* and return it."""
-    return Path(part("dominions", "export")(world, Path(folder)))
+    return Path(part("dominions", "export")(world, Path(folder), render=studio.render).folder)
 
 
 def export_zip(world: World) -> tuple[str, bytes]:
@@ -192,24 +272,62 @@ def export_zip(world: World) -> tuple[str, bytes]:
         return f"{made.name}.zip", buf.getvalue()
 
 
+def user_errors() -> tuple[type[Exception], ...]:
+    """Exceptions whose message is already written for the person using the app."""
+    found = []
+    for module, name in (("pipeline", "ForgeError"), ("dominions", "InstallError"), ("dominions", "ExportError")):
+        try:
+            found.append(part(module, name))
+        except PartMissing:
+            pass
+    return tuple(found)
+
+
 def lint(folder: Path) -> list[Any]:
     return list(part("dominions", "lint")(Path(folder)))
 
 
 def install(world: World) -> Path:
     with TemporaryDirectory(prefix="pforge") as tmp:
-        return Path(part("dominions.install", "install_map")(export(world, Path(tmp))))
+        return Path(part("dominions", "install_map")(export(world, Path(tmp))))
 
 
 def game_info() -> dict:
     try:
-        found = part("dominions.install", "find_install")()
+        found = part("dominions", "find_install")()
     except PartMissing as exc:
         return {"found": False, "detail": str(exc)}
-    return {"found": bool(found), "detail": str(found) if found else "Dominions 6 was not found on this PC."}
+    return {"found": bool(found), "detail": f"Dominions 6 found at {found.folder}" if found else "Dominions 6 was not found on this PC."}
 
 
-def check_in_game(world: World) -> dict:
+FIRST_STEPS = {
+    "not_installed": ["Install Dominions 6 from Steam.", "Run this test again."],
+    "licence": ["Start Dominions 6 once from Steam and close it again.", "Run this test again."],
+    "needs_pretender": ["Start Dominions 6 and create a pretender god from its menu.",
+                        "Pick any nation, make any god and save it. The test only plays a copy.", "Run this test again."],
+}
+
+
+def check_in_game(world: World, turns: int = 2, tick: Progress | None = None) -> dict:
+    """Read the files back for mistakes, then have the real game host a few turns on them, windowless."""
+    tick = tick or (lambda f, m: None)
     with TemporaryDirectory(prefix="pforge") as tmp:
-        res = part("dominions.game", "check_in_game")(export(world, Path(tmp)))
-    return res if isinstance(res, dict) else getattr(res, "__dict__", {"detail": str(res)})
+        tick(0.05, "Painting and writing the map")
+        folder = export(world, Path(tmp))
+        tick(0.6, "Reading the files back")
+        issues = lint(folder)
+        wrong = [i.text for i in issues if i.severity == "error"]
+        if wrong:
+            return {"ok": False, "stage": "lint", "message": "The map files have mistakes: " + "; ".join(wrong[:5]),
+                    "steps": [], "warnings": [], "log": ""}
+        tick(0.7, "Dominions 6 is playing the first turns, without its window")
+        got = part("dominions", "check_in_game")(folder, turns=turns)
+    return {"ok": bool(got.ok), "stage": got.stage_reached, "message": got.reason,
+            "steps": FIRST_STEPS.get(got.stage_reached, []),
+            "warnings": [i.text for i in issues] + list(got.warnings), "log": got.log[-4000:]}
+
+
+def game_settings(world: World) -> dict:
+    """What to enter when creating the game, so it adds no thrones of its own."""
+    n = len(world.thrones())
+    return {"thrones": n, "points": n // 2 + 1}

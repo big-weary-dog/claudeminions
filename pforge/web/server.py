@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import threading
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,7 +19,7 @@ from ..core import economy
 from ..core.config import ConfigError, MapConfig, schema
 from ..core.model import World
 from ..core.registry import UnknownEntry
-from . import engine
+from . import engine, sharing
 from .jobs import Busy, Job, Runner
 
 STATIC = Path(__file__).parent / "static"
@@ -27,7 +27,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml"}
 MAX_BODY = 1 << 20
 KEEP_WORLDS = 24
-PREVIEW_WIDTH, THUMB_WIDTH = 2400, 320
+THUMB_WIDTH = 320
 CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 
@@ -44,8 +44,9 @@ class Entry:
     details: dict
     report: dict | None
     report_error: str = ""
-    lock: threading.Lock = field(default_factory=threading.Lock)
+    locks: dict[tuple, threading.Lock] = field(default_factory=lambda: defaultdict(threading.Lock))
     images: dict[tuple, bytes] = field(default_factory=dict)
+    wars: dict[str, dict] = field(default_factory=dict)
 
     def summary(self) -> dict:
         cfg, rep = self.details["config"], self.report or {}
@@ -94,32 +95,43 @@ class App:
             entry = self.add(world)
             try:
                 job.tick(0.88, "Painting the map")
-                self.image(entry, 0, "summer")
+                self.image(entry, 0, "draft_summer")
             except BaseException:
                 self.worlds.pop(entry.id, None)
                 raise
             return entry.id
 
-        return self.runner.start("forge", work, (ConfigError, engine.PartMissing, UnknownEntry))
+        return self.runner.start("forge", work, (ConfigError, engine.PartMissing, UnknownEntry, *engine.user_errors()))
 
     def start_check(self, entry: Entry) -> Job:
         def work(job: Job) -> dict:
-            job.tick(0.1, "Dominions 6 is loading the map without its window")
-            return engine.check_in_game(entry.world)
-        return self.runner.start("check", work, (engine.PartMissing, OSError, RuntimeError))
+            return engine.check_in_game(entry.world, tick=job.tick)
+        return self.runner.start("check", work, (engine.PartMissing, OSError, RuntimeError, ValueError))
+
+    def start_war(self, entry: Entry, kind: str) -> Job:
+        if kind not in engine.wars():
+            raise HttpError(501, "This copy of the forge cannot play that kind of war.")
+
+        def work(job: Job) -> dict:
+            entry.wars[kind] = engine.war(entry.world, kind, job.tick)
+            return {"world": entry.id, "kind": kind}
+        return self.runner.start("war", work, (engine.PartMissing, OSError, RuntimeError, ValueError))
 
     def image(self, e: Entry, plane: int, kind: str) -> bytes:
         if not 0 <= plane < len(e.world.planes):
             raise HttpError(404, "This world has no such plane.")
         key = (plane, kind)
-        with e.lock:
+        with self.lock:
+            lock = e.locks[key]
+        with lock:                       # two requests for one picture share the work
             if key not in e.images:
                 if kind == "labels":
-                    e.images[key] = engine.label_png(e.world, plane)
+                    made = engine.label_png(e.world, plane)
                 elif kind == "thumb":
-                    e.images[key] = engine.picture(e.world, plane, "summer", THUMB_WIDTH)
+                    made = engine.shrink(self.image(e, plane, "draft_summer"), THUMB_WIDTH)
                 else:
-                    e.images[key] = engine.picture(e.world, plane, kind, PREVIEW_WIDTH)
+                    made = engine.picture(e.world, plane, kind.endswith("winter"), kind.startswith("draft"))
+                e.images[key] = made
             return e.images[key]
 
 
@@ -129,13 +141,18 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
     ("GET", re.compile(r"/api/nations"), "nations"),
     ("GET", re.compile(r"/api/worlds"), "worlds"),
     ("GET", re.compile(r"/api/world/(w\d+)"), "world"),
-    ("GET", re.compile(r"/api/world/(w\d+)/(\d)/(summer|winter|labels|thumb)"), "image"),
+    ("GET", re.compile(r"/api/world/(w\d+)/(\d)/(summer|winter|draft_summer|draft_winter|labels|thumb)"), "image"),
     ("GET", re.compile(r"/api/world/(w\d+)/download"), "download"),
+    ("GET", re.compile(r"/api/world/(w\d+)/(\d)/poster_(summer|winter)(_names)?"), "poster"),
     ("POST", re.compile(r"/api/world/(w\d+)/install"), "install"),
     ("POST", re.compile(r"/api/world/(w\d+)/check"), "check"),
+    ("POST", re.compile(r"/api/world/(w\d+)/war/(simulation|real)"), "war"),
+    ("GET", re.compile(r"/api/world/(w\d+)/war/(simulation|real)"), "replay"),
     ("POST", re.compile(r"/api/forge"), "forge"),
     ("POST", re.compile(r"/api/surprise"), "surprise"),
-    ("POST", re.compile(r"/api/validate"), "validate"),
+    ("POST", re.compile(r"/api/share"), "share"),
+    ("POST", re.compile(r"/api/read"), "read"),
+    ("POST", re.compile(r"/api/reroll"), "reroll"),
     ("GET", re.compile(r"/api/job/(\d+)"), "job"),
     ("POST", re.compile(r"/api/job/(\d+)/cancel"), "cancel"),
 ]
@@ -179,6 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 <= n <= MAX_BODY:
             raise HttpError(413, "That is too much text.")
         try:
+            self._body_read = True
             data = json.loads(self.rfile.read(n) or b"{}")
         except (ValueError, UnicodeDecodeError):
             raise HttpError(400, "That is not valid JSON.") from None
@@ -186,7 +204,20 @@ class Handler(BaseHTTPRequestHandler):
             raise HttpError(400, "Expected a JSON object.")
         return data
 
+    def _drain(self) -> None:
+        """Read what is left of a refused request. Closing with bytes unread makes Windows
+        reset the connection, and the browser then never sees why it was refused."""
+        n = self.headers.get("Content-Length", "")
+        if not self._body_read and n.isdigit() and 0 < int(n) <= MAX_BODY:
+            self._body_read = True
+            self.connection.settimeout(2)
+            try:
+                self.rfile.read(int(n))
+            except OSError:
+                pass
+
     def _serve(self, method: str) -> None:
+        self._body_read = False
         try:
             self._guard()
             path = urlsplit(self.path).path
@@ -206,6 +237,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(exc)}, 409)
         except engine.PartMissing as exc:
             self._json({"error": str(exc)}, 501)
+        except engine.user_errors() as exc:
+            self._json({"error": f"{exc}"[:1].upper() + f"{exc}"[1:]}, 409)
         except (ConnectionError, TimeoutError):
             self.close_connection = True
         except Exception as exc:
@@ -215,7 +248,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, body: bytes, ctype: str, code: int = 200, **headers: str) -> None:
         if code >= 400:
-            self.close_connection = True      # the body may be unread
+            self._drain()
+            self.close_connection = True
         self.send_response(code)
         base = {"Content-Type": ctype, "Content-Length": str(len(body)), "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff", "Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer",
@@ -241,7 +275,8 @@ class Handler(BaseHTTPRequestHandler):
     # -- endpoints ---------------------------------------------------------------
     def on_state(self) -> None:
         job = self.app.runner.current()
-        self._json({"plugins": engine.boot(), "game": engine.game_info(), "job": job.to_dict() if job else None})
+        self._json({"plugins": engine.boot(), "game": engine.game_info(), "wars": engine.wars(), "rerolls": engine.rerolls(),
+                    "job": job.to_dict() if job else None})
 
     def on_schema(self) -> None:
         engine.boot()
@@ -255,7 +290,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def on_world(self, id: str) -> None:
         e = self.app.entry(id)
-        self._json({"id": id, **e.details, "report": e.report, "report_error": e.report_error})
+        self._json({"id": id, **e.details, "report": e.report, "report_error": e.report_error, "wars": sorted(e.wars),
+                    "arena": engine.arena(e.world)})
 
     def on_image(self, id: str, plane: str, kind: str) -> None:
         body = self.app.image(self.app.entry(id), int(plane), kind)
@@ -263,13 +299,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def on_download(self, id: str) -> None:
         name, body = engine.export_zip(self.app.entry(id).world)
-        self._send(body, "application/zip", Content_Disposition=f'attachment; filename="{engine.safe_name(name[:-4])}.zip"')
+        self._send(body, "application/zip", Content_Disposition=f'attachment; filename="{name}"')
+
+    def on_poster(self, id: str, plane: str, season: str, names: str | None) -> None:
+        e = self.app.entry(id)
+        if int(plane) >= len(e.world.planes):
+            raise HttpError(404, "This world has no such plane.")
+        body = engine.poster(e.world, int(plane), season == "winter", bool(names))
+        name = re.sub(r"[^A-Za-z0-9]+", "_", e.world.name).strip("_") or "world"
+        self._send(body, "image/png", Content_Disposition=f'attachment; filename="{name}.png"')
 
     def on_install(self, id: str, data: dict) -> None:
         self._json({"path": str(engine.install(self.app.entry(id).world))})
 
     def on_check(self, id: str, data: dict) -> None:
         self._json(self.app.start_check(self.app.entry(id)).to_dict(), 202)
+
+    def on_war(self, id: str, kind: str, data: dict) -> None:
+        self._json(self.app.start_war(self.app.entry(id), kind).to_dict(), 202)
+
+    def on_replay(self, id: str, kind: str) -> None:
+        found = self.app.entry(id).wars.get(kind)
+        if found is None:
+            raise HttpError(404, "That war has not been played out yet.")
+        self._json(found)
 
     def on_forge(self, data: dict) -> None:
         engine.boot()
@@ -280,9 +333,18 @@ class Handler(BaseHTTPRequestHandler):
         cfg = MapConfig.from_dict(data.get("config") or {})
         self._json(engine.surprise(cfg, {str(k) for k in data.get("locked", [])}).to_dict())
 
-    def on_validate(self, data: dict) -> None:
+    def on_share(self, data: dict) -> None:
         engine.boot()
-        self._json(MapConfig.from_dict(data.get("config") or {}).validate().to_dict())
+        cfg = MapConfig.from_dict(data.get("config") or {}).validate()
+        self._json({"code": sharing.share_code(cfg), "settings": cfg.to_dict()})
+
+    def on_read(self, data: dict) -> None:
+        engine.boot()
+        self._json(sharing.read_settings(str(data.get("text", ""))).to_dict())
+
+    def on_reroll(self, data: dict) -> None:
+        engine.boot()
+        self._json(engine.reroll(MapConfig.from_dict(data.get("config") or {}), str(data.get("part"))).to_dict())
 
     def on_job(self, id: str) -> None:
         job = self.app.runner.get(id)

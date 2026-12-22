@@ -14,11 +14,15 @@ import numpy as np
 from ..core.field import Field, rng_for
 from ..core.geometry import border_mask
 from ..core.model import Border, Terrain as T, World
-from .util import F, blur, cast_shadow, distance, gullies, noise, resize, slope, smooth
+from .util import F, POOL, blur, cast_shadow, distance, gullies, noise, resize, slope, smooth
 
 ORDER = list(T)
 CODE = {t: i for i, t in enumerate(ORDER)}
 _labels: dict[tuple, tuple] = {}
+# Noise most styles use: ((name, size, octaves), only when one of these terrains is present).
+AHEAD = ((("glade", 0.32, 3), ()), (("copse", 0.16, 2), ()), (("clearing", 0.24, 2), (T.FOREST,)), (("stand", 0.20, 2), ()),
+         (("snowline", 0.35, 4), ()), (("foam", 0.10, 3), (T.SEA, T.DEEP, T.KELP, T.GORGE)), (("kelp", 0.16, 4), (T.KELP,)),
+         (("fieldedge", 0.20, 3), (T.FARM,)), (("tuft", 0.20, 3), ()))
 
 
 def full_labels(part, h: int, w: int) -> np.ndarray:
@@ -35,9 +39,9 @@ def full_labels(part, h: int, w: int) -> np.ndarray:
 
 
 class Scene:
-    def __init__(self, world: World, plane: int, h: int, w: int, winter: bool = False):
+    def __init__(self, world: World, plane: int, h: int, w: int, winter: bool = False, sculpt: bool = True):
         self.world, self.plane_index, self.plane = world, plane, world.planes[plane]
-        self.h, self.w, self.winter = h, w, winter
+        self.h, self.w, self.winter, self.sculpt = h, w, winter, sculpt
         part = self.plane.partition
         self.wrap_x, self.wrap_y = part.wrap_x, part.wrap_y
         self.modes = ("wrap" if self.wrap_y else "nearest", "wrap" if self.wrap_x else "nearest")
@@ -53,8 +57,36 @@ class Scene:
         self.lh, self.lw = max(8, round(h / self.q)), max(8, round(w / self.q))
 
     def _theme(self):
+        used = getattr(self.world, "theme", None)      # blended themes differ from world to world
+        if used is not None:
+            return used
         from ..core import registry
         return registry.themes.get(self.world.config.theme)
+
+    def warm(self) -> None:
+        """Work out the shared shapes in parallel, in groups that do not depend on each other."""
+        self.coarse_biome, self.shore, self.meeting
+        jobs = [lambda: (self.sea, self.rivers, self.river_near), lambda: self.edge, lambda: self.calm,
+                lambda: self.noise("ground", 0.55, 5, gain=0.55), lambda: self.noise("grain", 0.035, 2)]
+        if self.cave:
+            jobs.append(lambda: self.cliff)
+        else:
+            jobs += [lambda: self.temp_full, lambda: self.noise("ripple", 0.05, 3), lambda: self.noise("swell", 0.6, 4)]
+        for j in [POOL.submit(j) for j in jobs]:
+            j.result()
+        if not self.cave:
+            self.light
+        # Shapes the painting layers will ask for one by one: worked out together here instead.
+        here = [t for t in ORDER if self.has(t)]
+        todo = [lambda t=t: self.weight(t) for t in here]
+        if not self.cave:
+            todo += [lambda k=k: self._ahead(*k) for k, need in AHEAD if not need or self.has(*need)]
+        for j in [POOL.submit(j) for j in todo]:
+            j.result()
+
+    def _ahead(self, name, size, octaves):
+        self.__dict__.setdefault("_early", {})[name, size, octaves] = noise(
+            self.rng(name), self.h, self.w, self.h / (size * self.S), octaves)
 
     # -- small helpers -----------------------------------------------------
     def rng(self, *names):
@@ -62,7 +94,17 @@ class Scene:
 
     def noise(self, name: str, size: float, octaves: int = 4, **kw) -> np.ndarray:
         """Fractal noise whose largest features are *size* provinces across."""
-        return noise(self.rng(name), self.h, self.w, self.h / (size * self.S), octaves, **kw)
+        cache = self.__dict__.setdefault("_noise", {})
+        key = (name, size, octaves)
+        if key not in cache:
+            early = self.__dict__.get("_early", {})
+            if key in early and not kw:
+                return early.pop(key)
+            n = noise(self.rng(name), self.h, self.w, self.h / (size * self.S), octaves, **kw)
+            if name not in ("ground", "ripple", "grain", "swell"):    # only the reused ones are worth the memory
+                return n
+            cache[key] = n
+        return cache[key]
 
     def coarse_noise(self, name: str, size: float, octaves: int = 3, **kw) -> np.ndarray:
         return noise(self.rng(name), self.lh, self.lw, self.h / (size * self.S), octaves, **kw)
@@ -149,8 +191,8 @@ class Scene:
         sea = self.is_sea
         if sea.all() or not sea.any():
             return np.full((self.h, self.w), 1.2 if sea.all() else -1.2, F)
-        s = self.up(blur(self.down(sea[self.lab]).astype(F), 0.055 * self.S * self.lh / self.h, self.modes)) - F(0.5)
-        s += F(0.20) * self.noise("coast", 0.24, 4, gain=0.6)
+        s = self.up(blur(self.down(sea[self.lab]).astype(F), 0.070 * self.S * self.lh / self.h, self.modes)) - F(0.5)
+        s += F(0.42) * self.noise("coast", 0.30, 5, gain=0.62)
         mask = s > 0
         d_in, d_out = self.distance(~mask, 1.2), self.distance(mask, 1.2)
         return np.where(mask, d_in, -d_out)
@@ -163,7 +205,7 @@ class Scene:
     @cached_property
     def biome(self) -> np.ndarray:
         """Terrain code per pixel after the borders between like media have been frayed."""
-        j = F(0.085 * self.S)
+        j = F(0.14 * self.S)
         dy = self.up(self.coarse_noise("frayy", 0.34, 3, gain=0.65)) * j
         dx = self.up(self.coarse_noise("frayx", 0.34, 3, gain=0.65)) * j
         y = np.arange(self.h)[:, None] + dy.astype(np.int32)
@@ -176,7 +218,7 @@ class Scene:
     def coarse_biome(self) -> np.ndarray:
         return self.down(self.biome)
 
-    def weight(self, *terrains: T, sigma: float = 0.045) -> np.ndarray:
+    def weight(self, *terrains: T, sigma: float = 0.055) -> np.ndarray:
         """Soft 0..1 full-size mask of the given terrains."""
         key = (terrains, sigma)
         cache = self.__dict__.setdefault("_weights", {})
@@ -223,7 +265,7 @@ class Scene:
         half = self.n // 2
         for run in runs:
             for i, k in enumerate(run):
-                v = 1.0 - 0.55 * i / max(4, len(run))
+                v = 1.0 - 0.72 * i / max(3, len(run) - 1)
                 ks = [k]
                 if self.world.config.symmetry == "twin":
                     a, b = (k[0] + half) % self.n, (k[1] + half) % self.n
@@ -233,14 +275,25 @@ class Scene:
         for k in self.pairs(Border.RIVER, Border.BRIDGE):
             width.setdefault(k, 0.6)
         width = {k: v for k, v in width.items() if self.plane.borders.get(k) in (Border.RIVER, Border.BRIDGE)}
-        out = np.zeros((self.h, self.w), F)
-        wob = 1 + F(0.35) * self.noise("riverwidth", 0.3, 2)
-        for lo, hi in ((0.0, 0.62), (0.62, 0.82), (0.82, 1.1)):
-            ks = [k for k, v in width.items() if lo <= v < hi]
-            if ks:
-                r = F(np.mean([width[k] for k in ks]) * 0.030)
-                d = self._calm(self.distance(self.pair_mask(ks), 0.25))
-                out = np.maximum(out, np.clip((r * wob - d) * F(self.S) + F(0.5), 0, 1))
+        if not width:
+            return np.zeros((self.h, self.w), F)
+        # Blurring the course rounds off corners and lets width change smoothly along it.
+        steps = {}
+        for k, v in width.items():
+            steps.setdefault(round(v * 5) / 5, []).append(k)
+        line, wide = np.zeros((self.h, self.w), F), np.zeros((self.h, self.w), F)
+        for v, ks in steps.items():
+            m = self.pair_mask(ks)
+            line[m] = 1
+            wide[m] = np.maximum(wide[m], F(v))
+        sig = 0.026
+        f = self.blur(line, sig) / F(2 / (sig * self.S * 2.5066))
+        away = F(sig) * np.sqrt(np.maximum(-2 * np.log(np.clip(f, 1e-6, 1)), 0))
+        body = self.soft(self.down(self.blur(line, 0.04)), 0.09)
+        local = self.soft(self.down(self.blur(wide, 0.04)), 0.09) / np.maximum(body, F(1e-5))
+        mouth = 1 + F(1.5) * np.exp(-(np.minimum(self.shore, 0) / F(0.10)) ** 2)
+        r = F(0.029) * np.clip(local, 0.2, 1.1) * mouth * (1 + F(0.30) * self.noise("riverwidth", 0.22, 3))
+        out = np.clip((r - away) * F(self.S) + F(0.5), 0, 1) * (f > 0.02)
         return out * (1 - self.sea)
 
     @cached_property
@@ -362,9 +415,14 @@ class Scene:
         return np.clip(w * 1.2 - 0.15, 0, 1) * np.clip(F(0.62) + F(0.75) * lumps, 0, 1) * (F(0.55) + F(0.45) * away)
 
     @cached_property
-    def peaks(self) -> np.ndarray:
+    def massing(self) -> np.ndarray:
         """Combined mountain bulk, 0..1, before carving."""
         return np.maximum(self.ranges[0], self.massif) * (1 - smooth(self.shore, -0.10, 0.02))
+
+    @cached_property
+    def peaks(self) -> np.ndarray:
+        """Mountain bulk to sculpt into the ground. Empty for styles that draw their peaks by hand."""
+        return self.massing if self.sculpt else np.zeros((self.h, self.w), F)
 
     @cached_property
     def height(self) -> np.ndarray:
@@ -374,26 +432,26 @@ class Scene:
         H = roll * F(0.035)
         hills = self.weight(T.HIGHLAND, T.CAVE_HIGHLAND)
         if hills.any():
-            knolls = 1 - np.abs(self.noise("knolls", 0.26, 4, gain=0.5)) * F(2.2)
-            H += hills * knolls * F(0.060)
+            domes = smooth(self.noise("knolls", 0.21, 2, gain=0.4), -0.15, 0.55)
+            H += hills * domes * F(0.062)
         dunes = self.weight(T.WASTE)
         if dunes.any():
-            H += dunes * self.dunes * F(0.020)
+            H += dunes * self.dunes * F(0.0050)
         H *= smooth(-self.shore, 0.0, 0.16) * F(0.85) + F(0.15)
         p = self.peaks
         if p.any():
             spur = self.noise("spurs", 0.30, 4, ridged=True)
-            bulk = p ** F(1.15) * (F(0.80) + F(0.45) * spur)
-            H += bulk * F(0.30)
+            bulk = p ** F(1.25) * (F(0.82) + F(0.40) * spur)
+            H += bulk * F(0.25)
             mask = p > 0.02
             carved = gullies(blur(H * S, 0.012 * self.S, self.modes), mask, 0.17 * self.S, 1.5, self.rng("gully"),
                              self.wrap_y, self.wrap_x)
-            H += carved * smooth(p, 0.02, 0.55) * F(0.055)
+            H += carved * smooth(p, 0.02, 0.55) * F(0.040)
         if hills.any():
             mask = (hills > 0.15) & (p <= 0.02)
             carved = gullies(blur(H * S, 0.015 * self.S, self.modes), mask, 0.13 * self.S, 1.2, self.rng("gully2"),
                              self.wrap_y, self.wrap_x, octaves=3)
-            H += carved * hills * F(0.014)
+            H += carved * hills * F(0.013)
         return H * S
 
     @cached_property
@@ -413,17 +471,18 @@ class Scene:
         L = np.array([-0.52, -0.58, 0.63], F)
         nz = 1 / np.sqrt(gx * gx + gy * gy + 1)
         lit = (-gx * L[0] - gy * L[1] + L[2]) * nz / L[2]
-        lit = np.clip(lit, 0.05, 1.75)
-        lit *= 1 - F(0.55) * cast_shadow(self.height, self.wrap_y, self.wrap_x)
+        lit = np.where(lit < 1, F(0.40) + F(0.60) * np.clip(lit, 0, 1), 1 + (lit - 1) * F(0.85))
+        lit *= 1 - F(0.38) * cast_shadow(self.height, self.wrap_y, self.wrap_x, reach=self.S)
         hollow = (self.height - self.blur(self.height, 0.05)) / F(self.S)
-        return np.clip(lit * (1 + np.clip(hollow * 6, -0.35, 0.3)), 0.12, 1.8)
+        return np.clip(lit * (1 + np.clip(hollow * 5, -0.28, 0.25)), 0.22, 1.55)
 
     # -- weather -----------------------------------------------------------------
     @cached_property
     def snow(self) -> np.ndarray:
         """0..1 lying snow. Summer keeps it to cold lands; winter spreads it everywhere but the tropics."""
         t = self.temp_full + F(0.10) * self.noise("snowline", 0.35, 4)
-        return smooth(t, 0.80, 0.25) if self.winter else smooth(t, -0.62, -0.95) * F(0.9)
+        bare = 1 - self.weight(T.WASTE) * F(0.55 if self.winter else 0.9)      # wind keeps wastes clear, so they never pass for snow
+        return bare * (smooth(t, 1.0, 0.45) if self.winter else smooth(t, -0.62, -1.05) * F(0.72))
 
     @cached_property
     def swamp_pools(self) -> np.ndarray:
@@ -432,3 +491,41 @@ class Scene:
             return w
         n = self.noise("pools", 0.17, 3)
         return smooth(n - (1 - w) * F(0.9), 0.02, 0.10)
+
+    @cached_property
+    def seabed(self) -> np.ndarray | None:
+        """Shading of drowned ridges and trenches seen through the water, or None."""
+        g, d = self.weight(T.GORGE, sigma=0.11), self.weight(T.DEEP, sigma=0.11)
+        if not (g.any() or d.any()):
+            return None
+        H = (g * F(0.040) + d * F(0.022)) * self.noise("seabed", 0.42, 4, gain=0.42, ridged=True) * F(self.S)
+        H *= smooth(self.shore, 0.03, 0.15)
+        gy, gx = slope(H, self.wrap_y, self.wrap_x)
+        return np.clip(1 + (gx + gy) * F(0.9), 0.6, 1.5)
+
+    @cached_property
+    def cliff(self) -> np.ndarray:
+        """Light on the rock mass of a cave plane."""
+        H = (smooth(self.shore, -0.01, 0.10) * F(0.10) + F(0.075) * self.noise("crags", 0.42, 4, gain=0.42)) * F(self.S)
+        H += gullies(self.blur(H, 0.02), self.shore > -0.02, 0.20 * self.S, 1.6, self.rng("cliffs"), self.wrap_y, self.wrap_x) * F(0.030 * self.S)
+        gy, gx = slope(H, self.wrap_y, self.wrap_x)
+        return np.clip(1 + (gx + gy) * F(0.85), 0.25, 2.2)
+
+    @cached_property
+    def calm(self) -> np.ndarray:
+        """0..1 patch round each site where the game writes the name and draws flags and armies."""
+        out = np.zeros((self.lh, self.lw), F)
+        k, R = self.lh / self.h, self.S * self.lh / self.h
+        r = int(0.62 * R) + 1
+        o = np.arange(-r, r + 1)
+        for p in self.provinces:
+            if not p.passable:
+                continue
+            x, y = self.site[p.index] * k
+            cy, cx = int(y) + o, int(x) + o
+            ky = np.ones(len(o), bool) if self.wrap_y else (cy >= 0) & (cy < self.lh)
+            kx = np.ones(len(o), bool) if self.wrap_x else (cx >= 0) & (cx < self.lw)
+            e = ((cx[kx][None] - x) / (0.30 * R)) ** 2 + ((cy[ky][:, None] - y + 0.06 * R) / (0.20 * R)) ** 2
+            ix = np.ix_(cy[ky] % self.lh, cx[kx] % self.lw)
+            out[ix] = np.maximum(out[ix], np.exp(-e * e * 0.7).astype(F))
+        return self.up(out)

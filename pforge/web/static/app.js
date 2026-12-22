@@ -1,20 +1,9 @@
-import { MapView, BORDER_WORDS, loadImage, loadLabels, playerColour } from "./map.js";
+import { MapView, BORDER_WORDS, loadImage, loadLabels } from "./map.js";
 import { Controls } from "./controls.js";
+import { Replay, badge } from "./replay.js";
+import { el } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
-
-// Small element builder. Text always goes in as text, never as markup.
-export function el(tag, props = {}, ...kids) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") node.className = v;
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else if (k in node && k !== "list") node[k] = v;
-    else node.setAttribute(k, v);
-  }
-  node.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
-  return node;
-}
 
 async function api(path, body) {
   let res;
@@ -42,8 +31,8 @@ const PRESETS = [
   ["World below", "Surface and caves, joined by gates", { players: 6, cave_players: 1, underworld: true, landform: "highlands" }],
 ];
 
-let controls, map, world = null, planeIndex = 0, season = "summer", worlds = [], loading = 0;
-const labelCache = new Map();
+let controls, map, replay, wars = [], rerolls = {}, world = null, planeIndex = 0, season = "summer", worlds = [], loading = 0;
+const labelCache = new Map(), finished = new Set();
 
 // -- small helpers -------------------------------------------------------------
 let toastTimer;
@@ -64,7 +53,7 @@ const grade = (v) => (v >= 70 ? "good" : v >= 45 ? "fair" : "poor");
 const pct = (v) => `${Math.round(v * 100)}%`;
 const playerName = (i) => {
   const n = world.players[i]?.nation;
-  return n ? `${i + 1}. ${n}` : `Player ${i + 1}`;
+  return n || `Player ${i + 1}`;
 };
 
 // -- forging ----------------------------------------------------------------------
@@ -96,15 +85,18 @@ function formError(err) {
   $("form-error").hidden = false;
 }
 
+// A war runs in a corner of the map so you can keep looking around; other work covers the map.
 async function follow(job) {
-  setBusy(true);
+  const corner = job.kind === "war";
+  setBusy(true, corner);
   $("stop").hidden = job.kind === "check";
-  $("stop").onclick = () => api(`/api/job/${job.id}/cancel`, {}).catch(() => {});
+  $("stop").onclick = $("war-stop").onclick = () => api(`/api/job/${job.id}/cancel`, {}).catch(() => {});
   try {
     while (job.state === "running") {
       $("ring").style.strokeDasharray = `${job.progress * 100} 100`;
-      const text = `${job.message}, ${Math.round(job.seconds)} s`;
-      if ($("work-message").textContent !== text) $("work-message").textContent = text;
+      $("war-progress").value = job.progress;
+      const text = `${job.message}, ${Math.round(job.seconds)} s`, line = $(corner ? "war-message" : "work-message");
+      if (line.textContent !== text) line.textContent = text;
       await new Promise((r) => setTimeout(r, 250));
       job = await api(`/api/job/${job.id}`);
     }
@@ -114,12 +106,52 @@ async function follow(job) {
   }
 }
 
-function setBusy(on) {
-  $("working").hidden = !on;
+function setBusy(on, corner = false) {
+  $("working").hidden = !on || corner;
+  $("war-status").hidden = !on || !corner;
   for (const id of ["forge", "surprise"]) $(id).disabled = on;
-  $("forge").textContent = on ? "Forging" : "Forge world";
+  $("forge").textContent = on && !corner ? "Forging" : "Forge world";
   $("ring").style.strokeDasharray = "0 100";
-  $("work-message").textContent = "";
+  $("work-message").textContent = $("war-message").textContent = "";
+}
+
+// -- wars ----------------------------------------------------------------------------
+const WARS = {
+  simulation: ["Watch a land-grab simulation", "Twelve peaceful turns by the forge's own rules, not the game's"],
+  real: ["Play out a real AI war", "Dominions 6 plays it without its window. This takes a while"],
+};
+
+async function war(kind) {
+  const id = world.id, name = world.name;
+  try {
+    if (!world.wars.includes(kind)) {
+      const done = await follow(await api(`/api/world/${id}/war/${kind}`, {}));
+      if (done.state === "cancelled") return toast("The war was called off.");
+      if (done.state === "failed") throw new Error(done.error);
+      if (world.id !== id) return toast(`The war for ${name} is ready. Open that world to watch it.`);
+      world.wars.push(kind);
+    }
+    const log = await api(`/api/world/${id}/war/${kind}`);
+    await sketched;                      // nobody wants a war on a blank table
+    if (world.id === id) startReplay(log);
+  } catch (err) {
+    trouble("The war could not be played out", err);
+  }
+}
+
+function startReplay(log) {
+  showProvince(-1);
+  document.body.classList.add("replaying");
+  $("war-panel").hidden = false;
+  $("verdict-body").hidden = $("history").hidden = true;
+  replay.open(log, world.planes);
+}
+
+function endReplay() {
+  document.body.classList.remove("replaying");
+  $("war-panel").hidden = true;
+  $("verdict-body").hidden = false;
+  $("history").hidden = !worlds.length;
 }
 
 async function surprise() {
@@ -138,6 +170,7 @@ async function openWorld(id) {
   try {
     const next = await api(`/api/world/${id}`);
     if (ticket !== loading) return;
+    replay.close();
     world = next;
     planeIndex = 0;
     if (!world.config.winter) season = "summer";
@@ -155,43 +188,65 @@ async function openWorld(id) {
 
 async function showPlane(index, select = -1) {
   const id = world.id, key = `${id}/${index}`;
-  planeIndex = index;
+  planeIndex = map.planeIndex = index;
   paintBar();
   if (!labelCache.has(key)) labelCache.set(key, loadLabels(`/api/world/${key}/labels`));
   if (labelCache.size > 8) labelCache.delete(labelCache.keys().next().value);
   try {
-    const [labels, image] = await Promise.all([labelCache.get(key), loadImage(`/api/world/${key}/${season}`)]);
+    const labels = await labelCache.get(key);
     if (world.id !== id || planeIndex !== index) return;
-    map.image = image;
+    map.image = null;
     map.setPlane(world.planes[index], labels);
+    replay.paintMap();
     showProvince(select, select >= 0);
   } catch (err) {
     labelCache.delete(key);
-    trouble("The map could not be shown", err);
+    return trouble("The map could not be shown", err);
+  }
+  await paintMap();
+}
+
+let sketched = Promise.resolve();       // settles once the current map has a picture
+
+// A quick draft first, then the finished painting swapped in when it is ready.
+async function paintMap() {
+  const id = world.id, plane = planeIndex, want = season, base = `/api/world/${id}/${plane}`;
+  const current = () => world.id === id && planeIndex === plane && season === want;
+  const status = (text) => { $("painting").textContent = text; $("painting").hidden = !text; };
+  let ready;
+  sketched = new Promise((r) => (ready = r));
+  try {
+    if (!finished.has(`${base}/${want}`)) {
+      status(want === "winter" ? "Letting the snow fall" : "Sketching the map");
+      const draft = await loadImage(`${base}/draft_${want}`);
+      if (!current()) return;
+      map.setImage(draft);
+      ready();
+      status("Painting the fine detail");
+      await new Promise((r) => setTimeout(r, 600));       // do not start on a world that was only glanced at
+      if (!current()) return;
+    }
+    const image = await loadImage(`${base}/${want}`);
+    finished.add(`${base}/${want}`);
+    if (current()) map.setImage(image);
+  } catch (err) {
+    if (current()) trouble("The map could not be painted", err);
+  } finally {
+    ready();
+    if (current()) status("");
   }
 }
 
-async function setSeason(next) {
-  const id = world.id, plane = planeIndex, before = season;
+function setSeason(next) {
   season = next;
   paintBar();
-  map.canvas.style.cursor = "progress";
-  try {
-    const image = await loadImage(`/api/world/${id}/${plane}/${next}`);
-    if (world.id === id && planeIndex === plane && season === next) map.setImage(image);
-  } catch (err) {
-    season = before;
-    paintBar();
-    trouble("That season could not be painted", err);
-  } finally {
-    map.canvas.style.cursor = "";
-  }
+  paintMap();
 }
 
 function paintBar() {
   for (const b of document.querySelectorAll("[data-season]")) {
-    b.setAttribute("aria-pressed", b.dataset.season === season);
-    b.disabled = b.dataset.season === "winter" && !world.config.winter;
+    b.setAttribute("aria-pressed", b.dataset.season === (world.planes[planeIndex].cave ? "" : season));
+    b.disabled = world.planes[planeIndex].cave || (b.dataset.season === "winter" && !world.config.winter);
   }
   $("planes").replaceChildren(...(world.planes.length < 2 ? [] : world.planes.map((p, i) =>
     el("button", { type: "button", "aria-pressed": i === planeIndex, onclick: () => showPlane(i) }, p.name))));
@@ -217,7 +272,7 @@ function showProvince(i, centre = false) {
   ].filter(Boolean);
   const near = plane.borders.filter(([a, b]) => a === i || b === i).map(([a, b, k]) => [a === i ? b : a, k])
     .filter(([j]) => !plane.provinces[j].wall);
-  box.replaceChildren(
+  box.replaceChildren(...[
     el("button", { type: "button", class: "close quiet", "aria-label": "Close province", onclick: () => { showProvince(-1); $("map").focus(); } }, "Close"),
     el("h3", {}, p.name), el("p", { class: "hint" }, `${terrainWords(p)}, province ${i + 1}`),
     traits.length ? el("p", {}, traits.join(". ") + ".") : null,
@@ -230,7 +285,7 @@ function showProvince(i, centre = false) {
     near.length ? el("h3", { style: "margin-top:10px" }, "Borders") : null,
     el("ul", {}, near.map(([j, k]) => el("li", {}, el("button", { type: "button", onclick: () => showProvince(j, true) },
       plane.provinces[j].name, el("span", {}, BORDER_WORDS[k] || k))))),
-  );
+  ].filter(Boolean));
 }
 
 // -- verdict ------------------------------------------------------------------------------
@@ -244,7 +299,8 @@ function score(label, value, words) {
 }
 
 function paintVerdict() {
-  const r = world.report, out = [el("h2", {}, world.name), world.description && el("p", { class: "lore" }, world.description)];
+  const r = world.report, out = [el("h2", {}, world.name), world.description && el("p", { class: "lore" }, world.description),
+    world.config.theme === "mingled" && world.theme && el("p", { class: "hint" }, `Theme: ${world.theme}`)];
   if (!r) out.push(el("p", { class: "callout" }, `This world has no score. ${world.report_error}`));
   else {
     out.push(el("div", { class: "scores" }, score("Balance", r.balance, BALANCE_WORDS), score("Interest", r.interest, INTEREST_WORDS)));
@@ -254,7 +310,7 @@ function paintVerdict() {
     }
     if (r.worst_player) out.push(el("div", { class: "callout" }, el("strong", {}, "Worst start"), el("p", {}, r.worst_player.reason)));
   }
-  out.push(actions());
+  out.push(actions(), arenaPanel(world.arena));
   if (r) out.push(playerTable(r), metricList(r, "balance", "Balance in detail"), metricList(r, "interest", "Interest in detail"));
   const notes = [...world.notes, ...(r?.warnings || [])];
   if (notes.length) out.push(el("details", { open: true }, el("summary", {}, "Notes from the forge"), el("ul", {}, notes.map((n) => el("li", {}, n)))));
@@ -273,7 +329,7 @@ function playerTable(r) {
     el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { scope: "col", title: tips[i] }, h)))),
     el("tbody", {}, r.players.map((p) => el("tr", { class: p.player === worst ? "worst" : "" },
       el("td", {}, el("button", { type: "button", onclick: () => goTo(p.plane, p.province) },
-        el("span", { class: "chip", style: `background:${playerColour(p.player).css}` }), playerName(p.player))),
+        badge(p.player), playerName(p.player))),
       el("td", {}, pct(p.standing)), el("td", {}, num(p.provinces_by_turn?.at(-1))), el("td", {}, num(p.nearest_throne)),
       el("td", {}, num(p.nearest_rival)))))));
 }
@@ -308,17 +364,22 @@ function actions() {
   };
   const id = world.id, path = `/api/world/${id}`;
   const install = el("button", { type: "button", class: "main" }, "Install into Dominions 6");
-  install.onclick = busy(install, "Installing", async () => {
+  install.onclick = busy(install, "Painting and installing, up to a minute", async () => {
     const { path: where } = await api(`${path}/install`, {});
     toast(`Installed. Look for ${where.split(/[\\/]/).pop()} when you create a game.`);
   });
-  const save = el("button", { type: "button" }, "Download as zip");
-  save.onclick = busy(save, "Packing the map", async () => {
-    const res = await fetch(`${path}/download`);
+  const fetchFile = async (url, fallback) => {
+    const res = await fetch(url);
     if (!res.ok) throw new Error((await res.json()).error);
-    const name = /filename="(.+)"/.exec(res.headers.get("Content-Disposition"))?.[1] || "map.zip";
-    download(await res.blob(), name);
-  });
+    download(await res.blob(), /filename="(.+)"/.exec(res.headers.get("Content-Disposition"))?.[1] || fallback);
+  };
+  const save = el("button", { type: "button" }, "Download as zip");
+  save.onclick = busy(save, "Painting and packing, up to a minute", () => fetchFile(`${path}/download`, "map.zip"));
+  const names = el("input", { type: "checkbox" });
+  const poster = el("button", { type: "button" }, "Save a poster");
+  poster.onclick = busy(poster, "Painting the poster", () =>
+    fetchFile(`${path}/${planeIndex}/poster_${world.planes[planeIndex].cave ? "summer" : season}${names.checked ? "_names" : ""}`, "poster.png"));
+  const share = el("button", { type: "button", onclick: () => copy(world.code) }, "Copy share code");
   const check = el("button", { type: "button" }, "Test it in the real game");
   check.onclick = async () => {
     try {
@@ -330,14 +391,38 @@ function actions() {
     }
   };
   const reuse = el("button", { type: "button", onclick: () => { controls.write(world.config); toast("Settings copied to the left."); } }, "Use this world's settings");
-  return el("div", { class: "actions" }, install, save, check, reuse);
+  const battles = wars.map((kind) => el("button", { type: "button", title: WARS[kind][1], onclick: () => war(kind) }, WARS[kind][0]));
+  const { thrones, points } = world.setup;
+  return el("div", { class: "actions" }, install, battles, check, save, share,
+    el("div", { class: "pair" }, poster, el("label", {}, names, "with names")), reuse, rerollButtons(), el("p", { class: "hint" },
+    `In the game, choose Create World, then Loaded map. Set thrones to ${thrones} and ascension points to ${points}, or the game adds extra thrones of its own.`));
+}
+
+// Shown only once the generator says which parts it can roll on their own.
+function rerollButtons() {
+  const parts = Object.entries(rerolls);
+  if (!parts.length) return null;
+  return el("fieldset", { class: "rerolls" }, el("legend", {}, "Keep this world, reroll its"), parts.map(([part, label]) =>
+    el("button", { type: "button", onclick: async () => {
+      try {
+        controls.write(await api("/api/reroll", { config: world.config, part }));
+        forge();
+      } catch (err) { trouble("That could not be rerolled", err); }
+    } }, label)));
+}
+
+// Shown only when the computer has actually played this map against itself.
+function arenaPanel(a) {
+  if (!a?.rows?.length) return null;
+  return el("div", { class: "arena" }, el("h3", {}, "Trial games"), el("p", {}, a.headline), el("ul", {}, a.rows.map((r) =>
+    el("li", {}, `${playerName(r.player)}: ${r.wins} of ${r.games} won. ${r.note || ""}`))));
 }
 
 function showCheck(res, button) {
-  const ok = res.ok ?? res.passed ?? res.success;
-  const text = res.message || res.detail || res.reason || (ok ? "Dominions 6 loaded the map." : "Dominions 6 did not finish loading the map.");
+  const ok = res.ok, text = [res.message, ...res.warnings].join(" ");
   button.parentElement.querySelector(".callout")?.remove();
-  button.after(el("div", { class: ok ? "callout" : "callout bad", role: "status" }, el("strong", {}, ok ? "The game accepted it" : "Not confirmed"), el("p", {}, String(text))));
+  button.after(el("div", { class: ok || res.steps.length ? "callout" : "callout bad", role: "status" }, el("strong", {}, ok ? "The game accepted it" : res.steps.length ? "One thing to do first" : "Not confirmed"), el("p", {}, text),
+    res.steps.length ? el("ol", {}, res.steps.map((s) => el("li", {}, s))) : null));
 }
 
 function download(blob, name) {
@@ -354,7 +439,7 @@ async function refreshShelf() {
 
 function paintShelf() {
   const picked = new Set([...document.querySelectorAll("#shelf input:checked")].map((i) => i.value));
-  $("history").hidden = !worlds.length;
+  $("history").hidden = !worlds.length || Boolean(replay.data);
   $("shelf").replaceChildren(...worlds.map((w) => el("li", {},
     el("button", { type: "button", class: "open", "aria-current": w.id === world?.id, title: `${w.name}, seed ${w.seed}`, onclick: () => openWorld(w.id) },
       el("img", { src: `/api/world/${w.id}/0/thumb`, alt: "" }), el("span", {}, w.name),
@@ -380,7 +465,7 @@ async function compare() {
     const weakest = (w) => (w.report?.worst_player ? `Player ${w.report.worst_player.player + 1}, ${pct(w.report.worst_player.standing)}` : "unknown");
     const diff = Object.keys(two[0].config).filter((k) => JSON.stringify(two[0].config[k]) !== JSON.stringify(two[1].config[k]));
     $("compare-body").replaceChildren(
-      el("div", { class: "versus" }, two.map((w) => el("figure", { style: "margin:0" }, el("img", { src: `/api/world/${w.id}/0/summer`, alt: `Map of ${w.name}` })))),
+      el("div", { class: "versus" }, two.map((w) => el("figure", { style: "margin:0" }, el("img", { src: `/api/world/${w.id}/0/draft_summer`, alt: `Map of ${w.name}` })))),
       el("table", {}, el("tbody", {}, row("World", two.map((w) => w.name)), row("Balance", two.map((w) => get(w, "balance")), "main"),
         row("Interest", two.map((w) => get(w, "interest")), "main"), row("Weakest start", two.map(weakest)),
         diff.map((k) => row(names[k] || k, two.map((w) => show(w.config[k])))))));
@@ -392,25 +477,28 @@ async function compare() {
 
 // -- settings as text -------------------------------------------------------------------------------
 function wireConfigDialog() {
-  const box = $("config-text"), bad = (err) => { $("config-error").textContent = err.message; $("config-error").hidden = false; };
-  $("open-config").onclick = () => {
+  const box = $("config-text"), full = $("config-full");
+  const bad = (err) => { $("config-error").textContent = err.message; $("config-error").hidden = false; };
+  $("open-config").onclick = async () => {
     $("config-error").hidden = true;
-    try { box.value = JSON.stringify(controls.read(), null, 2); } catch { box.value = ""; }
+    box.value = full.textContent = "";
     $("config-dialog").showModal();
+    try {
+      const { code, settings } = await api("/api/share", { config: controls.read() });
+      box.value = code;
+      full.textContent = JSON.stringify(settings, null, 2);
+      box.select();
+    } catch (err) { bad(err); }
   };
   $("config-use").onclick = async () => {
     try {
-      let data;
-      try { data = JSON.parse(box.value); } catch { throw new Error("That text is not a complete set of settings. Copy all of it, from { to }."); }
-      controls.write(await api("/api/validate", { config: data }));
+      controls.write(await api("/api/read", { text: box.value }));
       $("config-dialog").close();
       toast("Settings loaded. Press Forge world to build it.");
     } catch (err) { bad(err); }
   };
-  $("config-copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(box.value); toast("Copied."); } catch { box.select(); toast("Press Ctrl+C to copy."); }
-  };
-  $("config-save").onclick = () => download(new Blob([box.value], { type: "application/json" }), "pantokrator-world.json");
+  $("config-copy").onclick = () => copy(box.value, box);
+  $("config-save").onclick = () => download(new Blob([full.textContent], { type: "application/json" }), "pantokrator-world.json");
   $("config-open").onclick = () => $("config-file").click();
   $("config-file").onchange = async (e) => {
     const file = e.target.files[0];
@@ -418,6 +506,15 @@ function wireConfigDialog() {
     e.target.value = "";
   };
   for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
+}
+
+async function copy(text, field) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied.");
+  } catch {
+    if (field) { field.focus(); field.select(); toast("Press Ctrl+C to copy."); } else toast(text);
+  }
 }
 
 // -- start ----------------------------------------------------------------------------------------------
@@ -431,6 +528,7 @@ async function start() {
       $("hover").textContent = p.wall ? "Solid rock" : `${p.name}: ${terrainWords(p).toLowerCase()}`;
     },
   });
+  replay = new Replay(map, { bar: $("war-bar"), panel: $("war-panel"), goTo, onClose: endReplay });
   $("settings").onsubmit = (e) => { e.preventDefault(); forge(); };
   $("surprise").onclick = surprise;
   $("compare").onclick = compare;
@@ -449,10 +547,12 @@ async function start() {
   wireConfigDialog();
   try {
     const [schema, nations, state] = await Promise.all([api("/api/schema"), api("/api/nations"), api("/api/state")]);
+    wars = state.wars;
+    rerolls = state.rerolls;
     controls = new Controls($("controls"), schema, nations);
     try {
       const saved = JSON.parse(localStorage.getItem("pforge.config"));
-      if (saved) controls.write(await api("/api/validate", { config: saved }));
+      if (saved) controls.write((await api("/api/share", { config: saved })).settings);
     } catch { /* an old or broken save is not worth a complaint */ }
     $("presets").replaceChildren(...PRESETS.map(([name, text, set]) => el("button", {
       type: "button", onclick: () => { controls.write({ ...controls.defaults(), ...set, seed: controls.newSeed() }); forge(); },

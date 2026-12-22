@@ -4,7 +4,10 @@
 const AUTO = { water: { value: -1, from: 0, text: "auto" }, thrones: { value: 0, from: 1, text: "auto" } };
 const LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7"/><path class="shackle" d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
 const ERAS = { 1: "Early Age", 2: "Middle Age", 3: "Late Age", early: "Early Age", middle: "Middle Age", late: "Late Age", EA: "Early Age", MA: "Middle Age", LA: "Late Age" };
+const FIRST = ["players", "landform", "theme", "style"];      // the choices people reach for, always on top
 const NEVER_LOCK = new Set(["name", "nations", "options"]);
+
+const rank = (item) => (FIRST.indexOf(item.key) + 1 || 99);
 
 function make(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -20,11 +23,16 @@ export class Controls {
     this.fields = new Map();
     root.replaceChildren();
     root.removeAttribute("aria-busy");
-    const groups = new Map();
-    for (const item of schema) {
+    const groups = new Map(), front = make("div", { className: "front" });
+    root.append(front);
+    for (const item of [...schema].sort((a, b) => rank(a) - rank(b))) {
+      if (FIRST.includes(item.key)) {
+        front.append(this.field(item));
+        continue;
+      }
       const g = item.advanced ? "Advanced" : item.group || "Other";
       if (!groups.has(g)) {
-        const box = make("details", { open: g === "Game" || g === "World" }, make("summary", {}, g));
+        const box = make("details", {}, make("summary", {}, g));
         groups.set(g, box);
       }
       groups.get(g).append(this.field(item));
@@ -32,9 +40,9 @@ export class Controls {
     const adv = groups.get("Advanced");
     groups.delete("Advanced");
     root.append(...groups.values());
-    if (nations.length) groups.get("Game")?.append(this.nationsBox());
+    if (nations.length) front.append(this.nationsBox());
     if (adv) root.append(adv);
-    const locks = JSON.parse(localStorage.getItem("pforge.locks") || "[]");
+    const locks = JSON.parse(localStorage.getItem("pforge.locks") || '["players","provinces_per_player"]');
     for (const k of locks) this.fields.get(k)?.lock?.setAttribute("aria-pressed", "true");
   }
 
@@ -111,7 +119,7 @@ export class Controls {
       tick = make("input", { type: "checkbox" });
       top.append(make("label", { className: "auto" }, tick, auto.text));
       tick.onchange = () => {
-        num.disabled = slide.disabled = tick.checked;
+        num.disabled = slide.hidden = tick.checked;
         if (!tick.checked && num.value === "") num.value = slide.value;
       };
     }
@@ -136,7 +144,7 @@ export class Controls {
     };
     f.write = (v) => {
       const isAuto = auto && v < auto.from;
-      if (tick) { tick.checked = isAuto; num.disabled = slide.disabled = isAuto; }
+      if (tick) { tick.checked = isAuto; num.disabled = slide.hidden = isAuto; }
       num.value = isAuto ? "" : item.type === "float" ? +Number(v).toFixed(3) : v;
       if (slide && !isAuto) slide.value = v;
     };

@@ -32,20 +32,25 @@
       <button type="button" data-season="winter" aria-pressed="false">Winter</button>
     </div>
     <div class="group" role="group" aria-label="Overlays">
-      <button type="button" data-layer="borders" aria-pressed="true">Borders</button>
+      <button type="button" data-layer="borders" aria-pressed="false" title="Colour borders by kind: rivers, passes, cliffs, roads">Border kinds</button>
       <button type="button" data-layer="spheres" aria-pressed="false">Spheres</button>
-      <button type="button" data-layer="marks" aria-pressed="true">Capitals and thrones</button>
+      <button type="button" data-layer="marks" title="Capitals, thrones and cave mouths" aria-pressed="true">Markers</button>
       <button type="button" data-layer="names" aria-pressed="false">Names</button>
-    </div>
-    <div class="group" role="group" aria-label="Zoom">
-      <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
-      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
-      <button type="button" id="zoom-fit">Fit</button>
     </div>
   </div>
   <div id="stage">
     <canvas id="map" tabindex="0" role="application"
       aria-label="Map. Arrow keys pan, plus and minus zoom, Enter reads the province at the centre, Escape clears it."></canvas>
+    <div id="zoom" role="group" aria-label="Zoom">
+      <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-fit">Fit</button>
+    </div>
+    <div id="war-status" role="status" hidden>
+      <span id="war-message"></span><progress id="war-progress" max="1" value="0" aria-label="War progress"></progress>
+      <button type="button" id="war-stop">Stop</button>
+    </div>
+    <p id="painting" role="status" hidden></p>
     <p id="hover" aria-hidden="true" hidden></p>
     <section id="empty">
       <h2>No world yet</h2>
@@ -68,6 +73,7 @@
     </section>
     <aside id="province" aria-label="Province" hidden></aside>
   </div>
+  <div id="war-bar" role="group" aria-label="Replay controls" hidden></div>
   <section id="history" aria-label="Worlds forged this session" hidden>
     <ol id="shelf"></ol>
     <button type="button" id="compare" disabled>Compare two</button>
@@ -75,19 +81,21 @@
 </main>
 
 <aside id="verdict" aria-label="Verdict on this world">
+  <div id="war-panel" hidden></div>
   <div id="verdict-body"><h2>The verdict</h2>
   <p class="hint">Once a world is forged, this side tells you how fair it is, how interesting it is, and who got the worst of it.</p></div>
 </aside>
 
 <dialog id="config-dialog" aria-labelledby="config-title">
   <h2 id="config-title">Share or load a world</h2>
-  <p>These settings recreate the world exactly. Send the text to a friend, or paste theirs here.</p>
-  <textarea id="config-text" spellcheck="false" aria-label="Settings as text"></textarea>
+  <p>This code holds the settings on the left. Send it to a friend, or paste theirs over it.</p>
+  <textarea id="config-text" spellcheck="false" aria-label="Share code or settings"></textarea>
+  <details><summary>Every setting</summary><pre id="config-full"></pre></details>
   <p id="config-error" role="alert" hidden></p>
   <div class="row">
-    <button type="button" id="config-use">Use this text</button>
+    <button type="button" id="config-use">Load this world</button>
     <button type="button" id="config-copy">Copy</button>
-    <button type="button" id="config-save">Save as file</button>
+    <button type="button" id="config-save">Save settings as file</button>
     <button type="button" id="config-open">Open file</button>
     <button type="button" class="quiet" data-close>Close</button>
   </div>

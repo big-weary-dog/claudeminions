@@ -1,16 +1,39 @@
 """Array tools for painting: resampling, noise, distances, all wrap-aware."""
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 from scipy import ndimage
 
-from ..core.field import perlin
-
 F = np.float32
+POOL = ThreadPoolExecutor(4, thread_name_prefix="paint")
+
+
+def tiled(fn, *args):
+    """``fn(*args)`` worked out in four bands at once for big images. Only for per-pixel functions.
+
+    Runs plainly inside a pool thread, where waiting for the same pool could lock up.
+    """
+    big = [a.shape for a in args if isinstance(a, np.ndarray) and a.ndim >= 2]
+    h = max((s[0] for s in big), default=0)
+    if h < 64 or max(int(np.prod(s)) for s in big) < 300_000 or threading.current_thread().name.startswith("paint"):
+        return fn(*args)
+    cuts = [h * k // 4 for k in range(5)]
+
+    def part(k):
+        return fn(*[a[cuts[k]:cuts[k + 1]] if isinstance(a, np.ndarray) and a.ndim >= 2 and a.shape[0] == h else a for a in args])
+
+    return np.concatenate(list(POOL.map(part, range(4))))
 
 
 def smooth(x, lo, hi):
     """Smoothstep from 0 at lo to 1 at hi (lo may exceed hi)."""
+    return tiled(_smooth, x, lo, hi)
+
+
+def _smooth(x, lo, hi):
     t = np.clip((x - lo) / (hi - lo), 0, 1)
     return t * t * (3 - 2 * t)
 
@@ -21,6 +44,10 @@ def mix(a, b, t):
         t = t[..., None]
     elif isinstance(t, np.ndarray) and t.ndim == 2 and np.ndim(b) in (1, 3):
         t = t[..., None]
+    return tiled(_mix, a, b, t)
+
+
+def _mix(a, b, t):
     return a + (b - a) * t
 
 
@@ -56,6 +83,35 @@ def resize(a: np.ndarray, h: int, w: int, wrap_y=True, wrap_x=True) -> np.ndarra
     return out
 
 
+def perlin(rng, h: int, w: int, fy: int, fx: int) -> np.ndarray:
+    """Tileable gradient noise, about [-1, 1]. Interpolates along x per lattice row, then
+    along y, so each pixel costs two row blends instead of four corner lookups."""
+    ang = rng.uniform(0, 2 * np.pi, (fy, fx))
+    gx, gy = np.cos(ang).astype(F), np.sin(ang).astype(F)
+    ys = (np.arange(h, dtype=F) + F(0.5)) * F(fy / h)
+    xs = (np.arange(w, dtype=F) + F(0.5)) * F(fx / w)
+    y0, x0 = np.floor(ys).astype(int), np.floor(xs).astype(int)
+    ty, tx = (ys - y0)[:, None], xs - x0
+    y0, x0 = y0 % fy, x0 % fx
+    x1 = (x0 + 1) % fx
+    ease = lambda t: t * t * t * (t * (t * 6 - 15) + 10)
+    sx, sy = ease(tx), ease(ty)
+    along = gx[:, x0] * ((1 - sx) * tx) + gx[:, x1] * (sx * (tx - 1))
+    level = gy[:, x0] * (1 - sx) + gy[:, x1] * sx
+    y1 = (y0 + 1) % fy
+    top = level[y0]
+    top *= ty
+    top += along[y0]
+    bot = level[y1]
+    bot *= ty - 1
+    bot += along[y1]
+    bot -= top
+    bot *= sy
+    top += bot
+    top *= F(1.5)
+    return top
+
+
 def noise(rng, h: int, w: int, freq: float, octaves: int = 4, gain: float = 0.5, ridged: bool = False) -> np.ndarray:
     """Tileable fractal noise, about [-1, 1]. Coarse octaves are computed small and enlarged."""
     out = np.zeros((h, w), F)
@@ -63,9 +119,9 @@ def noise(rng, h: int, w: int, freq: float, octaves: int = 4, gain: float = 0.5,
     for _ in range(octaves):
         fy, fx = max(1, round(freq)), max(1, round(freq * w / h))
         seed = int(rng.integers(2**62))
-        if fy * 2.2 > h:
+        if fy * 3.4 > h:                    # finer than the pixels can show
             break
-        s = max(1, int(h / fy / 7))
+        s = max(1, int(h / fy / 5))
         n = perlin(np.random.default_rng(seed), max(2 * fy, h // s), max(2 * fx, w // s), fy, fx)
         if ridged:
             n = 1 - 2 * np.abs(n)
@@ -130,19 +186,27 @@ def gullies(H: np.ndarray, mask: np.ndarray, cell: float, strength: float, rng, 
         return out
     gy, gx = slope(H, wrap_y, wrap_x)
     gy, gx = gy[ys, xs], gx[ys, xs]
-    s = np.sqrt(gy * gy + gx * gx) + F(1e-6)
-    m = np.minimum(s * strength, 1) * F(1.25) / s
-    # across-slope direction, in waves per cell
-    dy0, dx0 = gx * m, -gy * m
-    ey, ex, eh = np.zeros_like(s), np.zeros_like(s), np.zeros_like(s)
-    amp, total = 1.0, 0.0
-    fys, fxs = ys.astype(F) + F(0.5), xs.astype(F) + F(0.5)
-    tau = F(2 * np.pi)
+    grids = []
     for _ in range(octaves):
         if cell < 2.6:
             break
         ny, nx = max(2, round(h / cell)), max(2, round(w / cell))
-        jit = rng.uniform(-0.42, 0.42, (2, ny, nx)).astype(F)
+        grids.append((ny, nx, rng.uniform(-0.42, 0.42, (2, ny, nx)).astype(F)))
+        cell *= 0.5
+    cuts = np.array_split(np.arange(len(ys)), 8)
+    parts = POOL.map(lambda c: _gully_part(ys[c], xs[c], gy[c], gx[c], h, w, strength, grids), cuts)
+    out[ys, xs] = np.concatenate(list(parts))
+    return out
+
+
+def _gully_part(ys, xs, gy, gx, h, w, strength, grids) -> np.ndarray:
+    s = np.sqrt(gy * gy + gx * gx) + F(1e-6)
+    m = np.minimum(s * strength, 1) * F(1.25) / s
+    dy0, dx0 = gx * m, -gy * m             # across the slope, in waves per cell
+    ey, ex, eh = np.zeros_like(s), np.zeros_like(s), np.zeros_like(s)
+    amp, total = 1.0, 0.0
+    fys, fxs, tau = ys.astype(F) + F(0.5), xs.astype(F) + F(0.5), F(2 * np.pi)
+    for ny, nx, jit in grids:
         py, px = fys * F(ny / h), fxs * F(nx / w)
         cy, cx = np.floor(py).astype(np.int32), np.floor(px).astype(np.int32)
         ry, rx = py - cy - F(0.5), px - cx - F(0.5)
@@ -165,13 +229,11 @@ def gullies(H: np.ndarray, mask: np.ndarray, cell: float, strength: float, rng, 
         ex += F(amp) * sx / wt
         total += amp
         amp *= 0.52
-        cell *= 0.5
-    if total:
-        out[ys, xs] = eh / F(total)
-    return out
+    return eh / F(total) if total else eh
 
 
-def cast_shadow(H: np.ndarray, wrap_y: bool, wrap_x: bool, rise: float = 0.75, steps: int = 16) -> np.ndarray:
+def cast_shadow(H: np.ndarray, wrap_y: bool, wrap_x: bool, rise: float = 0.75, steps: int = 16,
+                reach: float = 170.0) -> np.ndarray:
     """0..1 darkness thrown to the lower right by tall ground (light from the upper left)."""
     h, w = H.shape
     s = 2 if min(h, w) > 400 else 1
@@ -187,6 +249,6 @@ def cast_shadow(H: np.ndarray, wrap_y: bool, wrap_x: bool, rise: float = 0.75, s
             moved[:, :d] = -1e9
         top = np.maximum(top, moved - F(d * s * 1.414 * rise))
         k = k * 1.22 + 0.7
-    sh = np.clip((top - small) / 5.0, 0, 1)
+    sh = np.clip((top - small) / (0.05 * reach), 0, 1)
     sh = ndimage.gaussian_filter(sh, 0.9, mode=("wrap" if wrap_y else "nearest", "wrap" if wrap_x else "nearest"))
     return resize(sh, h, w, wrap_y, wrap_x)

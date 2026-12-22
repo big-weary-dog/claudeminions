@@ -12,7 +12,7 @@ from .core import registry
 from .core.config import ConfigError, MapConfig
 from .core.model import World
 from .core.registry import UnknownEntry
-from .web import engine
+from .web import engine, sharing
 
 DEFAULT_PORT = 7666
 
@@ -24,6 +24,7 @@ def say(text: str = "") -> None:
 def add_config_flags(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("world settings (see 'plugins' for landforms, themes and styles)")
     p.add_argument("--config", type=Path, metavar="FILE", help="start from settings saved by the app")
+    p.add_argument("--code", help="start from a share code")
     for f in fields(MapConfig):
         flag, text = "--" + f.name.replace("_", "-"), f.metadata.get("help") or f.metadata["label"]
         default = f.default if f.default is not MISSING else f.default_factory()
@@ -39,7 +40,7 @@ def add_config_flags(p: argparse.ArgumentParser) -> None:
 
 
 def config_from(args: argparse.Namespace) -> MapConfig:
-    base = {}
+    base = sharing.read_settings(args.code).to_dict() if args.code else {}
     if args.config:
         try:
             base = json.loads(args.config.read_text(encoding="utf-8-sig"))
@@ -102,12 +103,18 @@ def cmd_forge(args) -> int:
     summary(world)
     if args.install:
         say(f"Installed to {engine.install(world)}")
-    if args.out or not args.install:
+    if args.poster:
+        args.poster.write_bytes(engine.poster(world, 0, False, True))
+        say(f"Poster saved to {args.poster}")
+    if args.out or not (args.install or args.poster):
         out = args.out or Path("out")
         out.mkdir(parents=True, exist_ok=True)
         folder = engine.export(world, out)
         (folder.parent / f"{folder.name}.forge.json").write_text(world.config.to_json(), encoding="utf-8")
         say(f"Written to {folder}")
+    use = engine.game_settings(world)
+    say(f"Share code: {sharing.share_code(world.config)}")
+    say(f"In the game: Create World, Loaded map. Set thrones to {use['thrones']} and ascension points to {use['points']}.")
     return 1 if engine.report(world)["hard_failures"] else 0
 
 
@@ -144,7 +151,7 @@ def cmd_lint(args) -> int:
     for i in issues:
         say(str(i))
     say("No problems found." if not issues else f"{len(issues)} found.")
-    return 1 if any(getattr(i, "level", getattr(i, "severity", "error")) == "error" for i in issues) else 0
+    return 1 if any(i.severity == "error" for i in issues) else 0
 
 
 def cmd_check_game(args) -> int:
@@ -153,12 +160,12 @@ def cmd_check_game(args) -> int:
     if not info["found"]:
         return 1
     world = forge(config_from(args))
-    say("Asking Dominions 6 to create a game on this map, without opening its window. This can take a few minutes.")
+    say("Dominions 6 will play two turns on this map, without opening its window. This can take a few minutes.")
     result = engine.check_in_game(world)
-    ok = next((result[k] for k in ("ok", "passed", "success") if k in result), False)
-    for k, v in result.items():
-        say(f"  {k}: {v}")
-    return 0 if ok else 1
+    say(("Accepted: " if result["ok"] else "Not confirmed: ") + result["message"])
+    for text in [*result["steps"], *result["warnings"]]:
+        say(f"  {text}")
+    return 0 if result["ok"] else 1
 
 
 def cmd_plugins(args) -> int:
@@ -189,6 +196,7 @@ def parser() -> argparse.ArgumentParser:
         if run is cmd_forge:
             c.add_argument("--out", type=Path, help="folder to write into (default: out)")
             c.add_argument("--install", action="store_true", help="put it in the game's maps folder")
+            c.add_argument("--poster", type=Path, metavar="FILE.png", help="save a picture to share")
             c.add_argument("--surprise", action="store_true", help="roll every setting you did not give")
         if run is cmd_batch:
             c.add_argument("--count", type=int, default=10)
@@ -213,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         engine.boot()
         return args.run(args)
-    except (ConfigError, UnknownEntry, engine.PartMissing, OSError) as exc:
+    except (ConfigError, UnknownEntry, engine.PartMissing, OSError, *engine.user_errors()) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
