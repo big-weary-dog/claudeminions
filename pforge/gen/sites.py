@@ -1,0 +1,160 @@
+"""Placing province sites and cutting the surface into provinces."""
+from __future__ import annotations
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from ..core import registry
+from ..core.geometry import Partition, contacts
+from ..core.model import Border, Plane, Province, Terrain
+from ..core.registry import stages
+from . import layouts
+from .context import Context
+
+MIN_CONTACT = 0.16      # shared border, in province widths, needed to count as neighbours
+
+
+def place_capitals(ctx: Context) -> None:
+    n = ctx.surface_players
+    if n == 0:
+        ctx.capitals, ctx.cap_players = np.zeros((0, 2)), []
+        return
+    fn, info = registry.layouts.get(ctx.config.layout), registry.layouts.info(ctx.config.layout)
+    pts = layouts.settle(ctx, np.asarray(fn(ctx, n), float), strength=info.get("settle", 0.4))
+    order = np.arange(n)
+    if not ctx.twin:
+        # Walk round the map so that consecutive numbers are neighbours: this is
+        # what makes teams adjacent and keeps player numbering readable.
+        centre = np.array([ctx.aspect / 2, 0.5])
+        order = np.argsort(np.arctan2(pts[:, 1] - centre[1], (pts[:, 0] - centre[0]) / ctx.aspect))
+    ctx.capitals = pts[order]
+    ctx.cap_players = list(range(n))
+
+
+def ring_sites(ctx: Context, caps: np.ndarray, count: int, spacing: float, min_gap: float) -> np.ndarray:
+    """*count* sites evenly round each capital, so its cell gets exactly that many sides."""
+    out = []
+    half = len(caps) // 2 if ctx.twin else len(caps)
+    for i, c in enumerate(caps[:half]):
+        rng = ctx.rng("ring", i)
+        r = min(spacing * (0.92 + 0.045 * (count - 5)), 0.42 * min_gap)
+        a = rng.uniform(0, 2 * np.pi) + 2 * np.pi * (np.arange(count) + rng.uniform(-0.10, 0.10, count)) / count
+        out.append(c + r * np.stack([np.cos(a), np.sin(a)], 1))
+    pts = np.concatenate(out) if out else np.zeros((0, 2))
+    if ctx.twin and len(pts):
+        pts = np.concatenate([pts, layouts.mirror(ctx, pts)])
+    return pts
+
+
+def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: str = "fill") -> np.ndarray:
+    """Lloyd relaxation of the free sites around the fixed ones."""
+    if free_n <= 0:
+        return np.zeros((0, 2))
+    rng = ctx.rng(name)
+    samples = rng.uniform((0, 0), (ctx.aspect, 1), (60 * (len(fixed) + free_n), 2))
+    # start free sites in the emptiest spots
+    pick = samples[rng.permutation(len(samples))]
+    if len(fixed):
+        d = np.min(np.hypot(*np.moveaxis(layouts.delta(ctx, pick[:, None], fixed[None]), -1, 0)), axis=1)
+        far = 0.75 * np.sqrt(ctx.aspect / (len(fixed) + free_n))
+        pick = np.concatenate([pick[d > far], pick[d <= far]])
+    if ctx.twin:
+        pick = pick[:free_n // 2]
+        free = np.concatenate([pick, layouts.mirror(ctx, pick)])
+    else:
+        free = pick[:free_n]
+    box = [ctx.aspect if ctx.wrap_x else 0.0, 1.0 if ctx.wrap_y else 0.0]
+    for _ in range(rounds):
+        pts = layouts.keep_inside(ctx, np.concatenate([fixed, free]), 1e-4)
+        _, own = cKDTree(pts, boxsize=box).query(samples, workers=1)
+        d = layouts.delta(ctx, pts[own], samples)
+        cnt = np.maximum(np.bincount(own, minlength=len(pts)), 1)
+        shift = np.stack([np.bincount(own, d[:, k], len(pts)) / cnt for k in (0, 1)], 1)
+        free = pts[len(fixed):] + 1.15 * shift[len(fixed):]
+        if ctx.twin:
+            h = len(free) // 2
+            avg = free[:h] + 0.5 * layouts.delta(ctx, free[:h], layouts.mirror(ctx, free[h:]))
+            free = np.concatenate([avg, layouts.mirror(ctx, avg)])
+    return layouts.keep_inside(ctx, free, 1e-4)
+
+
+def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray, key: str,
+                warp: float = 0.30) -> Plane:
+    spacing = float(np.sqrt(ctx.aspect / len(sites)))
+    amp = warp * spacing
+
+    def warp_field(axis: str):
+        coarse, fine = ctx.noise(f"{key}-warp{axis}", 0.9 / spacing, 2), ctx.noise(f"{key}-fray{axis}", 3.2 / spacing, 3)
+        f = type(coarse)(amp * (0.75 * coarse.data + 0.42 * fine.data), ctx.aspect)
+        if ctx.twin:       # displacement is a vector, so it must flip under the half turn
+            f.data = (f.data - f.data[::-1, ::-1]) / 2
+        return f
+
+    part = Partition(np.asarray(sites, float), np.asarray(weights, float), warp_field("x"), warp_field("y"),
+                     ctx.aspect, ctx.wrap_x, ctx.wrap_y, ctx.twin)
+    h, w = part.logic_shape()
+    labels = part.rasterise(h, w)
+    plane = Plane(name, part, [Province(i, float(x), float(y)) for i, (x, y) in enumerate(part.sites)], {})
+    plane.fields["labels"] = labels
+    need = MIN_CONTACT * spacing * h
+    touching = contacts(labels, ctx.wrap_x, ctx.wrap_y)
+    plane.borders = {k: Border.OPEN for k, n in touching.items() if n >= need}
+    best: dict[int, tuple[int, tuple[int, int]]] = {}
+    for k, n in touching.items():
+        for i in k:
+            if n > best.get(i, (0, k))[0]:
+                best[i] = (n, k)
+    for n, k in best.values():        # never strand a sliver
+        plane.borders.setdefault(k, Border.OPEN)
+    if ctx.twin:
+        h2 = len(sites) // 2
+        for a, b in list(plane.borders):
+            m = tuple(sorted(((a + h2) % len(sites), (b + h2) % len(sites))))
+            plane.borders.setdefault(m, Border.OPEN)
+    return plane
+
+
+@stages.register("sites", order=20, help="Place capitals, their rings and every other province.")
+def sites(ctx: Context) -> None:
+    cfg = ctx.config
+    total = cfg.players * cfg.provinces_per_player
+    if ctx.twin:
+        total += total % 2
+    spacing = np.sqrt(ctx.aspect / total)
+    if ctx.capitals is None:
+        place_capitals(ctx)
+    caps = ctx.capitals
+    gap = layouts.min_gap(ctx, caps) if len(caps) > 1 else 1.0
+    ring = ring_sites(ctx, caps, cfg.cap_ring, spacing, gap)
+    fixed = np.concatenate([caps, ring])
+    free = relax(ctx, fixed, total - len(fixed))
+    if ctx.twin:       # order so that site i + n/2 is the twin of site i
+        halves = [np.split(a, 2) for a in (caps, ring, free)]
+        pts = np.concatenate([h[0] for h in halves] + [h[1] for h in halves])
+        half = len(caps) // 2
+        cap_index = [i if i < half else total // 2 + i - half for i in range(len(caps))]
+    else:
+        pts, cap_index = np.concatenate([fixed, free]), list(range(len(caps)))
+
+    rng = ctx.rng("sizes")
+    n = len(pts)
+    size = rng.choice([-1, 0, 1], n, p=[ctx.theme.small, 1 - ctx.theme.small - ctx.theme.large, ctx.theme.large])
+    if ctx.twin:
+        size[n // 2:] = size[:n // 2]
+    size[cap_index] = 0
+    near = cKDTree(layouts.keep_inside(ctx, pts, 0), boxsize=[ctx.aspect * ctx.wrap_x, 1.0 * ctx.wrap_y])
+    for c in cap_index:                # rings stay ordinary so no capital is squeezed or bloated
+        for j in near.query(pts[c], k=min(n, cfg.cap_ring + 1))[1]:
+            size[j] = 0
+    weights = np.array([-0.20, 0.0, 0.22])[size + 1] * spacing**2
+    weights[cap_index] = 0.10 * spacing**2
+    plane = build_plane(ctx, "Surface", pts, weights, "surface")
+    for p, s in zip(plane.provinces, size):
+        p.size = int(s)
+    for row, i in enumerate(cap_index):
+        plane.provinces[i].start = ctx.cap_players[row]
+    ctx.data["cap_index"] = cap_index
+    ctx.planes = [plane]
+
+
+__all__ = ["build_plane", "relax", "Terrain"]
