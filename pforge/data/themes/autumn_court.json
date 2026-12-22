@@ -1,0 +1,21 @@
+{
+  "label": "Autumn Court",
+  "help": "Fey woods in red and gold, thick with old magic.",
+  "terrain": {
+    "plains": 33,
+    "farm": 14,
+    "forest": 29,
+    "highland": 8,
+    "mountain": 4,
+    "swamp": 8,
+    "waste": 4
+  },
+  "names": "sylvan",
+  "temperature": -0.05,
+  "moisture": 0.25,
+  "clustering": 1.1,
+  "palette": {
+    "mood": "autumn"
+  },
+  "many_sites": 0.18
+}

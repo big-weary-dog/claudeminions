@@ -10,6 +10,7 @@ from ..core.graph import INF, bfs, components, dijkstra, walk_back
 from ..core.model import Terrain
 from ..core.registry import stages
 from .context import Context
+from .slots import seat_players
 
 
 def plain_adjacency(plane) -> list[list[int]]:
@@ -48,6 +49,7 @@ def sea(ctx: Context) -> None:
     n, adj = len(plane.provinces), plain_adjacency(plane)
     caps = ctx.data["cap_index"]
     pick_water_capitals(ctx)
+    seat_players(ctx)
     x, y = ctx.xy()
     elev = ctx.fields["elevation"].data.copy()
     spacing = plane.partition.spacing
@@ -68,6 +70,11 @@ def sea(ctx: Context) -> None:
         if want < need:
             ctx.note(f"Raised the sea level so {len(ctx.water_caps)} water nation(s) have room.")
             want = need
+    # Leave dry ground beyond the capital rings for the thrones and for expansion.
+    room = n - len(dry) - int(np.ceil(1.5 * (cfg.thrones or cfg.players)))
+    if want > max(room, len(wet)):
+        want = max(room, len(wet))
+        ctx.note("Lowered the sea level to leave room for thrones.")
     water = set(wet)
     for i in np.argsort(e, kind="stable"):
         if len(water) >= want:

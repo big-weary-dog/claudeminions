@@ -89,7 +89,13 @@ class Context:
             self.notes.append(text)
 
     def world(self) -> World:
-        return World(self.config, self.name, self.planes, self.gates, self.description, self.notes)
+        # Painters want the climate the terrain grew from.
+        for plane in self.planes:
+            prefix = "cave_" if plane.is_cave else ""
+            for key in ("elevation", "temperature", "moisture"):
+                if prefix + key in self.fields:
+                    plane.fields[key] = self.fields[prefix + key]
+        return World(self.config, self.name, self.planes, self.gates, self.description, self.notes, seed=self.seed)
 
 
 __all__ = ["Context", "CROSSABLE", "Province"]

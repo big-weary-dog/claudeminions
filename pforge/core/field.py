@@ -31,8 +31,9 @@ class Field:
 
     def at(self, x, y, order: int = 1) -> np.ndarray:
         h, w = self.data.shape
-        coords = np.stack([np.asarray(y, np.float32) * h - 0.5, np.asarray(x, np.float32) * (w / self.aspect) - 0.5])
-        return ndimage.map_coordinates(self.data, coords, order=order, mode="grid-wrap")
+        x, y = np.asarray(x, np.float32), np.asarray(y, np.float32)
+        coords = np.stack([np.atleast_1d(y) * h - 0.5, np.atleast_1d(x) * (w / self.aspect) - 0.5])
+        return ndimage.map_coordinates(self.data, coords, order=order, mode="grid-wrap").reshape(x.shape)
 
     def grid(self, h: int, w: int) -> np.ndarray:
         """Resample onto an h x w pixel grid covering the whole map."""

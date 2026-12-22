@@ -1,0 +1,22 @@
+{
+  "label": "Elder Forest",
+  "help": "Endless ancient woodland broken by glades and bogs.",
+  "terrain": {
+    "plains": 25,
+    "farm": 8,
+    "forest": 41,
+    "highland": 7,
+    "mountain": 5,
+    "swamp": 11,
+    "waste": 3
+  },
+  "names": "sylvan",
+  "temperature": 0,
+  "moisture": 0.45,
+  "clustering": 1.3,
+  "palette": {
+    "mood": "verdant",
+    "rivers": 1.3
+  },
+  "many_sites": 0.12
+}

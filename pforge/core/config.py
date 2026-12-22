@@ -100,6 +100,8 @@ class MapConfig:
             raise ConfigError("; ".join(errs))
         if self.water_players + self.cave_players > self.players:
             errs.append("water nations plus cave nations exceed the number of players")
+        if self.cave_players >= self.players:
+            errs.append("at least one nation has to start on the surface")
         if self.cave_players and not self.underworld:
             errs.append("cave nations need the underworld switched on")
         if self.team_size > 1 and self.players % self.team_size:

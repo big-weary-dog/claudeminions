@@ -1,0 +1,30 @@
+{
+  "label": "Witchmire",
+  "help": "Moonlit bogs and dripping woods where the roads give up.",
+  "terrain": {
+    "plains": 25,
+    "farm": 7,
+    "forest": 29,
+    "highland": 5,
+    "mountain": 3,
+    "swamp": 26,
+    "waste": 5
+  },
+  "names": "dread",
+  "temperature": -0.05,
+  "moisture": 0.5,
+  "clustering": 1.2,
+  "palette": {
+    "mood": "gloom",
+    "rivers": 1.4,
+    "mountains": 0.6
+  },
+  "many_sites": 0.16,
+  "cave_terrain": {
+    "cave": 0.3,
+    "cave_forest": 0.25,
+    "cave_highland": 0.1,
+    "cave_swamp": 0.3,
+    "cave_waste": 0.05
+  }
+}

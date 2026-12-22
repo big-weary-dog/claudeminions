@@ -1,0 +1,22 @@
+{
+  "label": "Blighted Lands",
+  "help": "The ground itself is sick. Good land is scarce and worth fighting for.",
+  "terrain": {
+    "plains": 30,
+    "farm": 7,
+    "forest": 19,
+    "highland": 7,
+    "mountain": 7,
+    "swamp": 14,
+    "waste": 16
+  },
+  "names": "dread",
+  "temperature": -0.1,
+  "moisture": 0,
+  "clustering": 1.1,
+  "palette": {
+    "mood": "blighted"
+  },
+  "many_sites": 0.14,
+  "small": 0.2
+}

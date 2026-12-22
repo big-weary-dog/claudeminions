@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 
 from ..core import registry
 from ..core.geometry import Partition, contacts
-from ..core.model import Border, Plane, Province, Terrain
+from ..core.model import Border, Plane, Province
 from ..core.registry import stages
 from . import layouts
 from .context import Context
@@ -31,12 +31,13 @@ def place_capitals(ctx: Context) -> None:
     ctx.cap_players = list(range(n))
 
 
-def ring_sites(ctx: Context, caps: np.ndarray, count: int, spacing: float, min_gap: float) -> np.ndarray:
+def ring_sites(ctx: Context, caps: np.ndarray, count: int, spacing: float, min_gap: float,
+               key: str = "ring") -> np.ndarray:
     """*count* sites evenly round each capital, so its cell gets exactly that many sides."""
     out = []
     half = len(caps) // 2 if ctx.twin else len(caps)
     for i, c in enumerate(caps[:half]):
-        rng = ctx.rng("ring", i)
+        rng = ctx.rng(key, i)
         r = min(spacing * (0.92 + 0.045 * (count - 5)), 0.42 * min_gap)
         a = rng.uniform(0, 2 * np.pi) + 2 * np.pi * (np.arange(count) + rng.uniform(-0.10, 0.10, count)) / count
         out.append(c + r * np.stack([np.cos(a), np.sin(a)], 1))
@@ -79,13 +80,19 @@ def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: 
 
 
 def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray, key: str,
-                warp: float = 0.30) -> Plane:
+                warp: float = 0.30, calm=()) -> Plane:
     spacing = float(np.sqrt(ctx.aspect / len(sites)))
     amp = warp * spacing
 
+    # Borders wander less round capitals, so their rings keep their shape.
+    x, y = ctx.xy()
+    ease = np.ones_like(x)
+    for i in calm:
+        ease = np.minimum(ease, 1 - 0.6 * np.exp(-(ctx.dist(x, y, *sites[i]) / (1.6 * spacing)) ** 4))
+
     def warp_field(axis: str):
         coarse, fine = ctx.noise(f"{key}-warp{axis}", 0.9 / spacing, 2), ctx.noise(f"{key}-fray{axis}", 3.2 / spacing, 3)
-        f = type(coarse)(amp * (0.75 * coarse.data + 0.42 * fine.data), ctx.aspect)
+        f = type(coarse)(amp * ease * (0.75 * coarse.data + 0.42 * fine.data), ctx.aspect)
         if ctx.twin:       # displacement is a vector, so it must flip under the half turn
             f.data = (f.data - f.data[::-1, ::-1]) / 2
         return f
@@ -114,6 +121,62 @@ def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray,
     return plane
 
 
+def build_with_rings(ctx: Context, name: str, sites, weights, key: str, cap_index: list[int], rings: dict[int, set[int]],
+                     warp: float = 0.30) -> Plane:
+    """Build the plane, then shift sites until each capital touches exactly its own ring."""
+    pts = np.asarray(sites, float).copy()
+    w = np.asarray(weights, float).copy()
+    n = len(pts)
+    spacing = float(np.sqrt(ctx.aspect / n))
+    best, best_miss = None, None
+    for _ in range(9):
+        plane = build_plane(ctx, name, pts, w, key, warp, cap_index)
+        adj = plane.adjacency()
+        moves: dict[int, np.ndarray] = {}
+        miss = 0
+        for c in cap_index:
+            have = {j for j, _ in adj[c]}
+            for j in sorted(have ^ rings[c]):
+                miss += 1
+                gap = layouts.delta(ctx, pts[c][None], pts[j][None])[0]
+                away = gap / max(float(np.hypot(*gap)), 1e-9)
+                moves[j] = moves.get(j, 0) + away * spacing * (0.13 if j in have else -0.13)
+                if j in have:      # an outsider peeks in: shrink the capital a little too
+                    w[c] -= 0.04 * spacing**2
+        if best is None or miss < best_miss:
+            best, best_miss = plane, miss
+        if not miss:
+            break
+        fixed = set(cap_index)
+        for j, m in moves.items():
+            if j not in fixed:
+                pts[j] = pts[j] + m
+        if ctx.twin:
+            pts[n // 2:] = layouts.mirror(ctx, pts[:n // 2])
+            w[n // 2:] = w[:n // 2]
+        pts = layouts.keep_inside(ctx, pts, 1e-4)
+    if best_miss:
+        ctx.note(f"{name}: some capitals have a neighbour more or fewer than asked.")
+    return best
+
+
+def ring_sets(ctx: Context, caps_n: int, ring_n: int, n: int) -> dict[int, set[int]]:
+    """Site index of each capital -> indices of its ring, matching the ordering used below."""
+    if not ctx.twin:
+        return {c: set(range(caps_n + c * ring_n, caps_n + (c + 1) * ring_n)) for c in range(caps_n)}
+    h = caps_n // 2
+    first = {c: set(range(h + c * ring_n, h + (c + 1) * ring_n)) for c in range(h)}
+    return first | {c + n // 2: {j + n // 2 for j in r} for c, r in first.items()}
+
+
+def ring_size(ctx: Context) -> int:
+    """The requested ring, unless it would swallow a small map whole."""
+    room = max(4, ctx.config.provinces_per_player - 5)
+    if ctx.config.cap_ring > room:
+        ctx.note(f"Capital neighbours reduced from {ctx.config.cap_ring} to {room} to leave room to expand.")
+    return min(ctx.config.cap_ring, room)
+
+
 @stages.register("sites", order=20, help="Place capitals, their rings and every other province.")
 def sites(ctx: Context) -> None:
     cfg = ctx.config
@@ -125,7 +188,8 @@ def sites(ctx: Context) -> None:
         place_capitals(ctx)
     caps = ctx.capitals
     gap = layouts.min_gap(ctx, caps) if len(caps) > 1 else 1.0
-    ring = ring_sites(ctx, caps, cfg.cap_ring, spacing, gap)
+    ring_n = ring_size(ctx)
+    ring = ring_sites(ctx, caps, ring_n, spacing, gap)
     fixed = np.concatenate([caps, ring])
     free = relax(ctx, fixed, total - len(fixed))
     if ctx.twin:       # order so that site i + n/2 is the twin of site i
@@ -144,11 +208,11 @@ def sites(ctx: Context) -> None:
     size[cap_index] = 0
     near = cKDTree(layouts.keep_inside(ctx, pts, 0), boxsize=[ctx.aspect * ctx.wrap_x, 1.0 * ctx.wrap_y])
     for c in cap_index:                # rings stay ordinary so no capital is squeezed or bloated
-        for j in near.query(pts[c], k=min(n, cfg.cap_ring + 1))[1]:
+        for j in near.query(pts[c], k=min(n, ring_n + 1))[1]:
             size[j] = 0
     weights = np.array([-0.20, 0.0, 0.22])[size + 1] * spacing**2
     weights[cap_index] = 0.10 * spacing**2
-    plane = build_plane(ctx, "Surface", pts, weights, "surface")
+    plane = build_with_rings(ctx, "Surface", pts, weights, "surface", cap_index, ring_sets(ctx, len(caps), ring_n, n))
     for p, s in zip(plane.provinces, size):
         p.size = int(s)
     for row, i in enumerate(cap_index):
@@ -157,4 +221,4 @@ def sites(ctx: Context) -> None:
     ctx.planes = [plane]
 
 
-__all__ = ["build_plane", "relax", "Terrain"]
+__all__ = ["build_plane", "build_with_rings", "relax"]

@@ -1,0 +1,23 @@
+{
+  "label": "High Kingdoms",
+  "help": "Crag and glen: mountain realms joined by contested passes.",
+  "terrain": {
+    "plains": 28,
+    "farm": 11,
+    "forest": 17,
+    "highland": 22,
+    "mountain": 16,
+    "swamp": 3,
+    "waste": 3
+  },
+  "names": "highland",
+  "temperature": -0.15,
+  "moisture": 0.05,
+  "clustering": 1.1,
+  "palette": {
+    "mood": "highland",
+    "mountains": 1.7,
+    "rivers": 1.2
+  },
+  "landform_hint": "highlands"
+}

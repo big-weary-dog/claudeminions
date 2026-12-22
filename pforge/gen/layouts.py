@@ -40,12 +40,16 @@ def mirror(ctx: Context, pts: np.ndarray) -> np.ndarray:
 def settle(ctx: Context, pts: np.ndarray, steps: int = 200, strength: float = 1.0) -> np.ndarray:
     """Push capitals apart until spacing is close to the best this map allows."""
     n = len(pts)
+    if n == 1:
+        return keep_inside(ctx, pts, 0.3)
+    if ctx.twin:        # a point on the turning axis is its own twin: nudge it off
+        pts = pts + np.where(np.arange(n)[:, None] < n // 2, 1, -1) * np.array([1e-3, 2e-3])
     ideal = np.sqrt(ctx.aspect / n * 2 / np.sqrt(3))
     margin = 0.36 * ideal
     pts = keep_inside(ctx, pts, margin)
     for s in range(int(steps * strength)):
         d = delta(ctx, pts[:, None], pts[None])           # vector i -> j
-        r = np.hypot(d[..., 0], d[..., 1]) + np.eye(n)
+        r = np.maximum(np.hypot(d[..., 0], d[..., 1]), 1e-6) + np.eye(n)
         push = np.clip(1.15 * ideal - r, 0, None) * (1 - np.eye(n))
         move = -(d / r[..., None] * push[..., None]).sum(1)
         pts = pts + move * 0.25 * (1 - s / (steps + 1))
@@ -66,6 +70,8 @@ def _finish(ctx: Context, pts: np.ndarray) -> np.ndarray:
 
 @layouts.register("even", label="Even spread", help="Capitals as far apart as possible, no obvious pattern.")
 def even(ctx: Context, n: int) -> np.ndarray:
+    if n == 1:
+        return np.array([[ctx.aspect / 2, 0.5]])
     best, gap = None, -1.0
     for t in range(12):
         rng = ctx.rng("even", t)

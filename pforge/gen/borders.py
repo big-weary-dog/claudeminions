@@ -11,7 +11,7 @@ import numpy as np
 
 from ..core import registry
 from ..core.geometry import corners
-from ..core.graph import INF, components, dijkstra, walk_back
+from ..core.graph import INF, bfs, components, dijkstra, walk_back
 from ..core.model import Border, Terrain as T
 from ..core.registry import stages
 from .context import Context
@@ -82,11 +82,20 @@ def ridge_scores(ctx: Context, plane, name: str) -> dict[tuple[int, int], float]
     f = ctx.noise(name, 2.2, 4, ridged=True)
     pos = np.array([(p.x, p.y) for p in plane.provinces])
     hilly = {T.MOUNTAIN: 0.35, T.HIGHLAND: 0.22, T.CAVE_HIGHLAND: 0.2}
-    out = {}
-    for a, b in plane.borders:
-        mid = pos[a] + 0.5 * plane.partition.delta(pos[a], pos[b])
-        out[(a, b)] = float(f.at(mid[0], mid[1])) + sum(hilly.get(plane.provinces[i].terrain, 0) for i in (a, b))
-    return out
+    pairs = np.array(list(plane.borders))
+    mid = pos[pairs[:, 0]] + 0.5 * plane.partition.delta(pos[pairs[:, 0]], pos[pairs[:, 1]])
+    rough = np.array([hilly.get(p.terrain, 0) for p in plane.provinces])
+    # Pie slices: walls that run outward from a capital split its expansion into
+    # separate directions; walls between rivals make frontiers worth fighting over.
+    adj = plain_adjacency(plane)
+    hops = bfs(adj, [p.index for p in plane.provinces if p.start is not None])
+    score = f.at(mid[:, 0], mid[:, 1]) + rough[pairs].sum(1)
+    for k, (a, b) in enumerate(pairs):
+        if plane.provinces[a].region == plane.provinces[b].region:
+            score[k] += 0.22 if hops[a] == hops[b] >= 2 else 0.0
+        else:
+            score[k] += 0.12
+    return {tuple(k): float(s) for k, s in zip(pairs.tolist(), score)}
 
 
 def raise_mountains(ctx: Context, plane, bar: Barriers, share_pass: float, share_wall: float, name: str) -> None:
@@ -127,11 +136,13 @@ def raise_mountains(ctx: Context, plane, bar: Barriers, share_pass: float, share
             plane.borders[o] = Border.WALL
 
 
-def trace_rivers(ctx: Context, plane, bar: Barriers, count: int) -> None:
+def trace_rivers(ctx: Context, plane, bar: Barriers, share: float) -> None:
     """Rivers run along province borders, downhill from the hills to the nearest sea."""
     pts = plane.fields["corners"]
-    if not pts or count <= 0:
+    want = int(round(share * sum(bar.allowed(*k) and not set(k) & bar.wet for k in plane.borders)))
+    if not pts or want <= 0:
         return
+    laid = 0
     h, w = plane.fields["labels"].shape
     e = ctx.data["province_elevation"]
     prov = plane.provinces
@@ -154,13 +165,12 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, count: int) -> None:
     mouths = [i for i, (_, _, who) in enumerate(pts) if who & bar.wet and who - bar.wet]
     if not mouths:      # landlocked worlds drain into their lowest basins
         mouths = sorted(range(len(pts)), key=lambda i: height[i])[: max(2, len(pts) // 40)]
-    span = {k: len(plane.borders) and 1.0 for k in by_pair}
 
     def cost(i, j):
         k = via[(i, j)]
         if set(k) & bar.wet or not bar.allowed(*k) or plane.borders[k] is not Border.OPEN:
             return INF
-        return span[k] * (0.6 + 1.4 * (height[j] - lo) / (hi - lo + 1e-9))
+        return (0.6 + 1.4 * (height[j] - lo) / (hi - lo + 1e-9))
 
     dist, prev = dijkstra(adj, mouths, cost)
     rng = ctx.rng("rivers")
@@ -170,7 +180,7 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, count: int) -> None:
     chosen: list[int] = []
     jitter = rng.random(len(pts))
     rivers = []
-    while pool and len(chosen) < count:
+    while pool and laid < want:
         def rank(i):
             gap = min((np.hypot(*_corner_gap(plane, pts[i], pts[c], h, w)) for c in chosen), default=0.5)
             return 0.6 * (height[i] - lo) / (hi - lo + 1e-9) + 1.6 * min(gap, 0.5) + 0.3 * jitter[i], -i
@@ -187,6 +197,7 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, count: int) -> None:
             if not bar.set(*k, Border.RIVER):
                 break
             run.append(k)
+            laid += len(bar.pair(*k))
         if run:
             rivers.append(run)
     plane.fields["rivers"] = rivers
@@ -253,8 +264,7 @@ def borders(ctx: Context) -> None:
     boost = registry.landforms.info(cfg.landform).get("mountains", 1.0) * ctx.theme.palette.get("mountains", 1.0)
     m = cfg.mountains * boost
     raise_mountains(ctx, plane, bar, 0.09 * m, 0.07 * m, "ridges")
-    land = sum(not p.is_water for p in plane.provinces)
-    trace_rivers(ctx, plane, bar, int(round(cfg.rivers * ctx.theme.palette.get("rivers", 1.0) * land / 14)))
+    trace_rivers(ctx, plane, bar, 0.16 * cfg.rivers * ctx.theme.palette.get("rivers", 1.0))
     bridge_rivers(ctx, plane)
     lay_roads(ctx, plane, cfg.roads)
 

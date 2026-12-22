@@ -1,0 +1,22 @@
+{
+  "label": "Great Savannah",
+  "help": "Wide grassland, scattered acacia and seasonal marsh.",
+  "terrain": {
+    "plains": 50,
+    "farm": 11,
+    "forest": 14,
+    "highland": 6,
+    "mountain": 3,
+    "swamp": 7,
+    "waste": 9
+  },
+  "names": "desert",
+  "temperature": 0.45,
+  "moisture": -0.15,
+  "clustering": 0.9,
+  "palette": {
+    "mood": "savannah",
+    "mountains": 0.6
+  },
+  "large": 0.3
+}

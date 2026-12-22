@@ -64,11 +64,11 @@ def suitability(ctx: Context, plane, terrains: list[T]) -> np.ndarray:
     key = "" if not plane.is_cave else "cave_"
     e = ctx.data[key + "province_elevation"]
     hgt = np.argsort(np.argsort(e, kind="stable"), kind="stable") / max(1, n - 1)
-    if ctx.twin and not plane.is_cave:
+    if ctx.twin:
         hgt = np.tile((hgt[:n // 2] + hgt[n // 2:]) / 2, 2)
     t, m = ctx.data[key + "temperature"], ctx.data[key + "moisture"]
     noise = ctx.rng("suit", plane.name).normal(0, 0.12, (n, len(T)))
-    if ctx.twin and not plane.is_cave:
+    if ctx.twin:
         noise[n // 2:] = noise[:n // 2]
     f = {
         T.PLAINS: 0.35 - 0.4 * np.abs(hgt - 0.35) - 0.2 * np.abs(m),
@@ -111,12 +111,19 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
     free = [i for i in members if prov[i].start is None]
     if not free:
         return
-    twin = ctx.twin and not plane.is_cave
+    twin = ctx.twin
     rng = ctx.rng("terrain", plane.name, kind)
 
     # Quotas, topped up so every ring can be satisfied.
     base = free if not twin else [i for i in free if i < n // 2]
     count = quotas(mix, len(base))
+    ring_cells = {j for p in caps for j in adj[p.index]} & set(base)
+    outside = len(base) - len(ring_cells)
+    for t, k in [(t, k) for t, k in count.items() if k and all(cap.get(t, 99) == 0 for _, cap in rules.values()) and rules]:
+        keep = min(k, int(outside * 0.35))       # terrain banned from rings must fit elsewhere
+        count[t] = keep
+        easy = max(count, key=lambda u: count[u])
+        count[easy] += k - keep
     need: dict[T, int] = {}
     for want, _ in rules.values():
         for t, k in want.items():
