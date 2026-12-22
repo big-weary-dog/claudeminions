@@ -48,9 +48,20 @@ def war(world: World, progress: Progress | None = None, turns: int = WAR_TURNS) 
     return build(log, world, shipped.numbers)
 
 
+def game_numbers(numbers: list[list[int]]) -> dict[tuple[int, int], int]:
+    """(plane, province) -> the number the game uses. Map files count from 1 on every plane; the game counts on."""
+    out, before = {}, 0
+    for plane, row in enumerate(numbers):
+        out |= {(plane, i): before + n for i, n in enumerate(row)}
+        before += len(row)
+    return out
+
+
 def build(log: GameLog, world: World, numbers: list[list[int]]) -> dict:
     """*numbers* is ExportResult.numbers from the export the game was played on."""
-    spot = {n: [pi, i] for pi, row in enumerate(numbers) for i, n in enumerate(row)}
+    spot = {n: [pi, i] for (pi, i), n in game_numbers(numbers).items()}
+    if [tuple(spot[p]) for p in log.starts] != world.starts():
+        raise ValueError("This game was not played on this world: the capitals do not match.")
     ids = {n: i for i, n in enumerate(log.nations)}
     names = [log.names[n] for n in log.nations]
     players = [{"id": i, "nation": names[i], "colour": "#%02x%02x%02x" % player_colour(i), "start": spot[p]}
@@ -64,7 +75,7 @@ def build(log: GameLog, world: World, numbers: list[list[int]]) -> dict:
         ahead = _leader(now)
         out.append({
             "turn": t.turn, "season": season(t.turn), "summary": _summary(log, t, before, now, leader, ahead),
-            "owners": [[*spot[p], ids.get(n, NOBODY)] for p, n in t.changes if p in spot],
+            "owners": [[*spot[p], ids.get(n, NOBODY)] for p, n in t.changes if p in spot or n in ids],
             "stats": {ids[n]: s for n, s in t.stats.items() if n in ids},
             "events": [{"kind": e.kind, "plane": spot[e.province][0] if e.province in spot else None,
                         "province": spot[e.province][1] if e.province in spot else None,
@@ -72,6 +83,8 @@ def build(log: GameLog, world: World, numbers: list[list[int]]) -> dict:
             "mismatch": {ids[n]: d for n, d in t.mismatch.items() if n in ids}})
         before, leader = now, ahead or leader
     good = log.matched
+    if any(who >= 0 and not world.planes[a].provinces[b].passable for t in out for a, b, who in t["owners"]):
+        raise ValueError("The game log gives someone solid rock, so it does not fit this world.")
     note = ("Province owners were read from the game each turn and agree with its own score page." if log.exact else
             f"Province owners were pieced together from the game's battle reports. They add up to the game's own "
             f"province counts on {good} of {len(log.turns)} turns.")

@@ -1,7 +1,7 @@
 """Plugin registry.
 
 Everything swappable in the forge (landforms, start layouts, themes, render
-styles, pipeline stages, metrics) is an entry in a named registry. Built-ins
+styles, pipeline stages, metrics, realms) is an entry in a named registry. Built-ins
 use exactly the same mechanism as user plugins, so anything we ship can be
 replaced or extended by dropping a ``.py`` file in a plugin folder.
 """
@@ -70,6 +70,7 @@ themes = Registry("theme")         # Theme instances
 styles = Registry("style")         # render styles
 stages = Registry("stage")         # fn(ctx) -> None; info["order"] sorts them
 metrics = Registry("metric")       # fn(EvalContext) -> Metric
+realms = Registry("realm")         # checked recipes (dicts), see gen/recipes.py
 
 
 def load_plugins(folder: str | Path) -> list[str]:

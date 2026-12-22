@@ -13,6 +13,9 @@ from typing import Any
 from . import registry
 
 
+MAX_REALMS = 5         # with the surface, the underworld and one spare plane for the arena, the game's 8 are full
+
+
 class ConfigError(ValueError):
     pass
 
@@ -54,6 +57,12 @@ class MapConfig:
     underworld: bool = opt(False, "Underworld", "Add a second plane of caves linked by gates.")
     underworld_size: float = opt(0.35, "Underworld size", "Cave provinces relative to the surface.",
                                  min=0.15, max=0.8, step=0.05)
+    realms: list = opt([], "Realms beyond", "Extra planes to fight over, made anew for every map.", choices="realms", group="Realms")
+    realm_danger: str = opt("deadly", "Danger", "How strong the guardians are. Uneasy forgives, deadly wrecks a careless army, doomed is for late wars.",
+                            choices=["uneasy", "deadly", "doomed"], group="Realms")
+    realm_depth: str = opt("rich", "Variety", "Subtle keeps realms plain. Rich gives each a twist. Wild stacks twists and stretches everything.",
+                           choices=["subtle", "rich", "wild"], group="Realms")
+    realm_recipe: dict = opt({}, "Realm recipe", "Optional: describe a realm of your own as JSON. See docs/REALMS.md.", group="Realms", advanced=True)
 
     # -- look --------------------------------------------------------------
     style: str = opt("relief", "Art style", "How the map is painted.", group="Look", choices="styles")
@@ -94,8 +103,8 @@ class MapConfig:
                 errs.append(f"{f.name}: '{v}' is not one of {', '.join(choices)}")
             elif isinstance(choices, str):
                 reg = getattr(registry, choices)
-                if v not in reg:
-                    errs.append(f"{f.name}: '{v}' is not one of {', '.join(sorted(reg))}")
+                errs += [f"{f.name}: '{x}' is not one of {', '.join(sorted(reg))}" for x in (v if isinstance(v, list) else [v])
+                         if not isinstance(x, str) or x not in reg]
         if errs:
             raise ConfigError("; ".join(errs))
         if self.water_players + self.cave_players > self.players:
@@ -108,6 +117,14 @@ class MapConfig:
             errs.append(f"{self.players} players do not split into teams of {self.team_size}")
         if self.symmetry == "twin" and (self.players % 2 or self.water_players % 2 or self.cave_players % 2):
             errs.append("twin symmetry needs even numbers of players, water nations and cave nations")
+        if len(set(self.realms)) + bool(self.realm_recipe) > MAX_REALMS:
+            errs.append(f"at most {MAX_REALMS} realms fit on one map")
+        if self.realm_recipe:
+            from ..gen.recipes import RecipeError, check       # late, because recipes read the registry this module feeds
+            try:
+                check(self.realm_recipe, "your realm recipe")
+            except RecipeError as exc:
+                errs.append(str(exc))
         if self.nations and len(self.nations) != self.players:
             errs.append(f"nations lists {len(self.nations)} ids for {self.players} players")
         if errs:

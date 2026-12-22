@@ -39,7 +39,7 @@ def _check_plane(world: World, pi: int, plane, out: list[str]) -> None:
     counts = np.bincount(plane.fields["labels"].ravel(), minlength=n)
     if (counts == 0).any() or len(counts) != n:
         out.append(f"{where}: a province has no area")
-    allowed = {*CAVES, T.CAVE_WALL} if plane.is_cave else {*LAND, *WATER}
+    allowed = {*CAVES, T.CAVE_WALL} if plane.is_cave else {*LAND, T.CAVE_WALL} if plane.realm else {*LAND, *WATER}
     if any(p.terrain not in allowed for p in prov):
         out.append(f"{where}: terrain does not belong on this plane")
     touch = [[j for j, _ in row] for row in plane.adjacency()]
@@ -98,7 +98,9 @@ def _check_whole(world: World, out: list[str]) -> None:
             out.append("a gate opens into solid rock")
         adj[a].append(b)
         adj[b].append(a)
-    if len(world.planes) > 1 and len(world.gates) < 2:
-        out.append("the underworld has fewer than two entrances")
+    for pi, plane in enumerate(world.planes[1:], 1):
+        ways = sum(pi in (g.plane_a, g.plane_b) for g in world.gates)
+        if ways < (1 if plane.realm else 2):
+            out.append(f"{plane.name if plane.realm else 'the underworld'} has too few entrances")
     if len(components(adj, set(range(base[-1])) - solid)) > 1:
         out.append("some provinces cannot be reached")

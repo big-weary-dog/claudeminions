@@ -1,0 +1,44 @@
+{
+ "label": "Hell",
+ "help": "Fire, ash and bone. Few ways in, demons at every one, and the best of it lies deepest.",
+ "role": "hold",
+ "size": [0.24, 0.42],
+ "gulf": "lava",
+ "shapes": {"rings": 3, "spiral": 2, "petals": 2, "wheel": 2, "lobes": 2, "maze": 1.5, "crescent": 1},
+ "terrain": {"waste": [4, 8], "highland": [1, 3], "mountain": [0, 2], "swamp": [0, 2], "forest": [0, 1], "plains": [1, 3]},
+ "wealth": [0.7, 1.2],
+ "gates": {"doors": 4, "pairs": 2, "great": 1},
+ "twists": {"great_gate": 2, "many_doors": 2, "private_pockets": 2, "crown": 3, "hoards": 2, "barracks": 2, "civil_war": 2},
+ "rosters": [
+  {"name": "the Burning Legion", "weight": 3, "units": ["Imp", "Fiery Imp", "Devil", "Spine Devil"], "leaders": ["Devil", "Fallen Angel", "Arch Devil"]},
+  {"name": "the Court of Lust", "weight": 2, "units": ["Imp", "Shadow Imp", "Succubus", "Demon Knight"], "leaders": ["Succubus", "Demon Knight", "Arch Devil"]},
+  {"name": "the Host of Frost", "weight": 2, "units": ["Imp", "Frost Fiend", "Devil", "Storm Demon"], "leaders": ["Frost Fiend", "Storm Demon", "Ice Devil"]},
+  {"name": "the Bone Choir", "weight": 2, "units": ["Shade", "Bone Fiend", "Demonbred", "Bane"], "leaders": ["Bane", "Wight", "Demon Knight"]},
+  {"name": "the Furnace Brood", "weight": 2, "units": ["Fiery Imp", "Magma Child", "Flame Spirit", "Fire Drake"], "leaders": ["Magma Child", "Fallen Angel", "Arch Devil"]},
+  {"name": "the Night Pack", "weight": 2, "units": ["Shadow Imp", "Shade Beast", "Fiend of Darkness", "Serpent Fiend"], "leaders": ["Fiend of Darkness", "Serpent Fiend", "Hound of Hades"]}
+ ],
+ "sites": {
+  "outer": ["Lava Lake", "Pond of Lava", "Garden of Bones", "Fields of Blood", "Bonedoor Tower", "Bone Filled Cave"],
+  "inner": ["Fountain of Fire", "The Fire Prison", "Fire Rift", "Magma Pit", "Magma River", "Banefire Braziers", "Banefire Forge", "Cavern of Magma"],
+  "heart": ["Tower of the Devil's Bride", "Devil's Den", "The Demon Gate", "The Lesser Abyss", "Devil's Furnace", "Magma Halls"],
+  "recruit": ["The Blood Keep", "Blood Henge", "Desert of Bones"]
+ },
+ "names": {
+  "realm": ["The Pits of {root}", "{root}, the {adj} Hell", "The {adj} Inferno", "{root} Below", "The Furnace of {root}"],
+  "start": ["Az", "Bel", "Mal", "Gor", "Xar", "Dis", "Mor", "Baal", "Cael", "Ur", "Vor", "Sam", "Nar", "Ghal", "Tor", "Zeph", "Ab", "Mol"],
+  "middle": ["a", "o", "e", "ago", "eth", "iru", "aza", "um"],
+  "end": ["roth", "gath", "zebul", "moth", "phas", "dis", "nar", "thul", "goth", "rax", "loch", "bas", "meth", "kar"],
+  "adjectives": ["Burning", "Weeping", "Ashen", "Flayed", "Molten", "Iron", "Screaming", "Sunless", "Ninth", "Bleeding", "Chained", "Gnawing", "Cindered", "Forsworn", "Hungry", "Hollow", "Branded", "Smoking"],
+  "gate": ["Gate", "Door", "Threshold", "Maw", "Stair"],
+  "heart": ["Throne", "Heart", "Court", "Crucible", "Pit"],
+  "land": ["Barrens", "Pits", "Furnaces", "Scar", "Cinders", "Ossuary", "Fields", "Chains", "Terrace", "Slag", "Bonefield", "Kilns", "Gallows", "Embers", "Flues", "Shambles"]
+ },
+ "palettes": [
+  {"name": "ember", "weight": 3, "ground": ["57423c", "3c2d2d"], "ridge": "7d625a", "growth": "8c5a3c", "gulf": ["ffb03a", "e2481a", "3a100c"], "glow": "ff7a2a", "light": "ffc890"},
+  {"name": "brimstone", "weight": 2, "ground": ["6b6238", "474127"], "ridge": "98895a", "growth": "a0a040", "gulf": ["f2ee6a", "a3b52a", "202a10"], "glow": "d8f04a", "light": "f3f0a8"},
+  {"name": "blood", "weight": 2, "ground": ["5e3436", "3d2025"], "ridge": "97706a", "growth": "a8504a", "gulf": ["f04a52", "9c1526", "26060e"], "glow": "ff4a5a", "light": "ffb8a8"},
+  {"name": "frozen", "weight": 2, "ground": ["6a7788", "465062"], "ridge": "a4b4c4", "growth": "7aa0b8", "gulf": ["c8f4ff", "3f8fd0", "0e1c3e"], "glow": "7ad4ff", "light": "cfe6ff"},
+  {"name": "violet fire", "weight": 1.5, "ground": ["51425c", "332a3f"], "ridge": "827090", "growth": "9a5a9a", "gulf": ["ff9af0", "a02ac0", "1e0a30"], "glow": "e86aff", "light": "f0c8ff"}
+ ],
+ "story": ["{name} has opened its doors, and {host} hold the keys.", "Under the world lies {name}. {Host} have no plans to share it."]
+}

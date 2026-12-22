@@ -41,7 +41,7 @@ def _peaks(p: Province) -> tuple[float, float]:
 
 
 def gold(p: Province) -> float:
-    return VALUES[p.terrain][0] * SIZE[p.size] * (1.25 if p.fresh_water else 1.0) * _peaks(p)[0]
+    return VALUES[p.terrain][0] * SIZE[p.size] * (1.25 if p.fresh_water else 1.0) * _peaks(p)[0] * p.wealth
 
 
 def resources(p: Province) -> float:

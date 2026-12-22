@@ -61,7 +61,7 @@ def underworld(ctx: Context) -> None:
         ctx.data["cave_" + name] = pair_mean(ctx, province_mean(plane, f))
     assign_spheres(plane)
     assign(ctx, plane, [p.index for p in plane.provinces if p.passable], ctx.theme.cave_terrain, "cave")
-    above.planes = [above.surface, plane]
+    above.planes.append(plane)
     dig_gates(above, plane)
 
 
@@ -110,7 +110,7 @@ def carve(ctx: Context, plane, cap_index: list[int], open_n: int) -> None:
 
 def dig_gates(ctx: Context, plane) -> None:
     """One entrance two steps from every land capital, plus extra ways out for cave nations."""
-    surf = ctx.surface
+    surf, here = ctx.surface, len(ctx.planes) - 1
     s_adj = [[j for j, b in row if b is not Border.WALL] for row in surf.adjacency()]
     c_adj = [[j for j, b in row if b is not Border.WALL] for row in plane.adjacency()]
     s_prov, c_prov = surf.provinces, plane.provinces
@@ -122,7 +122,7 @@ def dig_gates(ctx: Context, plane) -> None:
 
     def dig(s: int, c: int) -> None:
         for a, b in dict.fromkeys(zip(orbit(ctx, s, ns), orbit(ctx, c, nc))):
-            ctx.gates.append(Gate(0, a, 1, b))
+            ctx.gates.append(Gate(0, a, here, b))
             used_s.add(a)
             used_c.add(b)
 
@@ -163,7 +163,7 @@ def dig_gates(ctx: Context, plane) -> None:
                 s = nearest_surface(c)
                 if s is not None:
                     dig(s, c)
-    while len(ctx.gates) < 2:
+    while len(used_c) < 2:
         free = [q.index for q in c_prov if q.passable and q.index not in c_ring | used_c]
         s = nearest_surface(free[-1]) if free else None
         if s is None:

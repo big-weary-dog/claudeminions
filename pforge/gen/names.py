@@ -48,10 +48,12 @@ def province_name(rng, bank: dict, common: dict, kind: str) -> str:
 def names(ctx: Context) -> None:
     data = banks()
     bank, common = data["banks"].get(ctx.theme.names, data["banks"]["classic"]), data
-    used: set[str] = set()
+    used: set[str] = {p.name for plane in ctx.planes for p in plane.provinces if p.name}      # realms name their own
     rng = ctx.rng("names")
     for plane in ctx.planes:
         for p in plane.provinces:
+            if p.name:
+                continue
             kind = "throne" if p.throne else "capital" if p.start is not None else p.terrain.value
             for attempt in range(60):
                 name = province_name(rng, bank, common, kind)
@@ -80,7 +82,9 @@ def lore(ctx: Context, rng, bank: dict, own: str) -> str:
     parts = [pick(bank["lore"]).format(root=own, name=ctx.name)]
     if thrones:
         parts.append(f"{len(thrones)} thrones stand empty, and the greatest prize is {pick([p.name for p in thrones])}.")
-    if ctx.gates:
-        parts.append(f"{len(ctx.gates)} gates lead down into the dark.")
+    down = sum(ctx.planes[g.plane_b].is_cave for g in ctx.gates)
+    if down:
+        parts.append(f"{down} gates lead down into the dark.")
+    parts += [plane.realm["story"] for plane in ctx.planes if plane.realm]
     parts.append(f"A map for {ctx.config.players} pretenders, {len(prov)} provinces above ground.")
     return " ".join(parts)

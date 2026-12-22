@@ -16,7 +16,7 @@ THEME_DIR = PACKAGE / "data" / "themes"
 PLUGIN_DIR = REPO / "plugins"
 
 BUILTINS = ("gen.landforms", "gen.uncharted", "gen.layouts", "gen.slots", "gen.sites", "gen.nature", "gen.parity", "gen.terrain", "gen.borders",
-            "gen.underworld", "gen.thrones", "gen.names")
+            "gen.underworld", "gen.thrones", "gen.realms", "gen.names")
 OPTIONAL = ("render", "evaluate")
 _done = False
 
@@ -34,12 +34,17 @@ def load_themes(folder: Path, *, replace: bool = False) -> list[str]:
     return names
 
 
+def recipes():
+    return importlib.import_module("pforge.gen.recipes")
+
+
 def bootstrap(plugin_dirs: Iterable[str | Path] | None = None) -> None:
     global _done
     if not _done:
         for name in BUILTINS:
             importlib.import_module(f"pforge.{name}")
         load_themes(THEME_DIR)
+        recipes().load_realms(recipes().DATA)
         for name in OPTIONAL:
             full = f"pforge.{name}"
             if importlib.util.find_spec(full) is not None:
@@ -54,3 +59,5 @@ def bootstrap(plugin_dirs: Iterable[str | Path] | None = None) -> None:
             if (folder / "themes").is_dir() else []
         if fresh:
             load_themes(folder / "themes", replace=True)
+        if any(p.stem not in registry.realms for p in (folder / "realms").glob("*.json")):
+            recipes().load_realms(folder / "realms", replace=True)

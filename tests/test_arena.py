@@ -179,7 +179,9 @@ def test_the_copy_fixes_starts_and_parks_the_human(shipped, world, tmp_path):
     text = (tmp_path / shipped.name / f"{shipped.name}.map").read_text("latin-1")
     assert text.count("#specstart") == 5 and f"#specstart 60 {total + 1}" in text
     g = world.gates[0]
-    a, b = shipped.numbers[g.plane_a][g.prov_a], shipped.numbers[g.plane_b][g.prov_b]
+    number = replay.game_numbers(shipped.numbers)
+    a, b = number[g.plane_a, g.prov_a], number[g.plane_b, g.prov_b]
+    assert len(set(number.values())) == total == max(number.values())
     assert b in links[a] and a in links[b] and total + 1 not in links
 
 
@@ -253,7 +255,10 @@ def war_log(world, shipped):
     nations = [57, 50, 61, 51]
     names = {57: "Man", 50: "Arcoscephale", 61: "Marignon", 51: "Phlegra"}
     starts = [shipped.numbers[p][i] for p, i in world.starts()]
-    free = [n for row in shipped.numbers for n in row if n not in starts][:3]
+    number = replay.game_numbers(shipped.numbers)
+    open_land = [[number[pi, p.index] for p in plane.provinces if p.passable and p.start is None]
+                 for pi, plane in enumerate(world.planes)]
+    free = [open_land[0][0], open_land[1][0], open_land[1][-1]]            # one above ground, two below
 
     def turn(number, counts, changes, events):
         keys = ("forts", "income", "gems", "research", "dominion", "army", "throne_points")
@@ -277,6 +282,20 @@ def test_replay_adds_up_and_the_app_accepts_it(war_log, world, shipped):
             assert sum(v == int(k) for v in held.values()) == s["provinces"]
     assert r["exact"] is True and prepare(r, world)["turns"][-1]["counts"] == [2, 3, 1, 1]
     assert r["turns"][0]["season"] == "Early Spring" and r["turns"][2]["summary"].endswith("Arcoscephale took the lead from Man.")
+
+
+def test_caves_and_capitals_land_where_they_belong(war_log, world, shipped):
+    r = replay.build(war_log, world, shipped.numbers)
+    assert [tuple(p["start"]) for p in r["players"]] == world.starts()
+    assert [tuple(o[:2]) for o in r["turns"][0]["owners"]] == world.starts()
+    assert {o[0] for o in r["turns"][3]["owners"]} == {0, 1}
+    assert all(world.planes[a].provinces[b].passable for t in r["turns"] for a, b, _ in t["owners"])
+
+
+def test_a_log_from_another_world_is_refused(war_log, world, shipped):
+    war_log.starts[0] += 1
+    with pytest.raises(ValueError, match="capitals"):
+        replay.build(war_log, world, shipped.numbers)
 
 
 def test_one_rebuilt_turn_means_the_replay_is_not_exact(war_log, world, shipped):
@@ -308,7 +327,8 @@ def test_gif_has_a_frame_per_turn(war_log, world, shipped, tmp_path):
 def test_a_real_war_with_a_stop_button(shipped, world, tmp_path):
     log = run_game(shipped.folder, None, 4, 1, keep=tmp_path)
     assert len(log.turns) == 4 and not log.stopped and log.exact
-    assert log.starts == [shipped.numbers[p][i] for p, i in world.starts()]
+    number = replay.game_numbers(shipped.numbers)
+    assert log.starts == [number[at] for at in world.starts()]
     assert GameLog.from_dict(json.loads(json.dumps(log.to_dict()))) == log
 
     def stop(part, text=""):

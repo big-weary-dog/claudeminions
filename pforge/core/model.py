@@ -58,6 +58,15 @@ class Border(str, Enum):
 
 
 @dataclass
+class Squad:
+    leader: int                    # game id of the commander
+    leader_kind: str
+    name: str
+    units: list[tuple[int, str, int]]          # (game id, kind, how many)
+    power: float = 0.0             # our estimate, in ordinary heavy infantrymen
+
+
+@dataclass
 class Province:
     index: int                     # 0-based within its plane
     x: float                       # world coordinates of the site
@@ -74,6 +83,9 @@ class Province:
     name: str = ""
     region: int = -1               # player whose sphere this is in
     tags: set[str] = field(default_factory=set)
+    wealth: float = 1.0            # multiplies the people who live here; written to the map only when it is not 1
+    garrison: list["Squad"] = field(default_factory=list)          # set guardians, in place of the game's own independents
+    sites: list[tuple[int, str, str]] = field(default_factory=list)  # magic sites known from the start: (game id, name, what it gives)
 
     @property
     def is_water(self) -> bool:
@@ -92,6 +104,7 @@ class Plane:
     borders: dict[tuple[int, int], Border]     # key (low, high) for every touching pair
     fields: dict[str, Any] = field(default_factory=dict)   # core.field.Field by name
     is_cave: bool = False
+    realm: dict | None = None                  # what a plane beyond the everyday world was composed of, see gen/realms.py
 
     def neighbours(self, i: int, *, include_walls: bool = False) -> list[int]:
         return [j for j, b in self.adjacency()[i] if include_walls or b is not Border.WALL]
