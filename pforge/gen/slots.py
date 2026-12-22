@@ -37,6 +37,24 @@ def slots(ctx: Context) -> None:
     ctx.data["slots"] = {"land": surface[cfg.water_players:], "water": surface[: cfg.water_players], "cave": cave}
 
 
+@stages.register("true_twins", order=85, help="Under twin symmetry, re-copy one half onto the other.")
+def true_twins(ctx: Context) -> None:
+    """Stages, plugins included, may forget the other half. This makes the promise hold anyway."""
+    if not ctx.twin:
+        return
+    for plane in ctx.planes:
+        half = len(plane.provinces) // 2
+        for p in plane.provinces[:half]:
+            q = plane.provinces[p.index + half]
+            for key in ("terrain", "size", "fresh_water", "warmer", "colder", "many_sites", "throne", "no_start"):
+                setattr(q, key, getattr(p, key))
+            q.tags = set(p.tags)
+        for (a, b), kind in list(plane.borders.items()):
+            k = tuple(sorted(((a + half) % (2 * half), (b + half) % (2 * half))))
+            if (a, b) < k:
+                plane.borders[k] = kind
+
+
 def seat_players(ctx: Context) -> None:
     """Match player numbers to surface capitals once we know which ones are underwater."""
     s = ctx.data["slots"]

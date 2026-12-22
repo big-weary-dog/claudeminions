@@ -41,6 +41,8 @@ def ring_rules(ctx: Context, player: int, kind: str) -> tuple[T, dict[T, int], d
     """(capital terrain, ring minimums, ring maximums) for a player."""
     want, cap = ({k: v for k, v in part.items()} for part in RING_DEFAULT[kind])
     home = CAP_DEFAULT[kind]
+    if kind == "land" and ctx.config.provinces_per_player < 14:
+        want[T.FOREST] = 1       # small maps: let forests be forests, not garnish round capitals
     if ctx.config.nations:
         nat = nations().get(int(ctx.config.nations[player]))
         allowed = {"land": set(LAND), "water": set(WATER), "cave": set(CAVES)}[kind]
@@ -119,11 +121,19 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
     count = quotas(mix, len(base))
     ring_cells = {j for p in caps for j in adj[p.index]} & set(base)
     outside = len(base) - len(ring_cells)
-    for t, k in [(t, k) for t, k in count.items() if k and all(cap.get(t, 99) == 0 for _, cap in rules.values()) and rules]:
-        keep = min(k, int(outside * 0.35))       # terrain banned from rings must fit elsewhere
-        count[t] = keep
-        easy = max(count, key=lambda u: count[u])
-        count[easy] += k - keep
+    banned = [(t, k) for t, k in count.items() if k and rules and all(cap.get(t, 99) == 0 for _, cap in rules.values())]
+    squeeze = min(1.0, 0.6 * outside / max(1, sum(k for _, k in banned)))
+    spare = 0
+    for t, k in banned:       # terrain banned from rings must fit elsewhere
+        count[t] = int(k * squeeze)
+        spare += k - count[t]
+    if spare:                 # and what does not fit is shared out in the theme's own proportions
+        poor = {t for t, _ in banned}
+        rest = {k: v for k, v in mix.items() if T(k) not in poor and v > 0} or {CAP_DEFAULT[kind].value: 1.0}
+        for t, k in quotas(rest, spare).items():
+            count[t] = count.get(t, 0) + k
+            if t not in terrains:
+                terrains.append(t)
     need: dict[T, int] = {}
     for want, _ in rules.values():
         for t, k in want.items():
@@ -149,7 +159,7 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
 
     suit = suitability(ctx, plane, terrains)
     suit = suit.tolist()
-    w_nat, w_clump = 1.0, 0.16 * ctx.theme.clustering
+    w_nat, w_clump = 1.0, 0.36 * ctx.theme.clustering
     w_fair, w_ring = 1.1 * ctx.config.fairness, 3.0
     clump = [0.35 if t in (T.PLAINS, T.FARM, T.SEA, T.CAVE) else 1.0 for t in tid]
 
@@ -165,6 +175,14 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
             if dist[i] == 1:
                 ring_of[i].append(c)
     vals = [(VALUES[t][0], VALUES[t][1]) for t in tid]
+    rich = [0.55 * g + 0.25 * r for g, r in vals]        # worth of a whole sphere, as in core.economy
+    seat = {p.start: c for c, p in enumerate(caps)}
+    sphere = [seat.get(p.region, -1) if p.start is None else -1 for p in prov]
+    acres = [SIZE[p.size] for p in prov]
+    realm = [0.0] * len(caps)
+    for i in free:
+        if sphere[i] >= 0:
+            realm[sphere[i]] += acres[i] * rich[cur[i]]
     tot = [[0.0, 0.0] for _ in caps]
     rings = [[0] * len(tid) for _ in caps]
     for i in free:
@@ -188,7 +206,8 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
             return 0.0
         g = sum(v[0] for v in tot) / nc
         r = sum(v[1] for v in tot) / nc
-        return sum((v[0] - g) ** 2 + 0.5 * (v[1] - r) ** 2 for v in tot)
+        m = sum(realm) / nc
+        return sum((v[0] - g) ** 2 + 0.5 * (v[1] - r) ** 2 for v in tot) + 0.4 * sum((v - m) ** 2 for v in realm)
 
     def local(i: int) -> float:
         t = cur[i]
@@ -203,6 +222,8 @@ def assign(ctx: Context, plane, members: list[int], mix: dict[str, float], kind:
             for c, w in infl[k]:
                 tot[c][0] += w * (vals[new][0] - vals[old][0])
                 tot[c][1] += w * (vals[new][1] - vals[old][1])
+            if sphere[k] >= 0:
+                realm[sphere[k]] += acres[k] * (rich[new] - rich[old])
             for c in ring_of[k]:
                 rings[c][old] -= 1
                 rings[c][new] += 1
@@ -251,15 +272,19 @@ def lift_shallow_deeps(ctx: Context, plane) -> None:
     adj, prov = plain_adjacency(plane), plane.provinces
     far = bfs(adj, [p.index for p in prov if not p.is_water])
     protected = {j for p in prov if p.start is not None for j in [p.index, *adj[p.index]]}
-    for p in prov:
+    n = len(prov)
+    for p in prov[: n // 2] if ctx.twin else prov:
         if p.terrain is T.DEEP and far[p.index] <= 1 and p.index not in protected:
             swap = [q for q in prov if q.terrain in (T.SEA, T.KELP) and far[q.index] > 1 and q.index not in protected
-                    and far[q.index] < INF]
+                    and far[q.index] < INF and not (ctx.twin and q.index >= n // 2)]
             if swap:
                 q = max(swap, key=lambda q: (far[q.index], -q.index))
                 p.terrain, q.terrain = q.terrain, T.DEEP
             elif sum(q.terrain is T.DEEP for q in prov) > 1:
                 p.terrain = T.SEA
+    if ctx.twin:
+        for p in prov[: n // 2]:
+            prov[p.index + n // 2].terrain = p.terrain
 
 
 def flourish(ctx: Context, plane) -> None:

@@ -19,6 +19,7 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from .install import Install, find_install, user_dir
 
@@ -67,8 +68,13 @@ def make_profile(folder: Path) -> dict[str, str]:
     return env
 
 
-def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None) -> RunResult:
-    """Run the game headless with *profile* as its world. Stops only the process it started."""
+def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None,
+             tick: Callable[[], None] | None = None) -> RunResult:
+    """Run the game headless with *profile* as its world, below normal priority.
+
+    Stops only the process it started. *tick* is called twice a second while waiting; if it
+    raises, the process is stopped and the exception passes through.
+    """
     install = install or find_install()
     if install is None:
         raise FileNotFoundError("Dominions 6 is not installed")
@@ -80,17 +86,24 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 0
-        kw = {"startupinfo": info, "creationflags": subprocess.CREATE_NO_WINDOW}
+        kw = {"startupinfo": info, "creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
     began = time.time()
     proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+    out, code = b"", None
     try:
-        out, _ = proc.communicate(timeout=timeout)
-        code = proc.returncode
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        out, _ = proc.communicate()
-        code = None
+        while time.time() - began < timeout:
+            try:
+                out, _ = proc.communicate(timeout=0.5 if tick else timeout)
+                code = proc.returncode
+                break
+            except subprocess.TimeoutExpired:
+                if tick:
+                    tick()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            out, _ = proc.communicate()
     return RunResult(code, out.decode("utf-8", "replace"),
                      log.read_text("utf-8", "replace") if log.exists() else "", time.time() - began)
 
@@ -185,7 +198,7 @@ def check_in_game(map_dir: str | Path, *, turns: int = 0, players: int | None = 
     main = (src / f"{src.name}.map").read_text("latin-1")
     players = players or max(2, len(re.findall(r"^#start ", main, re.M)))
     ai = [a for i in rivals(era, seat, players - 1, list_nations()) for a in ("--normai", str(i))]
-    run = run_game(["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{src.name}.map", *ai,
+    run = run_game(["-d", "-d", "--nomods", "--noundercaves", "--era", str(era), "--mapfile", f"{src.name}.map", *ai,
                     "--newgame", "pforgecheck"], profile, timeout)
     state = save / "ftherlnd"
     stage, reason = diagnose(run.text, state.exists())

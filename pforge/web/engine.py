@@ -115,14 +115,18 @@ def arena(world: World) -> dict | None:
 
 
 # -- wars ------------------------------------------------------------------------
-def wars() -> list[str]:
-    """Kinds of war this copy can play out. "real" needs ``pforge.arena.replay.war(world, progress)``,
-    which returns a log as described in replay.py and calls ``progress`` often, since that is how it is stopped."""
+def war_block() -> str | None:
+    """Why the real game cannot play a war here: "" when it can, None when this copy has no arena."""
     try:
         part("arena.replay", "war")
-        return ["simulation", "real"]
+        return part("arena", "ready")()
     except PartMissing:
-        return ["simulation"]
+        return None
+
+
+def wars() -> list[str]:
+    """Kinds of war this copy can play out right now."""
+    return ["simulation"] + (["real"] if war_block() == "" else [])
 
 
 def war(world: World, kind: str, tick: Progress) -> dict:

@@ -5,6 +5,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from ..core import registry
+from ..core.field import Field, grid_shape, perlin, pixel_coords
 from ..core.geometry import Partition, contacts
 from ..core.model import Border, Plane, Province
 from ..core.registry import stages
@@ -47,14 +48,30 @@ def ring_sites(ctx: Context, caps: np.ndarray, count: int, spacing: float, min_g
     return pts
 
 
-def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: str = "fill") -> np.ndarray:
-    """Lloyd relaxation of the free sites around the fixed ones."""
+def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: str = "fill",
+          caps: np.ndarray | None = None) -> np.ndarray:
+    """Lloyd relaxation of the free sites around the fixed ones.
+
+    Given *caps*, every capital's natural territory receives the same number of
+    provinces: where rivals crowd in, provinces are cut smaller. Territory is
+    then fair by construction instead of by luck.
+    """
     if free_n <= 0:
         return np.zeros((0, 2))
     rng = ctx.rng(name)
     samples = rng.uniform((0, 0), (ctx.aspect, 1), (60 * (len(fixed) + free_n), 2))
+    even = min(1.0, ctx.config.fairness)
+    if caps is not None and len(caps) > 1 and even > 0:
+        zone = np.argmin(np.stack([np.hypot(*layouts.delta(ctx, c[None], samples).T) for c in caps]), axis=0)
+        area = np.bincount(zone, minlength=len(caps)) / len(samples) * len(caps)
+        dense = np.clip(area ** -even, 0.55, 1.8)
+        if ctx.twin:
+            dense = np.tile((dense[:len(caps) // 2] + dense[len(caps) // 2:]) / 2, 2)
+        worth = dense[zone]
+    else:
+        worth = np.ones(len(samples))
     # start free sites in the emptiest spots
-    pick = samples[rng.permutation(len(samples))]
+    pick = samples[np.argsort(rng.random(len(samples)) ** (1 / worth))[::-1]]
     if len(fixed):
         d = np.min(np.hypot(*np.moveaxis(layouts.delta(ctx, pick[:, None], fixed[None]), -1, 0)), axis=1)
         far = 0.75 * np.sqrt(ctx.aspect / (len(fixed) + free_n))
@@ -69,8 +86,8 @@ def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: 
         pts = layouts.keep_inside(ctx, np.concatenate([fixed, free]), 1e-4)
         _, own = cKDTree(pts, boxsize=box).query(samples, workers=1)
         d = layouts.delta(ctx, pts[own], samples)
-        cnt = np.maximum(np.bincount(own, minlength=len(pts)), 1)
-        shift = np.stack([np.bincount(own, d[:, k], len(pts)) / cnt for k in (0, 1)], 1)
+        cnt = np.maximum(np.bincount(own, worth, len(pts)), 1e-9)
+        shift = np.stack([np.bincount(own, d[:, k] * worth, len(pts)) / cnt for k in (0, 1)], 1)
         free = pts[len(fixed):] + 1.15 * shift[len(fixed):]
         if ctx.twin:
             h = len(free) // 2
@@ -79,26 +96,41 @@ def relax(ctx: Context, fixed: np.ndarray, free_n: int, rounds: int = 14, name: 
     return layouts.keep_inside(ctx, free, 1e-4)
 
 
-def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray, key: str,
-                warp: float = 0.30, calm=()) -> Plane:
+# (features per province width, strength in province widths): the first bends whole
+# provinces, the middle ones cut bays and headlands, the last frays the edge.
+WARP_OCTAVES = ((0.8, 0.20), (1.6, 0.33), (3.1, 0.25), (6.3, 0.115), (12.0, 0.055))
+
+
+def warp_fields(ctx: Context, sites: np.ndarray, calm, key: str, strength: float = 1.0) -> tuple[Field, Field]:
+    """Displacement that turns straight Voronoi edges into coastlines."""
     spacing = float(np.sqrt(ctx.aspect / len(sites)))
-    amp = warp * spacing
-
-    # Borders wander less round capitals, so their rings keep their shape.
-    x, y = ctx.xy()
-    ease = np.ones_like(x)
+    h = int(np.clip(44 / spacing, 256, 1100))
+    h, w = grid_shape(ctx.aspect, h + h % 2)
+    # Wander less round capitals, so their rings keep their shape.
+    x, y = pixel_coords(h, w, ctx.aspect)
+    ease = np.full((h, w), strength, np.float32)
     for i in calm:
-        ease = np.minimum(ease, 1 - 0.6 * np.exp(-(ctx.dist(x, y, *sites[i]) / (1.6 * spacing)) ** 4))
-
-    def warp_field(axis: str):
-        coarse, fine = ctx.noise(f"{key}-warp{axis}", 0.9 / spacing, 2), ctx.noise(f"{key}-fray{axis}", 3.2 / spacing, 3)
-        f = type(coarse)(amp * ease * (0.75 * coarse.data + 0.42 * fine.data), ctx.aspect)
+        ease = np.minimum(ease, strength * (1 - 0.45 * np.exp(-(ctx.dist(x, y, *sites[i]) / (1.35 * spacing)) ** 4)))
+    out = []
+    for axis in "xy":
+        rng = ctx.rng("warp", key, axis)
+        a = np.zeros((h, w), np.float32)
+        for freq, amp in WARP_OCTAVES:
+            fy = max(1, round(freq / spacing))
+            if 2.2 * fy < h:
+                a += amp * perlin(rng, h, w, fy, max(1, round(freq / spacing * ctx.aspect)))
+        a *= ease * spacing
         if ctx.twin:       # displacement is a vector, so it must flip under the half turn
-            f.data = (f.data - f.data[::-1, ::-1]) / 2
-        return f
+            a = (a - a[::-1, ::-1]) * 0.7071
+        out.append(Field(a, ctx.aspect))
+    return out[0], out[1]
 
-    part = Partition(np.asarray(sites, float), np.asarray(weights, float), warp_field("x"), warp_field("y"),
-                     ctx.aspect, ctx.wrap_x, ctx.wrap_y, ctx.twin)
+
+def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray, warps: tuple[Field, Field],
+                pull: np.ndarray | None = None) -> Plane:
+    spacing = float(np.sqrt(ctx.aspect / len(sites)))
+    part = Partition(np.asarray(sites, float), np.asarray(weights, float), *warps, ctx.aspect, ctx.wrap_x, ctx.wrap_y,
+                     ctx.twin, pull)
     h, w = part.logic_shape()
     labels = part.rasterise(h, w)
     plane = Plane(name, part, [Province(i, float(x), float(y)) for i, (x, y) in enumerate(part.sites)], {})
@@ -122,18 +154,34 @@ def build_plane(ctx: Context, name: str, sites: np.ndarray, weights: np.ndarray,
 
 
 def build_with_rings(ctx: Context, name: str, sites, weights, key: str, cap_index: list[int], rings: dict[int, set[int]],
-                     warp: float = 0.30) -> Plane:
+                     warp: float = 1.0) -> Plane:
     """Build the plane, then shift sites until each capital touches exactly its own ring."""
     pts = np.asarray(sites, float).copy()
     w = np.asarray(weights, float).copy()
     n = len(pts)
     spacing = float(np.sqrt(ctx.aspect / n))
+    warps = warp_fields(ctx, pts, cap_index, key, warp)
+    pull = ctx.rng("pull", key).uniform(0.80, 1.25, n)
+    if ctx.twin:
+        pull[n // 2:] = pull[:n // 2]
+    for c in cap_index:
+        pull[[c, *rings[c]]] = 1.0
     best, best_miss = None, None
-    for _ in range(9):
-        plane = build_plane(ctx, name, pts, w, key, warp, cap_index)
+    for _ in range(14):
+        plane = build_plane(ctx, name, pts, w, warps, pull)
         adj = plane.adjacency()
         moves: dict[int, np.ndarray] = {}
         miss = 0
+        area = np.bincount(plane.fields["labels"].ravel(), minlength=n)
+        for j in np.flatnonzero(area < 0.14 * area.mean()):        # nobody gets squeezed out
+            miss += 50 if area[j] == 0 else 2
+            w[j] += 0.10 * spacing**2
+            gaps = layouts.delta(ctx, pts, pts[j][None])
+            gaps[j] = 9.0
+            k = int(np.argmin(np.hypot(gaps[:, 0], gaps[:, 1])))
+            push = gaps[k] / max(float(np.hypot(*gaps[k])), 1e-9) * 0.12 * spacing
+            moves[int(j)] = moves.get(int(j), 0) + push
+            moves[k] = moves.get(k, 0) - push
         for c in cap_index:
             have = {j for j, _ in adj[c]}
             for j in sorted(have ^ rings[c]):
@@ -180,7 +228,8 @@ def ring_size(ctx: Context) -> int:
 @stages.register("sites", order=20, help="Place capitals, their rings and every other province.")
 def sites(ctx: Context) -> None:
     cfg = ctx.config
-    total = cfg.players * cfg.provinces_per_player
+    # Cave nations live mostly below ground, so they claim less of the surface.
+    total = int(round((cfg.players - 0.65 * cfg.cave_players) * cfg.provinces_per_player))
     if ctx.twin:
         total += total % 2
     spacing = np.sqrt(ctx.aspect / total)
@@ -191,7 +240,7 @@ def sites(ctx: Context) -> None:
     ring_n = ring_size(ctx)
     ring = ring_sites(ctx, caps, ring_n, spacing, gap)
     fixed = np.concatenate([caps, ring])
-    free = relax(ctx, fixed, total - len(fixed))
+    free = relax(ctx, fixed, total - len(fixed), caps=caps)
     if ctx.twin:       # order so that site i + n/2 is the twin of site i
         halves = [np.split(a, 2) for a in (caps, ring, free)]
         pts = np.concatenate([h[0] for h in halves] + [h[1] for h in halves])

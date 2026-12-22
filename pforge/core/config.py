@@ -29,14 +29,14 @@ class MapConfig:
     # -- game --------------------------------------------------------------
     name: str = opt("", "Map name", "Leave blank to have one invented.", group="Game")
     seed: int = opt(1, "Seed", "Same seed and settings, same map.", group="Game", min=0, max=2**31 - 1)
-    players: int = opt(6, "Players", "Total number of capitals.", group="Game", min=2, max=24)
+    players: int = opt(6, "Players", "Total number of capitals.", group="Game", min=2, max=30)
     water_players: int = opt(0, "Water nations", "How many capitals start underwater.", group="Game", min=0, max=8)
     cave_players: int = opt(0, "Cave nations", "How many capitals start in the underworld.", group="Game", min=0, max=8)
     provinces_per_player: int = opt(16, "Provinces per player", "10-12 is a blitz, 15-18 standard, 20+ long.",
                                     group="Game", min=8, max=40)
     thrones: int = opt(0, "Thrones", "0 picks a sensible number.", group="Game", min=0, max=40)
     team_size: int = opt(1, "Team size", "2 or more places allies side by side.", group="Game", min=1, max=6)
-    cap_ring: int = opt(5, "Capital neighbours", "Provinces touching each capital.", group="Game", min=4, max=7)
+    cap_ring: int = opt(5, "Capital neighbours", "Provinces touching each capital.", group="Game", min=4, max=8)
 
     # -- world -------------------------------------------------------------
     landform: str = opt("continents", "Landform", "The overall shape of the world.", choices="landforms")
@@ -50,7 +50,7 @@ class MapConfig:
     wrap: str = opt("both", "Wraparound", "Which map edges connect.", choices=["both", "horizontal", "none"])
     symmetry: str = opt("none", "Symmetry", "'twin' makes both halves of the world identical under a half turn.",
                         choices=["none", "twin"])
-    aspect: float = opt(1.6, "Aspect ratio", "Width divided by height.", min=1.0, max=2.5, step=0.1)
+    aspect: float = opt(1.6, "Aspect ratio", "Width divided by height.", min=0.5, max=3.0, step=0.1)
     underworld: bool = opt(False, "Underworld", "Add a second plane of caves linked by gates.")
     underworld_size: float = opt(0.35, "Underworld size", "Cave provinces relative to the surface.",
                                  min=0.15, max=0.8, step=0.05)
@@ -64,8 +64,8 @@ class MapConfig:
     # -- quality -----------------------------------------------------------
     candidates: int = opt(6, "Candidates", "Worlds to forge before keeping the best one.", group="Quality",
                           min=1, max=64)
-    fairness: float = opt(1.0, "Fairness", "How hard to push for equal starts. 0 lets nature decide.",
-                          group="Quality", min=0.0, max=3.0, step=0.1)
+    fairness: float = opt(1.0, "Fairness", "How hard to push for equal starts. 0 lets nature decide, 1 is as even as it gets.",
+                          group="Quality", min=0.0, max=1.0, step=0.1)
     nations: list = opt([], "Nations", "Optional nation ids, one per capital, for tailored starts.", group="Game",
                         advanced=True)
     options: dict = opt({}, "Plugin options", "Free-form settings read by plugins.", group="Quality", advanced=True)

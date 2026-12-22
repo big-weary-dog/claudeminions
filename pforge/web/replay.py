@@ -1,8 +1,8 @@
 """Turns a war log into something the map can play back.
 
 A log is ``{source, exact, players: [{id, nation}], turns: [{turn, season,
-owners: [[plane, province, player id]] (changes only), events: [{kind, plane,
-province, players, text}]}], story?}``. Player ids not in the list, such as
+owners: [[plane, province, player id]] (changes only), summary?, events: [{kind, plane,
+province, players, text}]}], story?, note?}``. Player ids not in the list, such as
 independents, count as nobody. ``prepare`` checks it, renumbers players from 0 and
 adds the counts, the turn summaries and the closing story.
 """
@@ -46,6 +46,7 @@ def prepare(raw: dict, world: World) -> dict:
         return plane, prov
 
     held: dict[tuple[int, int], int] = {}
+    agrees = True
     counts, out = [0] * len(names), []
     for t in turns:
         won, lost, changes = [0] * len(names), [0] * len(names), []
@@ -54,6 +55,8 @@ def prepare(raw: dict, world: World) -> dict:
             old = held.get(at, NOBODY)
             if old == new:
                 continue
+            if new != NOBODY and not world.planes[plane].provinces[prov].passable:
+                raise ValueError(f"The war log does not fit this map: it gives {names[new]} solid rock on turn {t['turn']}.")
             held[at] = new
             changes.append([*at, new])
             if old != NOBODY:
@@ -62,6 +65,10 @@ def prepare(raw: dict, world: World) -> dict:
             if new != NOBODY:
                 counts[new] += 1
                 won[new] += 1
+        for who, s in (t.get("stats") or {}).items():       # the game's own count, where the log has it
+            i = ids.get(who, ids.get(int(who)) if str(who).lstrip("-").isdigit() else None)
+            if i is not None and isinstance(s, dict) and s.get("provinces", counts[i]) != counts[i]:
+                agrees = False
         events = []
         for e in t.get("events", []):
             where = place(e["plane"], e["province"]) if e.get("province") is not None else (None, None)
@@ -69,8 +76,13 @@ def prepare(raw: dict, world: World) -> dict:
             events.append({"kind": str(e.get("kind", "news")), "plane": where[0], "province": where[1], "players": who,
                            "text": str(e.get("text") or _event_words(e, where, who, names, world))})
         out.append({"turn": int(t["turn"]), "season": str(t.get("season") or ""), "owners": changes, "counts": counts[:],
-                    "won": won, "lost": lost, "events": events})
+                    "won": won, "lost": lost, "events": events,
+                    "summary": str(t.get("summary") or "")})
     text, note = label(source, exact)
+    if text != "Simulation" and raw.get("note"):
+        note = str(raw["note"])            # the recorder knows best where its owners came from
+    if exact and not agrees and text != "Simulation":       # never call it exact when the map disagrees with the game
+        text, note = label(source, False)
     told = raw.get("story")
     story = [told] if isinstance(told, str) and told else [str(s) for s in told] if told else tell(names, out)
     return {"label": text, "note": note, "simulated": text == "Simulation", "players": names, "turns": out, "story": story}

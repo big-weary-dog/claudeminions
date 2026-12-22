@@ -20,6 +20,7 @@ Everything runs on your own PC. Nothing is uploaded.
 - **Test it in the real game** has your copy of Dominions play two turns on the map without opening its window. It needs one god you have made and saved in the game.
 - **Download as zip** gives you a file to send to a friend.
 - **Watch a land-grab simulation** plays twelve peaceful turns on the map by the forge's own rules, with a turn slider, a chart and a closing story. It is not the real game.
+- **Play out a real AI war** has your copy of Dominions play 30 turns on the map, computer against computer, then replays them. It takes about two minutes, and needs one Middle Age Ulm god you have made and saved in the game.
 - **Copy share code** gives you one short line. Paste it into a friend's forge under **Share or load** and they get the same world, as long as they have the same version and plugins.
 - **Save a poster** makes a picture with a title and key, kept under 10 MB for chat apps.
 - **Nations** lets you name who is playing. Each capital then gets the home terrain its nation wants.

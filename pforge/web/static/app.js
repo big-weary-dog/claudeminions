@@ -31,7 +31,7 @@ const PRESETS = [
   ["World below", "Surface and caves, joined by gates", { players: 6, cave_players: 1, underworld: true, landform: "highlands" }],
 ];
 
-let controls, map, replay, wars = [], rerolls = {}, world = null, planeIndex = 0, season = "summer", worlds = [], loading = 0;
+let controls, map, replay, wars = [], warHint = "", rerolls = {}, world = null, planeIndex = 0, season = "summer", worlds = [], loading = 0;
 const labelCache = new Map(), finished = new Set();
 
 // -- small helpers -------------------------------------------------------------
@@ -118,7 +118,7 @@ function setBusy(on, corner = false) {
 // -- wars ----------------------------------------------------------------------------
 const WARS = {
   simulation: ["Watch a land-grab simulation", "Twelve peaceful turns by the forge's own rules, not the game's"],
-  real: ["Play out a real AI war", "Dominions 6 plays it without its window. This takes a while"],
+  real: ["Play out a real AI war", "Dominions 6 plays 30 turns without its window. About two minutes"],
 };
 
 async function war(kind) {
@@ -393,7 +393,8 @@ function actions() {
   const reuse = el("button", { type: "button", onclick: () => { controls.write(world.config); toast("Settings copied to the left."); } }, "Use this world's settings");
   const battles = wars.map((kind) => el("button", { type: "button", title: WARS[kind][1], onclick: () => war(kind) }, WARS[kind][0]));
   const { thrones, points } = world.setup;
-  return el("div", { class: "actions" }, install, battles, check, save, share,
+  return el("div", { class: "actions" }, install, battles,
+    warHint && el("p", { class: "hint" }, `A real AI war is not possible yet. ${warHint}`), check, save, share,
     el("div", { class: "pair" }, poster, el("label", {}, names, "with names")), reuse, rerollButtons(), el("p", { class: "hint" },
     `In the game, choose Create World, then Loaded map. Set thrones to ${thrones} and ascension points to ${points}, or the game adds extra thrones of its own.`));
 }
@@ -548,6 +549,7 @@ async function start() {
   try {
     const [schema, nations, state] = await Promise.all([api("/api/schema"), api("/api/nations"), api("/api/state")]);
     wars = state.wars;
+    warHint = state.war_hint;
     rerolls = state.rerolls;
     controls = new Controls($("controls"), schema, nations);
     try {
@@ -559,7 +561,15 @@ async function start() {
     }, el("strong", {}, name), el("span", {}, text))));
     $("forge").disabled = $("surprise").disabled = false;
     await refreshShelf();
-    if (state.job) {
+    if (state.job?.kind === "war") {         // reloaded mid-war: show the world, keep following
+      if (worlds.length) openWorld(worlds[0].id);
+      const done = await follow(state.job);
+      if (done.state === "failed") throw new Error(done.error);
+      if (done.state === "done" && world?.id === done.result.world) {
+        if (!world.wars.includes(done.result.kind)) world.wars.push(done.result.kind);
+        war(done.result.kind);
+      }
+    } else if (state.job) {
       const done = await follow(state.job);
       await refreshShelf();
       if (done.kind === "forge" && done.state === "done") await openWorld(done.result);

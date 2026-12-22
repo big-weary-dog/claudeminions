@@ -1,8 +1,8 @@
 """What land is worth. Relative multipliers, plains = 1.
 
-Mostly Dominions 5 wiki figures nudged toward Dominions 6's published labels
-(see docs/RESEARCH.md). They are estimates, kept in one place so they can be
-corrected once measured in the real game.
+Population and resources are measured: they come from 3,286 provinces the real
+game generated (Dominions 6.40, see docs/GAME_LINK.md). Movement costs and
+magic-site bonuses are still taken from the community wiki.
 """
 from __future__ import annotations
 
@@ -15,32 +15,37 @@ from .model import Province, Terrain as T
 #               gold  resources  movement  magic-site bonus
 VALUES: dict[T, tuple[float, float, float, float]] = {
     T.PLAINS: (1.00, 1.00, 3, 0.00),
-    T.FARM: (1.50, 0.50, 3, -0.20),
-    T.FOREST: (0.75, 1.75, 5, 0.10),
-    T.HIGHLAND: (0.60, 1.50, 6, 0.05),
-    T.MOUNTAIN: (0.50, 2.00, 6, 0.10),
-    T.SWAMP: (0.30, 1.00, 7, 0.15),
-    T.WASTE: (0.25, 1.00, 5, 0.20),
-    T.SEA: (0.85, 0.90, 5, 0.00),
-    T.DEEP: (0.50, 1.40, 5, 0.10),
-    T.KELP: (1.25, 1.00, 5, 0.10),
-    T.GORGE: (0.60, 1.50, 5, 0.15),
-    T.CAVE: (0.40, 2.00, 4, 0.15),
-    T.CAVE_FOREST: (0.80, 2.00, 6, 0.10),
-    T.CAVE_HIGHLAND: (0.40, 2.20, 6, 0.15),
-    T.CAVE_SWAMP: (0.40, 2.20, 7, 0.15),
-    T.CAVE_WASTE: (0.25, 2.40, 6, 0.20),
+    T.FARM: (1.40, 0.52, 3, -0.20),
+    T.FOREST: (0.81, 1.62, 5, 0.10),
+    T.HIGHLAND: (0.78, 1.44, 6, 0.05),
+    T.MOUNTAIN: (0.70, 1.86, 6, 0.10),
+    T.SWAMP: (0.61, 0.99, 7, 0.15),
+    T.WASTE: (0.41, 1.01, 5, 0.20),
+    T.SEA: (0.71, 0.97, 5, 0.00),
+    T.DEEP: (0.52, 1.22, 5, 0.10),
+    T.KELP: (1.07, 0.99, 5, 0.10),
+    T.GORGE: (0.70, 1.43, 5, 0.15),
+    T.CAVE: (0.60, 0.98, 4, 0.15),
+    T.CAVE_FOREST: (1.24, 1.01, 6, 0.10),
+    T.CAVE_HIGHLAND: (0.39, 1.96, 6, 0.15),
+    T.CAVE_SWAMP: (0.79, 1.56, 7, 0.15),
+    T.CAVE_WASTE: (0.60, 0.98, 6, 0.20),
     T.CAVE_WALL: (0.0, 0.0, 99, 0.0),
 }
 SIZE = {-1: 0.5, 0: 1.0, 1: 1.5}
 
 
+def _peaks(p: Province) -> tuple[float, float]:
+    """Mountains along a border thin the population and enrich the rock."""
+    return (0.90, 1.29) if "mountainous" in p.tags and p.terrain is not T.MOUNTAIN else (1.0, 1.0)
+
+
 def gold(p: Province) -> float:
-    return VALUES[p.terrain][0] * SIZE[p.size] * (1.15 if p.fresh_water else 1.0)
+    return VALUES[p.terrain][0] * SIZE[p.size] * (1.25 if p.fresh_water else 1.0) * _peaks(p)[0]
 
 
 def resources(p: Province) -> float:
-    return VALUES[p.terrain][1] * SIZE[p.size]
+    return VALUES[p.terrain][1] * SIZE[p.size] * _peaks(p)[1]
 
 
 def sites(p: Province) -> float:

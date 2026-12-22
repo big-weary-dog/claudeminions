@@ -91,7 +91,7 @@ export class Replay {
 
   turnName(t) {
     const of = this.data.turns.at(-1).turn;
-    return (t.turn === 0 ? "The start" : `Turn ${t.turn} of ${of}`) + (t.season ? `, ${t.season}` : "");
+    return (t === this.data.turns[0] ? "The start" : `Turn ${t.turn} of ${of}`) + (t.season ? `, ${t.season}` : "");
   }
 
   // Called again whenever the map switches plane.
@@ -125,6 +125,7 @@ export class Replay {
         el("td", {}, el("span", { class: "who" }, badge(i), name)), ...cells);
       return { row, cells };
     });
+    this.summary = el("p", {});
     this.news = el("ul", { class: "news" });
     this.story = el("div", { class: "callout" }, el("strong", {}, d.simulated ? "How the land-grab went" : "How the war went"),
       d.story.map((s) => el("p", {}, s)));
@@ -133,7 +134,7 @@ export class Replay {
       this.title, this.story, this.chart(),
       el("table", {}, el("thead", {}, el("tr", {}, ["Nation", "Provinces", "This turn"].map((h) => el("th", { scope: "col" }, h)))),
         el("tbody", {}, this.rows.map((r) => r.row))),
-      el("h3", {}, "This turn"), this.news);
+      el("div", {}, el("h3", {}, "This turn"), this.summary, this.news));
     this.panel.parentElement.scrollTop = 0;
   }
 
@@ -141,12 +142,14 @@ export class Replay {
     this.rows.forEach(({ row, cells }, i) => {
       cells[0].textContent = t.counts[i];
       const bits = [t.won[i] && `+${t.won[i]}`, t.lost[i] && `\u2212${t.lost[i]}`].filter(Boolean);
-      cells[1].textContent = t.turn === 0 ? "" : bits.join(" ") || "no change";
+      cells[1].textContent = t === this.data.turns[0] ? "" : bits.join(" ") || "no change";
       row.classList.toggle("out", t.counts[i] === 0);
     });
     this.news.replaceChildren(...(t.events.length ? t.events.map((e) => el("li", {}, e.province === null ? e.text :
       el("button", { type: "button", onclick: () => { this.pause(); this.goTo(e.plane, e.province); } }, e.text))) :
-      [el("li", { class: "hint" }, t.turn === 0 ? "Everyone holds only their capital." : "Nothing but marching.")]));
+      t.summary ? [] : [el("li", { class: "hint" }, t === this.data.turns[0] ? "Everyone holds only their capital." : "Nothing but marching.")]));
+    this.summary.textContent = t.summary;
+    this.summary.hidden = !t.summary;
     this.story.hidden = this.at < this.data.turns.length - 1;
     this.cursor.setAttribute("x1", this.x(this.at));
     this.cursor.setAttribute("x2", this.x(this.at));

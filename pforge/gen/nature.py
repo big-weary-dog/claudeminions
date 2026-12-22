@@ -45,10 +45,24 @@ def elevation(ctx: Context) -> None:
 
 @stages.register("sea", order=30, help="Flood the lowlands, keep every capital viable.")
 def sea(ctx: Context) -> None:
+    # A water nation can sit squarely between two land nations. If the only land
+    # bridge would cut through its home ring, seat it at another capital instead.
+    raw, notes = ctx.fields["elevation"], list(ctx.notes)
+    # The later tries gather the land nations round one capital after another.
+    tries = 3 + len(ctx.capitals) if ctx.config.water_players else 1
+    for k in range(tries):
+        ctx.fields["elevation"], ctx.notes = raw, list(notes)
+        if flood(ctx, skip=k):
+            return
+    ctx.note("A water nation's home ring had to be crossed by a land bridge.")
+
+
+def flood(ctx: Context, skip: int) -> bool:
+    """One attempt at the coastline. False if a home sea had to be breached."""
     cfg, plane = ctx.config, ctx.surface
     n, adj = len(plane.provinces), plain_adjacency(plane)
     caps = ctx.data["cap_index"]
-    pick_water_capitals(ctx)
+    pick_water_capitals(ctx, skip)
     seat_players(ctx)
     x, y = ctx.xy()
     elev = ctx.fields["elevation"].data.copy()
@@ -63,7 +77,8 @@ def sea(ctx: Context) -> None:
     for row, c in enumerate(caps):
         (wet if row in ctx.water_caps else dry).update([c, *adj[c]])
     wet -= dry
-    share = cfg.water if cfg.water >= 0 else registry.landforms.info(cfg.landform).get("water", 0.25)
+    share = cfg.water if cfg.water >= 0 else ctx.data.get(
+        "water_share", registry.landforms.info(cfg.landform).get("water", 0.25))
     want = int(round(share * n))
     if ctx.water_caps:
         need = int(len(ctx.water_caps) * cfg.provinces_per_player * 0.7)
@@ -76,12 +91,7 @@ def sea(ctx: Context) -> None:
         want = max(room, len(wet))
         ctx.note("Lowered the sea level to leave room for thrones.")
     water = set(wet)
-    for i in np.argsort(e, kind="stable"):
-        if len(water) >= want:
-            break
-        if int(i) not in dry:
-            water.update(orbit(ctx, int(i), n))
-    water -= dry
+    flood_evenly(ctx, plane, e, water, dry, want)
 
     grow_home_seas(ctx, adj, e, water, dry, caps)
     join_land(ctx, adj, e, water, wet, caps)
@@ -89,21 +99,56 @@ def sea(ctx: Context) -> None:
         p.terrain = Terrain.SEA if p.index in water else Terrain.PLAINS
     ctx.data["province_elevation"] = e
     ctx.data["protected"] = dry | wet
+    return wet <= water
 
 
-def pick_water_capitals(ctx: Context) -> None:
+def flood_evenly(ctx: Context, plane, e, water: set[int], dry: set[int], want: int) -> None:
+    """Fill the lowest ground first, but make rising water cost more where a nation has
+    already lost its share. The landform still decides where seas are; fairness decides ties."""
+    n = len(e)
+    if not len(ctx.capitals):
+        zone = np.zeros(n, int)
+    else:
+        pos = np.array([(p.x, p.y) for p in plane.provinces])
+        zone = np.argmin(np.stack([plane.partition.distance(c[None], pos) for c in ctx.capitals]), axis=0)
+    size = np.bincount(zone, minlength=max(1, len(ctx.capitals))).astype(float)
+    lost = np.zeros(len(size))
+    for i in water:
+        lost[zone[i]] += 1
+    home = np.array([row in ctx.water_caps for row in range(len(size))])
+    goal = np.where(home, 0.8, want / n)         # sea nations want water, and still need shores
+    push = 1.4 * min(ctx.config.fairness, 1.0) * float(np.std(e) + 1e-9)
+    left = np.ones(n, bool)
+    left[list(water | dry)] = False
+    while len(water) < want and left.any():
+        cost = e + push * 2.2 * (lost / np.maximum(size, 1) - goal)[zone]
+        cost[~left] = INF
+        for j in orbit(ctx, int(np.argmin(cost)), n):
+            left[j] = False
+            if j not in dry and j not in water:
+                water.add(j)
+                lost[zone[j]] += 1
+
+
+def pick_water_capitals(ctx: Context, skip: int = 0) -> None:
     """Water nations take the capitals that already sit lowest."""
     k = ctx.config.water_players
     if not k:
         return
     e = ctx.fields["elevation"].at(ctx.capitals[:, 0], ctx.capitals[:, 1])
+    k = min(k, len(e))
+    if skip >= 3 and not ctx.twin:
+        hub = ctx.capitals[skip - 3]
+        near = np.argsort(ctx.dist(ctx.capitals[:, 0], ctx.capitals[:, 1], *hub), kind="stable")
+        ctx.water_caps = {int(r) for r in near[len(e) - k:]}
+        return
     if ctx.twin:
         half = len(e) // 2
-        rows = np.argsort(e[:half] + e[half:])[:k // 2]
+        rows = np.roll(np.argsort(e[:half] + e[half:]), -skip)[:k // 2]
         ctx.water_caps = {int(r) for r in rows} | {int(r) + half for r in rows}
     elif k > 1:
         # keep water nations apart from each other as well as low
-        rows = [int(np.argmin(e))]
+        rows = [int(np.argsort(e)[skip % len(e)])]
         while len(rows) < min(k, len(e)):
             d = np.min([ctx.dist(ctx.capitals[:, 0], ctx.capitals[:, 1], *ctx.capitals[r]) for r in rows], axis=0)
             score = d - 0.15 * e
@@ -111,7 +156,7 @@ def pick_water_capitals(ctx: Context) -> None:
             rows.append(int(np.argmax(score)))
         ctx.water_caps = set(rows)
     else:
-        ctx.water_caps = {int(np.argmin(e))}
+        ctx.water_caps = {int(np.argsort(e)[skip % len(e)])}
 
 
 def grow_home_seas(ctx, adj, e, water, dry, caps) -> None:
@@ -154,7 +199,7 @@ def join_land(ctx, adj, e, water, wet, caps) -> None:
     ctx.note("Some capitals could not be joined by land.")
 
 
-@stages.register("spheres", order=35, help="Work out whose neighbourhood each province is in.")
+@stages.register("spheres", order=37, help="Work out whose neighbourhood each province is in.")
 def spheres(ctx: Context) -> None:
     for plane in ctx.planes:
         assign_spheres(plane)

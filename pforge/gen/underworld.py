@@ -1,6 +1,8 @@
 """The second plane: caverns and tunnels carved out of solid rock, linked by gates."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from ..core.graph import INF, bfs, components, dijkstra, walk_back
@@ -18,11 +20,15 @@ def underworld(ctx: Context) -> None:
     cfg = ctx.config
     if not cfg.underworld:
         return
+    above = ctx
+    # The game shows extra planes without wraparound, so build this one with real edges.
+    ctx = replace(above, config=cfg.replace(wrap="none"))
     players = ctx.data["slots"]["cave"]
     surface_n = len(ctx.surface.provinces)
     ring_n = max(4, ctx.config.cap_ring - 1) if cfg.provinces_per_player >= 10 else 4
-    open_n = max(int(round(cfg.underworld_size * surface_n)), int(0.65 * cfg.provinces_per_player * len(players)),
-                 (ring_n + 4) * len(players), 8)
+    # With nations living below, most of it is theirs; without, it is all frontier.
+    size = cfg.underworld_size * surface_n * (0.6 if players else 1.0)
+    open_n = max(int(round(size)), int(0.95 * cfg.provinces_per_player * len(players)), (ring_n + 4) * len(players), 8)
     total = max(int(round(open_n / 0.58)), len(players) * (ring_n + 5) + 8)
     total += total % 2 if ctx.twin else 0
     spacing = float(np.sqrt(ctx.aspect / total))
@@ -31,7 +37,7 @@ def underworld(ctx: Context) -> None:
     gap = layouts.min_gap(ctx, caps) if len(caps) > 1 else 1.0
     ring = ring_sites(ctx, caps, ring_n, spacing, gap, key="cavering")
     fixed = np.concatenate([caps, ring])
-    free = relax(ctx, fixed, total - len(fixed), name="cavefill")
+    free = relax(ctx, fixed, total - len(fixed), name="cavefill", caps=caps)
     if ctx.twin:
         halves = [np.split(a, 2) for a in (caps, ring, free)]
         pts = np.concatenate([h[0] for h in halves] + [h[1] for h in halves])
@@ -42,7 +48,7 @@ def underworld(ctx: Context) -> None:
     weights = np.zeros(len(pts))
     weights[cap_index] = 0.10 * spacing**2
     plane = build_with_rings(ctx, "The Underworld", pts, weights, "cave", cap_index,
-                             ring_sets(ctx, len(caps), ring_n, len(pts)), warp=0.34)
+                             ring_sets(ctx, len(caps), ring_n, len(pts)), warp=1.0)
     plane.is_cave = True
     for i, player in zip(cap_index, players):
         plane.provinces[i].start = player
@@ -55,8 +61,8 @@ def underworld(ctx: Context) -> None:
         ctx.data["cave_" + name] = pair_mean(ctx, province_mean(plane, f))
     assign_spheres(plane)
     assign(ctx, plane, [p.index for p in plane.provinces if p.passable], ctx.theme.cave_terrain, "cave")
-    ctx.planes = [ctx.surface, plane]
-    dig_gates(ctx, plane)
+    above.planes = [above.surface, plane]
+    dig_gates(above, plane)
 
 
 def cave_capitals(ctx: Context, k: int, spacing: float) -> np.ndarray:
@@ -65,7 +71,8 @@ def cave_capitals(ctx: Context, k: int, spacing: float) -> np.ndarray:
     pts = ctx.rng("cavecaps").uniform((0, 0), (ctx.aspect, 1), (k // 2 if ctx.twin else k, 2))
     if ctx.twin:
         pts = np.concatenate([pts, layouts.mirror(ctx, pts)])
-    return layouts.settle(ctx, pts) if k > 1 else layouts.keep_inside(ctx, pts, 1.8 * spacing)
+    pts = layouts.settle(ctx, pts) if k > 1 else pts
+    return layouts.keep_inside(ctx, pts, min(1.6 * spacing, 0.3))
 
 
 def carve(ctx: Context, plane, cap_index: list[int], open_n: int) -> None:

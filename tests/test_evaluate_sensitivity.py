@@ -110,19 +110,22 @@ def scramble(world, seed):
 
 def test_random_terrain_is_less_interesting_not_more(world, before):
     after = [evaluate(scramble(world, s)) for s in range(6)]
-    assert np.mean([a.interest for a in after]) < before.interest - 4
     assert np.mean([score(a, "coherence") for a in after]) < score(before, "coherence")
     assert np.mean([score(a, "landmarks") for a in after]) < score(before, "landmarks")
 
 
-def test_random_terrain_is_less_fair_on_average():
-    """One map can be made fairer by luck; the average map cannot."""
-    before, after = [], []
+def test_random_terrain_is_worse_on_average():
+    """One map can be made fairer or livelier by luck; the average map cannot."""
+    before, after, fun, dull = [], [], [], []
     for seed in range(8):
         w = forge_one(MapConfig(seed=seed))
-        before.append(evaluate(w).balance)
-        after += [evaluate(scramble(w, s)).balance for s in range(4)]
+        real, shuffled = evaluate(w), [evaluate(scramble(w, s)) for s in range(4)]
+        before.append(real.balance)
+        after += [r.balance for r in shuffled]
+        fun.append(real.interest)
+        dull += [r.interest for r in shuffled]
     assert np.mean(after) < np.mean(before) - 4
+    assert np.mean(dull) < np.mean(fun) - 4
 
 
 def test_fairness_setting_shows_up_in_the_score():

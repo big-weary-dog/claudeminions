@@ -125,6 +125,7 @@ class World:
     description: str = ""
     notes: list[str] = field(default_factory=list)   # things the forge had to fix or give up on
     scores: Any = None                               # evaluate.Report once scored
+    theme: Any = None                                # the Theme actually used (blended ones differ per seed)
     seed: int = 0                                    # the exact seed that rebuilds this world with candidates=1
 
     def provinces(self) -> Iterator[tuple[int, Province]]:

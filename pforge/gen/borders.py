@@ -143,7 +143,7 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, share: float) -> None:
     if not pts or want <= 0:
         return
     laid = 0
-    h, w = plane.fields["labels"].shape
+    h = plane.fields["labels"].shape[0]
     e = ctx.data["province_elevation"]
     prov = plane.provinces
     by_pair: dict[tuple[int, int], list[int]] = {}
@@ -177,16 +177,16 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, share: float) -> None:
     pool = [i for i, d in enumerate(dist) if 2.0 <= d < INF]
     if not pool:
         return
-    chosen: list[int] = []
+    where = np.array([(c / h, r / h) for r, c, _ in pts])
+    gap = np.full(len(pts), 0.5)
     jitter = rng.random(len(pts))
     rivers = []
     while pool and laid < want:
         def rank(i):
-            gap = min((np.hypot(*_corner_gap(plane, pts[i], pts[c], h, w)) for c in chosen), default=0.5)
-            return 0.6 * (height[i] - lo) / (hi - lo + 1e-9) + 1.6 * min(gap, 0.5) + 0.3 * jitter[i], -i
+            return 0.6 * (height[i] - lo) / (hi - lo + 1e-9) + 1.6 * gap[i] + 0.3 * jitter[i], -i
         src = max(pool, key=rank)
         pool.remove(src)
-        chosen.append(src)
+        gap = np.minimum(gap, plane.partition.distance(where, where[src]))      # spread the springs out
         path = walk_back(prev, src)[:9]
         run = []
         for a, b in reversed(list(zip(path, path[1:]))):      # from the mouth up, so rivers always reach the sea
@@ -205,11 +205,6 @@ def trace_rivers(ctx: Context, plane, bar: Barriers, share: float) -> None:
         if b is Border.RIVER:
             for i in k:
                 prov[i].fresh_water = True
-
-
-def _corner_gap(plane, a, b, h, w):
-    s = 1.0 / h
-    return plane.partition.delta((a[1] * s, a[0] * s), (b[1] * s, b[0] * s))
 
 
 def lay_roads(ctx: Context, plane, share: float) -> None:
@@ -261,12 +256,25 @@ def borders(ctx: Context) -> None:
     cfg, plane = ctx.config, ctx.surface
     plane.fields["corners"] = corners(plane.fields["labels"], ctx.wrap_x, ctx.wrap_y)
     bar = Barriers(plane, ctx.twin)
-    boost = registry.landforms.info(cfg.landform).get("mountains", 1.0) * ctx.theme.palette.get("mountains", 1.0)
+    boost = ctx.data.get("mountain_boost", registry.landforms.info(cfg.landform).get("mountains", 1.0)) \
+        * ctx.theme.palette.get("mountains", 1.0)
     m = cfg.mountains * boost
     raise_mountains(ctx, plane, bar, 0.09 * m, 0.07 * m, "ridges")
     trace_rivers(ctx, plane, bar, 0.16 * cfg.rivers * ctx.theme.palette.get("rivers", 1.0))
     bridge_rivers(ctx, plane)
     lay_roads(ctx, plane, cfg.roads)
+    tag_mountains(plane)
+
+
+def tag_mountains(plane) -> None:
+    """The game marks provinces beside passes and mountain walls as mountainous."""
+    for p in plane.provinces:
+        p.tags.discard("mountainous")
+    for (a, b), kind in plane.borders.items():
+        if kind in (Border.PASS, Border.WALL):
+            for i in (a, b):
+                if plane.provinces[i].terrain is not T.CAVE_WALL and not plane.is_cave:
+                    plane.provinces[i].tags.add("mountainous")
 
 
 __all__ = ["Barriers", "orbit"]

@@ -6,7 +6,7 @@ full size (for the real image) with the same borders.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy import ndimage
@@ -27,6 +27,8 @@ class Partition:
     wrap_x: bool = True
     wrap_y: bool = True
     twin: bool = False           # second half of sites mirrors the first under a half turn
+    pull: np.ndarray | None = None   # (n,) multipliers on squared distance; unequal pulls bend borders into arcs
+    _master: np.ndarray | None = field(default=None, repr=False, compare=False)
 
     @property
     def count(self) -> int:
@@ -55,7 +57,42 @@ class Partition:
         return h, w + w % 2
 
     def rasterise(self, h: int, w: int) -> np.ndarray:
-        """Label image (int32, 0-based province index), each province in one piece."""
+        """Label image (int32, 0-based province index), each province in one piece.
+
+        Where a province pinches to a hairline, the pixel size would decide which half
+        it keeps. So that question is settled once, at logic size, and every other size
+        follows: a pixel only counts for a province that owns the ground there.
+        """
+        if self._master is None:
+            raw = self._raw(*self.logic_shape())
+            solid = tidy(raw, self.count, self.wrap_x, self.wrap_y, firm=True)
+            self._master = self._finish(solid)
+        if (h, w) == self._master.shape:
+            return self._master.copy()
+        raw = self._raw(h, w)
+        return self._finish(tidy(raw, self.count, self.wrap_x, self.wrap_y, valid=self._agrees(raw)))
+
+    def _agrees(self, raw: np.ndarray) -> np.ndarray:
+        m, (h, w) = self._master, raw.shape
+        r = np.minimum(((np.arange(h) + 0.5) * m.shape[0] / h).astype(int), m.shape[0] - 1)
+        c = np.minimum(((np.arange(w) + 0.5) * m.shape[1] / w).astype(int), m.shape[1] - 1)
+        ok = m[np.ix_(r, c)] == raw
+        y, x = np.nonzero(~ok)
+        want, hit = raw[y, x], np.zeros(len(y), bool)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                a, b = r[y] + dy, c[x] + dx
+                a = a % m.shape[0] if self.wrap_y else np.clip(a, 0, m.shape[0] - 1)
+                b = b % m.shape[1] if self.wrap_x else np.clip(b, 0, m.shape[1] - 1)
+                hit |= m[a, b] == want
+        ok[y[hit], x[hit]] = True
+        return ok
+
+    def _finish(self, labels: np.ndarray) -> np.ndarray:
+        labels = tidy(labels, self.count, self.wrap_x, self.wrap_y)
+        return self._mirror(labels) if self.twin else labels
+
+    def _raw(self, h: int, w: int) -> np.ndarray:
         x, y = pixel_coords(h, w, self.aspect)
         qx = x + self.warp_x.at(x, y)
         qy = y + self.warp_y.at(x, y)
@@ -70,12 +107,9 @@ class Partition:
         dist, idx = cKDTree(sites, boxsize=box).query(q, k=k, workers=-1)
         if k == 1:
             return np.zeros((h, w), np.int32)
-        best = np.argmin(dist**2 - self.weights[idx], axis=1)
-        labels = idx[np.arange(len(idx)), best].astype(np.int32).reshape(h, w)
-        labels = tidy(labels, self.count, self.wrap_x, self.wrap_y)
-        if self.twin:
-            labels = self._mirror(labels)
-        return labels
+        d2 = dist**2 if self.pull is None else dist**2 * self.pull[idx]
+        best = np.argmin(d2 - self.weights[idx], axis=1)
+        return idx[np.arange(len(idx)), best].astype(np.int32).reshape(h, w)
 
     def _mirror(self, labels: np.ndarray) -> np.ndarray:
         # Two pixels swapped by the half turn must belong to twinned provinces.
@@ -84,7 +118,7 @@ class Partition:
         h, w = labels.shape
         flat = labels.ravel().copy()
         n = h * w // 2
-        flat[n:] = (flat[:n][::-1] + half) % self.count
+        flat[h * w - n:] = (flat[:n][::-1] + half) % self.count
         return tidy(flat.reshape(h, w), self.count, self.wrap_x, self.wrap_y)
 
 
@@ -120,11 +154,25 @@ def components(mask: np.ndarray, wrap_x: bool, wrap_y: bool) -> tuple[np.ndarray
     return inv.reshape(-1)[lab], len(uniq) - 1
 
 
-def tidy(labels: np.ndarray, count: int, wrap_x: bool, wrap_y: bool) -> np.ndarray:
-    """Keep only each province's largest piece; hand stray specks to whoever surrounds them."""
+def tidy(labels: np.ndarray, count: int, wrap_x: bool, wrap_y: bool, valid: np.ndarray | None = None,
+         firm: bool = False) -> np.ndarray:
+    """Keep only each province's largest piece; hand stray specks to whoever surrounds them.
+
+    Pixels outside *valid* never count. With *firm*, pieces joined only by a neck a
+    pixel or two wide count as separate.
+    """
     h, w = labels.shape
     pad = 2
     keep = np.zeros((h, w), bool)
+    inner = None
+    if firm:
+        inner = np.ones((h, w), bool)
+        for ax, wrap in ((0, wrap_y), (1, wrap_x)):
+            for step in (1, -1):
+                same = labels == np.roll(labels, step, ax)
+                if not wrap:
+                    same[(0 if step == 1 else -1,) if ax == 0 else (slice(None), 0 if step == 1 else -1)] = True
+                inner &= same
     objs = ndimage.find_objects(labels + 1, max_label=count)
     for i, sl in enumerate(objs):
         if sl is None:
@@ -133,13 +181,20 @@ def tidy(labels: np.ndarray, count: int, wrap_x: bool, wrap_y: bool) -> np.ndarr
         if full:
             sl = (slice(0, h), slice(0, w))
         mask = labels[sl] == i
-        lab, n = components(mask, wrap_x and full, wrap_y and full)
-        if n > 1:
+        if valid is not None:
+            mask &= valid[sl]
+        core = mask & inner[sl] if firm else mask
+        lab, n = components(core, wrap_x and full, wrap_y and full)
+        if firm and n > 1:
+            sizes = np.bincount(lab.ravel())
+            sizes[0] = 0
+            mask = ndimage.binary_dilation(lab == sizes.argmax(), iterations=2, mask=mask)
+        elif n > 1:
             sizes = np.bincount(lab.ravel())
             sizes[0] = 0
             mask = lab == sizes.argmax()
         keep[sl] |= mask
-    if keep.all():
+    if keep.all() or not keep.any():
         return labels
     # nearest kept pixel, looking across wrapped edges
     py, px = (h // pad if wrap_y else 0), (w // pad if wrap_x else 0)

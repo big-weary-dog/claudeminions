@@ -34,7 +34,11 @@ class Context:
 
     @classmethod
     def create(cls, config: MapConfig, seed: int) -> "Context":
-        return cls(config, seed, registry.themes.get(config.theme), config.aspect)
+        theme = registry.themes.get(config.theme)
+        if theme.palette.get("blend"):
+            from .uncharted import blended
+            theme = blended(seed)
+        return cls(config, seed, theme, config.aspect)
 
     # -- helpers -------------------------------------------------------------
     @property
@@ -95,7 +99,7 @@ class Context:
             for key in ("elevation", "temperature", "moisture"):
                 if prefix + key in self.fields:
                     plane.fields[key] = self.fields[prefix + key]
-        return World(self.config, self.name, self.planes, self.gates, self.description, self.notes, seed=self.seed)
+        return World(self.config, self.name, self.planes, self.gates, self.description, self.notes, seed=self.seed, theme=self.theme)
 
 
 __all__ = ["Context", "CROSSABLE", "Province"]

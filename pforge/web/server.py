@@ -275,7 +275,8 @@ class Handler(BaseHTTPRequestHandler):
     # -- endpoints ---------------------------------------------------------------
     def on_state(self) -> None:
         job = self.app.runner.current()
-        self._json({"plugins": engine.boot(), "game": engine.game_info(), "wars": engine.wars(), "rerolls": engine.rerolls(),
+        self._json({"plugins": engine.boot(), "game": engine.game_info(), "wars": engine.wars(), "war_hint": engine.war_block() or "",
+                    "rerolls": engine.rerolls(),
                     "job": job.to_dict() if job else None})
 
     def on_schema(self) -> None:

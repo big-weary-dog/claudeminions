@@ -5,95 +5,107 @@ import math
 
 import numpy as np
 
-from ..core.graph import INF, bfs, dijkstra
+from ..core.graph import bfs
 from ..core.model import Gate, Plane, Terrain as T
 from ..core.registry import stages
 from .context import CROSSABLE, Context
-from .nature import orbit, plain_adjacency
+from .parity import Reach
 
-SHORE_COST = 2.6
 FAR = 30.0
 
 
-def march_distances(planes: list[Plane], gates: list[Gate], sources: list[tuple[int, int]]) -> list[list[list[float]]]:
-    """result[source][plane][province]: steps from a capital, through gates and round
-    barriers, with a crossing of the shoreline counted as 2.6 steps."""
-    base = np.concatenate([[0], np.cumsum([len(p.provinces) for p in planes])]).tolist()
-    prov = [p for plane in planes for p in plane.provinces]
-    adj: list[list[int]] = [[] for _ in prov]
-    for pi, plane in enumerate(planes):
-        for (a, b), kind in plane.borders.items():
-            if kind in CROSSABLE:
-                adj[base[pi] + a].append(base[pi] + b)
-                adj[base[pi] + b].append(base[pi] + a)
-    for g in gates:
-        a, b = base[g.plane_a] + g.prov_a, base[g.plane_b] + g.prov_b
+class Atlas:
+    """All planes as one graph, provinces numbered straight through."""
+
+    def __init__(self, planes: list[Plane], gates: list[Gate]):
+        self.planes = planes
+        self.base = np.concatenate([[0], np.cumsum([len(p.provinces) for p in planes])]).tolist()
+        self.prov = [p for plane in planes for p in plane.provinces]
+        self.plane_of = [pi for pi, plane in enumerate(planes) for _ in plane.provinces]
+        self.touch: list[list[int]] = [[] for _ in self.prov]
+        self.march: list[list[int]] = [[] for _ in self.prov]
+        self.gates: set[int] = set()
+        for pi, plane in enumerate(planes):
+            for (a, b), kind in plane.borders.items():
+                self._join(self.touch, self.base[pi] + a, self.base[pi] + b)
+                if kind in CROSSABLE:
+                    self._join(self.march, self.base[pi] + a, self.base[pi] + b)
+        for g in gates:
+            ends = self.base[g.plane_a] + g.prov_a, self.base[g.plane_b] + g.prov_b
+            self._join(self.march, *ends)
+            self._join(self.touch, *ends)
+            self.gates.update(ends)
+
+    @staticmethod
+    def _join(adj, a, b) -> None:
         adj[a].append(b)
         adj[b].append(a)
-    out = []
-    for pi, i in sources:
-        wet = planes[pi].provinces[i].is_water
 
-        def cost(_, j):
-            if not prov[j].passable:
-                return INF
-            return 1.0 if prov[j].is_water == wet else SHORE_COST
-
-        d = dijkstra(adj, [base[pi] + i], cost)[0]
-        out.append([d[base[k]:base[k + 1]] for k in range(len(planes))])
-    return out
+    def orbit(self, i: int, twin: bool) -> tuple[int, ...]:
+        if not twin:
+            return (i,)
+        b, n = self.base[self.plane_of[i]], len(self.planes[self.plane_of[i]].provinces)
+        return (i, b + (i - b + n // 2) % n)
 
 
 @stages.register("thrones", order=75, help="Place thrones where rivals can reach them equally.")
 def thrones(ctx: Context) -> None:
-    plane, cfg = ctx.surface, ctx.config
-    prov, n = plane.provinces, len(plane.provinces)
-    caps = sorted((p.start, pi, p.index) for pi, pl in enumerate(ctx.planes) for p in pl.provinces if p.start is not None)
+    cfg = ctx.config
+    at = Atlas(ctx.planes, ctx.gates)
+    n = len(at.prov)
+    caps = [i for _, i in sorted((p.start, i) for i, p in enumerate(at.prov) if p.start is not None)]
     if not caps:
         return
-    count = cfg.thrones or cfg.players
-    adj = plain_adjacency(plane)
-    hops = bfs(adj, [p.index for p in prov if p.start is not None])
-    D = np.array([d[0] for d in march_distances(ctx.planes, ctx.gates, [(pi, i) for _, pi, i in caps])])
-    D = np.where(np.isfinite(D), D, FAR)
-    land = [p.index for p in prov if hops[p.index] >= 2 and not p.is_water]
-    sea = [p.index for p in prov if hops[p.index] >= 2 and p.is_water]
-    # Underwater thrones only when at least two nations live there to fight over them.
-    n_sea = min(len(ctx.water_caps) // 2, len(sea), count)
     unit = 2 if ctx.twin else 1
-    if ctx.twin and count % 2:
+    count = cfg.thrones or cfg.players
+    if count % unit:
         ctx.note("Twin symmetry uses an even number of thrones.")
         count += 1
-    n_sea -= n_sea % unit
-    reps = n // unit
-    pools = [([i for i in land if i < reps], (count - n_sea) // unit), ([i for i in sea if i < reps], n_sea // unit)]
-    short = sum(max(0, k - len(pool)) for pool, k in pools)
-    if short:
-        ctx.note(f"Room for only {count - short * unit} of {count} thrones away from capitals.")
+    hops = bfs([[j for j in at.touch[i] if j not in at.gates or i not in at.gates] for i in range(n)], caps)
+    D = np.minimum(Reach(ctx.planes, ctx.gates).distances(), FAR)       # rows in player order, like caps
+    # Thrones never sit on a gate, a capital or its ring.
+    ok = [i for i, p in enumerate(at.prov) if hops[i] >= 2 and p.passable and i not in at.gates
+          and (not ctx.twin or i < at.orbit(i, True)[1])]
+    kinds = {"sea": [i for i in ok if at.prov[i].is_water],
+             "cave": [i for i in ok if at.planes[at.plane_of[i]].is_cave]}
+    kinds["land"] = [i for i in ok if i not in set(kinds["sea"]) | set(kinds["cave"])]
+    # Sea and cave realms get thrones in proportion to the nations that live there.
+    share = {"sea": len(ctx.data["slots"]["water"]), "cave": len(ctx.data["slots"]["cave"])}
+    if len(caps) == 2:
+        share = {k: 0 if v < 2 else v for k, v in share.items()}      # a duel's lone sea throne is a gift
+    take = {k: min(round(v * count / cfg.players), count) for k, v in share.items()}
+    take = {k: min(v // unit, len(kinds[k])) for k, v in take.items()}
+    take["land"] = max(0, count // unit - sum(take.values()))
+    if take["land"] > len(kinds["land"]):        # hardly any dry ground: use the sea bed
+        spill = take["land"] - len(kinds["land"])
+        take["land"] = len(kinds["land"])
+        take["sea"] = min(len(kinds["sea"]), take["sea"] + spill)
+    short = count - unit * sum(take.values())
+    if short > 0:
+        ctx.note(f"Room for only {count - short} of {count} thrones away from capitals.")
     rng = ctx.rng("thrones")
-    picks: list[tuple[int, int]] = []      # (pool, province)
-    for pi, (pool, k) in enumerate(pools):
-        if pool:
-            picks += [(pi, int(i)) for i in rng.permutation(pool)[: min(k, len(pool))]]
+    picks = [(k, int(i)) for k in ("land", "sea", "cave") for i in rng.permutation(kinds[k])[: take[k]]]
     if not picks:
         return
-    flat = np.array([bfs(adj, [i]) for i in range(n)])
+    flat = np.array([bfs(at.touch, [i]) for i in range(n)])
     flat = np.where(np.isfinite(flat), flat, FAR)
     np.fill_diagonal(flat, 99.0)
     crowd = np.clip(3 - flat, 0, None)
-    unary = np.array([0.3 * (p.terrain in (T.SWAMP, T.WASTE)) + 0.8 * (len(plane.neighbours(p.index)) < 3) for p in prov])
+    unary = np.array([0.3 * (p.terrain in (T.SWAMP, T.WASTE)) + 0.8 * (len(at.march[i]) < 3) for i, p in enumerate(at.prov)])
     if len(caps) > 1:
         srt = np.sort(D, axis=0)
         unary += 0.7 * np.clip(srt[1] - srt[0], 0, 3)
-    pull = np.exp(-D / 2.2)
+    pull = np.exp(-D / 3.0)
+    setting = [p.terrain for p in at.prov]
 
     def energy(idx: list[int]) -> float:
-        full = [j for i in idx for j in orbit(ctx, i, n)]
+        full = [j for i in idx for j in at.orbit(i, ctx.twin)]
         near = D[:, full].min(1)
         access = pull[:, full].sum(1)
-        m = access.mean()
-        return float(4.0 * near.std() + 0.5 * np.abs(near - 2.6).mean() + 5.0 * access.std() / max(m, 1e-6)
-                     + 1.8 * crowd[np.ix_(full, full)].sum() / len(full) + unary[full].mean())
+        m = max(float(access.mean()), 1e-6)
+        return float(3.0 * near.std() + 0.5 * np.abs(near - 3.0).mean() + 5.0 * access.std() / m + 1.5 * (1 - access.min() / m)
+                     + 1.8 * crowd[np.ix_(full, full)].sum() / len(full) + unary[full].mean()
+                     + 0.6 * (1 - len({setting[j] for j in idx}) / min(len(idx), 7)))     # seats worth telling apart
 
     cur = [i for _, i in picks]
     e = energy(cur)
@@ -102,7 +114,7 @@ def thrones(ctx: Context) -> None:
     r_slot, r_new, r_luck = rng.integers(0, len(cur), steps), rng.random(steps), rng.random(steps)
     for s in range(steps):
         k = int(r_slot[s])
-        pool = pools[picks[k][0]][0]
+        pool = kinds[picks[k][0]]
         new = pool[int(r_new[s] * len(pool))]
         if new in cur:
             continue
@@ -115,5 +127,5 @@ def thrones(ctx: Context) -> None:
         else:
             cur[k] = old
     for i in best:
-        for j in orbit(ctx, i, n):
-            prov[j].throne = True
+        for j in at.orbit(i, ctx.twin):
+            at.prov[j].throne = True

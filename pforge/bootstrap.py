@@ -15,7 +15,7 @@ REPO = PACKAGE.parent
 THEME_DIR = PACKAGE / "data" / "themes"
 PLUGIN_DIR = REPO / "plugins"
 
-BUILTINS = ("gen.landforms", "gen.layouts", "gen.slots", "gen.sites", "gen.nature", "gen.terrain", "gen.borders",
+BUILTINS = ("gen.landforms", "gen.uncharted", "gen.layouts", "gen.slots", "gen.sites", "gen.nature", "gen.parity", "gen.terrain", "gen.borders",
             "gen.underworld", "gen.thrones", "gen.names")
 OPTIONAL = ("render", "evaluate")
 _done = False

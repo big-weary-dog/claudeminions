@@ -375,13 +375,47 @@ def test_war_over_http(server, world, monkeypatch):
     assert call(server, "GET", f"/api/world/{world}/war/simulation")[1]["label"] == "Simulation"
 
 
+def test_real_war_waits_until_the_game_is_ready(server, monkeypatch):
+    real = engine.part
+    monkeypatch.setattr(engine, "part", lambda m, a: (lambda: "Make a god first.") if (m, a) == ("arena", "ready") else real(m, a))
+    state = call(server, "GET", "/api/state")[1]
+    assert state["wars"] == ["simulation"] and state["war_hint"] == "Make a god first."
+
+
+def test_recorder_note_and_summary_are_kept(server, world):
+    w = server.app.entry(world).world
+    log = {**war_log(w), "note": "Read from saves."}
+    log["turns"][0]["summary"] = "Man struck."
+    r = replay.prepare(log, w)
+    assert r["note"] == "Read from saves." and r["turns"][2]["summary"] == "Man struck."
+    assert replay.prepare({**log, "source": "simulation"}, w)["note"] != "Read from saves."
+
+
+def test_log_that_contradicts_itself_is_not_called_exact(server, world):
+    w = server.app.entry(world).world
+    log = war_log(w)
+    log["turns"][0]["stats"] = {"57": {"provinces": 4}}
+    assert replay.prepare(log, w)["label"].startswith("From a real")
+    log["turns"][0]["stats"] = {57: {"provinces": 7}}
+    assert replay.prepare(log, w)["label"] == "Reconstructed"
+
+
+def test_nobody_can_own_solid_rock(server, world, monkeypatch):
+    from pforge.core.model import Province
+    w = server.app.entry(world).world
+    log = {**war_log(w), "turns": [{"turn": 0, "owners": [[0, 0, 50]]}]}
+    monkeypatch.setattr(Province, "passable", property(lambda p: False))
+    with pytest.raises(ValueError, match="solid rock"):
+        replay.prepare(log, w)
+
+
 def test_real_war_can_be_stopped(server, world, monkeypatch):
     def endless(w, progress):
         while True:
             progress(0.1, "Turn 1")
             time.sleep(0.01)
     real = engine.part
-    monkeypatch.setattr(engine, "part", lambda m, a: endless if (m, a) == ("arena.replay", "war") else real(m, a))
+    monkeypatch.setattr(engine, "part", lambda m, a: {("arena.replay", "war"): endless, ("arena", "ready"): lambda: ""}.get((m, a)) or real(m, a))
     assert "real" in call(server, "GET", "/api/state")[1]["wars"]
     job = call(server, "POST", f"/api/world/{world}/war/real")[1]
     call(server, "POST", f"/api/job/{job['id']}/cancel")

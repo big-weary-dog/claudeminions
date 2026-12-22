@@ -120,6 +120,8 @@ def province_mask(p, near_capital: bool, underground: bool = False) -> int:
     m |= {-1: K.SMALL, 0: 0, 1: K.LARGE}[p.size]
     if p.fresh_water and not p.is_water:
         m |= K.FRESH_WATER
+    if "mountainous" in p.tags and not underground and not p.is_water:
+        m |= K.MOUNTAINS
     if p.warmer:
         m |= K.WARMER
     elif p.colder:
@@ -156,7 +158,8 @@ def map_text(world: World, pi: int, base: str, size: tuple[int, int], numbers: l
     out = [K.SIGNATURE, f"-- seed {cfg.seed}, theme {cfg.theme}, landform {cfg.landform}", "",
            f"#dom2title {ascii_text(world.name) or base}", f"#imagefile {image}", f"#mapsize {w} {h}",
            f"#domversion {K.DOM_VERSION}"]
-    wrap = {"both": "#wraparound", "horizontal": "#hwraparound"}.get(cfg.wrap)
+    part = plane.partition
+    wrap = "#wraparound" if part.wrap_x and part.wrap_y else "#hwraparound" if part.wrap_x else ""
     if wrap:
         out.append(wrap)
     # We supply (or deliberately omit) the underworld, so stop the game adding a random one.

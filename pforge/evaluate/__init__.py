@@ -54,7 +54,10 @@ def player_table(ctx: EvalContext) -> list[dict]:
     for k, q in enumerate(ctx.players):
         rel = {name: float(v[k]) for name, v in raw.items()}
         standing = sum(importance[n] * min(1.5, v) for n, v in rel.items()) / total
-        weak = min(rel, key=lambda n: (rel[n] - 1) * importance[n])
+        # Income is an outcome. Name it only when no cause underneath falls as short.
+        weak = min((n for n in rel if n != "opening income"), key=lambda n: (rel[n] - 1) * importance[n])
+        if rel["opening income"] < rel[weak]:
+            weak = "opening income"
         out.append({
             "player": q.number, "kind": q.kind, "team": q.team, "plane": q.plane, "province": q.province.index,
             "ring_size": len(ctx.rings[k]), "territory": float(ctx.share[k].sum()), "territory_value": float(territory[k]),
