@@ -13,7 +13,7 @@ from pforge.evaluate.report import cv, ramp, tent
 W, H = 12, 6
 
 
-def board(caps=((2, 2), (8, 2)), thrones=((5, 1), (11, 4)), w=W, h=H, wrap=True, **cfg):
+def board(caps=((2, 2), (8, 2)), thrones=((5, 5), (11, 5)), w=W, h=H, wrap=True, **cfg):
     """Plains on a triangular grid (six neighbours each), wrapping by default."""
     at = lambda x, y: (y % h) * w + x % w
     prov = [Province(at(x, y), x / w, y / h) for y in range(h) for x in range(w)]
@@ -110,6 +110,12 @@ def test_simulation_is_even_grows_and_repeats():
     assert 10 <= a.provinces.mean(0)[-1] <= 28       # a believable opening, not a crawl or a flood
 
 
+def test_contested_thrones_beat_private_ones():
+    contested = evaluate(board()).metric("throne_contest")
+    private = evaluate(board(thrones=((2, 4), (8, 4)))).metric("throne_contest")
+    assert contested.score > 0.8 and private.score < 0.3
+
+
 def test_overlapping_rings_and_close_capitals_fail():
     r = evaluate(board(caps=((2, 2), (4, 2)), thrones=((8, 4), (9, 0))))
     text = " ".join(r.hard_failures)
@@ -145,12 +151,14 @@ def test_report_is_json_safe_and_consistent():
 
 
 def test_plugins_can_add_metrics():
+    plain = evaluate(board()).balance
+
     @metrics.register("always_half", group="Test")
     def always_half(ctx):
         return Metric("always_half", "Half", "Test", 1, 0.5, 50, detail="x")
     try:
         world = board()
         assert evaluate(world).metric("always_half").status == "ok"
-        assert evaluate(world).balance < 75          # heavy weight drags the score toward a half
+        assert evaluate(world).balance < plain - 15   # heavy weight drags the score toward a half
     finally:
         del metrics._items["always_half"], metrics._info["always_half"]

@@ -13,7 +13,7 @@ import json
 import sys
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import Pool, TimeoutError
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +71,19 @@ def run(job: tuple[str, dict, int]) -> dict:
     except Exception as exc:                      # a crash is a finding, not a reason to stop
         row["error"] = f"{type(exc).__name__}: {exc}"
     return row
+
+
+def collect(jobs: list[tuple], workers: int, stall: float) -> list[dict]:
+    """Run every job. One that never comes back is recorded as a hang and left behind."""
+    rows = []
+    with Pool(workers) as pool:                   # leaving the block terminates any stuck worker
+        waiting = [pool.apply_async(run, (j,)) for j in jobs]
+        for (name, _, seed), w in zip(jobs, waiting):
+            try:
+                rows.append(w.get(stall))
+            except TimeoutError:
+                rows.append({"config": name, "seed": seed, "error": f"Hang: no result within {stall:.0f}s"})
+    return rows
 
 
 def histogram(values: list[float], lo=0.0, hi=100.0, bins=20, w=300, h=60) -> str:
@@ -132,12 +145,12 @@ def main() -> None:
     ap.add_argument("--first-seed", type=int, default=1)
     ap.add_argument("--configs", help="comma-separated names, or a group: land, layout, theme")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--stall", type=float, default=30, help="seconds to wait on one world before calling it hung")
     ap.add_argument("--out", type=Path, default=Path("survey"))
     a = ap.parse_args()
     jobs = [(n, c, s) for n, c in suite(a.configs).items() for s in range(a.first_seed, a.first_seed + a.seeds)]
     t = time.perf_counter()
-    with ProcessPoolExecutor(a.workers) as pool:
-        rows = list(pool.map(run, jobs, chunksize=2))
+    rows = collect(jobs, a.workers, a.stall)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.with_suffix(".json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     write_html(rows, a.out.with_suffix(".html"))
@@ -145,7 +158,7 @@ def main() -> None:
     print(f"{len(rows)} worlds in {time.perf_counter() - t:.0f}s, {len(rows) - len(good)} crashes, "
           f"{sum(bool(r['hard']) for r in good)} hard failures")
     for e, c in Counter(r["error"] for r in rows if "error" in r).most_common(5):
-        print("  crash", c, e)
+        print("  crash", c, e, [(r["config"], r["seed"]) for r in rows if r.get("error") == e][:6])
     if good:
         for k in ("balance", "interest", "forge_s", "eval_s"):
             print(f"  {k:9s} p5/50/95/max", *np.round(np.percentile([r[k] for r in good], [5, 50, 95, 100]), 2))

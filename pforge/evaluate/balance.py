@@ -15,6 +15,7 @@ RING, LAND, SIM, THRONE, SHAPE, SPECIAL = ("Capital ring", "Territory", "Opening
                                            "Water and caves")
 # What an ordinary ring is worth per province, by kind of nation: (gold, resources).
 RING_NORM = {"land": (0.85, 1.35), "water": (0.86, 1.00), "cave": (0.50, 2.00)}
+GUARD = 0.3         # rules the generator should always meet: they catch breakage, not quality
 ADVERSE = {T.SWAMP, T.WASTE, T.CAVE_WASTE}
 YEAR_ROUND = (Border.OPEN, Border.ROAD, Border.BRIDGE)
 
@@ -46,6 +47,8 @@ def nation_of(ctx: EvalContext, k: int) -> dict | None:
 @metrics.register("ring_size", group=RING)
 def ring_size(ctx):
     sizes = [len(r) for r in ctx.rings]
+    if not sizes:
+        return None
     want = ctx.config.cap_ring
     off = [abs(s - (max(4, want - 1) if q.kind == "cave" else want)) for s, q in zip(sizes, ctx.players)]
     for k, s in enumerate(sizes):
@@ -53,7 +56,7 @@ def ring_size(ctx):
             ctx.fail(f"{ctx.label(k)}'s capital has only {s} usable neighbours.")
     if sizes and max(sizes) - min(sizes) > 2:
         ctx.fail(f"Capital neighbour counts range from {min(sizes)} to {max(sizes)}.")
-    return Metric("ring_size", "Capital neighbours", RING, float(np.mean(sizes)), ramp(np.mean(off), 0.8, 0), 1.0,
+    return Metric("ring_size", "Capital neighbours", RING, float(np.mean(sizes)), ramp(np.mean(off), 0.8, 0), GUARD,
                   detail=f"Neighbours per capital: {', '.join(map(str, sizes))}.")
 
 
@@ -68,7 +71,7 @@ def ring_overlap(ctx):
                 ctx.fail(f"{ctx.label(b)} and {ctx.label(a)} share {len(both)} capital-ring province(s).")
             elif both:
                 ctx.warn(f"Allies {ctx.label(b)} and {ctx.label(a)} share a capital ring.")
-    return Metric("ring_overlap", "Shared ring provinces", RING, shared, 1.0 if not shared else 0.0, 1.0,
+    return Metric("ring_overlap", "Shared ring provinces", RING, shared, 1.0 if not shared else 0.0, GUARD,
                   status="fail" if shared else "", detail="No rivals share a ring." if not shared else f"{shared} shared.")
 
 
@@ -83,7 +86,7 @@ def capital_borders(ctx):
         bad += blocked
         if len(kinds) - blocked < 4:
             ctx.fail(f"{ctx.label(k)}'s capital has fewer than 4 borders open all year.")
-    return Metric("capital_borders", "Blocked capital borders", RING, bad, ramp(bad, 2, 0), 1.0,
+    return Metric("capital_borders", "Blocked capital borders", RING, bad, ramp(bad, 2, 0), GUARD,
                   detail="Every capital border is open all year." if not bad else f"{bad} closed for some or all of the year.")
 
 
@@ -98,6 +101,8 @@ def ring_rel(ctx, values, which):
 @metrics.register("ring_gold", group=RING)
 def ring_gold(ctx):
     rel = ring_rel(ctx, ctx.gold, 0)
+    if not len(rel):
+        return None
     if len(rel) and not ctx.config.nations and min(rel) < 0.5:
         ctx.fail(low(ctx, rel, "capital-ring gold"))
     return Metric("ring_gold", "Ring gold evenness", RING, rel.std(), ramp(rel.std(), 0.22, 0.02), 1.5,
@@ -107,6 +112,8 @@ def ring_gold(ctx):
 @metrics.register("ring_resources", group=RING)
 def ring_resources(ctx):
     rel = ring_rel(ctx, ctx.res, 1)
+    if not len(rel):
+        return None
     return Metric("ring_resources", "Ring resource evenness", RING, rel.std(), ramp(rel.std(), 0.28, 0.03), 1.0,
                   detail=low(ctx, rel, "ring resources"))
 
@@ -128,7 +135,7 @@ def ring_adversity(ctx):
         if bad >= 3:
             ctx.fail(f"{ctx.label(k)}'s ring has {bad} swamp or waste provinces.")
     worst = max(counts, default=0)
-    return Metric("ring_adversity", "Poor land in rings", RING, worst, ramp(worst, 2, 0), 1.0,
+    return Metric("ring_adversity", "Poor land in rings", RING, worst, ramp(worst, 2, 0), 0.5,
                   detail="No unwanted swamp or waste beside a capital." if not worst else
                   f"{ctx.label(int(np.argmax(counts)))} has {worst} swamp or waste neighbours.")
 
@@ -136,7 +143,7 @@ def ring_adversity(ctx):
 @metrics.register("home_terrain", group=RING)
 def home_terrain(ctx):
     """Only judged when nations are chosen: is the terrain they rely on close by?"""
-    met, asked, missing = 0, 0, []
+    met, asked, missing = 0.0, 0, []
     for k, q in enumerate(ctx.players):
         nat = nation_of(ctx, k)
         if not nat:
@@ -163,7 +170,7 @@ def territory_value(ctx):
     v = ctx.share @ ctx.worth
     if len(v) > 1 and v.min() < 0.55 * v.mean():
         ctx.fail(f"{ctx.label(int(v.argmin()))}'s natural territory is worth {v.min() / v.mean():.0%} of the average.")
-    return Metric("territory_value", "Territory value evenness", LAND, cv(v), ramp(cv(v), 0.26, 0.04), 2.5,
+    return Metric("territory_value", "Territory value evenness", LAND, cv(v), ramp(cv(v), 0.27, 0.05), 2.5,
                   detail=low(ctx, v / max(v.mean(), 1e-9), "territory value") if len(v) else "")
 
 
@@ -173,7 +180,7 @@ def territory_size(ctx):
     for k, s in enumerate(v):
         if s < 6:
             ctx.fail(f"{ctx.label(k)} can reach only {s:.0f} provinces before a rival does.")
-    return Metric("territory_size", "Territory size evenness", LAND, cv(v), ramp(cv(v), 0.26, 0.04), 1.5,
+    return Metric("territory_size", "Territory size evenness", LAND, cv(v), ramp(cv(v), 0.27, 0.05), 1.5,
                   detail=low(ctx, v / max(v.mean(), 1e-9), "territory") if len(v) else "")
 
 
@@ -182,7 +189,7 @@ def early_reach(ctx):
     """Worth of what lies within a few turns' march, discounted by distance and shared with rivals."""
     d = np.where(np.isfinite(ctx.dist), ctx.dist, 99)
     v = (np.clip(1.2 - d / 5.0, 0, 1) * ctx.share) @ ctx.worth
-    return Metric("early_reach", "Early expansion evenness", LAND, cv(v), ramp(cv(v), 0.24, 0.04), 2.0,
+    return Metric("early_reach", "Early expansion evenness", LAND, cv(v), ramp(cv(v), 0.27, 0.05), 2.0,
                   detail=low(ctx, v / max(v.mean(), 1e-9), "early room") if len(v) else "")
 
 
@@ -190,14 +197,14 @@ def early_reach(ctx):
 @metrics.register("sim_income", group=SIM)
 def sim_income(ctx):
     v = ctx.expansion.final_income
-    return Metric("sim_income", "Income after 12 turns", SIM, cv(v), ramp(cv(v), 0.24, 0.03), 2.5,
+    return Metric("sim_income", "Income after 12 turns", SIM, cv(v), ramp(cv(v), 0.24, 0.04), 2.5,
                   detail=low(ctx, v / max(v.mean(), 1e-9), "simulated income") if len(v) else "")
 
 
 @metrics.register("sim_provinces", group=SIM)
 def sim_provinces(ctx):
     v = ctx.expansion.provinces[:, -1]
-    return Metric("sim_provinces", "Provinces after 12 turns", SIM, cv(v), ramp(cv(v), 0.24, 0.03), 1.5,
+    return Metric("sim_provinces", "Provinces after 12 turns", SIM, cv(v), ramp(cv(v), 0.27, 0.05), 1.5,
                   detail=f"{v.min():.1f} to {v.max():.1f} provinces by turn 12." if len(v) else "")
 
 
@@ -207,7 +214,7 @@ def boxed_in(ctx):
     w = float(v.max()) if len(v) else 0.0
     if w > 0.5:
         ctx.warn(f"{ctx.label(int(v.argmax()))} runs out of room by mid-opening.")
-    return Metric("boxed_in", "Boxed-in turns", SIM, w, ramp(w, 0.5, 0.0), 1.0,
+    return Metric("boxed_in", "Boxed-in turns", SIM, w, ramp(w, 0.5, 0.0), 0.5,
                   detail="Nobody runs out of land to take in the opening." if w == 0 else
                   f"{ctx.label(int(v.argmax()))} has nothing to take for {w:.0%} of the opening.")
 
@@ -323,7 +330,7 @@ def seasonal_lock(ctx):
             ctx.fail(f"{ctx.label(a)} cannot be reached when rivers and passes close.")
     stuck = sum(1 for i in ctx.usable if ctx.links[i] and not ctx.winter[i])
     share = stuck / max(1, len(ctx.usable))
-    return Metric("seasonal_lock", "Provinces cut off by season", SHAPE, share, ramp(share, 0.05, 0), 0.5,
+    return Metric("seasonal_lock", "Provinces cut off by season", SHAPE, share, ramp(share, 0.05, 0), GUARD,
                   detail="Nothing is stranded when passes and rivers close." if not stuck else f"{stuck} stranded for part of the year.")
 
 

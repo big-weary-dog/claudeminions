@@ -43,7 +43,7 @@ def chokepoints(ctx: EvalContext):
         parts = [c for c in components(ctx.adj, ball) if c & set(near)]
         hits += len(parts) > 1 and len(parts[1]) > 1
     share = hits / max(1, len(ctx.usable))
-    return M("chokepoints", "Chokepoints", TACTICS, share, tent(share, 0.0, 0.10, 0.30, 0.60), 1.5,
+    return M("chokepoints", "Chokepoints", TACTICS, share, tent(share, 0.02, 0.13, 0.24, 0.50), 1.5,
              f"{hits} provinces command the ground around them.")
 
 
@@ -75,7 +75,7 @@ def barriers(ctx: EvalContext):
     share = 1 - (kinds["open"] + kinds["shore"]) / max(1, total)
     types = sum(v >= 2 for k, v in kinds.items() if k not in ("open", "shore"))
     return M("barriers", "Natural barriers", TACTICS, share,
-             tent(share, 0.02, 0.12, 0.30, 0.50) * (0.4 + 0.6 * ramp(types, 0, 4)), 1.0,
+             tent(share, 0.02, 0.12, 0.30, 0.50) * (0.4 + 0.6 * ramp(types, 0, 4)), 0.5,
              ", ".join(f"{v} {k}" for k, v in kinds.most_common()) + ".")
 
 
@@ -97,7 +97,7 @@ def route_choice(ctx: EvalContext):
         r = alt / dist[goal]
         good += 1.0 if 1.03 <= r <= 1.6 else 0.6 if r < 1.03 else 0.2 if r < INF else 0.0
     v = good / len(pairs)
-    return M("route_choice", "Choice of routes", TACTICS, v, ramp(v, 0.45, 0.95), 1.0,
+    return M("route_choice", "Choice of routes", TACTICS, v, ramp(v, 0.55, 1.0), 1.0,
              f"{v:.0%} of rival pairs have a real alternative route.")
 
 
@@ -132,7 +132,7 @@ def coherence(ctx: EvalContext):
     if expect < 1.5:
         return None
     r = same / expect
-    return M("coherence", "Regions, not confetti", NATURE, r, tent(r, 0.95, 1.75, 3.2, 5.5), 2.0,
+    return M("coherence", "Regions, not confetti", NATURE, r, tent(r, 1.0, 2.1, 3.4, 5.5), 2.0,
              f"Like terrain meets like {r:.1f} times as often as chance.")
 
 
@@ -141,7 +141,7 @@ def biomes(ctx: EvalContext):
     c = Counter(fam(p.terrain) for p in ctx.provs if p.passable)
     p = np.array(list(c.values())) / sum(c.values())
     v = float(np.exp(-(p * np.log(p)).sum()))
-    return M("biomes", "Biome diversity", NATURE, v, ramp(v, 2.0, 6.0), 1.0,
+    return M("biomes", "Biome diversity", NATURE, v, ramp(v, 3.0, 8.5), 0.75,
              f"Feels like {v:.1f} equally common terrains.")
 
 
@@ -178,7 +178,7 @@ def landmark_metric(ctx: EvalContext):
     marks = landmarks(ctx)
     kinds = Counter(k for k, _ in marks)
     per = len(marks) / max(1, len(ctx.usable)) * 100
-    score = 0.5 * ramp(per, 1, 9) + 0.5 * ramp(len(kinds), 1, 6)
+    score = 0.5 * ramp(per, 1, 11) + 0.5 * ramp(len(kinds), 1, 6)
     top = ", ".join(f"{k} of {s}" for k, s in sorted(marks, key=lambda m: -m[1])[:4])
     return M("landmarks", "Landmark regions", NATURE, len(marks), score, 1.5,
              f"{len(marks)} landmarks: {top}." if marks else "No region stands out.")
@@ -194,7 +194,7 @@ def coast(ctx: EvalContext):
         return None
     shore = sum(plane.provinces[a].is_water != plane.provinces[b].is_water for a, b in plane.borders)
     v = shore / (small * 3.0)            # about 1.0 when most sea provinces touch land on half their sides
-    return M("coast", "Coastline", NATURE, v, tent(v, 0.25, 0.65, 1.2, 1.9), 0.75,
+    return M("coast", "Coastline", NATURE, v, tent(v, 0.35, 0.85, 1.2, 1.8), 0.5,
              f"{shore} shoreline borders round {wet} sea provinces.")
 
 

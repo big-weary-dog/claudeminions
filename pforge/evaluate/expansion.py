@@ -13,12 +13,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.model import Border
-from .context import GATE, SHORE_FACTOR, EvalContext
+from .context import SHORE_FACTOR, EvalContext
 
 TURNS = 12
 CAPITAL_INCOME = 3.6        # a capital against an average plains province
-EFFORT = 0.24               # share of income that turns into conquest each turn
-BASE_COST = 0.65
+MARCH = 0.50                # what any nation's starting army takes per turn, however poor
+EFFORT = 0.055              # extra conquest per point of income
+BASE_COST = 0.80
 THRONE_GUARD = 2.5
 WINTER = range(9, 12)       # last quarter: passes shut
 
@@ -82,7 +83,7 @@ def _play(ctx: EvalContext, order: list[int], turns: int):
         winter = t in WINTER
         spin = order[t % n:] + order[: t % n]
         for k in range(n):
-            budget[k] += EFFORT * income[k]
+            budget[k] += MARCH + EFFORT * income[k]
         active = set(spin)
         stuck = set(spin)
         while active:
@@ -95,8 +96,7 @@ def _play(ctx: EvalContext, order: list[int], turns: int):
                         del frontier[k][j]
                         continue
                     ways = [c for c, kind in frontier[k][j]
-                            if not (kind is Border.PASS and winter) and not (kind is Border.RIVER and not winter)
-                            or kind == GATE]
+                            if not (kind is Border.PASS and winter) and not (kind is Border.RIVER and not winter)]
                     if not ways:
                         continue
                     price = BASE_COST * (0.4 + 0.6 * min(ways)) + (THRONE_GUARD if j in throne else 0.0)
