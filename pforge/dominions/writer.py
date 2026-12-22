@@ -11,7 +11,7 @@ import numpy as np
 from scipy import ndimage
 
 from ..core.economy import nations as nation_table
-from ..core.model import Terrain as T, World
+from ..core.model import Border, Terrain as T, World
 from . import constants as K
 
 RenderFn = Callable[..., np.ndarray]
@@ -113,8 +113,8 @@ def flat_render(world: World, plane: int = 0, winter: bool = False, width: int |
     return lut[pl.partition.rasterise(height, width)]
 
 
-def province_mask(p, near_capital: bool) -> int:
-    m = K.TERRAIN_MASK[p.terrain]
+def province_mask(p, near_capital: bool, underground: bool = False) -> int:
+    m = K.TERRAIN_MASK[p.terrain] | (K.UNDERGROUND if underground else 0)
     if p.terrain is T.CAVE_WALL:
         return m
     m |= {-1: K.SMALL, 0: 0, 1: K.LARGE}[p.size]
@@ -169,9 +169,10 @@ def map_text(world: World, pi: int, base: str, size: tuple[int, int], numbers: l
     for p in sorted(plane.provinces, key=lambda p: num[p.index]):
         if p.name and p.passable:
             out.append(f'#landname {num[p.index]} "{ascii_text(p.name)}"')
-        out.append(f"#terrain {num[p.index]} {province_mask(p, p.index in near)}")
+        out.append(f"#terrain {num[p.index]} {province_mask(p, p.index in near, plane.is_cave)}")
     out += ["", "-- Neighbours"]
-    for a, b, spec in sorted((*sorted((num[a], num[b])), K.BORDER_SPEC[kind]) for (a, b), kind in plane.borders.items()):
+    spec_of = {**K.BORDER_SPEC, Border.WALL: K.ROCK_SPEC} if plane.is_cave else K.BORDER_SPEC
+    for a, b, spec in sorted((*sorted((num[a], num[b])), spec_of[kind]) for (a, b), kind in plane.borders.items()):
         out.append(f"#neighbour {a} {b}")
         if spec:
             out.append(f"#neighbourspec {a} {b} {spec}")

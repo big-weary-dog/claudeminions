@@ -1,0 +1,211 @@
+"""Drive the real game without a window.
+
+Dominions 6 has a text-only mode. We run it in a throwaway profile (its own
+settings, saves, maps and mods folders) with a hard time limit, then read its
+debug log. The user's real game folder is only ever read, never written.
+
+Making or hosting a game needs the licence the game stores the first time it is
+started from Steam. We never look for or work around it: if the game says the
+key is missing, the check reports the stage "licence" and stops there.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .install import Install, find_install, user_dir
+
+HEADLESS = ["--textonly", "--nosteam", "--nopopups", "--nocrashbox", "--nosound"]
+STAGES = ("not_installed", "licence", "needs_pretender", "map_not_found", "parse", "setup", "created", "hosted")
+
+# Messages found in the game's own executable (6.40). "no borders for plane" is not here on
+# purpose: text mode prints it for every image map, the game's own included.
+FAILURES = [
+    ("licence", r"CD-key missing|Bad cd-key"),
+    ("map_not_found", r"Map specified by --mapfile was not found|mapfile '.*' not found"),
+    ("parse", r"failed to load map|parsemapfile error|bad #\w+|missing #mapsize|Bad map\.|Failed to render map tga"
+              r"|imagefile not found|has no imagefile|requires a newer version|Dominions version is too old"
+              r"|addxplane failed"),
+    ("setup", r"Cannot find a legal start pos|No players|exceeding max value for map|king is no god"),
+]
+
+
+@dataclass
+class RunResult:
+    code: int | None          # None if we had to stop it
+    output: str
+    log: str
+    seconds: float = 0.0
+
+    @property
+    def text(self) -> str:
+        return self.output + "\n" + self.log
+
+
+@dataclass
+class GameCheck:
+    ok: bool
+    stage_reached: str
+    reason: str
+    log: str = ""
+    turns: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+
+def make_profile(folder: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    for key, sub in (("CONF", "."), ("SAVE", "savedgames"), ("LOCALMAPS", "maps"), ("MODS", "mods")):
+        (folder / sub).mkdir(parents=True, exist_ok=True)
+        env[f"DOM6_{key}"] = str((folder / sub).resolve())
+    return env
+
+
+def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None) -> RunResult:
+    """Run the game headless with *profile* as its world. Stops only the process it started."""
+    install = install or find_install()
+    if install is None:
+        raise FileNotFoundError("Dominions 6 is not installed")
+    env = make_profile(profile)
+    log = profile / "log.txt"
+    log.unlink(missing_ok=True)
+    kw: dict = {}
+    if sys.platform == "win32":
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = 0
+        kw = {"startupinfo": info, "creationflags": subprocess.CREATE_NO_WINDOW}
+    began = time.time()
+    proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+        code = None
+    return RunResult(code, out.decode("utf-8", "replace"),
+                     log.read_text("utf-8", "replace") if log.exists() else "", time.time() - began)
+
+
+def version(install: Install | None = None) -> str:
+    with tempfile.TemporaryDirectory(prefix="pforge-", ignore_cleanup_errors=True) as tmp:
+        m = re.search(r"version ([\d.]+)", run_game(["--version"], Path(tmp), 20, install).output)
+    return m.group(1) if m else ""
+
+
+def list_nations(install: Install | None = None) -> dict[int, tuple[int, str]]:
+    """{nation id: (era, name)} straight from the installed game."""
+    with tempfile.TemporaryDirectory(prefix="pforge-", ignore_cleanup_errors=True) as tmp:
+        out = run_game(["--listnations"], Path(tmp), 20, install).output
+    era, found = 0, {}
+    for line in out.splitlines():
+        if m := re.match(r"-+ Era (\d)", line):
+            era = int(m.group(1))
+        elif m := re.match(r"\s*(\d+)\s+(.+?),", line):
+            found[int(m.group(1))] = (era, m.group(2))
+    return found
+
+
+def diagnose(text: str, created: bool) -> tuple[str, str]:
+    """(stage, message) from what the game said. Pure, so it can be tested without the game."""
+    for stage, pattern in FAILURES:
+        if m := re.search(rf"^.*(?:{pattern}).*$", text, re.M):
+            return stage, m.group(0).strip()
+    # "Something went wrong!": the game's own fatal-error banner, in Swedish, with the cause below it.
+    if m := re.search(r"^N\S{1,4}got gick fel!\s*\n\s*(\S.*)$", text, re.M):
+        cause = m.group(1).strip()
+        return ("parse" if "can't open" in cause else "setup"), cause
+    if created:
+        return "created", "The game loaded the map and created a new game on it."
+    return "setup", "The game stopped without creating a game and without naming a cause."
+
+
+def pretender_files() -> list[Path]:
+    """Pretenders the user has saved in the game's own menu."""
+    folder = user_dir() / "savedgames" / "newlords"
+    return sorted(folder.glob("*.2h")) if folder.exists() else []
+
+
+def economy(log: str) -> list[tuple[int, int, int, int]]:
+    """(province, terrain mask, population, resources) for each province the game reported while creating."""
+    return [(int(a), int(b) & 0xFFFFFFFF, int(c), int(d)) for a, b, c, d in
+            re.findall(r"^land (\d+) \(spec(-?\d+)\) pop (\d+) bres (\d+)", log, re.M)]
+
+
+def split_pretender(name: str) -> tuple[int, str]:
+    """'mid_ulm_0.2h' -> (2, 'mid_ulm.2h'): the era, and the name the game expects in a save folder."""
+    era = {"early": 1, "mid": 2, "late": 3}.get(name.split("_")[0], 2)
+    return era, re.sub(r"(_\d+)?\.2h$", ".2h", name)
+
+
+def rivals(era: int, own_file: str, count: int, table: dict[int, tuple[int, str]]) -> list[int]:
+    """Nations for the computer to play: ordinary land nations of the same era."""
+    from ..core.economy import nations
+
+    own = re.sub(r"[^a-z]", "", own_file.split("_", 1)[-1].removesuffix(".2h"))
+    ours = nations()
+    pool = [i for i, (e, name) in table.items()
+            if e == era and re.sub(r"[^a-z]", "", name.lower()) != own and ours.get(i, {}).get("home", "land") == "land"]
+    return pool[:count]
+
+
+def check_in_game(map_dir: str | Path, *, turns: int = 0, players: int | None = None, timeout: float = 180,
+                  profile: str | Path | None = None, pretender: str | Path | None = None) -> GameCheck:
+    """Have the real game create a game on this map, then optionally host *turns* turns against its AI.
+
+    The human seat uses a copy of a pretender the user made; its nation simply stales each turn.
+    """
+    src = Path(map_dir)
+    if find_install() is None:
+        return GameCheck(False, "not_installed", "Dominions 6 was not found on this PC.")
+    if profile is None:
+        with tempfile.TemporaryDirectory(prefix="pforge-", ignore_cleanup_errors=True) as tmp:
+            return check_in_game(src, turns=turns, players=players, timeout=timeout, profile=tmp, pretender=pretender)
+    gods = [Path(pretender)] if pretender else pretender_files()
+    if not gods:
+        return GameCheck(False, "needs_pretender",
+                         "Make and save one pretender in the game's own menu, then run this check again.")
+    profile = Path(profile)
+    make_profile(profile)
+    shutil.copytree(src, profile / "maps" / src.name, dirs_exist_ok=True)
+    era, seat = split_pretender(gods[0].name)
+    save = profile / "savedgames" / "pforgecheck"
+    if save.exists():
+        shutil.rmtree(save)
+    save.mkdir(parents=True)
+    shutil.copy2(gods[0], save / seat)
+    main = (src / f"{src.name}.map").read_text("latin-1")
+    players = players or max(2, len(re.findall(r"^#start ", main, re.M)))
+    ai = [a for i in rivals(era, seat, players - 1, list_nations()) for a in ("--normai", str(i))]
+    run = run_game(["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{src.name}.map", *ai,
+                    "--newgame", "pforgecheck"], profile, timeout)
+    state = save / "ftherlnd"
+    stage, reason = diagnose(run.text, state.exists())
+    if stage == "licence":
+        reason = "The game has no licence key yet. Start Dominions 6 once from Steam, then run this check again."
+    if run.code not in (0, 1, None) and stage != "created":
+        stage, reason = "parse", f"The game crashed while loading the map (exit {run.code:#x}). {reason}"
+    if run.code is None:
+        reason = f"Stopped after {timeout:.0f} seconds. {reason}"
+    result = GameCheck(stage == "created", stage, reason, run.text,
+                       warnings=sorted(set(re.findall(r"^Warning: .*$", run.text, re.M))))
+    for turn in range(turns if result.ok else 0):
+        before = state.read_bytes()
+        run = run_game(["-d", "--nomods", "--host", "pforgecheck"], profile, timeout)
+        result.log = run.text
+        if run.code != 0 or state.read_bytes() == before:
+            result.ok = False
+            result.reason = f"Turn {turn + 2} could not be hosted (exit {run.code})."
+            return result
+        result.turns = turn + 1
+        result.stage_reached = "hosted"
+        result.reason = f"The game created a game on this map and hosted {turn + 1} turn(s) with {len(ai) // 2} AI nations."
+    return result

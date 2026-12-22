@@ -2,6 +2,7 @@
 
 manual  = Illwinter map manual 6.26
 shipped = seen in map files bundled with the game itself (6.40)
+game    = seen in a world the game's own generator made (6.40)
 """
 from ..core.model import Border, Terrain as T
 
@@ -18,13 +19,14 @@ NO_START = 512            # manual
 MANY_SITES = 1024         # manual
 DEEP = 2048               # manual, shipped; only legal together with SEA
 CAVE = 4096               # manual
-MOUNTAINS = 1 << 23       # manual (this was 1 << 22 in Dominions 5)
+MOUNTAINS = 1 << 23       # manual, game (this was 1 << 22 in Dominions 5)
 GOOD_THRONE = 1 << 25     # manual
 GOOD_START = 1 << 26      # manual
 BAD_THRONE = 1 << 27      # manual, shipped
 WARMER = 1 << 30          # manual
 COLDER = 1 << 31          # manual
-CAVE_WALL = 1 << 36       # manual
+CAVE_WALL = 1 << 36       # manual, game
+UNDERGROUND = 1 << 59     # game: set on every province of the cave plane, rock included
 
 TERRAIN_MASK: dict[T, int] = {
     T.PLAINS: 0,
@@ -43,20 +45,20 @@ TERRAIN_MASK: dict[T, int] = {
     T.CAVE_HIGHLAND: CAVE | HIGHLAND,
     T.CAVE_SWAMP: CAVE | SWAMP,
     T.CAVE_WASTE: CAVE | WASTE,
-    T.CAVE_WALL: CAVE_WALL | NO_START,
+    T.CAVE_WALL: CAVE_WALL,
 }
 
-# #neighbourspec values from the manual. It lists no bridge value, and third-party
-# tools disagree, so a bridge is exported as an ordinary border with a painted bridge.
+# #neighbourspec values. All but ROAD were seen in worlds the game generated;
+# 32 marks a mountain border, so 33 is a mountain pass and 36 a mountain wall.
 BORDER_SPEC: dict[Border, int] = {
     Border.OPEN: 0,
-    Border.PASS: 1,
+    Border.PASS: 33,
     Border.RIVER: 2,
-    Border.WALL: 4,
-    Border.ROAD: 8,
-    Border.BRIDGE: 0,
+    Border.WALL: 36,
+    Border.ROAD: 8,       # manual
+    Border.BRIDGE: 16,
 }
-
+ROCK_SPEC = 4             # game: any border touching cave wall
 DOM_VERSION = 600
 MIN_IMAGE = 256           # manual
 MAX_PLANES = 8            # manual
