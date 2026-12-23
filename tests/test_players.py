@@ -3,6 +3,7 @@ import re
 import struct
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -265,16 +266,13 @@ def test_special_orders_need_the_right_person_and_place():
         f.do(who, o.CAST)
 
 
-@needs_game
-def test_rivers_and_passes_open_with_the_season(tmp_path):
-    file = tmp_path / "mid_ulm.trn"
-    file.write_bytes(turn_file())                                   # turn 7: neither winter nor high summer
-    view = View(file, {1: [2, 3, 4, 5]}, {5}, {}, {frozenset((1, 2)): 2, frozenset((1, 3)): 33, frozenset((1, 4)): 36})
-    assert view.near(1) == []
-    view.orders.turn = 10
-    assert view.near(1) == [2]
-    view.orders.turn = 15
-    assert view.near(1) == [3]
+def test_rivers_and_passes_open_with_the_season():
+    view = View.__new__(View)
+    view.orders, view.links, view.blocked = SimpleNamespace(turn=7), {1: [2, 3, 4, 5, 6]}, {5}
+    view.borders = {frozenset((1, 2)): 2, frozenset((1, 3)): 33, frozenset((1, 4)): 36}      # river, pass, wall
+    for turn, near in ((7, [6]), (10, [2, 6]), (15, [3, 6])):
+        view.orders.turn = turn
+        assert view.near(1) == near
 
 
 def test_wounds_and_experience():
