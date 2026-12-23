@@ -18,7 +18,7 @@ saved Middle Age Ulm pretender, like the arena. `--out` keeps each turn's files,
 forge.bat adventure
 ```
 
-This opens a terminal in your browser. The first start makes a world for four players; `--map` uses one of yours. It tells you what happened this month and offers a few numbered choices. Pick one, or type
+This opens a terminal in your browser. On a new PC, `forge.bat` first sets itself up (about 70 MB from pypi.org). The first start makes a world for four players; `--map` uses one of yours. It tells you what happened this month and offers a few numbered choices. Pick one, or type
 `help`, `map`, `attack Mirwood`, `hire 20 crossbowmen`, `study evocation`, `undo`. A scripted storyteller turns each choice into real orders, and the
 game itself hosts the month. `orders` shows what it wrote. No language model is involved. Tales are kept in `out/adventures`.
 Routine work is done for you: recruits join a leader, mages study, priests preach and scouts wander.
@@ -51,7 +51,7 @@ Orders are a list of small objects, and every one is answered on its own:
 - Name several nations with `--nation` to play them against each other. In Python, use `Match` in `pforge/players/match.py`.
 
 Any land nation can be played. The god is a copy of your saved pretender, in a form that nation may take and with only that form's own
-magic. The game checks it, and a form it objects to is swapped for another. All 37 Middle Age nations have started this way; games of 5 to 14 months were played with 10 of them.
+magic. The game checks it, and a form it objects to is swapped for another. Every Middle Age nation we tried was accepted; games of 5 to 14 months were played with 10 of them.
 
 ## Scripted rivals
 
