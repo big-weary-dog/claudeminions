@@ -66,6 +66,16 @@ export class Controls {
       f.read = () => this.readNations();
       f.write = (v) => this.writeNations(v);
       box.hidden = true;
+    } else if (item.choices && item.type === "list") {
+      // Any number of these, in the order the forge lists them.
+      const ticks = item.choices.map((c) => [c.name, make("input", { type: "checkbox", value: c.name, id: `${id}-${c.name}` })]);
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", item.label);
+      top.querySelector("label").removeAttribute("for");
+      box.append(...item.choices.map((c, i) => make("label", { className: "tick", htmlFor: ticks[i][1].id }, ticks[i][1],
+        make("span", {}, make("strong", {}, c.label), c.help ? ` ${c.help}` : ""))));
+      f.read = () => ticks.filter(([, t]) => t.checked).map(([name]) => name);
+      f.write = (v) => ticks.forEach(([name, t]) => (t.checked = v.includes(name)));
     } else if (item.choices) {
       const sel = describe(make("select", {}, ...item.choices.map((c) => make("option", { value: c.name }, c.label))));
       const say = () => (hint.textContent = item.choices.find((c) => c.name === sel.value)?.help || item.help || "");

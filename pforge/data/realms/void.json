@@ -37,5 +37,5 @@
   {"name": "dying star", "weight": 2, "ground": ["78665e", "534648"], "ridge": "b8a08c", "growth": "b08858", "gulf": ["ff9a4a", "9c2a5a", "0e0612"], "glow": "ffc06a", "light": "ffe4c0"},
   {"name": "cold deep", "weight": 2, "ground": ["64748a", "434f66"], "ridge": "a0b4cc", "growth": "7a98c0", "gulf": ["5ac0f0", "2a3a90", "04081a"], "glow": "8ad8ff", "light": "d4e8ff"}
  ],
- "story": ["The sky is thin here. Through {name} it is three days to anywhere, if {host} are not hungry.", "Some gates open on {name}, where distance means little and {host} are listening."]
+ "story": ["The sky is thin here. Through {name} far places are near, if {host} let you pass.", "Some gates open on {name}, where distance means little and {host} are listening."]
 }

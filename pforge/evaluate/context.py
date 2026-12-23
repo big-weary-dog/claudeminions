@@ -5,7 +5,7 @@ entering each pay half, so forest to plains is (5 + 3) / 6 = 1.33.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 
 import numpy as np
@@ -38,7 +38,13 @@ class Player:
 
 class EvalContext:
     def __init__(self, world: World):
-        self.world, self.config = world, world.config
+        # Realms are too well guarded for the opening, so every ordinary metric sees the everyday planes only.
+        # They come after all others, so plane numbers still hold. evaluate/realms.py judges them from `full`.
+        self.full, self.config = world, world.config
+        if any(p.realm for p in world.planes):
+            keep = [p for p in world.planes if not p.realm]
+            world = replace(world, planes=keep, gates=[g for g in world.gates if max(g.plane_a, g.plane_b) < len(keep)])
+        self.world = world
         self.hard: list[str] = []
         self.warnings: list[str] = []
         self.offsets, total = [], 0

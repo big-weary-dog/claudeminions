@@ -65,7 +65,7 @@ def report(world: World) -> dict:
 
 
 # "Surprise me" leaves these as they are, locked or not.
-KEPT = ("name", "nations", "options", "candidates", "province_px", "winter", "borders", "fairness", "thrones")
+KEPT = ("name", "nations", "options", "candidates", "province_px", "winter", "borders", "fairness", "thrones", "realm_recipe")
 
 
 def surprise(config: MapConfig, locked: set[str], rng: random.Random | None = None) -> MapConfig:
@@ -153,7 +153,8 @@ def describe(world: World) -> dict:
     for pi, plane in enumerate(world.planes):
         part_ = plane.partition
         planes.append({
-            "name": plane.name, "cave": plane.is_cave, "aspect": part_.aspect,
+            "name": plane.name, "cave": plane.is_cave or bool(plane.realm),       # no winter painting
+            "realm": plane.realm and {k: plane.realm[k] for k in ("label", "role", "story", "danger")}, "aspect": part_.aspect,
             "wrap_x": part_.wrap_x, "wrap_y": part_.wrap_y,
             "borders": [[a, b, k.value] for (a, b), k in sorted(plane.borders.items())],
             "provinces": [{
@@ -163,6 +164,9 @@ def describe(world: World) -> dict:
                 "throne": p.throne, "start": p.start, "region": p.region, "wall": not p.passable,
                 "gold": round(economy.gold(p), 2), "resources": round(economy.resources(p), 2),
                 "gates": gates.get((pi, p.index), []),
+                "guards": [{"leader": s.name, "kind": s.leader_kind, "units": [[n, kind] for _, kind, n in s.units],
+                            "power": round(s.power)} for s in p.garrison],
+                "sites": [{"name": name, "gives": gives} for _, name, gives in p.sites],
             } for p in plane.provinces],
         })
     return {"name": world.name, "description": world.description, "notes": list(world.notes),
@@ -230,7 +234,7 @@ def picture(world: World, plane: int, winter: bool, draft: bool) -> bytes:
     """The painting as the game will show it. A draft is the same scene, small and quick."""
     from PIL import Image
 
-    winter = winter and not world.planes[plane].is_cave
+    winter = winter and not (world.planes[plane].is_cave or world.planes[plane].realm)
     h, w = part("dominions.writer", "image_size")(world, plane)
     if draft or w > MAX_PREVIEW:
         img = part("render", "render")(world, plane=plane, winter=winter, width=min(w, DRAFT_WIDTH if draft else MAX_PREVIEW))
@@ -240,7 +244,7 @@ def picture(world: World, plane: int, winter: bool, draft: bool) -> bytes:
 
 
 def poster(world: World, plane: int, winter: bool, names: bool) -> bytes:
-    winter = winter and not world.planes[plane].is_cave
+    winter = winter and not (world.planes[plane].is_cave or world.planes[plane].realm)
     h, w = part("dominions.writer", "image_size")(world, plane)
     if w > MAX_PREVIEW:
         img = part("render", "render")(world, plane=plane, winter=winter, width=MAX_PREVIEW)

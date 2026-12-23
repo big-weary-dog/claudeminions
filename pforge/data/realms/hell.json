@@ -10,11 +10,11 @@
  "gates": {"doors": 4, "pairs": 2, "great": 1},
  "twists": {"great_gate": 2, "many_doors": 2, "private_pockets": 2, "crown": 3, "hoards": 2, "barracks": 2, "civil_war": 2},
  "rosters": [
-  {"name": "the Burning Legion", "weight": 3, "units": ["Imp", "Fiery Imp", "Devil", "Spine Devil"], "leaders": ["Devil", "Fallen Angel", "Arch Devil"]},
-  {"name": "the Court of Lust", "weight": 2, "units": ["Imp", "Shadow Imp", "Succubus", "Demon Knight"], "leaders": ["Succubus", "Demon Knight", "Arch Devil"]},
-  {"name": "the Host of Frost", "weight": 2, "units": ["Imp", "Frost Fiend", "Devil", "Storm Demon"], "leaders": ["Frost Fiend", "Storm Demon", "Ice Devil"]},
+  {"name": "the Burning Legion", "weight": 3, "units": ["Imp", "Fiery Imp", "Devil", "Spine Devil"], "leaders": ["Devil", "Fallen Angel"]},
+  {"name": "the Court of Lust", "weight": 2, "units": ["Imp", "Shadow Imp", "Succubus", "Demon Knight"], "leaders": ["Succubus", "Demon Knight"]},
+  {"name": "the Host of Frost", "weight": 2, "units": ["Imp", "Frost Fiend", "Devil", "Storm Demon"], "leaders": ["Storm Demon", "Frost Fiend"]},
   {"name": "the Bone Choir", "weight": 2, "units": ["Shade", "Bone Fiend", "Demonbred", "Bane"], "leaders": ["Bane", "Wight", "Demon Knight"]},
-  {"name": "the Furnace Brood", "weight": 2, "units": ["Fiery Imp", "Magma Child", "Flame Spirit", "Fire Drake"], "leaders": ["Magma Child", "Fallen Angel", "Arch Devil"]},
+  {"name": "the Furnace Brood", "weight": 2, "units": ["Fiery Imp", "Magma Child", "Flame Spirit", "Fire Drake"], "leaders": ["Magma Child", "Fallen Angel"]},
   {"name": "the Night Pack", "weight": 2, "units": ["Shadow Imp", "Shade Beast", "Fiend of Darkness", "Serpent Fiend"], "leaders": ["Fiend of Darkness", "Serpent Fiend", "Hound of Hades"]}
  ],
  "sites": {
@@ -40,5 +40,5 @@
   {"name": "frozen", "weight": 2, "ground": ["6a7788", "465062"], "ridge": "a4b4c4", "growth": "7aa0b8", "gulf": ["c8f4ff", "3f8fd0", "0e1c3e"], "glow": "7ad4ff", "light": "cfe6ff"},
   {"name": "violet fire", "weight": 1.5, "ground": ["51425c", "332a3f"], "ridge": "827090", "growth": "9a5a9a", "gulf": ["ff9af0", "a02ac0", "1e0a30"], "glow": "e86aff", "light": "f0c8ff"}
  ],
- "story": ["{name} has opened its doors, and {host} hold the keys.", "Under the world lies {name}. {Host} have no plans to share it."]
+ "story": ["The doors of {name} stand open, and {host} hold the keys.", "Under the world lies {name}. {Host} have no plans to share it."]
 }

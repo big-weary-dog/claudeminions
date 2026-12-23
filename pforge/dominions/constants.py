@@ -58,6 +58,7 @@ BORDER_SPEC: dict[Border, int] = {
     Border.ROAD: 8,       # manual
     Border.BRIDGE: 16,
 }
+PLAINS_PEOPLE = 11_900     # game: average population of an ordinary plains province
 ROCK_SPEC = 4             # game: any border touching cave wall
 DOM_VERSION = 600
 MIN_IMAGE = 256           # manual

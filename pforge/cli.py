@@ -32,7 +32,9 @@ def add_config_flags(p: argparse.ArgumentParser) -> None:
         if isinstance(default, bool):
             g.add_argument(flag, dest=f"cfg_{f.name}", action=argparse.BooleanOptionalAction, default=None, help=text)
         elif isinstance(default, list):
-            g.add_argument(flag, dest=f"cfg_{f.name}", type=lambda s: [int(x) for x in s.split(",") if x], metavar="ID,ID", help=text)
+            g.add_argument(flag, dest=f"cfg_{f.name}", help=text, metavar="NAME,NAME" if f.metadata.get("choices") else "ID,ID",
+                           type=(lambda s: [x.strip() for x in s.split(",") if x.strip()]) if f.metadata.get("choices")
+                           else (lambda s: [int(x) for x in s.split(",") if x]))
         elif isinstance(default, dict):
             g.add_argument(flag, dest=f"cfg_{f.name}", type=json.loads, metavar="JSON", help=text)
         else:
@@ -114,7 +116,8 @@ def cmd_forge(args) -> int:
         say(f"Written to {folder}")
     use = engine.game_settings(world)
     say(f"Share code: {sharing.share_code(world.config)}")
-    say(f"In the game: Create World, Loaded map. Set thrones to {use['thrones']} and ascension points to {use['points']}.")
+    say(f"In the game: Create World, Loaded map. Set thrones to {use['thrones']} and ascension points to {use['points']}. "
+        "If it offers an Underground Layout, choose None.")
     return 1 if engine.report(world)["hard_failures"] else 0
 
 
@@ -171,7 +174,7 @@ def cmd_check_game(args) -> int:
 def cmd_plugins(args) -> int:
     names = engine.boot()
     say("Plugins: " + (", ".join(names) or "none"))
-    for kind in ("landforms", "layouts", "themes", "styles", "stages"):
+    for kind in ("landforms", "layouts", "themes", "styles", "realms", "stages"):
         say(f"\n{kind.title()}")
         for i in getattr(registry, kind).describe():
             say(f"  {i['name']:<16} {i.get('help', '')}")

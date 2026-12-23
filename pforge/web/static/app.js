@@ -28,7 +28,7 @@ const PRESETS = [
   ["Six-way war", "Six nations, one throne each, continents", { players: 6 }],
   ["Duel", "Two players, mirrored and quick", { players: 2, provinces_per_player: 12, symmetry: "twin", landform: "rift", layout: "two_fronts" }],
   ["Drowned war", "Eight nations, two of them underwater", { players: 8, water_players: 2, landform: "archipelago", theme: "drowned_coast" }],
-  ["World below", "Surface and caves, joined by gates", { players: 6, cave_players: 1, underworld: true, landform: "highlands" }],
+  ["World below", "Caves, hell and the void, joined by gates", { players: 6, cave_players: 1, underworld: true, landform: "highlands", realms: ["hell", "void"] }],
 ];
 
 let controls, map, replay, wars = [], warHint = "", rerolls = {}, world = null, planeIndex = 0, season = "summer", worlds = [], loading = 0;
@@ -280,6 +280,9 @@ function showProvince(i, centre = false) {
       el("dt", {}, "Gold"), el("dd", {}, `${pct(p.gold)} of ordinary plains`),
       el("dt", {}, "Resources"), el("dd", {}, `${pct(p.resources)} of ordinary plains`),
       p.region >= 0 && el("dt", {}, "Closest to"), p.region >= 0 && el("dd", {}, playerName(p.region))),
+    ...(p.guards || []).map((g) => el("p", {}, `Guarded by ${g.leader ? `${g.leader}, ` : ""}${g.kind}, with ${g.units.map(([n, kind]) => `${n} ${kind}`).join(", ")}. `,
+      el("span", { class: "hint" }, `Roughly a match for ${g.power} heavy infantry, which is our estimate.`))),
+    ...(p.sites || []).map((s) => el("p", {}, el("strong", {}, s.name), `: ${s.gives}.`)),
     ...p.gates.map((g) => el("button", { type: "button", onclick: () => showPlane(g.plane, g.province) },
       `Take the gate to ${world.planes[g.plane].provinces[g.province].name}`)),
     near.length ? el("h3", { style: "margin-top:10px" }, "Borders") : null,
@@ -396,7 +399,7 @@ function actions() {
   return el("div", { class: "actions" }, install, battles,
     warHint && el("p", { class: "hint" }, `A real AI war is not possible yet. ${warHint}`), check, save, share,
     el("div", { class: "pair" }, poster, el("label", {}, names, "with names")), reuse, rerollButtons(), el("p", { class: "hint" },
-    `In the game, choose Create World, then Loaded map. Set thrones to ${thrones} and ascension points to ${points}, or the game adds extra thrones of its own.`));
+    `In the game, choose Create World, then Loaded map. Set thrones to ${thrones} and ascension points to ${points}, or the game adds extra thrones of its own. If it offers an Underground Layout, choose None, or it adds a random cave plane.`));
 }
 
 // Shown only once the generator says which parts it can roll on their own.

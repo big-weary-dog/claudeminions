@@ -19,7 +19,12 @@ cannotwin victorycondition poptype owner killfeatures feature knownfeature fort 
 skybox batmap groundcol rockcol fogcol commander comname bodyguards units xp randomequip additem clearmagic god
 dominionstr defaultmapzoom""".split())
 NEEDS_INTS = {"terrain": 2, "neighbour": 2, "neighbourspec": 3, "gate": 2, "start": 1, "nostart": 1, "teamstart": 2,
-              "specstart": 2, "pb": 4, "mapsize": 2, "domversion": 1}
+              "specstart": 2, "pb": 4, "mapsize": 2, "domversion": 1, "land": 1, "setland": 1, "knownfeature": 1, "feature": 1, "population": 1, "units": 2,
+              "bodyguards": 2, "groundcol": 3, "rockcol": 3, "fogcol": 3}
+# Commands that act on whichever province the last #land or #setland chose.
+IN_PROVINCE = set("""poptype owner killfeatures feature knownfeature fort temple lab unrest population defence skybox batmap
+groundcol rockcol fogcol commander""".split())
+ON_COMMANDER = set("comname bodyguards units xp randomequip additem clearmagic".split())
 
 
 def bit(mask: int, n: int) -> int:
@@ -208,6 +213,7 @@ def _lint_plane(m: MapFile, out: list[Problem]) -> tuple[int, dict[int, int]]:
     _lint_area(m, w, h, white, count, bad)
     _lint_terrain(terrain, bad)
     _lint_links(m, terrain, count, bad)
+    _lint_orders(m, terrain, count, bad)
     for prov, _ in m.rows("gate"):
         if not 1 <= prov <= count:
             bad("error", "gate-range", f"gate on unknown province {prov}")
@@ -270,6 +276,34 @@ def _lint_terrain(terrain, bad) -> None:
             bad("error", "wall-mix", f"cave wall {prov} carries other terrain")
         if sum(bit(t, b) for b in (4, 5, 6, 7)) > 2:
             bad("warning", "too-rough", f"province {prov} has more than two difficult terrains")
+
+
+def _lint_orders(m, terrain, count, bad) -> None:
+    """Guardians, sites and people: each must belong to a province armies can stand in."""
+    here, led, seen = 0, False, set()
+    for nr, cmd, arg in m.commands:
+        n = [int(a) for a in arg.split()] if re.fullmatch(r"\d+( \d+)*", arg) else []
+        if cmd in ("land", "setland"):
+            here, led = n[0] if n else 0, False
+            if not 1 <= here <= count:
+                bad("error", "land-range", f"line {nr}: #{cmd} on unknown province {here}")
+            elif bit(terrain.get(here, 0), 36):
+                bad("error", "land-in-wall", f"line {nr}: #{cmd} inside solid rock, province {here}")
+            if here in seen:
+                bad("warning", "land-twice", f"line {nr}: province {here} is set up twice")
+            seen.add(here)
+        elif cmd in IN_PROVINCE and not here:
+            bad("error", "no-land", f"line {nr}: #{cmd} comes before any #land")
+        elif cmd in ON_COMMANDER and not led:
+            bad("error", "no-commander", f"line {nr}: #{cmd} comes before its #commander")
+        if cmd == "commander":
+            led = True
+        elif cmd in ("units", "bodyguards") and n and not 1 <= n[0] <= 500:
+            bad("error", "squad-size", f"line {nr}: a squad of {n[0]}")
+        elif cmd == "population" and n and not 0 <= n[0] <= 50000:
+            bad("error", "population-range", f"line {nr}: {n[0]} people")
+        elif cmd in ("groundcol", "rockcol", "fogcol") and n and max(n) > 255:
+            bad("error", "colour-range", f"line {nr}: #{cmd} goes to 255")
 
 
 def _lint_links(m, terrain, count, bad) -> None:

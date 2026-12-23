@@ -10,7 +10,7 @@ from typing import Callable
 import numpy as np
 from scipy import ndimage
 
-from ..core.economy import nations as nation_table
+from ..core.economy import gold, nations as nation_table
 from ..core.model import Border, Terrain as T, World
 from . import constants as K
 
@@ -116,7 +116,7 @@ def flat_render(world: World, plane: int = 0, winter: bool = False, width: int |
 def province_mask(p, near_capital: bool, underground: bool = False) -> int:
     m = K.TERRAIN_MASK[p.terrain] | (K.UNDERGROUND if underground else 0)
     if p.terrain is T.CAVE_WALL:
-        return m
+        return m | K.UNDERGROUND
     m |= {-1: K.SMALL, 0: 0, 1: K.LARGE}[p.size]
     if p.fresh_water and not p.is_water:
         m |= K.FRESH_WATER
@@ -137,6 +137,29 @@ def province_mask(p, near_capital: bool, underground: bool = False) -> int:
     elif p.no_start:
         m |= K.NO_START
     return m
+
+
+def province_orders(plane, num: list[int]) -> list[str]:
+    """Guardians, known sites, people and battlefield colours, for provinces that ask for any of it."""
+    out: list[str] = []
+    looks = plane.realm["colours"] if plane.realm else None
+    rgb = lambda c: " ".join(str(int(c[i:i + 2], 16)) for i in (0, 2, 4))
+    for p in sorted(plane.provinces, key=lambda p: num[p.index]):
+        if not p.passable or p.start is not None or not (plane.realm or p.garrison or p.sites):
+            continue
+        # #land also sends away the independents the game would have rolled.
+        out.append(f"#{'land' if plane.realm or p.garrison else 'setland'} {num[p.index]}")
+        if p.wealth != 1:
+            out.append(f"#population {int(round(K.PLAINS_PEOPLE * gold(p) / 100) * 100)}")
+        out += [f"#knownfeature {site}" for site, _, _ in p.sites]
+        if looks:
+            out += [f"#groundcol {rgb(looks['ground'][0])}", f"#rockcol {rgb(looks['ridge'])}", f"#fogcol {rgb(looks['gulf'][1])}"]
+        for squad in p.garrison:
+            out.append(f"#commander {squad.leader}")
+            if squad.name:
+                out.append(f'#comname "{ascii_text(squad.name)}"')
+            out += [f"#units {count} {unit}" for unit, _, count in squad.units]
+    return ["", "-- Guardians and treasure", *out] if out else []
 
 
 def pixel_runs(numbers: np.ndarray) -> np.ndarray:
@@ -174,7 +197,7 @@ def map_text(world: World, pi: int, base: str, size: tuple[int, int], numbers: l
             out.append(f'#landname {num[p.index]} "{ascii_text(p.name)}"')
         out.append(f"#terrain {num[p.index]} {province_mask(p, p.index in near, plane.is_cave)}")
     out += ["", "-- Neighbours"]
-    spec_of = {**K.BORDER_SPEC, Border.WALL: K.ROCK_SPEC} if plane.is_cave else K.BORDER_SPEC
+    spec_of = {**K.BORDER_SPEC, Border.WALL: K.ROCK_SPEC} if plane.is_cave or plane.realm else K.BORDER_SPEC
     for a, b, spec in sorted((*sorted((num[a], num[b])), spec_of[kind]) for (a, b), kind in plane.borders.items()):
         out.append(f"#neighbour {a} {b}")
         if spec:
@@ -197,6 +220,7 @@ def map_text(world: World, pi: int, base: str, size: tuple[int, int], numbers: l
                 if label:
                     out.append(f"-- {ascii_text(label)}")
                 out.append(f"#specstart {int(cfg.nations[player])} {number}")
+    out += province_orders(plane, num)
     out += ["", "-- Province areas"]
     runs = pixel_runs(np.array(num, np.int64)[labels])
     out += [f"#pb {x} {y} {n} {p}" for x, y, n, p in runs.tolist()]
@@ -242,7 +266,7 @@ def export(world: World, out_dir: str | Path, render: RenderFn | None = None, wi
         numbers.append(number_provinces(px, h))
     images = {}
     for pi, (h, w) in enumerate(sizes):
-        for snow in (False, True) if winter and not world.planes[pi].is_cave else (False,):
+        for snow in (False, True) if winter and not (world.planes[pi].is_cave or world.planes[pi].realm) else (False,):
             img = np.asarray(render(world, plane=pi, winter=snow, width=w, height=h))
             if img.shape != (h, w, 3):
                 raise ExportError(f"painter returned {img.shape}, expected {(h, w, 3)}")

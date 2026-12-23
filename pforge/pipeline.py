@@ -70,6 +70,13 @@ def mix(seed: int, **fixed) -> MapConfig:
             c["cave_players"] = int(rng.integers(0, n // 5 + 1)) // even * even if c["underworld"] else 0
     if "team_size" not in fixed and n >= 4 and n % 2 == 0 and rng.random() < 0.12:
         c["team_size"] = 2
+    # Rolled last, so that worlds without realms come out as they did before there were any.
+    if "realms" not in fixed:
+        pool = registry.realms.names()
+        c["realms"] = sorted(rng.choice(pool, int(rng.integers(1, min(3, len(pool)) + 1)), replace=False).tolist(), key=pool.index) if rng.random() < 0.4 else []
+    for k, xs, p in (("realm_danger", ["uneasy", "deadly", "doomed"], [.3, .55, .15]), ("realm_depth", ["subtle", "rich", "wild"], [.15, .5, .35])):
+        if k not in fixed:
+            c[k] = pick(xs, p)
     return MapConfig.from_dict(c).validate()
 
 

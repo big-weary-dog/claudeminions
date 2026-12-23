@@ -17,7 +17,7 @@ import numpy as np
 
 from ..core.model import World
 from ..core.registry import metrics
-from . import balance as _balance, interest as _interest  # noqa: F401  (registers the built-ins)
+from . import balance as _balance, interest as _interest, realms as _realms  # noqa: F401  (registers the built-ins)
 from .context import EvalContext
 from .report import Metric, Report
 
