@@ -2,6 +2,7 @@
 import json
 import random
 import struct
+import sys
 
 import numpy as np
 import pytest
@@ -242,6 +243,36 @@ def test_unfinished_squares_are_left_out():
     assert (r.games, r.dropped) == (8, 3)
 
 
+def test_a_failed_game_is_reported_and_a_rerun_fills_the_gap(world, tmp_path, monkeypatch):
+    T = sys.modules["pforge.arena.tournament"]                       # the package exports a function of that name
+    calls, broken = [], [True]
+
+    def pretend(folder, row, turns, seed, progress):
+        calls.append(row)
+        if broken and len(calls) == 2:
+            raise RuntimeError("The game fell over.")
+        done = Turn(turns, {n: {"income": 100 + n + len(calls)} for n in row})
+        return GameLog("m", row, [1, 2, 3, 4], {}, [done], seed, settings={"turns": turns, "map": play.map_mark(folder)})
+    monkeypatch.setattr(T, "run_game", pretend)
+    monkeypatch.setattr(T, "home_kinds", lambda w: ["land"] * 4)
+    go = dict(nations=[50, 51, 57, 61], workers=1, out=tmp_path)
+    result, logs = T.tournament(world, 8, 5, **go)
+    assert len(logs) == 7 and (result.games, result.dropped) == (4, 4) and result.problems == ["Game 2: The game fell over."]
+    broken.clear()
+    result, logs = T.tournament(world, 8, 5, **go)
+    assert len(calls) == 9 and (result.games, result.dropped, result.problems) == (8, 0, [])
+    monkeypatch.setattr(T, "map_mark", lambda folder: "another map")
+    with pytest.raises(ValueError, match="another map"):
+        T.tournament(world, 8, 5, **go)
+
+
+def test_games_from_different_maps_are_never_pooled():
+    logs = fake_games([0, 0], [0, 0], 2, 0.1)
+    logs[0].settings["map"] = "elsewhere"
+    with pytest.raises(ValueError, match="different maps"):
+        analyse(logs)
+
+
 def test_compare_centres_each_map_and_admits_doubt():
     good = compare([[1, 2, 3, 4], [11, 12, 13, 14]], [[10, 20, 30, 41], [1, 2, 3, 5]])
     assert good["r"] > 0.7 and good["low"] < good["r"] < good["high"]
@@ -320,6 +351,18 @@ def test_gif_has_a_frame_per_turn(war_log, world, shipped, tmp_path):
     art = [np.full((90, 160, 3), 120, np.uint8) for _ in world.planes]
     im = Image.open(replay.save_gif(r, world, tmp_path / "a" / "war.gif", art, width=360))
     assert im.n_frames == 4 and im.width == 360
+
+
+def test_the_games_last_words_are_passed_on():
+    from pforge.dominions.game import RunResult
+    assert play.last_words(RunResult(1, "Något gick fel!\n  bad thing 7\n", "")) == "bad thing 7"
+    assert play.last_words(RunResult(None, "", "")) == "it took too long."
+    assert "0xc0000005" in play.last_words(RunResult(-1073741819, "a\nb\n", ""))
+
+
+def test_an_early_end_keeps_the_lines_before_it():
+    assert play.before_the_end("a\n\nb\nc\nd\nGame Over!\nlater") == "b / c / d"
+    assert play.before_the_end("Game Over!") == "it gave no reason."
 
 
 # -- the real thing ----------------------------------------------------------------------

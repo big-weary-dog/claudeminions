@@ -329,7 +329,7 @@ def neon_edges(style, sc, img):
     img = _glow(sc, img, np.abs(sc.shore), c["shoreglow"], 2.6, 0.045, 1.0)
     if sc.world.config.borders:
         img = mix(img, rgb(c["borderglow"]), sc.line(sc.edge, 1.7) * F(0.60) * (1 - smooth(sc.rivers, 0.1, 0.3)))
-    ks = [] if sc.cave else sc.pairs(Border.WALL)
+    ks = [] if sc.rocky else sc.pairs(Border.WALL)
     if ks:
         img = _glow(sc, img, sc.distance(sc.pair_mask(ks), 0.3), "ff3f7f", 5.0, 0.035, 0.95)
     if sc.rivers.any():

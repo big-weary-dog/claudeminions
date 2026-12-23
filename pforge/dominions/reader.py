@@ -298,6 +298,8 @@ def _lint_orders(m, terrain, count, bad) -> None:
             bad("error", "no-commander", f"line {nr}: #{cmd} comes before its #commander")
         if cmd == "commander":
             led = True
+        elif cmd == "comname" and len(arg.strip().strip('"')) > 35:
+            bad("warning", "long-name", f"line {nr}: the game keeps only 35 letters of {arg.strip()}")
         elif cmd in ("units", "bodyguards") and n and not 1 <= n[0] <= 500:
             bad("error", "squad-size", f"line {nr}: a squad of {n[0]}")
         elif cmd == "population" and n and not 0 <= n[0] <= 50000:

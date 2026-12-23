@@ -23,7 +23,7 @@ from scipy import stats as st
 
 from ..core.model import World
 from ..dominions.writer import export
-from .play import Progress, home_kinds, pick_nations, run_game
+from .play import Progress, home_kinds, map_mark, pick_nations, run_game
 from .record import GameLog
 
 MAX_AT_ONCE = 3
@@ -45,6 +45,7 @@ class Result:
     verdict: str
     starts: list[str] = field(default_factory=list)     # one plain line per start
     games_needed: int = 0             # rough number of games for a clear answer, 0 when there is one
+    problems: list[str] = field(default_factory=list)   # why any game failed
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -84,7 +85,8 @@ def analyse(logs: Sequence[GameLog], metric: str = "income") -> Result:
         return Result(metric, 0, len(logs), [], float("inf"), 1.0, float("inf"), {},
                       "No complete set of games, so nothing can be said.")
     n, games = len(good[0].nations), len(good)
-    if any(set(g.nations) != set(good[0].nations) or g.starts != good[0].starts for g in good):
+    if any(set(g.nations) != set(good[0].nations) or g.starts != good[0].starts
+           or g.settings.get("map") != good[0].settings.get("map") for g in good):
         raise ValueError("These games come from different maps or nations.")
     y = np.array([score(g, metric) for g in good])
     effect = y.mean(0)
@@ -158,24 +160,25 @@ def tournament(world: World, games: int | None = None, turns: int = 25, *, natio
 
     with tempfile.TemporaryDirectory(prefix="pforge-arena-", ignore_cleanup_errors=True) as tmp:
         shipped = export(world, tmp, winter=False)
+        mark = map_mark(shipped.folder)
 
         def play(i: int) -> GameLog | None:
             square, g, row = jobs[i]
             file = folder / f"game{square:02}_{g:02}.json" if folder else None
             if file and file.exists():
                 log = GameLog.from_dict(json.loads(file.read_text("utf-8")))
-                if log.nations != row or log.settings.get("turns") != turns:
-                    raise ValueError(f"{file.name} is from another tournament. Use an empty folder.")
+                if log.nations != row or log.settings.get("turns") != turns or log.settings.get("map") != mark:
+                    raise ValueError(f"{file.name} is from another map or another tournament. Use an empty folder.")
                 return log
             try:
                 log = run_game(shipped.folder, row, turns, square, progress=lambda f, t: report(i, f, t))
             except InterruptedError:
                 raise
             except RuntimeError as exc:
-                failures.append(str(exc))
+                failures.append(f"Game {i + 1}: {exc}")
                 return None
             if log.stopped:                                     # a short game would not compare
-                failures.append(log.stopped)
+                failures.append(f"Game {i + 1}, after {len(log.turns)} turns: {log.stopped}")
                 return None
             if file:
                 file.write_text(json.dumps(log.to_dict()), "utf-8")
@@ -195,6 +198,7 @@ def tournament(world: World, games: int | None = None, turns: int = 25, *, natio
         raise RuntimeError(f"No game finished. {failures[0] if failures else ''}")
     result = analyse(kept)
     result.dropped += len(jobs) - len(kept)
+    result.problems = failures
     return result, kept
 
 

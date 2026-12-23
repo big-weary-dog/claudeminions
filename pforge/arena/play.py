@@ -9,6 +9,7 @@ Everything happens in a throwaway profile. The user's own saves are only read.
 """
 from __future__ import annotations
 
+import hashlib
 import random
 import re
 import shutil
@@ -124,6 +125,28 @@ def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
     return starts, places, order
 
 
+def map_mark(folder: Path) -> str:
+    """A short fingerprint of a map's text files, so games on different maps are never pooled."""
+    text = b"".join(f.read_bytes() for f in sorted(Path(folder).glob("*.map")))
+    return hashlib.sha256(text).hexdigest()[:12]
+
+
+def last_words(run: game.RunResult) -> str:
+    """What the game said before it gave up, for people and for us."""
+    if run.code is None:
+        return "it took too long."
+    if m := re.search(r"^N\S{1,4}got gick fel!\s*\n\s*(\S.*)$", run.text, re.M):      # "something went wrong"
+        return m.group(1).strip()
+    lines = [line.strip() for line in run.text.splitlines() if line.strip()]
+    return f"exit {run.code & 0xFFFFFFFF:#x}, last line: {lines[-1][:160] if lines else 'nothing'}"
+
+
+def before_the_end(text: str) -> str:
+    """The game's last lines before "Game Over!". It gives no reason, so pass on what there is."""
+    lines = [line.strip() for line in text.split("Game Over!")[0].splitlines() if line.strip()]
+    return " / ".join(line[:100] for line in lines[-3:]) or "it gave no reason."
+
+
 def run_game(map_dir: str | Path, nations: Sequence[int] | None = None, turns: int = 25, seed: int = 0, *,
              level: str = "normal", progress: Progress | None = None, turn_timeout: float = 120,
              keep: str | Path | None = None) -> GameLog:
@@ -165,7 +188,8 @@ def run_game(map_dir: str | Path, nations: Sequence[int] | None = None, turns: i
         if any(placed.get(n) != p for n, p in zip(nations, starts)):
             raise RuntimeError(f"The game did not put the nations where the arena asked: {placed}")
         log = GameLog(source.name, nations, starts, names, seed=seed,
-                      settings={"turns": turns, "level": level, "events": "rare", "thrones_win": False})
+                      settings={"turns": turns, "level": level, "events": "rare", "thrones_win": False,
+                                "map": map_mark(source)})
         track = Tracker(dict(zip(starts, nations)), names, places)
 
         def store(number: int, text: str) -> None:
@@ -188,10 +212,12 @@ def run_game(map_dir: str | Path, nations: Sequence[int] | None = None, turns: i
                                 tick=lambda: say(k / turns, text))
             page = save / "scores.html"
             if "Game Over!" in run.log:
-                log.stopped = "The game ended."
+                log.stopped = f"The game declared itself over while hosting turn {k + 1}: {before_the_end(run.log)}"
+                store(k + 2, run.log)
                 break
             if run.code != 0 or not page.exists():
-                log.stopped = f"The game stopped while hosting turn {k + 1} (exit {run.code})."
+                log.stopped = f"The game stopped while hosting turn {k + 1}: {last_words(run)}"
+                store(k + 2, run.log + "\n--- output\n" + run.output)
                 break
             number, stats = read_scores(page.read_text("utf-8", "replace"), ids)
             if log.turns and number <= log.turns[-1].turn:

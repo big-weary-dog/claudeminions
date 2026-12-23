@@ -61,8 +61,11 @@ def play_war(args) -> None:
 def play_fair(args) -> None:
     settings = settings_from(args) | {"province_px": 90}
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "world.json").write_text(json.dumps(settings), "utf-8")
-    result, logs = tournament(world_from(settings), args.games, args.turns, seed=args.seed, workers=args.at_once,
+    world = world_from(settings)
+    note = args.out / "world.json"
+    if not note.exists():                       # keep the first: it describes the map the games were played on
+        note.write_text(json.dumps({"settings": settings, "players": evaluate(world).to_dict()["players"]}), "utf-8")
+    result, logs = tournament(world, args.games, args.turns, seed=args.seed, workers=args.at_once,
                               out=args.out, progress=reporter())
     show(result)
     print(f"{sum(g.seconds for g in logs) / len(logs):.0f} seconds a game on average.")
@@ -71,6 +74,10 @@ def play_fair(args) -> None:
 def show(result) -> None:
     print(f"\n{result.verdict} ({result.games} games, scored by {result.metric})")
     print("\n".join(f"  {line}" for line in result.starts))
+    if result.dropped:
+        print(f"  {result.dropped} games left out, because a set only counts when it is complete.")
+    for problem in result.problems:
+        print(f"  {problem}")
     if result.games_needed:
         print(f"  About {result.games_needed} games should settle it.")
 
@@ -83,7 +90,7 @@ def score_folders(args) -> None:
         if not result.effects:
             print(f"{folder}: no complete set of games, skipped.")
             continue
-        players = evaluate(world_from(json.loads((folder / "world.json").read_text("utf-8")))).players
+        players = json.loads((folder / "world.json").read_text("utf-8"))["players"]
         measured.append(result.effects)
         for name, pick in PREDICTIONS.items():
             predicted[name].append([pick(p) for p in players])

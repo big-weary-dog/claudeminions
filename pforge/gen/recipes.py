@@ -23,7 +23,7 @@ GULFS = ("lava", "stars", "clouds", "mist", "water")
 PATTERNS = ("doors", "pairs", "great")
 SLOTS = ("outer", "inner", "heart", "recruit")
 WORDS = ("realm", "start", "middle", "end", "adjectives", "gate", "heart", "land")
-SAFE = {"size": (0.10, 0.60), "wealth": (0.05, 1.5)}
+SAFE = {"size": (0.10, 0.60), "wealth": (0.05, 1.5), "guard": (0.4, 1.6)}
 MAX_TEXT = 200
 
 # What a twist does to a realm is written in gen.realms; what it is called and where it fits is here.
@@ -71,9 +71,9 @@ def check(raw: dict, key: str = "recipe") -> dict:
         if parent not in registry.realms:
             raise RecipeError(f"{key}: based_on names '{parent}'; known realms are {', '.join(registry.realms.names())}")
         raw = merge(registry.realms.get(parent), raw)
-        raw.setdefault("key", key)
+        raw["key"] = key                   # so it can share a map with the realm it is based on
     errs: list[str] = []
-    known = ("key", "label", "help", "role", "size", "gulf", "shapes", "terrain", "wealth", "gates", "twists", "rosters", "sites",
+    known = ("key", "label", "help", "role", "size", "gulf", "shapes", "terrain", "wealth", "guard", "gates", "twists", "rosters", "sites",
              "names", "palettes", "story")
     errs += [f"unknown entry '{k}' (known: {', '.join(known[1:])})" for k in raw if k not in known]
     errs += [f"'{k}' is missing" for k in known[1:] if k not in raw]
@@ -119,12 +119,14 @@ def check(raw: dict, key: str = "recipe") -> dict:
         return [text(x, where, limit) for x in v[:80]]
 
     def picks(v, where, table, least=1) -> list[str]:
-        got = words(v, where, least)
+        plain = lambda s: s.lower().removeprefix("the ")
+        loose = {plain(k): k for k in table}                    # "doom cloud" is close enough to "The Doom Cloud"
+        got = [n if n in table else loose.get(plain(n), n) for n in words(v, where, least)]
         for n in got:
             if n != "?" and n not in table:
                 near = [k for k in table if n.lower() in k.lower() or k.lower() in n.lower()][:3]
                 errs.append(f"{where}: '{n}' is not in the ingredient list" + (f" (did you mean {', '.join(near)}?)" if near else ""))
-        return [n for n in got if n in table]
+        return list(dict.fromkeys(n for n in got if n in table))
 
     def templates(v, where, slots) -> list[str]:
         got = words(v, where, 1, MAX_TEXT)

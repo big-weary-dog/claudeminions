@@ -150,7 +150,7 @@ def province_orders(plane, num: list[int]) -> list[str]:
         # #land also sends away the independents the game would have rolled.
         out.append(f"#{'land' if plane.realm or p.garrison else 'setland'} {num[p.index]}")
         if p.wealth != 1:
-            out.append(f"#population {int(round(K.PLAINS_PEOPLE * gold(p) / 100) * 100)}")
+            out.append(f"#population {min(K.MOST_PEOPLE, int(round(K.PLAINS_PEOPLE * gold(p) / 100) * 100))}")
         out += [f"#knownfeature {site}" for site, _, _ in p.sites]
         if looks:
             out += [f"#groundcol {rgb(looks['ground'][0])}", f"#rockcol {rgb(looks['ridge'])}", f"#fogcol {rgb(looks['gulf'][1])}"]

@@ -35,6 +35,7 @@ DEPTH = {"subtle": (0, 0.15), "rich": (1, 0.6), "wild": (2, 1.0)}      # (twists
 # Guardian strength by tier: outskirts, way in, deep, heart.
 STRENGTH = {"hold": (25, 60, 120, 260), "crossing": (0, 40, 90, 190)}
 MOST = 60                       # creatures of one kind in a squad
+LONGEST = 35                    # letters of a commander's name the game keeps
 
 
 @dataclass
@@ -51,6 +52,7 @@ class Plan:
     hosts: list[dict]
     aspect: float
     per_player: int = 1
+    might: float = 1.0                        # multiplies every guard
     entry: float = 1.0                        # multiplies the guard on the way in
     crown: bool = False
     title: str = ""
@@ -114,6 +116,7 @@ def compose(ctx: Context, spec: dict) -> Plan:
     patterns = {k: v for k, v in spec["gates"].items() if v and not (ctx.twin and k == "great")} or {"doors": 1}
     plan = Plan(spec, rng, _pick(rng, spec["shapes"]), "doors" if cfg.realm_depth == "subtle" else _pick(rng, patterns), twists, cfg.realm_danger,
                 stray, colours(rng, spec["palettes"], stray), [spec["rosters"][i] for i in hosts], aspect=float(rng.choice([1.0, 1.25, 1.5])))
+    plan.might = DANGER[plan.danger] * _between(rng, spec["guard"], stray)
     if not plan.hold:
         plan.pattern = "doors"         # a crossing with shared doors would be somebody's private road
     for t in twists:
@@ -161,8 +164,8 @@ def ground(ctx: Context, plan: Plan, doors: int):
     """Partition the plane, keep the provinces the outline favours, and settle the hearts."""
     spec, rng = plan.spec, plan.rng
     want = _between(rng, spec["size"], plan.stray) * len(ctx.surface.provinces)
-    open_n = int(np.clip(round(want), max(9, round((2.4 if plan.hold else 2.7) * doors + 4)), 90))
-    total = int(np.ceil(open_n / rng.uniform(0.46, 0.56)))
+    open_n = int(np.clip(round(want), max(9, round(2.4 * doors + 4 if plan.hold else 1.9 * doors + 4)), 90))
+    total = int(np.ceil(open_n / (rng.uniform(0.44, 0.52) if plan.hold else rng.uniform(0.34, 0.42))))
     total += total % 2
     below = replace(ctx, config=ctx.config.replace(wrap="none"), aspect=plan.aspect, fields={}, data={}, notes=[])
     pts = relax(below, np.zeros((0, 2)), total, name=f"realm-{spec['key']}")
@@ -171,7 +174,8 @@ def ground(ctx: Context, plan: Plan, doors: int):
     u = np.array([2 * p.x / plan.aspect - 1 for p in plane.provinces])
     v = np.array([2 * p.y - 1 for p in plane.provinces])
     score, hearts = SHAPES[plan.shape](rng, u, v, doors)
-    score = pair_mean(below, score + 0.045 * rng.normal(size=n))
+    rim = 1 - 1.5 / np.sqrt(total)                         # keep a ring of gulf all the way round
+    score = pair_mean(below, score + 0.045 * rng.normal(size=n) - 3.0 * (np.maximum(np.abs(u), np.abs(v)) > rim))
     opened: set[int] = set()
     for i in np.argsort(-score, kind="stable"):
         if len(opened) >= open_n:
@@ -249,7 +253,7 @@ def outside_doors(ctx: Context, plan: Plan, D: np.ndarray, cands: list[int]) -> 
     if plan.pattern == "doors":
         lead = [r for r in range(players) if not ctx.twin or r < mate[r]]
         best, best_rank = None, np.inf
-        for near in (2.2, 2.7, 3.2, 3.8, 4.5):
+        for near in np.arange(2.0, 5.7, 0.3):
             picks, owners, taken = [], [], np.zeros(len(C), bool)
             for k in range(plan.per_player):
                 for p in lead:
@@ -316,7 +320,10 @@ def inside_doors(ctx: Context, plan: Plan, plane, opened, seats, inner: np.ndarr
         full = idx + [(i + n // 2) % n for i in idx] if ctx.twin else idx
         gap = inner[np.ix_(full, full)] + 99 * np.eye(len(full))
         apart = np.sort(np.minimum(gap.min(1), scale))
-        held = 2.5 * float(np.ptp(deep[full])) - 0.5 * float(deep[full].mean()) if plan.hold else 0.0
+        if not plan.hold:        # a shortcut must be short: near one another, but never next door
+            far = gap[~np.eye(len(full), dtype=bool)]
+            return 3.0 * float(np.clip(2.2 - apart, 0, None).mean()) + 0.5 * float(far.mean()) + 0.2 * float(far.max())
+        held = 2.5 * float(np.ptp(deep[full])) - 0.5 * float(deep[full].mean())
         return held - 1.2 * float(apart[0]) - 0.6 * float(apart.mean())
 
     best, best_e = None, np.inf
@@ -455,7 +462,7 @@ def furnish(ctx: Context, plan: Plan, plane, opened, seats, doors: Doors, tier: 
         tier.update(dict.fromkeys(seats, -1))
     if "toll_lord" in plan.twists:
         tier.update(dict.fromkeys(seats, 3.4))
-    base, mult = STRENGTH[spec["role"]], DANGER[plan.danger]
+    base, mult = STRENGTH[spec["role"]], plan.might
     todo = [i for i in opened if not twin or i < half]
     side = dict.fromkeys(todo, plan.hosts[0])
     if len(plan.hosts) > 1:
@@ -476,7 +483,8 @@ def furnish(ctx: Context, plan: Plan, plane, opened, seats, doors: Doors, tier: 
         for s in p.garrison:
             s.name = _root(rng, spec["names"])
             if t >= 3:
-                s.name += f", {'Lord' if rng.random() < 0.5 else 'Warden'} of the {str(rng.choice(spec['names']['adjectives']))}"
+                full = f"{s.name}, {'Lord' if rng.random() < 0.5 else 'Warden'} of the {str(rng.choice(spec['names']['adjectives']))}"
+                s.name = full if len(full) <= LONGEST else s.name
 
     def give(i: int, names: list[str], k: int = 1) -> None:
         have = {s[1] for s in prov[i].sites}
@@ -546,12 +554,10 @@ def build(ctx: Context, spec: dict) -> None:
             break
         again = attempt()
         got = again if again and again[0] < got[0] else got
-    if got is None:
-        ctx.note(f"There was no room for the gates of {spec['label']}, so this world goes without it.")
+    if got is None or got[0] > 2 * FAIR:
+        ctx.note(f"There was no room for fair gates to {spec['label']}, so this world goes without it.")
         return
-    spread, plane, opened, seats, inner, doors = got
-    if spread > 2 * FAIR:
-        ctx.note(f"{plan.title} is up to {spread:.1f} marches further for some nations.")
+    _, plane, opened, seats, inner, doors = got
     tier = tiers(ctx, plan, plane, opened, seats, doors, inner, outside)
     furnish(ctx, plan, plane, opened, seats, doors, tier)
 

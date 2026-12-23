@@ -76,6 +76,10 @@ def realm_access(ctx):
         goal = f"The heart of {v.plane.name}" if realm["role"] == "hold" else f"The nearest gate to {v.plane.name}"
         out.append(Metric(f"realm_access_{realm['key']}", f"Way into {realm['label']}", GROUP, gap, 1 - ramp(gap, 0.8, 5.0), 0.6,
                           detail=f"{goal} is {v.reach.mean():.1f} marches from a capital on average. {far} walks {gap:.1f} further than {near}."))
+    asked = len(set(ctx.config.realms)) + bool(ctx.config.realm_recipe)
+    if len(views(ctx)) < asked:             # so that a candidate which found room for all of them wins
+        out.append(Metric("realms_missing", "Realms left out", GROUP, asked - len(views(ctx)), 0.0, 0.8,
+                          detail="There was no fair place for every gate. More provinces per player will help."))
     return out or None
 
 

@@ -14,6 +14,7 @@ Plugins are ordinary programs with full access to your PC. Only add ones you tru
 | `stages` | a step in the forging | `ctx`, changes it in place |
 | `metrics` | a way to judge a world | an `EvalContext`, returns a `Metric` or `None` |
 | `styles` | a way to paint | see `pforge/render` |
+| `realms` | an extra plane | nothing, it is data |
 
 All of them live in `pforge.core.registry`, and built-ins register the same way. Pass `replace=True` to swap a built-in for your own.
 
@@ -32,6 +33,10 @@ Save a JSON file in `plugins/themes/`. The file name becomes the theme's id.
 ```
 
 Terrain numbers are relative weights. Temperature and moisture run from -1 to 1. The built-in themes in `pforge/data/themes` show the remaining options.
+
+## A realm needs no Python either
+
+Save a recipe in `plugins/realms/`. [REALMS.md](REALMS.md) has a short example and every entry.
 
 ## A landform
 
@@ -54,7 +59,7 @@ x runs from 0 to `ctx.aspect` and y from 0 to 1, downwards. `ctx.dist` takes the
 
 Stages run in `order`:
 
-`slots` 5, `elevation` 10, `sites` 20, `sea` 30, `spheres` 35, `climate` 38, `terrain` 40, `borders` 50, `underworld` 70, `thrones` 75, `names` 90.
+`slots` 5, `elevation` 10, `sites` 20, `sea` 30, `spheres` 35, `climate` 38, `terrain` 40, `borders` 50, `underworld` 70, `thrones` 75, `realms` 84, `names` 90.
 
 - Draw random numbers from `ctx.rng("your_name")`. The same seed then always gives the same world, and your stage does not disturb the others.
 - When `ctx.twin` is on, do the same to province `i` and to `(i + n // 2) % n`, or the two halves stop matching.

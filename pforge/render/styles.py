@@ -12,7 +12,7 @@ import inspect
 import numpy as np
 
 from ..core import registry
-from . import drawn as D, layers as L
+from . import drawn as D, layers as L, realm
 from .palettes import merged
 from .util import F
 
@@ -43,12 +43,13 @@ class Style:
     def colours(self, scene) -> dict:
         cache = scene.__dict__.setdefault("_colours", {})
         if type(self) not in cache:
-            cache[type(self)] = merged(self.own, scene.theme)
+            c = merged(self.own, scene.theme)
+            cache[type(self)] = realm.colours(self, scene, c) if scene.realm else c
         return cache[type(self)]
 
     def paint(self, scene) -> np.ndarray:
         img = np.zeros((scene.h, scene.w, 3), F)
-        for layer in self.layers:
+        for layer in realm.layers_for(self) if scene.realm else self.layers:
             img = layer(self, scene, img)
         return img
 

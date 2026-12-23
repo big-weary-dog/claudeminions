@@ -50,6 +50,8 @@ class Scene:
         self.provinces = self.plane.provinces
         self.n = len(self.provinces)
         self.cave = self.plane.is_cave
+        self.realm = self.plane.realm                           # a plane beyond the world, painted by realm.py
+        self.rocky = self.cave or bool(self.realm)              # solid provinces take the place of the sea
         self.code = np.array([CODE[p.terrain] for p in self.provinces])
         self.site = np.array([(p.x % part.aspect * h, p.y % 1.0 * h) for p in self.provinces])   # x, y in pixels
         self.theme = self._theme()
@@ -179,7 +181,7 @@ class Scene:
     @cached_property
     def is_sea(self) -> np.ndarray:
         """Per province: open water, or solid rock on a cave plane (whatever land has a shore against)."""
-        return np.array([p.terrain is T.CAVE_WALL if self.cave else p.is_water for p in self.provinces])
+        return np.array([p.terrain is T.CAVE_WALL if self.rocky else p.is_water for p in self.provinces])
 
     @cached_property
     def shore(self) -> np.ndarray:
@@ -246,7 +248,7 @@ class Scene:
         for ax, wrap in ((0, self.wrap_y), (1, self.wrap_x)):
             o = np.roll(L, -1, ax)
             hit = (L != o) & (sea[L] == sea[o])
-            if self.cave:
+            if self.rocky:
                 hit &= ~sea[L]
             if not wrap:
                 hit[(-1, slice(None)) if ax == 0 else (slice(None), -1)] = False
@@ -384,7 +386,7 @@ class Scene:
         """
         zero = np.zeros((self.h, self.w), F)
         walls, passes = self.pairs(Border.WALL), self.pairs(Border.PASS)
-        if self.cave:
+        if self.rocky:
             walls = []
         wob = self.up(self.coarse_noise("rangewob", 0.4, 3)) * F(0.075)
         mass, hard = zero, zero
