@@ -292,7 +292,7 @@ function showProvince(i, centre = false) {
 }
 
 // -- verdict ------------------------------------------------------------------------------
-const BALANCE_WORDS = { good: "Fair enough for a serious game.", fair: "Playable, but someone starts behind.", poor: "Lopsided. Forge again for a serious game." };
+const BALANCE_WORDS = { good: "The starts look even on paper.", fair: "Someone looks behind on paper.", poor: "Lopsided on paper. Consider forging again." };
 const INTEREST_WORDS = { good: "Plenty to fight over.", fair: "Some variety, few surprises.", poor: "A plain battlefield." };
 
 function score(label, value, words) {
@@ -306,12 +306,13 @@ function paintVerdict() {
     world.config.theme === "mingled" && world.theme && el("p", { class: "hint" }, `Theme: ${world.theme}`)];
   if (!r) out.push(el("p", { class: "callout" }, `This world has no score. ${world.report_error}`));
   else {
-    out.push(el("div", { class: "scores" }, score("Balance", r.balance, BALANCE_WORDS), score("Interest", r.interest, INTEREST_WORDS)));
+    out.push(el("div", { class: "scores" }, score("Balance", r.balance, BALANCE_WORDS), score("Interest", r.interest, INTEREST_WORDS)),
+      el("p", { class: "hint" }, "Balance is our estimate from the map's features. Test games have not shown that it predicts who does well."));
     if (r.hard_failures.length) {
       out.push(el("div", { class: "callout bad" }, el("strong", {}, "Do not play this one as it is"),
         el("ul", {}, r.hard_failures.map((t) => el("li", {}, t)))));
     }
-    if (r.worst_player) out.push(el("div", { class: "callout" }, el("strong", {}, "Worst start"), el("p", {}, r.worst_player.reason)));
+    if (r.worst_player) out.push(el("div", { class: "callout" }, el("strong", {}, "Weakest start on paper"), el("p", {}, r.worst_player.reason)));
   }
   out.push(actions(), arenaPanel(world.arena));
   if (r) out.push(playerTable(r), metricList(r, "balance", "Balance in detail"), metricList(r, "interest", "Interest in detail"));
@@ -324,7 +325,7 @@ function paintVerdict() {
 function playerTable(r) {
   const worst = r.worst_player?.player;
   const head = ["Player", "Start", "Turn 12 lands", "Throne", "Rival"];
-  const tips = ["", "Overall strength of the start; 100% is this map's average", "Provinces a steady expander holds by turn 12",
+  const tips = ["", "Our estimate of the start from map features; 100% is this map's average", "Provinces a steady expander holds by turn 12",
     "Marches to the nearest throne", "Marches to the nearest rival capital"];
   const num = (v) => (v === null || v === undefined ? "none" : Number(v).toFixed(1).replace(/\.0$/, ""));
   return el("div", {}, el("table", {},

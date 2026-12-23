@@ -1,6 +1,6 @@
 # Pantokrator Forge
 
-Makes maps for Dominions 6. You pick a kind of world, it forges several, throws away the unfair ones and shows you the best, with a plain verdict on who got the worst start and why.
+Makes maps for Dominions 6. You pick a kind of world, it forges several, keeps the one that scores best, and tells you which start looks weakest on paper and why.
 
 Everything runs on your own PC. Nothing is uploaded.
 
@@ -15,7 +15,7 @@ Everything runs on your own PC. Nothing is uploaded.
 - **Forge world** builds a map from the settings on the left.
 - **Surprise me** rolls every setting whose padlock is open. Lock the ones you care about. The number of players and the map size start out locked.
 - Drag to move, scroll to zoom, click a province to read it. With the map focused, the arrow keys, `+`, `-` and `0` work too.
-- **Balance** asks whether every start is about as good as the others. **Interest** asks whether there is anything worth fighting over. They are separate because the fairest map can also be the dullest.
+- **Balance** is our estimate, from the map's features, of whether every start is about as good as the others. **Interest** asks whether there is anything worth fighting over. They are separate because the most even map can also be the dullest.
 - **Install into Dominions 6** puts the map in the game's maps folder. In the game, choose Create World, then Loaded map, and enter the throne numbers the forge shows you, or the game adds thrones of its own.
 - **Test it in the real game** has your copy of Dominions play two turns on the map without opening its window. It needs one god you have made and saved in the game.
 - **Download as zip** gives you a file to send to a friend.
@@ -46,4 +46,4 @@ Drop a Python file in `plugins/` to add a landform, a theme, a rule or a new way
 
 ## What the scores mean
 
-The balance score compares starts by rules of thumb used by map makers and by a simple simulation of the opening. It does not know how strong each nation is or how good its player is, and nobody has published win rates to check it against. Treat a high score as "nobody was robbed", not as proof.
+The balance score compares starts by rules of thumb used by map makers and by a simple simulation of the opening. It does not know how strong each nation is or how good its player is, and nobody has published win rates to check it against. We started checking it against real AI games, and so far it has not predicted which starts do well (see [docs/ARENA.md](docs/ARENA.md)). Treat a high score as "nothing looks wrong on paper", not as proof.

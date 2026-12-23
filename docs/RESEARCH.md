@@ -9,7 +9,8 @@ Most web pages were read through a summarising fetcher, so check any single cons
 
 **The big caveat: nobody publishes win rates by starting position.** Every balance threshold here, and in every tool
 we looked at, is a design convention. Our scores say "this map follows the conventions well", not "each player has an
-equal chance of winning".
+equal chance of winning". Our own first test against real AI games did not show that the score predicts which starts do
+well ([ARENA.md](ARENA.md)).
 
 ## 1. Existing generators
 
