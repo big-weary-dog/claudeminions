@@ -86,6 +86,32 @@ def pick_nations(kinds: Sequence[str], seed: int = 0) -> list[int]:
     return taken
 
 
+def read_links(planes: Sequence[str]) -> tuple[int, dict[int, str], dict[int, list[int]]]:
+    """From the text of every plane's map file: (provinces, names, neighbours in the game's own order)."""
+    total, places, links, gates = 0, {}, {}, {}
+    for content in planes:
+        numbers = [int(x) for x in re.findall(r"^#terrain (\d+)", content, re.M)]
+        places |= {total + int(i): label for i, label in re.findall(r'^#landname (\d+) "(.*)"', content, re.M)}
+        for a, b in re.findall(r"^#neighbour (\d+) (\d+)", content, re.M):
+            links.setdefault(total + int(a), set()).add(total + int(b))
+            links.setdefault(total + int(b), set()).add(total + int(a))
+        for a, gate in re.findall(r"^#gate (\d+) (\d+)", content, re.M):
+            gates.setdefault(gate, []).append(total + int(a))
+        total += max(numbers)
+    order = {n: sorted(near) for n, near in links.items()}
+    for ends in gates.values():
+        for n in ends:
+            order[n] += [other for other in ends if other != n]
+    return total, places, order
+
+
+def plane_files(folder: Path) -> list[Path]:
+    """A map's files, surface first, then its planes in number order."""
+    folder = Path(folder)
+    extra = sorted(folder.glob(f"{folder.name}_plane*.map"), key=lambda f: int(re.search(r"(\d+)\.map$", f.name)[1]))
+    return [folder / f"{folder.name}.map", *extra]
+
+
 def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
                 ) -> tuple[list[int], dict[int, str], dict[int, list[int]]]:
     """Copy a map, fix who starts where and add the waiting room. Returns (starts, place names, neighbours)."""
@@ -101,16 +127,7 @@ def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
     planes = sorted(target.glob(f"{name}_plane*.map"), key=lambda f: int(re.search(r"(\d+)\.map$", f.name)[1]))
     if len(planes) + 2 > MAX_PLANES:
         raise ValueError(f"The map already uses {len(planes) + 1} planes, so there is no room for the waiting room.")
-    total, places, links, gates = 0, {}, {}, {}
-    for content in (text, *(f.read_text("latin-1") for f in planes)):
-        numbers = [int(x) for x in re.findall(r"^#terrain (\d+)", content, re.M)]
-        places |= {total + int(i): label for i, label in re.findall(r'^#landname (\d+) "(.*)"', content, re.M)}
-        for a, b in re.findall(r"^#neighbour (\d+) (\d+)", content, re.M):
-            links.setdefault(total + int(a), set()).add(total + int(b))
-            links.setdefault(total + int(b), set()).add(total + int(a))
-        for a, gate in re.findall(r"^#gate (\d+) (\d+)", content, re.M):
-            gates.setdefault(gate, []).append(total + int(a))
-        total += max(numbers)
+    total, places, order = read_links([text, *(f.read_text("latin-1") for f in planes)])
     text = re.sub(r"^#(specstart|allowedplayer|computerplayer|teamstart)\b.*\n", "", text, flags=re.M)
     fixed = "".join(f"#specstart {n} {p}\n" for n, p in zip([*nations, seat], [*starts, total + 1]))
     (target / f"{name}.map").write_text(f"{text}\n-- Arena copy: starts fixed, human seat parked\n{fixed}", "latin-1")
@@ -126,10 +143,6 @@ def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
         + "".join(f'#landname {n} "Waiting Room {n}"\n#terrain {n} {BAD_THRONE}\n' for n in range(1, ROOMS + 1))
         + "".join(f"#neighbour 1 {n}\n" for n in range(2, ROOMS + 1))
         + "".join(f"#pb {x} {y} {w} {n}\n" for y in range(PARK) for n, x, w in strips), "latin-1")
-    order = {n: sorted(near) for n, near in links.items()}
-    for ends in gates.values():
-        for n in ends:
-            order[n] += [other for other in ends if other != n]
     return starts, places, order
 
 

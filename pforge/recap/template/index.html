@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="claude:search" content="{{about}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@500;600&display=swap">
+<style>
+:root, :root[data-theme="dark"], :root[data-theme="light"] {
+  color-scheme: dark;
+  --ground: #19121f; --panel: #241a2d; --raised: #32253d; --line: #4b3a58;
+  --ink: #f1eaf3; --soft: #c0b2c8; --fight: #ff5a3c; --focus: #ffd9cf;
+  --body: "Alegreya Sans", "Segoe UI", sans-serif; --title: "Grenze Gotisch", "Alegreya Sans", serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.45 var(--body); }
+main { max-width: 1480px; margin: 0 auto; padding: 24px clamp(14px, 2.5vw, 36px) 64px; }
+h1, h2, h3 { font-family: var(--title); font-weight: 600; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(38px, 5vw, 60px); }
+h2 { font-size: 32px; }
+h3 { font-size: 23px; margin: 22px 0 6px; }
+p { margin: 0; }
+.intro { max-width: 92ch; margin: 8px 0 18px; color: var(--soft); }
+button, select, input { font: inherit; color: inherit; }
+button { min-height: 44px; min-width: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); cursor: pointer; }
+button:hover { border-color: var(--soft); }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+#board { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+#left { position: sticky; top: 12px; min-width: 0; }
+#view { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #1c1424; max-height: 74vh; }
+#map { position: relative; container-type: inline-size; width: 100%; }
+#map canvas { display: block; width: 100%; height: auto; }
+#old { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+#land { cursor: pointer; }
+#marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#marks > * { position: absolute; transform: translate(-50%, -50%); }
+.mark { width: clamp(15px, 2.7cqw, 32px); height: clamp(15px, 2.7cqw, 32px); filter: drop-shadow(0 1px 2px #000); }
+.mark svg { width: 100%; height: 100%; display: block; }
+.token { border-radius: 50%; display: grid; place-items: center; background: #f1eaf3; color: #19121f; font-weight: 700; font-size: clamp(11px, 1.8cqw, 20px); line-height: 1; border: 2px solid #19121f; }
+.place { font-size: 14px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+#time { margin-top: 10px; }
+#time .row { flex-wrap: nowrap; align-items: flex-start; }
+#track { flex: 1; min-width: 0; }
+#slider { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#ticks { display: flex; justify-content: space-between; margin: -6px 8px 0; }
+#ticks span { width: 0; display: flex; flex-direction: column; align-items: center; font-size: 13px; color: var(--soft); }
+#ticks span.now { color: var(--ink); font-weight: 700; }
+#ticks i { width: 8px; height: 8px; border-radius: 50%; margin-bottom: 2px; }
+#ticks i.won { background: var(--fight); }
+#ticks i.lost { border: 2px solid var(--fight); }
+.tools { margin-top: 10px; }
+.key { margin-top: 10px; color: var(--soft); font-size: 15px; gap: 6px 16px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key svg { width: 20px; height: 20px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
+#place { margin-top: 12px; padding: 12px 16px; background: var(--panel); border-radius: 10px; min-height: 52px; }
+#place ul { margin: 6px 0 0; padding-left: 20px; color: var(--soft); }
+#panel { min-width: 0; }
+#panel h2 { font-size: 40px; }
+.when { color: var(--soft); }
+.money { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 14px; margin: 12px 0 0; justify-content: space-between; }
+.money dt { font-size: 14px; color: var(--soft); }
+.money dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.money div { display: flex; flex-direction: column; }
+.list { margin: 0; padding-left: 20px; }
+.list li { margin: 4px 0; }
+.fight { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+.fight summary, .fight.plain { padding: 12px 14px; }
+.fight summary { cursor: pointer; border-radius: 10px; }
+.head { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 18px; }
+.tag { font-weight: 700; }
+.tag.won::before, .tag.lost::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--fight); }
+.tag.won::before { background: var(--fight); }
+.bars { display: grid; gap: 6px; margin-top: 8px; font-size: 15px; }
+.bar { height: 10px; display: flex; gap: 2px; min-width: 6px; }
+.bar b, .bar s { height: 100%; border-radius: 0 4px 4px 0; display: block; }
+.bar s { background: repeating-linear-gradient(135deg, var(--c) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--c); }
+.bar b { background: var(--c); }
+.detail { padding: 0 14px 14px; }
+.detail p { color: var(--soft); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.detail table { margin-top: 12px; font-size: 15px; }
+caption { text-align: left; font-weight: 700; padding-bottom: 2px; }
+th { text-align: left; color: var(--soft); font-weight: 500; font-size: 14px; }
+td, th { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; padding-right: 0; padding-left: 10px; }
+section { margin-top: 56px; }
+section > p { color: var(--soft); max-width: 68ch; margin: 4px 0 14px; }
+#chart { position: relative; margin-top: 12px; }
+#chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: pointer; }
+#chart text { fill: var(--soft); font: 14px var(--body); }
+#chart text.end { fill: var(--ink); font-weight: 500; }
+#tip { position: absolute; top: 0; pointer-events: none; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 15px; display: none; min-width: 160px; }
+#tip div { display: flex; gap: 8px; align-items: center; }
+#tip b { margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+details.data summary { cursor: pointer; padding: 11px 0; color: var(--soft); }
+#war { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; margin-top: 12px; }
+#war button { text-align: left; padding: 12px 14px; background: var(--panel); border-radius: 10px; }
+#war .bars { pointer-events: none; }
+.notes { max-width: 72ch; color: var(--soft); padding-left: 20px; }
+.notes li { margin: 6px 0; }
+@media (max-width: 1080px) {
+  #board { grid-template-columns: minmax(0, 1fr); }
+  #left { position: static; }
+}
+@media (max-width: 560px) {
+  #time .row { flex-wrap: wrap; }
+  #track { flex: 1 0 100%; order: -1; }
+  #ticks span:nth-child(even) em { visibility: hidden; }
+  .money { grid-template-columns: repeat(2, 1fr); }
+}
+#ticks em { font-style: normal; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>{{title}}</h1>
+  <p class="intro">{{intro}}</p>
+</header>
+
+<div id="board">
+  <div id="left">
+    <div id="view"><div id="map">
+      <canvas id="land" aria-label="Map of the current turn. Choose a province from the list below it for the same details."></canvas>
+      <canvas id="old" aria-hidden="true"></canvas>
+      <div id="marks" aria-hidden="true"></div>
+    </div></div>
+    <div id="time">
+      <div class="row">
+        <button id="back" type="button">Back</button>
+        <div id="track"><input id="slider" type="range" min="1" value="1" step="1" aria-label="Turn"><div id="ticks" aria-hidden="true"></div></div>
+        <button id="next" type="button">Next</button>
+        <button id="play" type="button" aria-pressed="false">Play</button>
+      </div>
+    </div>
+    <div class="row tools">
+      <button id="names" type="button" aria-pressed="false">Names</button>
+      <button id="zoom" type="button" aria-pressed="false">Zoom in</button>
+      <button id="whole" type="button" aria-pressed="false" hidden>Show the whole board</button>
+      <select id="pick" aria-label="Province" style="min-height:44px;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:0 10px;max-width:100%"></select>
+    </div>
+    <div class="row key" id="key"></div>
+    <div id="place" aria-live="polite"></div>
+  </div>
+  <div id="panel">
+    <h2 id="turn" aria-live="polite"></h2>
+    <p class="when" id="when"></p>
+    <dl class="money" id="money"></dl>
+    <div id="fights"></div>
+    <h3>What happened</h3>
+    <ul class="list" id="happened"></ul>
+    <div id="orders"></div>
+  </div>
+</div>
+
+<section>
+  <h2>Jump to a moment</h2>
+  <div class="row" id="moments" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <h2>All four nations</h2>
+  <p id="chartnote"></p>
+  <div class="row" id="tabs" role="group" aria-label="Measure"></div>
+  <div id="chart"><div id="plot"></div><div id="tip"></div></div>
+  <details class="data"><summary>Show these numbers as a table</summary><div class="scroll" id="numbers"></div></details>
+</section>
+
+<section>
+  <h2>Every battle</h2>
+  <p id="tally"></p>
+  <div class="row" id="sift" role="group" aria-label="Which battles"></div>
+  <div id="war"></div>
+</section>
+
+<section>
+  <h2>About this record</h2>
+  <ul class="notes">
+{{notes}}
+  </ul>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="assets.js"></script>
+<script>
+{
+const G = window.GAME, ART = window.ART, $ = id => document.getElementById(id);
+const [W, H] = G.size, LAST = G.turns.length, calm = matchMedia("(prefers-reduced-motion: reduce)");
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const num = n => n.toLocaleString("en-US");
+const colour = n => G.nations[n] ? G.nations[n].color : "#9a8fa1";
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const ICON = {
+  fight: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ff5a3c" stroke="#19121f" stroke-width="2"/><path d="M7 7l10 10M17 7L7 17M6 14l4 4M18 14l-4 4" stroke="#19121f" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  throne: '<svg viewBox="0 0 24 24"><path d="M6 2l3 4 3-4 3 4 3-4v12h2v8h-4v-4H8v4H4v-8h2z" fill="#ffe08a" stroke="#19121f" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  fort: '<svg viewBox="0 0 24 24"><path d="M3 4h4v3h3V4h4v3h3V4h4v17h-6v-6a3 3 0 0 0-6 0v6H3z" fill="#e4dce8" stroke="#19121f" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  gate: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="7" ry="10" fill="#7a2fd0" stroke="#19121f" stroke-width="4"/><ellipse cx="12" cy="12" rx="7" ry="10" fill="none" stroke="#dcb8ff" stroke-width="2"/></svg>'
+};
+let turn = 1, chosen = 0, whole = false, playing = 0, metric = "Provinces", sift = "All";
+let art = null;
+
+/* ---- the map picture ---- */
+const land = $("land"), old = $("old"), ink = land.getContext("2d");
+for (const c of [land, old]) { c.width = W; c.height = H; }
+const pixels = src => new Promise((ok, no) => {
+  const i = new Image();
+  i.onload = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0); ok(x.getImageData(0, 0, W, H).data); };
+  i.onerror = no; i.src = src;
+});
+const holders = () => whole && G.turns[turn - 1].truth || G.turns[turn - 1].owners;
+const visible = p => whole && G.turns[turn - 1].truth || G.turns[turn - 1].seen.includes(+p);
+
+function paint(fade) {
+  if (!art) return;
+  if (fade && !calm.matches) {
+    old.getContext("2d").drawImage(land, 0, 0);
+    old.getAnimations().forEach(a => a.cancel());
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: "ease-out" });
+  }
+  const t = G.turns[turn - 1], own = holders(), snow = new Set(t.snow);
+  const src = [], tint = [], see = [];
+  for (let p = 0; p < 256; p++) { src[p] = snow.has(p) ? art.winter : art.summer; tint[p] = own[p] ? rgb(colour(own[p])) : null; see[p] = !!visible(p); }
+  const out = ink.createImageData(W, H), o = out.data, id = art.ids;
+  for (let i = 0; i < o.length; i += 4) {
+    const p = id[i], far = id[i + 1] / 4, s = src[p];
+    let r = s[i], g = s[i + 1], b = s[i + 2];
+    if (!see[p]) {
+      const l = (r + g + b) * .035;
+      r = 28 + l; g = 20 + l; b = 36 + l;
+      if (far < 1.5) { r += 16; g += 13; b += 20; }
+    } else if (tint[p]) {
+      const c = tint[p], a = far < 5 ? .88 : far < 16 ? .5 - (far - 5) * .02 : .26;
+      r += (c[0] - r) * a; g += (c[1] - g) * a; b += (c[2] - b) * a;
+      if (far < 1.2) { r *= .45; g *= .45; b *= .45; }
+    } else if (far < 1.2) { r *= .55; g *= .55; b *= .55; }
+    if (p === chosen && far > 1 && far < 6) r = g = b = 255;
+    o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255;
+  }
+  ink.putImageData(out, 0, 0);
+}
+function marks() {
+  const box = $("marks"), put = (p, node, dx, dy) => { const [x, y] = G.centres[p]; node.style.left = (x / W * 100 + dx) + "%"; node.style.top = ((y / H * 100) + dy) + "%"; box.append(node); };
+  const icon = (p, k, dx, dy) => { const e = el("div", null, "mark"); e.innerHTML = ICON[k]; put(p, e, dx, dy); };
+  const iconed = p => G.gates.includes(+p) || G.thrones[p] || G.forts.some(f => f.at === +p && f.from <= turn);
+  box.textContent = "";
+  for (const p of G.gates) if (visible(p)) icon(p, "gate", 0, -2.6);
+  for (const p in G.thrones) if (visible(p)) icon(p, "throne", -1.7, 0);
+  for (const p of new Set(G.forts.filter(f => f.from <= turn).map(f => f.at))) if (visible(p)) icon(p, "fort", 1.7, 0);
+  for (const name in G.tokens) {
+    const k = G.tokens[name], p = k.at[turn - 1];
+    if (p) put(p, el("div", k.mark, "mark token"), name === Object.keys(G.tokens)[0] ? -1.6 : 1.6, 5.6);
+  }
+  for (const b of G.battles) if (b.turn === turn) icon(b.at, "fight", 0, -3.6);
+  if ($("names").getAttribute("aria-pressed") === "true")
+    for (const p in G.names) if (visible(p) && G.centres[p]) put(p, el("div", G.names[p], "place"), 0, iconed(p) ? 3 : 0);
+}
+
+/* ---- one province ---- */
+function province() {
+  const box = $("place"); box.textContent = "";
+  $("pick").value = chosen;
+  if (!chosen) { box.append(el("p", "Click or tap a province to see who holds it and what happened there.")); return; }
+  const own = holders()[chosen], head = el("p"), extra = [];
+  head.append(el("strong", G.names[chosen]));
+  if (!visible(chosen)) { head.append(": not scouted by turn " + turn + "."); box.append(head); return; }
+  head.append(": " + (own ? "held by " + own : "independent, or its owner was not known") + ".");
+  if (G.thrones[chosen]) extra.push(G.thrones[chosen] + (G.claimed[chosen] <= turn ? ", claimed on turn " + G.claimed[chosen] : ", not claimed yet"));
+  const fort = G.forts.filter(f => f.at === chosen && f.from <= turn).pop();
+  if (fort) extra.push(fort.text);
+  if (G.gates.includes(chosen)) extra.push("Gate to another plane");
+  if (G.turns[turn - 1].snow.includes(chosen)) extra.push("Snow");
+  if (extra.length) head.append(" " + extra.join(". ") + ".");
+  box.append(head);
+  const list = el("ul");
+  for (const b of G.battles) if (b.at === chosen && b.turn <= turn) list.append(el("li", `Turn ${b.turn}: battle ${b.won ? "won" : "lost"}. ${b.note}`));
+  if (list.children.length) box.append(list);
+}
+function centre() {
+  const v = $("view"), [x, y] = G.centres[chosen || G.nations[G.player].home];
+  v.scrollTo(x / W * v.scrollWidth - v.clientWidth / 2, y / H * v.scrollHeight - v.clientHeight / 2);
+}
+function choose(p) { chosen = p; paint(); province(); }
+land.addEventListener("click", e => {
+  if (!art) return;
+  const r = land.getBoundingClientRect(), x = Math.min(W - 1, Math.floor((e.clientX - r.left) / r.width * W)), y = Math.min(H - 1, Math.floor((e.clientY - r.top) / r.height * H));
+  const p = art.ids[(y * W + x) * 4]; choose(p === chosen ? 0 : p);
+});
+
+/* ---- battles ---- */
+function bars(b) {
+  const box = el("div", null, "bars"), most = Math.max(...b.sides.map(s => s.start));
+  for (const s of b.sides) {
+    const line = el("div"), bar = el("div", null, "bar"), live = s.start - s.lost;
+    line.append(el("div", `${s.nation}: lost ${s.lost} of ${s.start}`));
+    bar.style.setProperty("--c", colour(s.nation)); bar.style.width = Math.max(1.5, s.start / most * 100) + "%";
+    if (live) { const x = el("b"); x.style.flex = live; bar.append(x); }
+    if (s.lost) { const x = el("s"); x.style.flex = s.lost; bar.append(x); }
+    line.append(bar); box.append(line);
+  }
+  return box;
+}
+const heading = b => { const h = el("span", null, "head"); h.append(el("span", b.won ? "Won" : "Lost", "tag " + (b.won ? "won" : "lost")), el("span", G.names[b.at])); return h; };
+function fight(b, open) {
+  if (!b.sides.length) { const d = el("div", null, "fight plain"); d.append(heading(b), el("p", b.note)); return d; }
+  const d = el("details", null, "fight"), s = el("summary"), box = el("div", null, "detail");
+  d.open = open; s.append(heading(b), bars(b)); d.append(s, box);
+  if (b.note) box.append(el("p", b.note));
+  for (const side of b.sides) {
+    const t = el("table"), top = el("tr"); t.append(el("caption", side.nation));
+    ["Unit", "Start", "Kills", "Lost"].forEach((x, i) => { const h = el("th", x, i ? "n" : ""); h.scope = "col"; top.append(h); });
+    t.append(top);
+    const add = (u, local) => { const r = el("tr"); r.append(el("td", u[0] + (local ? " (province defence)" : ""))); u.slice(1).forEach(x => r.append(el("td", x, "n"))); t.append(r); };
+    side.units.forEach(u => add(u)); side.guard.forEach(u => add(u, true));
+    box.append(t);
+  }
+  return d;
+}
+function war() {
+  const box = $("war"); box.textContent = "";
+  for (const b of G.battles) {
+    if (sift === "Won" && !b.won || sift === "Lost" && b.won) continue;
+    const go = el("button"); go.type = "button";
+    go.append(heading(b), el("div", "Turn " + b.turn, "when"));
+    go.append(b.sides.length ? bars(b) : el("div", "No numbers recorded", "when"));
+    go.addEventListener("click", () => { stop(); chosen = b.at; show(b.turn, b); centre(); $(innerWidth > 1080 ? "board" : "view").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); });
+    box.append(go);
+  }
+}
+
+/* ---- the chart ---- */
+const series = () => metric === "Provinces" ? { top: Math.max(...Object.values(G.provinces).flat()), unit: "provinces held", lines: G.provinces, note: "Taken from the game's own graph." }
+  : { ...G.graphs[metric], lines: Object.fromEntries(Object.entries(G.graphs[metric].lines).map(([k, v]) => [k, v.map(x => Math.round(x * G.graphs[metric].top))])) };
+let frame = null;
+function chart() {
+  const s = series(), wide = Math.max(320, $("chart").clientWidth), tall = wide < 600 ? 280 : 360, l = 46, r = 96, t = 16, b = 30;
+  const x = n => l + (n - 1) / (LAST - 1) * (wide - l - r), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000].find(k => s.top / k <= 5) || 2000, top = Math.ceil(s.top / step) * step, y = v => tall - b - v / top * (tall - t - b);
+  frame = { x, s, wide };
+  let out = `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${metric}, ${s.unit}, by turn for each nation. The same numbers are in the table below.">`;
+  for (let v = 0; v <= top; v += step) out += `<line x1="${l}" x2="${wide - r}" y1="${y(v)}" y2="${y(v)}" stroke="#4b3a58" stroke-width="1"/><text x="${l - 8}" y="${y(v) + 5}" text-anchor="end">${num(v)}</text>`;
+  for (let n = 1; n <= LAST; n++) if (n === 1 || n % 5 === 0) out += `<text x="${x(n)}" y="${tall - 8}" text-anchor="middle">${n === 1 ? "Turn 1" : n}</text>`;
+  out += `<line id="nowline" x1="${x(turn)}" x2="${x(turn)}" y1="${t}" y2="${tall - b}" stroke="#f1eaf3" stroke-width="1.5"/>`;
+  const ends = Object.entries(s.lines).map(([k, v]) => ({ k, y: y(v[LAST - 1]) })).sort((a, c) => a.y - c.y);
+  ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 18); });
+  for (let i = ends.length - 1, floor = tall - b; i >= 0; i--, floor = ends[i + 1].y - 18) ends[i].y = Math.min(ends[i].y, floor);
+  for (const [k, v] of Object.entries(s.lines)) out += `<polyline fill="none" stroke="${colour(k)}" stroke-width="2.5" stroke-linejoin="round" points="${v.map((q, i) => x(i + 1).toFixed(1) + "," + y(q).toFixed(1)).join(" ")}"/>`;
+  for (const e of ends) out += `<rect x="${wide - r + 6}" y="${e.y - 5}" width="10" height="10" rx="2" fill="${colour(e.k)}"/><text class="end" x="${wide - r + 20}" y="${e.y + 5}">${e.k}</text>`;
+  $("plot").innerHTML = out + "</svg>";
+  $("chartnote").textContent = `${metric === "Provinces" ? "Provinces held" : metric + ", " + s.unit}. ${s.note} Click the chart to go to that turn.`;
+}
+function numbers() {
+  const s = series(), t = el("table"), top = el("tr"), keys = Object.keys(s.lines); ["Turn", ...keys].forEach((k, i) => { const h = el("th", k, i ? "n" : ""); h.scope = "col"; top.append(h); }); t.append(top);
+  for (let i = 0; i < LAST; i++) { const r = el("tr"); r.append(el("td", i + 1)); keys.forEach(k => r.append(el("td", num(s.lines[k][i]), "n"))); t.append(r); }
+  $("numbers").replaceChildren(t);
+}
+const at = e => { const r = $("plot").getBoundingClientRect(), px = (e.clientX - r.left) / r.width * frame.wide; return Math.min(LAST, Math.max(1, Math.round(1 + (px - frame.x(1)) / (frame.x(LAST) - frame.x(1)) * (LAST - 1)))); };
+$("plot").addEventListener("pointermove", e => {
+  const n = at(e), tip = $("tip"); tip.replaceChildren(el("strong", "Turn " + n));
+  Object.entries(frame.s.lines).sort((a, b) => b[1][n - 1] - a[1][n - 1]).forEach(([k, v]) => { const d = el("div"), q = el("span", null, "sw"); q.style.background = colour(k); d.append(q, el("span", k), el("b", num(v[n - 1]))); tip.append(d); });
+  tip.style.display = "block"; const X = frame.x(n); tip.style.left = (X > frame.wide / 2 ? X - tip.offsetWidth - 14 : X + 14) + "px";
+});
+$("plot").addEventListener("pointerleave", () => $("tip").style.display = "none");
+$("plot").addEventListener("click", e => { stop(); show(at(e)); });
+
+/* ---- moving through the turns ---- */
+function show(n, open) {
+  turn = Math.min(LAST, Math.max(1, n));
+  const t = G.turns[turn - 1];
+  $("slider").value = turn; $("slider").setAttribute("aria-valuetext", `Turn ${turn}, ${t.season}`);
+  $("back").disabled = turn === 1; $("next").disabled = turn === LAST;
+  $("whole").hidden = !t.truth; if (!t.truth) { whole = false; $("whole").setAttribute("aria-pressed", "false"); }
+  [...$("ticks").children].forEach((s, i) => s.classList.toggle("now", i + 1 === turn));
+  $("turn").textContent = "Turn " + turn; $("when").textContent = t.season;
+  const held = G.provinces[G.player][turn - 1], points = Object.values(G.claimed).filter(x => x <= turn).length;
+  $("money").replaceChildren(...[["Treasury", num(t.gold)], ["Income", num(t.income)], ["Provinces", held], ["Thrones", points + " of 3"]].map(([a, b]) => { const d = el("div"); d.append(el("dt", a), el("dd", b)); return d; }));
+  const here = G.battles.filter(b => b.turn === turn);
+  $("fights").replaceChildren(...(here.length ? [el("h3", here.length === 1 ? "Battle" : `${here.length} battles`), ...here.map(b => fight(b, b === open))] : []));
+  $("happened").replaceChildren(...t.happened.map(x => el("li", x)));
+  const list = el("ul", null, "list"); list.append(...t.orders.map(x => el("li", x)));
+  $("orders").replaceChildren(...(t.orders.length ? [el("h3", "Orders given"), list] : []));
+  [...$("moments").children].forEach(b => b.setAttribute("aria-pressed", +b.dataset.turn === turn));
+  paint(true); marks(); province();
+  if (frame) { const l = $("nowline"); l.setAttribute("x1", frame.x(turn)); l.setAttribute("x2", frame.x(turn)); }
+}
+function stop() { clearInterval(playing); playing = 0; $("play").textContent = "Play"; $("play").setAttribute("aria-pressed", "false"); }
+$("play").addEventListener("click", () => {
+  if (playing) return stop();
+  if (turn === LAST) show(1);
+  playing = setInterval(() => { if (turn >= LAST) stop(); else show(turn + 1); }, 1800);
+  $("play").textContent = "Pause"; $("play").setAttribute("aria-pressed", "true");
+});
+$("slider").max = LAST;
+$("slider").addEventListener("input", e => { stop(); show(+e.target.value); });
+$("back").addEventListener("click", () => { stop(); show(turn - 1); });
+$("next").addEventListener("click", () => { stop(); show(turn + 1); });
+addEventListener("keydown", e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "ArrowLeft") { stop(); show(turn - 1); } else if (e.key === "ArrowRight") { stop(); show(turn + 1); }
+});
+const flip = b => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); return on; };
+$("names").addEventListener("click", e => {
+  const on = flip(e.currentTarget);
+  if (on && land.clientWidth < 600) $("zoom").click();      // names need room on a small screen
+  marks();
+});
+$("whole").addEventListener("click", e => { whole = flip(e.currentTarget); paint(true); marks(); province(); });
+$("zoom").addEventListener("click", e => {
+  const on = flip(e.currentTarget), v = $("view");
+  $("map").style.width = on ? (v.clientWidth < 600 ? "280%" : "220%") : "100%"; e.currentTarget.textContent = on ? "Zoom out" : "Zoom in";
+  if (on) centre();
+});
+$("pick").append(new Option("Find a province", 0), ...Object.entries(G.names).filter(([p]) => G.centres[p]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, n]) => new Option(n, p)));
+$("pick").addEventListener("change", e => { choose(+e.target.value); if (chosen) centre(); });
+
+/* ---- fixed parts ---- */
+for (let n = 1; n <= LAST; n++) {
+  const s = el("span"), dot = el("i"), b = G.battles.filter(q => q.turn === n);
+  if (b.length) dot.className = b.some(q => !q.won) ? "lost" : "won";
+  s.append(dot, el("em", n)); $("ticks").append(s);
+}
+for (const n in G.nations) { const s = el("span"), q = el("span", null, "sw"); q.style.background = colour(n); s.append(q, n); $("key").append(s); }
+for (const [k, text] of [["fight", "Battle"], ["throne", "Throne"], ["fort", "Fort"], ["gate", "Gate"]]) { const s = el("span"); s.innerHTML = ICON[k]; s.append(text); $("key").append(s); }
+for (const n in G.tokens) { const s = el("span"); s.append(el("strong", G.tokens[n].mark), n); $("key").append(s); }
+for (const [n, text] of G.moments) { const b = el("button", `${text} (turn ${n})`); b.type = "button"; b.dataset.turn = n; b.addEventListener("click", () => { stop(); show(n); $("board").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); }); $("moments").append(b); }
+const group = (box, names, now, act) => names.forEach(n => { const b = el("button", n); b.type = "button"; b.setAttribute("aria-pressed", n === now); b.addEventListener("click", () => { [...box.children].forEach(c => c.setAttribute("aria-pressed", c === b)); act(n); }); box.append(b); });
+group($("tabs"), ["Provinces", ...Object.keys(G.graphs)], metric, n => { metric = n; chart(); numbers(); });
+group($("sift"), ["All", "Won", "Lost"], sift, n => { sift = n; war(); });
+const won = G.battles.filter(b => b.won).length;
+$("tally").textContent = `${G.battles.length} battles: ${won} won, ${G.battles.length - won} lost. The solid part of each bar is who survived; the striped part is who was lost. Choose one to see it on the map.`;
+war(); show(1); chart(); numbers();
+let slow = 0; addEventListener("resize", () => { clearTimeout(slow); slow = setTimeout(chart, 120); });
+Promise.all([pixels(ART.summer), pixels(ART.winter), pixels(ART.ids)]).then(([summer, winter, ids]) => { art = { summer, winter, ids }; paint(); province(); },
+  () => $("place").replaceChildren(el("p", "The map picture could not be loaded. Reload the page to try again.")));
+}
+</script>
+</body>
+</html>

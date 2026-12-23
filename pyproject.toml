@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 include = ["pforge*"]
 
 [tool.setuptools.package-data]
-pforge = ["data/**/*", "web/static/*"]
+pforge = ["data/**/*", "web/static/*", "recap/template/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

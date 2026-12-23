@@ -5,8 +5,9 @@ with numbers the game prints openly, and only plain numbers are read. Text in th
 masked; we leave it alone and take names from our own map.
 
 Three guards keep it honest and narrow:
-- it opens only the host's file of games named by the arena, so it is no use for
-  looking into anyone else's game;
+- it opens only the host's file, and only games the arena made or one you name yourself,
+  so nothing is opened by accident. Name only games that are yours alone: the host's
+  file knows what every player is hiding;
 - it refuses any save version it was not checked against;
 - every province record carries its neighbour list, and all of them must turn up in order
   and match our map, or nothing is returned.
@@ -21,6 +22,7 @@ VERSION = 641                                   # the stamp in saves written by 
 MAGIC = b"\x01\x02\x04DOM"
 ARENA_GAME = bytes.fromhex("3f29203d282a2e3d2a212e4f")   # how a save header stores the arena's game name
 NAME_AT = 38
+MASK = 0x4F                                     # the header stores the name with every byte flipped by this
 LINKS = 20                                      # neighbour list, relative to the terrain field
 POPULATION = -12                                # the same, in tens of people
 OWNED = b"\x63\x01"                            # sits OWNER bytes after the owner in every record
@@ -39,9 +41,25 @@ class SavedLand:
     population: dict[int, int]
 
 
-def read_save(path: str | Path, neighbours: dict[int, list[int]], nations: set[int]) -> SavedLand:
+def game_name(name: str) -> bytes:
+    """A game's name as a save header stores it, so a name you know can be compared with it."""
+    return bytes(c ^ MASK for c in name.encode("latin-1") + b"\0")
+
+
+def turn_of(path: str | Path) -> int:
+    """The turn a save stands at. Needs nothing but the header."""
+    with open(path, "rb") as f:
+        head = f.read(18)
+    if head[:6] != MAGIC or len(head) < 18:
+        raise SaveError("This is not a Dominions save.")
+    return struct.unpack_from("<I", head, 14)[0]
+
+
+def read_save(path: str | Path, neighbours: dict[int, list[int]], nations: set[int],
+              game: str | None = None) -> SavedLand:
     """*neighbours* is the map's own border list, in the game's order: by number, then gate partners.
     It is how records are recognised.
+    *game* names one of your own single-player games; without it only arena games open.
     *nations* are the nation ids in the game: an owner who is not playing means a misread."""
     path = Path(path)
     if path.name != "ftherlnd":
@@ -49,8 +67,10 @@ def read_save(path: str | Path, neighbours: dict[int, list[int]], nations: set[i
     data = path.read_bytes()
     if data[:6] != MAGIC:
         raise SaveError("This is not a Dominions save.")
-    if data[NAME_AT:NAME_AT + len(ARENA_GAME)] != ARENA_GAME:
-        raise SaveError("This game was not made by the arena, so it stays closed.")
+    wanted = game_name(game) if game else ARENA_GAME
+    if data[NAME_AT:NAME_AT + len(wanted)] != wanted:
+        raise SaveError(f"This is not the game called {game}, so it stays closed." if game else
+                        "This game was not made by the arena, so it stays closed.")
     version, turn = struct.unpack_from("<II", data, 10)
     if version != VERSION:
         raise SaveError(f"Save version {version} has not been checked; this reader knows only {VERSION}.")
