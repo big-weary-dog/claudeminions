@@ -46,4 +46,4 @@ Drop a Python file in `plugins/` to add a landform, a theme, a rule or a new way
 
 ## What the scores mean
 
-The balance score compares starts by rules of thumb used by map makers and by a simple simulation of the opening. It does not know how strong each nation is or how good its player is, and nobody has published win rates to check it against. We started checking it against real AI games, and so far it has not predicted which starts do well (see [docs/ARENA.md](docs/ARENA.md)). Treat a high score as "nothing looks wrong on paper", not as proof.
+The balance score compares starts by rules of thumb used by map makers and by a simple simulation of the opening. It does not know how strong each nation is or how good its player is, and nobody has published win rates to check it against. We checked it against 188 real AI games. On default maps the starts came out nearly even on average, and the score did not predict which ones did better (see [docs/BALANCE_TEST.md](docs/BALANCE_TEST.md)). Treat a high score as "nothing looks wrong on paper", not as proof.

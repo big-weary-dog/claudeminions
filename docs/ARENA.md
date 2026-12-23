@@ -16,7 +16,7 @@ Checked with game version 6.40 on this PC (16 cores, 15 GB).
 - Each game lives in a throwaway profile. The user's own saves are only read, never written.
 - **The game will not host turns without a human seat.** An all-computer game is created, then every turn ends in
   "Game Over!". So one seat is a copy of a pretender the user made (Middle Age Ulm). It never gives orders.
-- That seat is parked on an extra plane with a single province and no way in or out, and left out of all results.
+- That seat is parked on an extra five-province plane with no way in or out, and left out of all results.
   So Ulm itself cannot be tested, and only Middle Age nations can.
 - `#specstart` lines fix who starts where. The game honours them, and every run checks that it did.
 - Winning by thrones is switched off, so games run their full length. Random events are set to rare.
@@ -69,6 +69,9 @@ answer is "not enough games to tell", with a rough guess at how many would be.
 
 ### What we measured (22 December 2026)
 
+This was the first, small round. The larger planned test, on the maps people really get, is in
+[BALANCE_TEST.md](BALANCE_TEST.md): there the starts came out nearly even.
+
 Eight worlds, four Middle Age nations (Man, Arcoscephale, Abysia, Pythium), 25 turns, 12 games each, normal AI, one
 candidate map per world. Effects are income compared with the average player, in start order.
 
@@ -105,9 +108,10 @@ minutes for 12 games. Each game peaks at about 350 to 460 MB.
 **Save reader.** In the second set 46 of 47 finished games had every turn's owners read from the save and matching the
 score page. In the other, one save was refused as unclear and that turn was rebuilt from battles.
 
-**Known problem.** Now and then the game ends by itself: once with "Game Over!" after 8 turns, once with an error at
-turn 16. The cause is unknown. Independents taking the parked seat's home is not it; two such games ran to the end.
-The arena reports the game's last lines, leaves the incomplete set out, and fills the gap if you run it again.
+**Early endings.** A game can declare itself over early. In the two cases with full logs, a random event had wiped out the
+dominion in the parked seat's only province, its god died, and no human was left. The seat now has five provinces to
+spread to. One older game stopped with an error at turn 16 instead, and that is still unexplained. The arena reports the
+game's last lines, leaves the incomplete set out, and fills the gap if you run it again.
 
 ## Scripted moves
 

@@ -2,8 +2,10 @@
 
 The game refuses to host turns without a human seat ("Game Over!"). So each game has
 one: a pretender the user made, copied, whose nation stales every turn. We park it
-alone on an extra one-province plane with no way in or out, where it cannot touch the
-others, and leave it out of the results.
+alone on an extra plane with no way in or out, where it cannot touch the others, and leave
+it out of the results. The plane has spare provinces for its dominion to spread to: one
+random event can wipe out the dominion in a province, and a god with none left anywhere dies,
+which ends the game for everyone.
 
 Everything happens in a throwaway profile. The user's own saves are only read.
 """
@@ -36,6 +38,7 @@ AI_LEVELS = {"easy": "easyai", "normal": "normai", "difficult": "diffai", "might
              "master": "masterai", "impossible": "impai"}
 ODD = {"ermor", "asphodel", "lemuria"}       # nations that kill the land they stand on; a poor yardstick for it
 PARK = 256                                   # smallest picture the game accepts
+ROOMS = 5                                    # provinces in the waiting room: the seat's home, then spares all around it
 
 
 def ready() -> str:
@@ -113,11 +116,16 @@ def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
     (target / f"{name}.map").write_text(f"{text}\n-- Arena copy: starts fixed, human seat parked\n{fixed}", "latin-1")
     room = f"{name}_plane{len(planes) + 2}"
     pixels = np.full((PARK, PARK, 3), 90, np.uint8)
-    pixels[PARK // 2, PARK // 2] = 255
+    wide = PARK // ROOMS
+    strips = [(n, k * wide, wide if k < ROOMS - 1 else PARK - k * wide) for k, n in enumerate([2, 3, 1, 4, 5])]
+    for _, x, w in strips:
+        pixels[PARK // 2, x + w // 2] = 255
     write_tga(target / f"{room}.tga", pixels)
     (target / f"{room}.map").write_text(
         f'#dom2title {name}\n#imagefile {room}.tga\n#mapsize {PARK} {PARK}\n#domversion 600\n#planename "Waiting Room"\n'
-        f'#landname 1 "Waiting Room"\n#terrain 1 {BAD_THRONE}\n' + "".join(f"#pb 0 {y} {PARK} 1\n" for y in range(PARK)), "latin-1")
+        + "".join(f'#landname {n} "Waiting Room {n}"\n#terrain {n} {BAD_THRONE}\n' for n in range(1, ROOMS + 1))
+        + "".join(f"#neighbour 1 {n}\n" for n in range(2, ROOMS + 1))
+        + "".join(f"#pb {x} {y} {w} {n}\n" for y in range(PARK) for n, x, w in strips), "latin-1")
     order = {n: sorted(near) for n, near in links.items()}
     for ends in gates.values():
         for n in ends:

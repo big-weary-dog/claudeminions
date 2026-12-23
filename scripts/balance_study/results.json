@@ -1,0 +1,208 @@
+{
+ "worlds": {
+  "main": 30,
+  "twin": 8,
+  "starts": 150,
+  "games": 188
+ },
+ "TEST 1 our score, all worlds": {
+  "r": 0.089,
+  "ci": [
+   -0.1,
+   0.27
+  ],
+  "p": 0.3396830158492075
+ },
+ "TEST 2 learned on half, checked on the other": {
+  "picked": "territory value",
+  "direction": 1.0,
+  "ridge strength": 1,
+  "blend": {
+   "r": 0.145,
+   "ci": [
+    -0.05,
+    0.33
+   ],
+   "p_one_sided": 0.10339483025848707,
+   "holds": false
+  },
+  "best single": {
+   "r": 0.046,
+   "ci": [
+    -0.18,
+    0.28
+   ],
+   "p_one_sided": 0.33878306084695764,
+   "holds": false
+  }
+ },
+ "TEST 3 spread of starts, ordinary maps": {
+  "noise sd per game": 33.1,
+  "observed spread of effects": 15.1,
+  "spread expected from noise alone": 14.6,
+  "true start sd": 4.1,
+  "ci": [
+   0.0,
+   9.9
+  ],
+  "F": 1.08,
+  "df": [
+   120,
+   380
+  ],
+  "p": 0.2889607825040593
+ },
+ "TEST 3 twins": {
+  "pairs": 19,
+  "ratio of twin differences to noise": 1.65,
+  "expected range": [
+   0.45,
+   1.88
+  ],
+  "p_two_sided": 0.12277091528561865
+ },
+ "all predictors, corrected": {
+  "standing": {
+   "r": 0.089,
+   "p": 0.34188290585470726,
+   "p_corrected": 0.9826008699565022
+  },
+  "ring gold": {
+   "r": 0.042,
+   "p": 0.6444677766111695,
+   "p_corrected": 1.0
+  },
+  "ring resources": {
+   "r": -0.036,
+   "p": 0.7071646417679116,
+   "p_corrected": 1.0
+  },
+  "territory value": {
+   "r": 0.23,
+   "p": 0.012299385030748462,
+   "p_corrected": 0.10474476276186191
+  },
+  "opening simulation": {
+   "r": -0.022,
+   "p": 0.8144592770361482,
+   "p_corrected": 1.0
+  },
+  "throne access": {
+   "r": -0.01,
+   "p": 0.9135543222838858,
+   "p_corrected": 1.0
+  },
+  "early room": {
+   "r": 0.007,
+   "p": 0.9411529423528824,
+   "p_corrected": 1.0
+  },
+  "territory by travel time": {
+   "r": 0.238,
+   "p": 0.009849507524623768,
+   "p_corrected": 0.08004599770011499
+  },
+  "distance to nearest rival": {
+   "r": 0.251,
+   "p": 0.004849757512124394,
+   "p_corrected": 0.05309734513274336
+  },
+  "mean distance to rivals": {
+   "r": 0.232,
+   "p": 0.008699565021748913,
+   "p_corrected": 0.10024498775061247
+  },
+  "rivals bordering": {
+   "r": 0.012,
+   "p": 0.8908554572271387,
+   "p_corrected": 1.0
+  },
+  "border length with rivals": {
+   "r": -0.023,
+   "p": 0.7915604219789011,
+   "p_corrected": 1.0
+  },
+  "distance to nearest throne": {
+   "r": -0.119,
+   "p": 0.16269186540672967,
+   "p_corrected": 0.8917554122293885
+  }
+ },
+ "secondary: income": {
+  "standing": 0.111,
+  "ring gold": 0.097,
+  "ring resources": -0.034,
+  "territory value": 0.208,
+  "opening simulation": -0.026,
+  "throne access": 0.032,
+  "early room": -0.02,
+  "territory by travel time": 0.157,
+  "distance to nearest rival": 0.225,
+  "mean distance to rivals": 0.202,
+  "rivals bordering": 0.037,
+  "border length with rivals": -0.076,
+  "distance to nearest throne": -0.149
+ },
+ "secondary: our score vs income": {
+  "r": 0.111,
+  "ci": [
+   -0.07,
+   0.28
+  ],
+  "p": 0.2326383680815959
+ },
+ "secondary: provs": {
+  "standing": 0.061,
+  "ring gold": -0.013,
+  "ring resources": -0.035,
+  "territory value": 0.234,
+  "opening simulation": -0.016,
+  "throne access": -0.049,
+  "early room": 0.031,
+  "territory by travel time": 0.296,
+  "distance to nearest rival": 0.255,
+  "mean distance to rivals": 0.242,
+  "rivals bordering": -0.013,
+  "border length with rivals": 0.03,
+  "distance to nearest throne": -0.081
+ },
+ "secondary: our score vs provs": {
+  "r": 0.061,
+  "ci": [
+   -0.13,
+   0.24
+  ],
+  "p": 0.5256237188140593
+ },
+ "secondary: alive": {
+  "standing": 0.084,
+  "ring gold": 0.155,
+  "ring resources": -0.024,
+  "territory value": 0.136,
+  "opening simulation": -0.069,
+  "throne access": 0.075,
+  "early room": -0.083,
+  "territory by travel time": 0.065,
+  "distance to nearest rival": -0.003,
+  "mean distance to rivals": -0.088,
+  "rivals bordering": 0.199,
+  "border length with rivals": 0.028,
+  "distance to nearest throne": -0.006
+ },
+ "secondary: our score vs alive": {
+  "r": 0.084,
+  "ci": [
+   -0.01,
+   0.17
+  ],
+  "p": 0.44607769611519427
+ },
+ "secondary: map balance score vs unevenness": {
+  "rank r": -0.05,
+  "p": 0.811,
+  "scores": [
+   84.9,
+   99.4
+  ]
+ }
+}

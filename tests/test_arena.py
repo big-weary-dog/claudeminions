@@ -1,6 +1,7 @@
 """The arena: reading the game's reports, the statistics, and the replay. One test plays the real game."""
 import json
 import random
+import re
 import struct
 import sys
 
@@ -191,6 +192,15 @@ def test_the_copy_fixes_starts_and_parks_the_human(shipped, world, tmp_path):
     a, b = number[g.plane_a, g.prov_a], number[g.plane_b, g.prov_b]
     assert len(set(number.values())) == total == max(number.values())
     assert b in links[a] and a in links[b] and total + 1 not in links
+    # One province is not enough: an event can wipe out its dominion, and then the seat's god dies and ends the game.
+    planes = sorted((tmp_path / shipped.name).glob("*_plane*.map"), key=lambda f: int(f.stem.rsplit("plane", 1)[1]))
+    room = planes[-1].read_text("latin-1")
+    assert [f"#neighbour 1 {n}" in room for n in range(2, play.ROOMS + 1)] == [True] * (play.ROOMS - 1)
+    painted = {}
+    for x, y, w, n in re.findall(r"^#pb (\d+) (\d+) (\d+) (\d+)$", room, re.M):
+        painted.setdefault(int(y), []).append((int(x), int(w), int(n)))
+    for runs in painted.values():
+        assert sum(w for _, w, _ in runs) == play.PARK and {n for *_, n in runs} == set(range(1, play.ROOMS + 1))
 
 
 def test_bad_nation_lists_are_refused(shipped, tmp_path):
