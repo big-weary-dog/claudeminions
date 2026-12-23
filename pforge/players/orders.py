@@ -23,6 +23,12 @@ ORDER, TARGET = 164, 116        # from the end of a commander's name
 SQUADS = 4                      # five squad numbers, -1 for none
 SQUAD, KIND, OWNER = 28, 32, 64 # in a unit
 QUEUE = 28                      # from the end of a province's names: how many units are queued there
+UNREST, DEFENCE = 24, 44        # likewise
+BUILDING = 22                   # from the end of the queue: which fort is going up
+MARK = b"\x4f\x4f" + b"\xff" * 18
+NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
+PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
+GOAL = 48                       # from the school levels: what is being studied
 END = b"\xff\xff\xff\xff"
 
 # What Middle Age Ulm pays, as written by the game itself when a queue repeats. The game takes the
@@ -30,7 +36,17 @@ END = b"\xff\xff\xff\xff"
 COMMANDER_GOLD = {114: 95, 115: 95, 116: 95, 117: 95, 325: 185, 1591: 80, 1973: 145, 1974: 65}
 TROOP_GOLD = {66: 20, 67: 10, 68: 10, 69: 60, **{k: 10 for k in range(71, 81)}, 417: 10}
 
-DEFEND, MOVE, HIDE, PATROL, RESEARCH, PROPHET = 0, 1, 2, 3, 4, 10
+# The game reports gold out of nowhere to the exact coin, which is how these were found.
+BUILDING_GOLD, FORT_GOLD = 600, 1000        # a laboratory, a temple or a fort's next step; a new fort
+CASTLE = 3
+SKILLS = {325: {"mage"}, 1973: {"priest"}, **{k: set() for k in (114, 115, 116, 117, 1591)}}
+
+DEFEND, MOVE, HIDE, PATROL, RESEARCH, PREACH, SEARCH, PROPHET = 0, 1, 2, 3, 4, 6, 7, 10
+LAB, TEMPLE, FORT, PILLAGE, DEMOLISH, MOVE_AND_PATROL = 18, 19, 20, 30, 44, 46
+
+SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood")
+GEMS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood")
+SCALES = ("turmoil", "sloth", "cold", "death", "misfortune", "drain")       # below zero is the opposite
 
 
 class OrderError(ValueError):
@@ -135,14 +151,24 @@ def armies(b: bytes) -> list[tuple[list[Unit], list[Commander]]]:
     return found
 
 
+def _is_province(b: bytes, at: int) -> bool:
+    """A record opens with its number and then two names, mostly the same one. Walls have none."""
+    return bool(re.compile(rb"(?s)..\0\0" + NAMES).match(b, at))
+
+
 def _provinces(b: bytes) -> dict[int, bytes]:
     """Province number -> its record, number included. They are stored in order and end in the same two bytes."""
-    m = re.search(rb"\x01\0\0\0(?:[^\0\x4f]{2,60}\x4f){2}", b[:6000])
+    # the map file names just before the first one look much like it, so take the last that fits
+    second = re.search(rb"\x1a\x02\x02\0\0\0" + NAMES, b)
+    fits = [m for m in re.finditer(rb"(?=\x01\0\0\0" + NAMES.replace(b"{0,", b"{2,") + rb")", b[:second.start()])] if second else []
+    m = fits[-1] if fits else None
     if not m:
         raise OrderError("The provinces could not be found.")
     out, start, number = {}, m.start(), 1
     while True:
         stop = b.find(b"\x1a\x02" + struct.pack("<I", number + 1), start)
+        while stop >= 0 and not _is_province(b, stop + 2):
+            stop = b.find(b"\x1a\x02" + struct.pack("<I", number + 1), stop + 1)
         last = b.find(b"\x1a\x02" + END, start)
         if stop < 0 or 0 <= last < stop:
             if last < 0:
@@ -215,10 +241,23 @@ def from_turn(data: bytes) -> bytes:
     return out + struct.pack("<H", checksum(out))
 
 
-def scene(data: bytes) -> tuple[dict[int, int], list[Unit]]:
-    """What a player's turn file shows of the world: who holds each province as far as they know, and every unit seen."""
-    b = _opened(data)
-    return {n: _holder(r) for n, r in _provinces(b).items()}, armies(b)[0][0]
+def facts(record: bytes) -> dict:
+    """Everything decoded in one province record. Not all of it is shown to a player: see sight.py."""
+    n = _names_end(record)
+    counts, at = _queue_spot(record)
+    after = at + 4 * sum(struct.unpack_from("<2H", record, counts))
+    mark = record.find(MARK, after)
+    holder, fort_holder, faith = struct.unpack_from("<3h", record, n + 34)
+    return {
+        "unrest": struct.unpack_from("<H", record, n + UNREST)[0],
+        "resources": struct.unpack_from("<H", record, n + 32)[0],
+        "holder": holder, "fort_holder": fort_holder,
+        "lab": bool(record[n + 41]), "temple": bool(record[n + 42]), "fort": record[n + 43], "defence": record[n + DEFENCE],
+        "faith": faith, "strength": record[n + 53],
+        "scales": dict(zip(SCALES, struct.unpack_from("<6b", record, n + 45))),
+        "population": 10 * struct.unpack_from("<H", record, after + 12)[0],
+        "building": record[after + BUILDING], "months": record[mark + 26] if mark >= 0 else 0,
+    }
 
 
 class OrderFile:
@@ -245,7 +284,7 @@ class OrderFile:
             while True:                         # the next record is a later province, or the list ends
                 stop = b.index(b"\x1a\x02", stop) + 2
                 after = b[stop:stop + 4]
-                if after == END or number < struct.unpack("<I", after)[0] < 3000:
+                if after == END or _is_province(b, stop) and number < struct.unpack("<I", after)[0]:
                     break
             self._land[number] = at, stop
             self.provinces[number] = _read_province(b[at:stop])
@@ -297,9 +336,7 @@ class OrderFile:
         except KeyError as exc:
             raise OrderError(f"The price of monster {exc} is not known, so it cannot be paid for.") from None
         bill = sum(c for part in new for _, c in part)
-        if bill > self.gold:
-            raise OrderError(f"That costs {bill} gold and there is {self.gold}.")
-        struct.pack_into("<i", self.body, self._page + 6, self.gold - bill)
+        self._pay(bill)
         start, stop = self._land[province]
         record = bytes(self.body[start:stop])
         old = self.provinces[province]
@@ -311,6 +348,108 @@ class OrderFile:
         self.body[start:stop] = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
                                  + record[counts + 4:at] + entries + record[after:])
         self._read()
+
+    def _able(self, who: Commander, *skills: str) -> None:
+        """The window offers some orders only to priests or mages, but the game does not check that when it hosts."""
+        if who.unit.kind not in SKILLS:
+            raise OrderError(f"It is not known what {who.name} (monster {who.unit.kind}) can do.")
+        if not SKILLS[who.unit.kind] & set(skills):
+            raise OrderError(f"{who.name} is not a {' or '.join(skills)}.")
+
+    def _pay(self, bill: int) -> None:
+        if bill > self.gold:
+            raise OrderError(f"That costs {bill} gold and there is {self.gold}.")
+        struct.pack_into("<i", self.body, self._page + 6, self.gold - bill)
+
+    def facts(self, province: int) -> dict:
+        if province not in self._land:
+            raise OrderError(f"Province {province} is not yours.")
+        start, stop = self._land[province]
+        return facts(bytes(self.body[start:stop]))
+
+    def defend(self, province: int, level: int) -> int:
+        """Raise province defence to *level* and pay for it. Each level costs its own number, the first is free."""
+        now = self.facts(province)
+        most = min(100, now["population"] // 10)
+        if not now["defence"] <= level <= most:
+            raise OrderError(f"Defence there is {now['defence']}. It cannot be lowered, and {most} is the most it can hold.")
+        bill = sum(range(max(2, now["defence"] + 1), level + 1))
+        self._pay(bill)
+        start, stop = self._land[province]
+        self.body[start + _names_end(bytes(self.body[start:stop])) + DEFENCE] = level
+        return bill
+
+    def build(self, who: Commander, what: int) -> int:
+        """Have *who* build a LAB, a TEMPLE or a FORT where they stand. Returns the price paid.
+
+        A fort takes months, and the builder has to stay: the order carries over by itself. Where a fort
+        already stands it is raised one step, up to a castle. Only ordinary land forts are known.
+        """
+        here = who.unit.province
+        now = self.facts(here)
+        if now["fort_holder"] != self.nation:
+            raise OrderError("Nothing can be built while someone else holds the fort there.")
+        if what in (LAB, TEMPLE):
+            self._able(who, "mage" if what == LAB else "priest")
+            if now["lab" if what == LAB else "temple"]:
+                raise OrderError("There is one already.")
+            if any(c.order == what and c.unit.province == here for c in self.commanders):
+                raise OrderError("Someone is already building it.")
+            self._pay(BUILDING_GOLD)
+            self.order(who, what)
+            return BUILDING_GOLD
+        if what != FORT:
+            raise OrderError("Only a laboratory, a temple or a fort can be built.")
+        if now["building"]:                                 # begun and paid for already
+            self.order(who, FORT, now["building"])
+            return 0
+        if now["fort"] >= CASTLE:
+            raise OrderError("That fort cannot be made any bigger.")
+        bill = BUILDING_GOLD if now["fort"] else FORT_GOLD
+        self._pay(bill)
+        start, stop = self._land[here]
+        counts, at = _queue_spot(bytes(self.body[start:stop]))
+        after = start + at + 4 * sum(struct.unpack_from("<2H", self.body, start + counts))
+        self.body[after + BUILDING] = now["fort"] + 1
+        self.order(who, FORT, now["fort"] + 1)
+        return bill
+
+    def preach(self, who: Commander) -> None:
+        self._able(who, "priest")
+        self.order(who, PREACH)
+
+    def search(self, who: Commander) -> None:
+        """Look for magic sites."""
+        self._able(who, "mage", "priest")
+        self.order(who, SEARCH)
+
+    @property
+    def gems(self) -> dict[str, int]:
+        name = self._page + PRETENDER
+        return dict(zip(GEMS, struct.unpack_from("<9i", self.body, self.body.index(MASK, name) + GEMS_AFTER_NAME)))
+
+    def _magic(self) -> int:
+        """Where the school levels start: they follow the list of known spells, after the nation's page."""
+        page = self.body.index(b"\x86\x22", self._page) + 2
+        return self.body.index(b"\xff\xff", page) + 2
+
+    @property
+    def research(self) -> dict[str, int]:
+        """The level reached in each school of magic."""
+        return dict(zip(SCHOOLS, struct.unpack_from("<7H", self.body, self._magic())))
+
+    @property
+    def studying(self) -> str:
+        school, = struct.unpack_from("<h", self.body, self._magic() + GOAL)
+        return SCHOOLS[max(0, school)] if school < len(SCHOOLS) else ""
+
+    def study(self, school: str) -> None:
+        """Choose the school this month's research goes to."""
+        if school not in SCHOOLS:
+            raise OrderError(f"There is no school called {school}. They are {', '.join(SCHOOLS)}.")
+        if self.research[school] >= 9:
+            raise OrderError(f"{school} is finished.")
+        struct.pack_into("<h", self.body, self._magic() + GOAL, SCHOOLS.index(school))
 
     def data(self) -> bytes:
         return bytes(self.body) + struct.pack("<H", checksum(self.body))

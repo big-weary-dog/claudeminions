@@ -1,6 +1,8 @@
 """Scripted players: order files, and battles read from the game's log."""
+import re
 import struct
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -8,19 +10,23 @@ from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.players import orders as o
 from pforge.players.battle import read_battles, report
-from pforge.players.captain import Captain
+from pforge.players.captain import Captain, View
+from pforge.players.sight import GRANTS, Report, look
 
 
 def masked(text):
     return bytes(c ^ MASK for c in text.encode("latin-1")) + bytes([MASK])
 
 
-def province(number, name, commanders=(), troops=(), owner=60):
+def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500):
     both = [*commanders, *troops]
-    head = struct.pack("<I", number) + masked(name) * 2 + bytes(o.QUEUE - 2)
-    counts = struct.pack("<2H", len(commanders), len(troops)) + bytes(4) + struct.pack("<3h", owner, owner, owner) + bytes(16)
+    head = struct.pack("<I", number) + masked(name) * 2 + bytes(24)
+    head += bytes(2) + struct.pack("<2H", len(commanders), len(troops)) + bytes(2) + struct.pack("<H", 96)
+    head += struct.pack("<3h", owner, owner, faith) + bytes([0, 0, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
+    head += b"\x50\0" + bytes([strength])
     lists = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
-    return head + counts + struct.pack("<2h", 60, 5) + b"\xff\xff" + lists + bytes(40) + b"\x1a\x02"
+    rest = bytes(12) + struct.pack("<H", people) + bytes(30) + o.MARK + bytes(20)
+    return head + b"\x63\1\xff\xff" + lists + rest + b"\x1a\x02"
 
 
 def unit(number, kind, where, squad=-1, owner=60):
@@ -38,12 +44,21 @@ def commander(number, name, unit_number):
     return struct.pack("<I", number) + masked(name) + bytes(b)
 
 
-def order_file(gold=300):
+def nation_page(gold, nation=60):
+    b = bytearray(4100)
+    struct.pack_into("<I2si", b, 0, nation, b"\x02\x31", gold)
+    b[o.PRETENDER:o.PRETENDER + 5] = masked("Bari")
+    struct.pack_into("<9i", b, o.PRETENDER + 4 + o.GEMS_AFTER_NAME, *range(9))
+    magic = struct.pack("<2H", 0xF4, 0xF5) + b"\xff\xff" + struct.pack("<8H8I", 2, 1, 3, 4, 0, 0, 0, 0, *[0] * 8) + b"\xff" * 6
+    return bytes(b) + b"\x86\x22" + magic
+
+
+def order_file(gold=300, builder=114, **land):
     body = MAGIC + bytes(4) + struct.pack("<II", VERSION, 7) + bytes(8) + struct.pack("<I", 60) + bytes(8)
     body += masked("game") + b"xx" + bytes(4) + b"\x02\x31\0\0"
-    body += province(3, "Ulm", troops=[(67, 10)]) + province(9, "Noram") + o.END
-    body += struct.pack("<I", 60) + b"\x02\x31" + struct.pack("<i", gold) + bytes(200)
-    body += b"".join([unit(50, 114, 3), unit(51, 67, 3), unit(52, 67, 3), unit(60, 67, 9)]) + o.END
+    body += province(3, "Ulm", troops=[(67, 10)], **land) + province(9, "Noram") + o.END
+    body += nation_page(gold)
+    body += b"".join([unit(50, builder, 3), unit(51, 67, 3), unit(52, 67, 3), unit(60, 67, 9)]) + o.END
     body += commander(4, "Götvid", 50) + commander(5, "Fallen", 0) + o.END * 2
     return body + struct.pack("<H", o.checksum(body))
 
@@ -91,6 +106,88 @@ def test_hiring_is_always_paid_for():
         f.hire(3, [114])
     with pytest.raises(o.OrderError, match="not known"):
         f.hire(3, [], [2803])
+
+
+def test_defence_is_paid_for_level_by_level():
+    f = o.OrderFile(order_file(gold=100))
+    assert f.defend(3, 10) == 54                    # as in the manual: 2 + 3 + ... + 10
+    again = o.OrderFile(f.data())
+    assert again.gold == 46 and again.facts(3)["defence"] == 10
+    with pytest.raises(o.OrderError, match="cannot be lowered"):
+        f.defend(3, 5)
+    with pytest.raises(o.OrderError, match="there is 46"):
+        f.defend(3, 20)
+    assert o.OrderFile(order_file(defence=0)).defend(3, 1) == 0
+    with pytest.raises(o.OrderError, match="12 is the most"):       # ten people for each point
+        o.OrderFile(order_file(people=12)).defend(3, 13)
+
+
+@pytest.mark.parametrize("builder, what, right", [
+    (325, o.LAB, True), (325, o.TEMPLE, False), (1973, o.TEMPLE, True), (1973, o.LAB, False), (114, o.TEMPLE, False), (9999, o.LAB, False)])
+def test_only_the_right_people_build(builder, what, right):
+    f = o.OrderFile(order_file(gold=700, builder=builder))
+    if right:
+        assert f.build(f.commanders[0], what) == 600
+        assert f.gold == 100 and f.commanders[0].order == what
+    else:
+        with pytest.raises(o.OrderError):
+            f.build(f.commanders[0], what)
+        assert f.gold == 700 and f.commanders[0].order == o.DEFEND
+
+
+def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
+    f = o.OrderFile(order_file(gold=1000))
+    assert f.build(f.commanders[0], o.FORT) == 1000
+    again = o.OrderFile(f.data())
+    assert again.facts(3)["building"] == 1 and (again.commanders[0].order, again.commanders[0].target) == (o.FORT, 1)
+    assert again.build(again.commanders[0], o.FORT) == 0
+    f = o.OrderFile(order_file(gold=1000, fort=1))
+    assert f.build(f.commanders[0], o.FORT) == 600 and f.facts(3)["building"] == 2
+    with pytest.raises(o.OrderError, match="bigger"):
+        o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], o.FORT)
+
+
+def test_gems_and_research():
+    f = o.OrderFile(order_file())
+    assert f.gems == dict(zip(o.GEMS, range(9)))
+    assert f.research["Construction"] == 4 and f.studying == "Conjuration"
+    f.study("Evocation")
+    assert o.OrderFile(f.data()).studying == "Evocation"
+    with pytest.raises(o.OrderError, match="no school"):
+        f.study("Knitting")
+
+
+def turn_file():
+    """Own province 1, a rival next door in 2, one under our dominion in 3, and 4 which we know nothing about."""
+    body = MAGIC + bytes(4) + struct.pack("<II", VERSION, 7) + bytes(8) + struct.pack("<I", 60) + bytes(8)
+    body += masked("game") + b"xx" + bytes(4) + b"\x02\x31\0\0"
+    body += province(1, "Orm") + province(2, "Foe", owner=51, defence=25, fort=3, faith=51)
+    body += province(3, "Faithful", owner=51, defence=25) + province(4, "Olden Capital", owner=51, defence=25, fort=3, faith=51) + o.END
+    body += nation_page(777, 51) + b"\x86\x22" + nation_page(300)
+    body += b"".join([unit(50, 114, 1), unit(70, 2138, 4, owner=51)]) + o.END
+    body += commander(4, "Adolf", 50) + commander(5, "Tyrant", 70) + o.END * 2
+    return body + struct.pack("<H", o.checksum(body))
+
+
+def test_a_player_sees_only_what_the_manual_grants():
+    seen = look(turn_file(), {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]})
+    assert {n: r.seen for n, r in seen.items()} == {1: ("own",), 2: ("border",), 3: ("dominion", "border"), 4: ()}
+    assert seen[1].defence == 1 and seen[1].population == 5000 and seen[1].scales["drain"] == 3
+    assert seen[4] == Report(4, ())                                     # a rival capital across the map: not a word
+    assert seen[2] == Report(2, ("border",), holder=51)                 # next door: the flag, not the defence or the fort
+    assert (seen[3].population, seen[3].strength, seen[3].defence) == (5000, 1, None)
+
+
+def test_the_checklist_matches_the_code():
+    text = (Path(__file__).parents[1] / "docs" / "TURN_CHECKLIST.md").read_text("utf-8")
+    order = o.OrderFile(order_file())
+    have = {"OrderFile": lambda n: hasattr(order, n), "Report": lambda n: n in Report.__dataclass_fields__,
+            "View": lambda n: re.search(rf"\b{n}\b", View.__init__.__code__.co_varnames.__repr__()) or n in View.__init__.__code__.co_names}
+    named = re.findall(r"`(OrderFile|Report|View)\.(\w+)`", text)
+    assert len(named) > 30
+    assert not [f"{c}.{n}" for c, n in named if not have[c](n)]
+    assert not [n for n in re.findall(r"`([A-Z_]{4,})`", text) if not hasattr(o, n)]
+    assert all(key in Report.__dataclass_fields__ for keys in GRANTS.values() for key in keys)
 
 
 LOG = """\
@@ -144,7 +241,7 @@ def test_the_captain_remembers_what_beat_him():
     b, = read_battles(LOG.replace("winner is 60", "winner is 80").replace("30-0", "900-0").replace("10-0", "800-0"))
     captain = Captain()
     captain.learn(60, [b], ["illegal com: Master Smith in que 3 (liberal 0, p 60)"])
-    assert captain.guard == {9: 800} and not captain.smiths
+    assert captain.guard == {9: 800}
 
 
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")

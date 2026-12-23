@@ -18,22 +18,28 @@ saved Middle Age Ulm pretender, like the arena. `--out` keeps each turn's files,
 `learn(me, battles, refused)` to hear what happened. Pass it to `pforge.players.headless.play(..., player=...)`.
 
 - `view.orders` is the order file: `commanders`, `units`, `provinces`, `gold`, `army(c)`, `assign(c, troops)`,
-  `order(c, what, target)` and `hire(province, commanders, troops)`.
-- `view.links`, `view.mine`, `view.holders` and `view.strangers` are the map and what the player can see.
+  `order(c, what, target)`, `hire(province, commanders, troops)`, `defend(province, level)`, `build(c, LAB or TEMPLE or FORT)`,
+  `preach(c)`, `search(c)`, `study(school)`, `gems` and `research`.
+- `view.reports[province]` is everything the player may know about a province, and `view.holders` just the owners.
+- `view.links`, `view.names` and `view.mine` are the map.
 
-It gets only its own turn file, never the host's, so it knows what a person at the screen would know.
+It knows only what a person at the screen could know. That takes care, because a turn file holds more than the game
+shows. **[TURN_CHECKLIST.md](TURN_CHECKLIST.md) lists every piece of information and every order a player has, what we
+cover, and what must stay hidden.** Use `view`, and do not read the turn file yourself.
 
 ## What can be ordered
 
 | Works, tested by hosting | Not worked out yet |
 |---|---|
-| Move and attack, defend, research | Spells, rituals, forging, research goals |
-| Put garrison troops under a commander | Moving troops between commanders, battle placement and orders |
-| Hire commanders and troops | Province defence, building forts, temples and labs |
+| Move, attack, defend, patrol, pillage | Spells, rituals, forging, items, gems to commanders |
+| Research, and which school to study | Moving troops between commanders, battle placement and orders |
+| Hire commanders and troops, garrison under a commander | Claiming thrones, sieges, spies and assassins |
+| Province defence, laboratories, temples, forts | Mercenaries, messages and treaties |
+| Preach, search for sites, become prophet | |
 
-The example player is a beginner. It hires infantry, attacks what it thinks it can beat and remembers what beat it. In
-thirteen test games of 16 or 18 turns on one map against normal computer players it ended with 6 to 11 provinces. It cannot
-spend most of its gold, because infantry is limited by resources.
+The example player is a beginner. It hires infantry, attacks what it thinks it can beat, remembers what beat it, guards its
+border with province defence and builds forts as extra places to hire. In eight test games on one map against normal
+computer players it held 7 to 13 provinces after 14 turns. It still saves up 2,300 to 5,600 gold by then.
 
 ## Fair play
 
