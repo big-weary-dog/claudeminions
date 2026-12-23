@@ -549,8 +549,7 @@ def capital(view) -> int:
 def hiring(view, province: int) -> dict[str, dict[int, int]]:
     """Whom one of your provinces can recruit: {"commanders": {type: gold}, "troops": {type: gold}}.
 
-    The nation's own lists and those of known magic sites. What the local people offer without a fort is not in
-    the turn file in a form we know, so it is not listed. The game has the last word when it hosts.
+    The nation's own lists, those of known magic sites, and what the local people offer. The game has the last word when it hosts.
     """
     now, own = view.reports[province], gamedata.nation(view.orders.nation)
     heads, bodies = list(own.open_commanders), list(own.open_troops)
@@ -565,6 +564,10 @@ def hiring(view, province: int) -> dict[str, dict[int, int]]:
         if here:
             heads += here.commanders
             bodies += here.troops
+    if province not in (capital(view), view.home):              # the game refuses them there
+        troops, leaders = gamedata.locals_of(now.people or 0)
+        heads += leaders
+        bodies += troops
     if now.fort_holder not in (None, view.orders.nation):
         heads, bodies = [], []
     out: dict[str, dict[int, int]] = {"commanders": {}, "troops": {}}

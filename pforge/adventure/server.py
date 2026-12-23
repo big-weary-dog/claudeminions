@@ -10,9 +10,11 @@ from pathlib import Path
 
 from ..players.match import MatchError
 from ..web.server import Handler, HttpError
+from . import chart
 from .tale import Tale
 
-ROUTES = [("POST", re.compile(r"/api/begin"), "begin"), ("POST", re.compile(r"/api/say"), "say")]
+ROUTES = [("POST", re.compile(r"/api/begin"), "begin"), ("POST", re.compile(r"/api/say"), "say"),
+          ("GET", re.compile(r"/map/([\w-]{1,80})/(\d)/(land|lands)"), "map")]
 
 
 class Teller(Handler):
@@ -31,6 +33,13 @@ class Teller(Handler):
 
     def on_begin(self, data: dict) -> None:
         self._turn(lambda tale: tale.begin())
+
+    def on_map(self, key: str, number: str, what: str) -> None:
+        match = self.server.tale.match
+        if not match or match.about["map"] != key or int(number) >= len(planes := chart.planes(str(match.folder / "maps" / key))):
+            raise HttpError(404, "There is no such map in this tale.")
+        plane = planes[int(number)]
+        self._send(plane.land, "image/jpeg") if what == "land" else self._send(plane.lands, "image/png")
 
     def on_say(self, data: dict) -> None:
         words = data.get("words")

@@ -257,7 +257,7 @@ def facts(record: bytes) -> dict:
         "resources": struct.unpack_from("<H", record, n + 32)[0],
         "holder": holder, "fort_holder": fort_holder,
         "lab": bool(record[n + 41]), "temple": bool(record[n + 42]), "fort": record[n + 43], "defence": record[n + DEFENCE],
-        "faith": faith, "strength": record[n + 53],
+        "faith": faith, "strength": record[n + 53], "people": record[n + 51],
         "scales": dict(zip(SCALES, struct.unpack_from("<6b", record, n + 45))),
         "population": 10 * struct.unpack_from("<H", record, after + 12)[0],
         "building": record[after + BUILDING], "months": record[mark + 26] if mark >= 0 else 0,

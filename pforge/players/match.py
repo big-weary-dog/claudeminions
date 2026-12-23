@@ -31,6 +31,7 @@ SAVE = "pforgeplayer"
 CHEAT = re.compile(r"^(.+ had an unexplainable increase of wealth.*|.*(?:has cheated|casting too cheaply|that was not forged).*)$", re.M)
 BAD_GOD = re.compile(r"God that is too powerful|FG bad m")
 TRIES = 8                                   # forms to offer the game for one god
+HOSTINGS = 3                                # how often to try a month that the game stops in
 ENDED = "Game Over!"
 
 
@@ -203,7 +204,13 @@ class Match:
             v.orders.write(self.order_file(v.orders.nation))
         before = self.turn_file().read_bytes()
         turn = next(iter(views.values())).orders.turn
-        run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout)
+        kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
+        for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
+            run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout)
+            if ENDED in run.log or run.code == 0 and self.turn_file().read_bytes() != before:
+                break
+            for f, data in kept.items():
+                f.write_bytes(data)
         self.log = run.log
         out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log)
         if run.code != 0 or self.turn_file().read_bytes() == before or ENDED in run.log:

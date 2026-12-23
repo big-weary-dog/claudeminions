@@ -40,8 +40,8 @@ forge.bat plugins
 
 ## Play Dominions as a text adventure
 
-`forge.bat adventure` opens a terminal in your browser, where you pick from a few choices each month and the real game carries
-them out. Some rivals are the game's own AI and some are scripted, each with its own temperament. The same page explains how a script or a
+`forge.bat adventure` opens a terminal and a map in your browser. A steward runs your nation, you choose what matters most each
+month, and the real game plays it out. Some rivals are the game's own AI and some are scripted, each with its own temperament. The same page explains how a script or a
 language model can play: [docs/PLAYERS.md](docs/PLAYERS.md).
 
 `forge.bat forge --help` lists every setting.

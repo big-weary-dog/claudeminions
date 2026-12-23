@@ -19,7 +19,7 @@ from . import orders as o
 from .actions import LEVELS, SQUADS
 from .news import News, Sighting, find_news, read_news, sightings
 
-OWN = tuple(("holder fort_holder lab temple fort defence unrest population resources faith strength scales "
+OWN = tuple(("holder fort_holder lab temple fort defence unrest population resources people faith strength scales "
              "building months").split())
 GRANTS = {                      # why a province is seen -> what that shows
     "own": OWN,
@@ -45,6 +45,7 @@ class Report:
     unrest: int | None = None
     population: int | None = None
     resources: int | None = None
+    people: int | None = None           # which sort of local people live there: see gamedata.locals_of
     faith: int | None = None    # whose dominion it is
     strength: int | None = None
     scales: dict[str, int] | None = None

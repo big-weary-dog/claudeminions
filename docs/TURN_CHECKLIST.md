@@ -101,7 +101,7 @@ The game's built-in AI does get extra: the manual says it knows who owns every p
 
 | | Order | Our players |
 |---|---|---|
-| ✅ | Recruit commanders and troops | `OrderFile.hire` |
+| ✅ | Recruit commanders and troops, locals in conquered provinces included | `OrderFile.hire`, `Report.people` |
 | ✅ | Raise province defence | `OrderFile.defend` |
 | ✅ | Choose what to research | `OrderFile.study` |
 | ✅ | Queue several research goals | `OrderFile.study`, `OrderFile.study_plan` |
@@ -164,7 +164,7 @@ The game does **not** check two things when it hosts, so our code does:
 - **Prices.** `OrderFile` always takes the real price. A laboratory or temple is 600 gold, a new fort 1,000 and each step up 600
   (for Middle Age Ulm). Defence costs each level's own number, and the first is free. The game's cheat check reports
   unexplained gold to the exact coin, which is how the building prices were confirmed.
-- **Two known gaps.** What local people offer for hire outside your forts is not decoded, so it is never listed. And the game refused to
+- **A known gap.** The game refused to
   let the Carrion Centaurs of Asphodel preach, although they are priests. We do not know the rule, so `Match` remembers such refusals.
 - **Who can do it.** A plain soldier's order to build a temple went through. The manual says a temple needs a priest and
   a laboratory needs a mage. `OrderFile.why_not` holds the conditions the game's own menu uses, and

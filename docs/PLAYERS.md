@@ -18,10 +18,19 @@ saved Middle Age Ulm pretender, like the arena. `--out` keeps each turn's files,
 forge.bat adventure
 ```
 
-This opens a terminal in your browser. On a new PC, `forge.bat` first sets itself up (about 70 MB from pypi.org). The first start makes a world for four players; `--map` uses one of yours. It tells you what happened this month and offers a few numbered choices. Pick one, or type
-`help`, `map`, `attack Mirwood`, `hire 20 crossbowmen`, `study evocation`, `undo`. A scripted storyteller turns each choice into real orders, and the
-game itself hosts the month. `orders` shows what it wrote. No language model is involved. Tales are kept in `out/adventures`.
-Routine work is done for you: recruits join a leader, mages study, priests preach and scouts wander.
+This opens a terminal in your browser, with a map beside it. On a new PC, `forge.bat` first sets itself up (about 70 MB from pypi.org).
+The first start makes a world for four players; `--map` uses one of yours.
+
+A steward runs your realm: it recruits, builds, researches and leads the armies. Each month you say what matters most, from about five choices:
+carry on, take a certain place, make war or peace, hire a company, or put land, building, magic, safety or war first. A priority lasts until you
+change it. You can also let three months pass. The game itself hosts every month.
+
+- The map shows only what your nation knows. Click a neighbouring province to aim for it.
+- Only news that matters is told. `news` has every message, and `battles` the last battles blow by blow.
+- `help` lists what else you can type. `attack`, `hire` and `study` give an order yourself, and the steward works around it. `orders` shows what was written.
+- The steward starts no war with another god unless you choose it, but it fights back.
+
+The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 
 It listens on this PC only. Peoples who live under the sea cannot be played, because armies are only sent over land.
 
@@ -69,8 +78,12 @@ own AI. The adventure always mixes both. They get the same view and the same ord
 
 Each also gets its own courage, army size and taste in soldiers from a seed, so two raiders are not the same.
 
-Against the game's normal AI they are about level on land and behind in soldiers. In six 14-turn games on one map, two bots and one AI
-each, the bots ended with 7.8 provinces on average and the AI with 8.2. An idle fourth player sat in each game. That is a small test.
+How they judge things was measured in the game: equipment costs decide how many recruits a month can arm, and fights were checked against
+138 battles. Attacks at odds below 1.2 won 22 of 80, and those above won 36 of 49.
+
+In six mixed games on one map, compared after 10 to 12 months, the bots held 7.6 provinces on average and the game's normal AI 6.0. The bots also
+had more soldiers. That is a small test. One of those games was stopped by an error in one of Dominions' own random events. The same month passed
+when it was hosted again, so `Match` now restores the month and tries up to three times.
 
 ## Writing your own player
 

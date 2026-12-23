@@ -2,15 +2,20 @@
 import http.client
 import json
 import threading
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from pforge.adventure import chart
 from pforge.adventure.server import AdventureServer
 from pforge.adventure.tale import Tale, _clean
 from pforge.arena.play import ready
-from pforge.players import brief, codes
+from pforge.dominions.install import find_install
+from pforge.players import brief, codes, gamedata, steward
 from pforge.players.bots import TEMPERS, Bot, cast
 from pforge.players.match import Match, MatchError
+from pforge.players.news import News
 
 hosted = pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 
@@ -57,6 +62,34 @@ def test_two_bots_of_one_temper_differ_and_can_be_kept():
     kept = json.loads(json.dumps(one.save()))
     again = Bot(kept["temper"], kept["seed"], kept["memory"])
     assert (again.nerve, again.army, again.elite) == (one.nerve, one.army, one.elite)
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_equipment_costs_and_local_peoples_come_from_the_game():
+    named = {k.number: k for k in gamedata.kinds()}
+    assert {named[n].name: named[n].arms for n in (218, 221, 133)} == {"Crossbowman": 8, "Pikeneer": 20, "Man at Arms": 24}
+    # what the game itself accepted in provinces with these peoples
+    assert gamedata.locals_of(49)[0] == (18, 28, 39) and gamedata.locals_of(28)[0] == (18, 33, 39) and 240 in gamedata.locals_of(28)[1]
+    assert gamedata.locals_of(0) == gamedata.locals_of(999) == ((), ())
+    assert steward.worth(135) > steward.worth(133) > steward.worth(18)          # knight, man at arms, militia
+
+
+def _told(*news):
+    tale = Tale(Path("none"), Path("none"))
+    tale.view = SimpleNamespace(news=[News(sort, text, sender, (0,)) for sort, sender, text in news])
+    tale._news()
+    return [line["text"] for line in tale.out]
+
+
+def test_only_news_that_matters_is_told():
+    odd = "An unexpected event has occured in "
+    assert _told((5, -1, "The province contains about 30 enemy units."), (2, -1, "Mari has cast Summon Sea Dogs.")) == []
+    assert _told((1, -1, odd + "Ulm. A festival was held.")) == []
+    small = _told(*[(1, -1, odd + "Ulm. Gems were found.##EFFEarth Gems +3")] * 3)
+    assert len(small) == 1 and "+9 earth gems" in small[0]
+    assert "Famine has struck the land" in _told((1, -1, odd + "Ulm. Famine has struck the land. Woe.##EFFPopulation -400"))[0]
+    assert "Hello" in _told((0, 61, "Hello there."))[0]
+    assert "do not want peace" in _told((0, 61, "Now the head of our herald has been returned to us."))[0]
 
 
 def test_messages_are_made_readable():
@@ -130,8 +163,17 @@ def test_a_tale_is_told_kept_and_taken_up_again(world, tmp_path):
     before = page["status"]["gold"]
     tale.say("hire 3 spearmen" if "Spearmen" in str(page) else "hire 3 spearman")
     assert tale.view.orders.gold < before and tale.say("undo")["status"]["gold"] == before
-    page = tale.say("end")
-    assert page["status"]["month"] == 2
+    known = page["map"]["lands"]
+    assert known[tale.view.home]["home"] and known[tale.view.home]["who"] == 57
+    assert all("who" not in row or row["who"] in (0, 57) for row in known.values())         # no rival is given away
+    goal = next(n for n, row in known.items() if row["near"] and row.get("who") == 0)
+    tale.say(f"take {known[goal]['name']}")
+    assert tale.mind["aim"] == goal
+    page = tale.say("1")                                                                    # one choice, and the month passes
+    assert page["status"]["month"] == 2 and "Your steward" in str(page["lines"]) and len(page["choices"]) <= 5
+    assert not [line for line in page["lines"] if "objects" in line["text"]]
+    plane = chart.planes(str(world))[0]
+    assert plane.land[:2] == b"\xff\xd8" and set(known) & set(plane.middles)
     other = Tale(tmp_path / "tales", world)
     assert "month 2" in other.begin()["choices"][0]
     assert other.say("1")["status"]["month"] == 2
@@ -153,7 +195,7 @@ def test_the_page_answers_only_its_own_address(tmp_path):
         assert status == 200 and json.loads(page)["choices"] == ["Begin a new tale"]
         assert ask("POST", "/api/say", '{"words": "1"}', **{"Content-Type": "application/json", "Origin": "http://evil.example"})[0] == 403
         assert ask("GET", "/", Host="evil.example")[0] == 403
-        assert ask("GET", "/../tale.py")[0] == 404
+        assert ask("GET", "/../tale.py")[0] == 404 and ask("GET", "/map/anything/0/land")[0] == 404
     finally:
         server.shutdown()
         server.server_close()

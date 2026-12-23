@@ -13,16 +13,17 @@ import json
 import random
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
+from . import chart
 from ..core import economy
-from ..players import brief, codes, gamedata, steward
+from ..players import brief, gamedata, steward
 from ..players.battle import Battle, report
-from ..players.bots import TEMPERS, cast
+from ..players.bots import STEWARD, TEMPERS, Bot, Temper, cast
 from ..players.match import Ground, Match, MatchError
-from ..players.orders import FORT_GOLD, SCHOOLS, Commander, OrderError
+from ..players.orders import SCHOOLS, OrderError
 
 PEOPLES = {60: "smiths in black steel, slow and hard to kill",
            73: "a jungle empire that pays its gods in blood",
@@ -37,19 +38,43 @@ LORE = {"Conjuration": "call creatures and find what lies hidden", "Alteration":
         "Blood": "deal with devils"}
 SEASONS = ("early spring", "spring", "late spring", "early summer", "summer", "late summer",
            "early autumn", "autumn", "late autumn", "early winter", "winter", "late winter")
-HELP = ("Pick a number, or type one of these:",
-        "  look       the month so far and where you stand",
-        "  map        the land you know, and who holds it",
-        "  army       your armies and commanders",
-        "  news       this month's messages again",
-        "  battles    the last battles, blow by blow",
-        "  attack X   send the nearest army against X",
-        "  hire N X   hire N of a kind of soldier at home",
-        "  study X    set your mages to a school of magic",
-        "  orders     the real orders I have written so far",
-        "  undo       tear up this month's orders and start it again",
-        "  end        let the month pass now",
-        "  menu       leave this tale, it is kept")
+GRAVE = {"Gold": 100, "Unrest": 15, "Population": 300, "Tax": 25, "Dominion": 3}       # an event at least this big gets a line of its own
+
+
+@dataclass(frozen=True)
+class Course:
+    doing: str                                          # while it lasts
+    offer: str                                          # as a choice
+    reply: str
+    temper: Temper
+
+
+COURSES = {
+    "balance": Course("a steady hand on everything", "Keep everything in balance", "A little of everything, then.", STEWARD),
+    "expand": Course("new land first", "Put new land first", "Every spare soldier is sent to the border.",
+                     replace(STEWARD, nerve=1.1, mages=2, mercs=0.9, forts=0)),
+    "build": Course("forts and temples first", "Build up: forts, temples and mages", "Masons and scaffolding, everywhere.",
+                    replace(STEWARD, nerve=1.5, army=25, mages=5, priests=3, defence=5, forts=3)),
+    "study": Course("the mages first", "Put the mages first", "The tower gets the gold, and the cook complains.",
+                    replace(STEWARD, nerve=1.35, army=20, mages=9)),
+    "guard": Course("safety first", "Guard what you have", "The gates are doubled, and the watch too.",
+                    replace(STEWARD, nerve=1.7, army=40, split=False, defence=15, forts=2)),
+    "war": Course("the war first", "Put the war first", "The smiths work through the night.",
+                  replace(STEWARD, nerve=1.15, spite=2.0, army=25, mercs=1.0, elite=0.5))}
+HELP = ("Your steward runs the realm. You only say what matters most: pick a number, or type one of these.",
+        "  take X      send the armies to take X next",
+        "  first X     what comes first: balance, expand, build, study, guard or war",
+        "  study X     set your mages to a school of magic",
+        "  wait N      let up to N months pass, unless something happens",
+        "  look        where you stand",
+        "  map         the land you know, in words",
+        "  army        your armies and commanders",
+        "  news        every message of this month",
+        "  battles     the last battles, blow by blow",
+        "  orders      the real orders that were given last month",
+        "  attack X, hire N X      give an order yourself; the steward works around it",
+        "  undo        forget what you ordered this month",
+        "  menu        leave this tale, it is kept")
 
 
 @dataclass
@@ -57,15 +82,13 @@ class Choice:
     label: str
     orders: list[dict] = field(default_factory=list)
     reply: str = ""                                     # said when the orders went through
-    then: Callable[[], None] | None = None              # anything the tale has to remember
-    leave: bool = False                                 # do not come back to this scene
+    then: Callable[[], None] | None = None              # what follows
 
 
 @dataclass
 class Scene:
     lines: list[str]
     choices: list[Choice]
-    again: str = ""                                     # the name of a scene to return to afterwards
 
 
 def _clean(text: str, most: int = 0) -> str:
@@ -81,16 +104,16 @@ def _plural(n: int, word: str) -> str:
 
 
 class Tale:
-    ORDER = ("peace", "throne", "prophet", "war", "purse", "magic", "envoy", "seal")
-
     def __init__(self, folder: Path, map_dir: Path):
         self.folder, self.map_dir = Path(folder), Path(map_dir)
         self.match: Match | None = None
         self.view = None
         self.out: list[dict] = []                       # lines not yet shown: {"kind", "text"}
         self.scene: Scene | None = None
-        self.left: list[str] = []                       # scenes still to come this month
-        self.given: list[dict] = []                     # orders of this month, as they were given
+        self.given: list[dict] = []                     # orders the player gave this month
+        self.written: list[dict] = []                   # everything that was ordered last month
+        self.waiting = False                            # more months are to pass without a question
+        self.alarm = False                              # something happened that should not be slept through
         self.battles: list[Battle] = []
         self.picked = 60
         self.nations = {n: row["name"] for n, row in economy.nations().items()}
@@ -102,7 +125,8 @@ class Tale:
 
     def page(self) -> dict:
         lines, self.out = self.out, []
-        return {"lines": lines, "choices": [c.label for c in self.scene.choices] if self.scene else [], "status": self.status()}
+        return {"lines": lines, "choices": [c.label for c in self.scene.choices] if self.scene else [], "status": self.status(),
+                "map": chart.known(self.view, self.match.folder / "maps" / self.match.about["map"], self.mind.get("aim", 0)) if self.view else None}
 
     def status(self) -> dict | None:
         if not self.view:
@@ -134,18 +158,13 @@ class Tale:
         if not self.scene or not 1 <= n <= len(self.scene.choices):
             self.tell("There is no such choice.", kind="quiet")
             return
-        choice, again = self.scene.choices[n - 1], self.scene.again
+        choice = self.scene.choices[n - 1]
         if choice.orders and not self._order(choice.orders, bool(choice.reply)):
-            return                                      # it was refused: the scene stays open
+            return                                      # it was refused: the question stays open
         if choice.reply:
             self.tell(choice.reply)
-        if again and not choice.leave:
-            self.left.insert(0, again)
-        scene = self.scene
         if choice.then:
             choice.then()
-        if self.scene is scene:
-            self._next()
 
     def _order(self, orders: list[dict], quiet: bool = False) -> bool:
         """Give real orders. True if the first one, which is the point of the choice, went through."""
@@ -199,6 +218,7 @@ class Tale:
         seed = random.randrange(1, 1_000_000)
         rivals = Ground.read(self.map_dir).starts - 1
         self.match = Match.create(self.folder / f"tale{number}", self.map_dir, [self.picked], level, bots=cast(rivals, seed), seed=seed)
+        self.match.about["tale"] = seed
         self.memory = {"month": 1}
         self.battles = []
         view = self.match.view()
@@ -233,47 +253,62 @@ class Tale:
     def _month(self, news: bool = True) -> None:
         self.view = self.match.view()
         f = self.view.orders
-        self.given, self.left = [], list(self.ORDER)
-        self._remember()
+        self.given = []
+        self.memory.setdefault("steward", {k: self.memory[k] for k in ("guard", "prophet") if k in self.memory})
+        if self.mind.get("aim") in self.view.mine:
+            self.mind.pop("aim")
         year, season = (f.turn - 1) // 12 + 1, SEASONS[(f.turn - 1) % 12]
         self.tell("", f"Month {f.turn}, {season}, year {year}", kind="head")
-        if news:
+        if news and f.turn > 1:
             self._news()
-        mine = len(self.view.mine)
-        self.tell(f"You hold {_plural(mine, 'province')} and {f.gold} gold.")
-        grown = len(brief.idle_troops(self.view, self.view.home)) if self.view.home in self.view.mine else 0
-        if orders := steward.muster(self.view):
-            if self._order(orders, True) and grown:
-                self.tell(f"{_plural(grown, 'new soldier')} answered the call and fell in line.")
-        if not f.study_plan:
-            self._order([{"do": "study", "schools": [s for s in ("Construction", "Evocation", "Conjuration") if f.research[s] < 9] or
-                          [next(s for s in SCHOOLS if f.research[s] < 9)]}], True)
-        wandered = self.memory.setdefault("wandered", {})
-        house = steward.household(self.view, wandered)
-        if house:
-            self._order(house, True)
-            for a in house:
-                if a["do"] == "sneak":
-                    wandered[str(a["to"])] = f.turn
-        self._next()
+        self._remember()
+        self.scene = self._peace() or self._council()
+        if not self.waiting or self.alarm:
+            self.tell("", *self.scene.lines)
+
+    @property
+    def mind(self) -> dict:
+        """What the steward remembers."""
+        return self.memory["steward"]
 
     def _news(self) -> None:
-        kinds = {1: "event", 2: "event", 0: "letter", 7: "event", 20: "letter", 21: "bad"}
-        shown = [n for n in self.view.news if n.sort in kinds]
-        for n in shown[:9]:
-            self.tell(_clean(n.text, 420), kind=kinds[n.sort])
-        if len(shown) > 9:
-            self.tell(f"There are {len(shown) - 9} more messages. Type news to read them all.", kind="quiet")
-
-    def _next(self) -> None:
-        """The next scene that has anything to ask."""
-        while self.left:
-            name = self.left.pop(0)
-            if scene := getattr(self, f"_scene_{name}")():
-                self.tell("", *scene.lines)
-                self.scene = scene
-                return
-        self._pass()
+        """Only what matters by itself gets a line. Small gains and losses are added up, and the rest is left to `news`."""
+        told, small, quiet = [], Counter(), 0
+        for n in self.view.news:
+            text = _clean(n.text)
+            if n.sort in (0, 20) and n.sender > 4:
+                if "the head of our herald" in text:
+                    told.append((0, "bad", f"{self.folk(n.sender)} sent back the head of our herald. They do not want peace."))
+                elif n.sort == 0:
+                    told.append((0, "letter", f"{self.folk(n.sender)} writes: {_clean(n.text, 180)}"))
+            elif n.sort == 21:
+                told.append((0, "bad", _clean(n.text, 180)))
+                self.alarm = True
+            elif n.sort == 7 and (m := re.search(r"Construction|Conjuration|Alteration|Evocation|Enchantment|Thaumaturgy|Blood", text)):
+                level = re.search(r"to level (\d+)", text)
+                told.append((2, "good", f"Your mages have mastered {m[0]}{' ' + level[1] if level else ''}."))
+            elif n.sort == 1 and text.startswith("The construction of"):
+                told.append((1, "good", text))
+            elif n.sort == 1 and (m := re.match(r"An unexpected event has occured in (.+?)\. (.+?)(?: \((.+)\))?$", text)):
+                effects = [(e[1].strip(), int(e[2].replace("+-", "-").replace(" ", ""))) for e in re.finditer(r"([A-Z][A-Za-z ]+?) ([+-]+\s?\d+)", m[3] or "")]
+                if any(abs(amount) >= GRAVE.get(what, 10 ** 9) for what, amount in effects):
+                    story = m[2].split(". ")[0].rstrip(".")
+                    told.append((1, "event", f"{m[1]}: {story} ({m[3]})."))
+                elif effects:
+                    small.update({(what, amount > 0): amount for what, amount in effects})
+                    quiet += 1
+                else:
+                    quiet += 1
+            elif n.sort != 5:
+                quiet += 1
+        told.sort(key=lambda x: x[0])
+        for _, kind, text in told[:4]:
+            self.tell(text, kind=kind)
+        quiet += len(told[4:])
+        if small:
+            self.tell("Small things: " + ", ".join(f"{amount:+} {what.lower()}" for (what, _), amount in small.items() if amount) + ".", kind="quiet")
+        elif quiet > 5:
+            self.tell(f"({quiet} smaller messages. Type news to read them.)", kind="quiet")
 
     def place(self, n: int) -> str:
         return self.view.names.get(n) or f"province {n}"
@@ -281,242 +316,137 @@ class Tale:
     def folk(self, n: int | None) -> str:
         return "free tribes" if n == 0 else "someone unknown" if n is None else brief.nation_name(n)
 
-    # the scenes
+    # what to ask
 
-    def _scene_peace(self) -> Scene | None:
+    def _peace(self) -> Scene | None:
         answered = {a["nation"] for a in self.given if a["do"] == "answer peace"}
         offers = [n for n in brief.offers(self.view) if n not in answered]
         if not offers:
             return None
-        n = offers[0]
-        name = self.folk(n)
+        n, name = offers[0], self.folk(offers[0])
+        self.alarm = True
+
+        def answer(yes: bool):
+            foes = self.mind.setdefault("foes", [])
+            if yes and n in foes:
+                foes.remove(n)
+            self.scene = self._peace() or self._council()
+            self.tell("", *self.scene.lines)
         return Scene([f"A herald from {name} waits in the hall. {self.view.gods.get(n, 'Their god')} offers peace."], [
-            Choice("Accept", [{"do": "answer peace", "nation": n, "yes": True}], f"The herald bows. There will be peace with {name}."),
-            Choice("Send the herald away", [{"do": "answer peace", "nation": n, "yes": False}], "The herald leaves without a word.")],
-            "peace")
+            Choice("Accept", [{"do": "answer peace", "nation": n, "yes": True}], f"There will be peace with {name}.", lambda: answer(True)),
+            Choice("Send the herald away", [{"do": "answer peace", "nation": n, "yes": False}], "The herald leaves without a word.",
+                   lambda: answer(False))])
 
-    def _scene_throne(self) -> Scene | None:
+    def _council(self) -> Scene:
+        """One question a month. The steward does the rest."""
+        now, turn = self.memory.get("course", "balance"), self.view.orders.turn
+        offered = self.memory.setdefault("offered", {})
+        chances = sorted(self._chances(), key=lambda x: -(x[0] - (3 if offered.get(x[1]) == turn - 1 else 0)))[:2]
+        rest = sorted((c for c in COURSES if c != now), key=lambda c: -self._fits(c) + (2 if offered.get(c) == turn - 1 else 0))[:1]
+        for _, key, _ in chances:
+            offered[key] = turn
+        offered.update({c: turn for c in rest})
+
+        def steer(course: str):
+            self.memory["course"] = course
+            self._pass()
+        aim = self.mind.get("aim")
+        carry = f"Carry on: {COURSES[now].doing}" + (f", and take {self.place(aim)}" if aim else "")
+        return Scene(["What matters most this month?"], [Choice(carry, then=self._pass)] + [c for _, _, c in chances]
+                     + [Choice(COURSES[c].offer, reply=COURSES[c].reply, then=lambda c=c: steer(c)) for c in rest]
+                     + [Choice("Let three months pass, unless something happens", then=lambda: self._wait(3))])
+
+    def _fits(self, course: str) -> float:
+        """How sensible it is to suggest this course now."""
         f = self.view.orders
-        for c in f.commanders:
-            now = self.view.reports.get(c.unit.province)
-            if c.unit.province in self.view.mine and now.throne and f.levels(c).get("holy", 0) >= 3 \
-                    and str(c.unit.province) not in self.memory.get("claimed", []):
-                here = c.unit.province
+        return {"expand": 3 - f.turn / 8, "build": f.gold / 900, "study": 0.8 + f.turn / 20, "guard": 3.0 if self.memory.get("hurt") else 0.3,
+                "war": 2.5 if self.mind.get("foes") else 0, "balance": 1.0}[course]
 
-                def claimed(here=here):
-                    self.memory.setdefault("claimed", []).append(str(here))
-                return Scene([f"{c.name} stands before an ancient throne in {self.place(here)}. It hums."], [
-                    Choice("Claim it in your name", [{"do": "claim throne", "who": c.number}], f"{c.name} kneels, and the throne answers.", claimed),
-                    Choice("Leave it for now")])
-        return None
+    def _chances(self) -> list[tuple[float, str, Choice]]:
+        """Openings of this month: (how interesting, a key, the choice)."""
+        f, v, out = self.view.orders, self.view, []
 
-    def _scene_prophet(self) -> Scene | None:
-        f = self.view.orders
-        if f.turn < 2 or self.memory.get("prophet") in {c.number for c in f.commanders}:
-            return None
-        fit = [c for c in f.commanders if c.unit.province in self.view.mine and c.name != self.view.gods.get(f.nation)
-               and not gamedata.kind(c.unit.kind).mage]
-        if not fit or self.memory.get("asked prophet", -9) > f.turn - 6:
-            return None
-        self.memory["asked prophet"] = f.turn
-        fit = sorted(fit, key=lambda c: -len(f.army(c)))[:3]
-
-        def chosen(c):
-            self.memory["prophet"] = c.number
-        return Scene(["The people want a prophet, someone to speak with your voice."],
-                     [Choice(f"{c.name}, {gamedata.kind(c.unit.kind).name}" + (f", who leads {len(f.army(c))} soldiers" if f.army(c) else ""),
-                             [{"do": "become prophet", "who": c.number}],
-                             f"{c.name} hears you, and will never sleep well again.", lambda c=c: chosen(c)) for c in fit]
-                     + [Choice("Nobody is worthy yet")])
-
-    def _scene_war(self) -> Scene | None:
-        f = self.view.orders
-        busy = {a["who"] for a in self.given if a["do"] in ("move", "become prophet", "claim throne", "build fort", "storm", "defend")}
-        for team in steward.armies(self.view):
-            team = [c for c in team if c.number not in busy]
-            if not team:
+        def then(change: Callable[[], None] = lambda: None):
+            return lambda: (change(), self._pass())
+        best = max(steward.armies(v, 1), key=lambda t: steward.strength(v, t), default=None)
+        if best:
+            seen = {}
+            for p in v.mine:
+                for t in steward.targets(v, best, self.mind.get("guard", {}), p):
+                    if (t.holder or 0) <= 4 or t.holder in self.mind.get("foes", []):
+                        seen[t.land] = t
+            rich = lambda t: (v.reports[t.land].population or 0) / 8000                      # noqa: E731
+            for t in sorted(seen.values(), key=lambda t: -(4 * t.throne + rich(t) + min(t.odds, 2)))[:1]:
+                if t.land != self.mind.get("aim"):
+                    about = f", about {t.foes} defenders" if t.sure else ""
+                    out.append((4 if t.throne else 2.2, "aim", Choice(
+                        f"Take {self.place(t.land)} next{', where a throne stands' if t.throne else ''} ({steward.odds_words(t.odds, t.sure)}{about})",
+                        reply=f"All eyes turn to {self.place(t.land)}.", then=then(lambda n=t.land: self.mind.update(aim=n)))))
+        near = {v.holders.get(m) for n in v.mine for m in v.near(n)}
+        foes = self.mind.setdefault("foes", [])
+        for n in sorted(h for h in near if h and h > 4 and h in brief.others(v)):
+            name, treaty = self.folk(n), v.treaties.get(n, 0)
+            if n in foes:
+                out.append((2, f"end {n}", Choice(f"Offer {name} peace", [{"do": "offer peace", "nation": n}], "A herald rides out under a white flag.",
+                                                  then(lambda n=n: foes.remove(n)))))
                 continue
-            here, men = team[0].unit.province, sum(len(f.army(c)) for c in team)
-            who = " and ".join(c.name for c in team[:3])
-            each = lambda do, **more: [{"do": do, "who": c.number, **more} for c in team]           # noqa: E731
-            if not f.why_not(team[0], codes.STORM):
-                return Scene([f"{who} and {men} soldiers stand under the walls of {self.place(here)}. The gates are shut."], [
-                    Choice("Storm the walls", each("storm"), "The ladders are ready. At dawn they go up."),
-                    Choice("Wait them out", each("defend"), "Nobody gets in. Nobody gets out.")], "war")
-            found = steward.targets(self.view, team, self.memory.get("guard", {}))
-            choices = []
-            for t in self._varied(found):
-                gone = f", held by {self.folk(t.holder)}" if t.holder != 0 else ""
-                label = f"Attack {self.place(t.land)}{gone}: {steward.odds_words(t.odds, t.sure)}"
-                label += f" (about {t.foes} defenders)" if t.sure and str(t.land) not in self.memory.get("guard", {}) else ""
-                label += ". There is a throne" if t.throne else ""
-                choices.append(Choice(label, each("move", to=t.land), f"{who} march{'es' if len(team) == 1 else ''} on {self.place(t.land)}."))
-            step = steward.front(self.view, here)
-            if not found and step:
-                choices.append(Choice(f"March to {self.place(step)}, towards the border", each("move", to=step), "The column sets out."))
-            home = self.view.home
-            if here != home and here in self.view.mine and home in self.view.mine and (way := self.view.paths(home).get(here)):
-                waiting = len(brief.idle_troops(self.view, home)) + len(f.provinces[home].troops)
-                more = f" to meet {waiting} new soldiers" if waiting else ""
-                choices.append(Choice(f"Turn back towards {self.place(home)}{more}", each("move", to=way[1]), "They turn for home."))
-            choices.append(Choice("Stay and guard", each("defend"), "They dig in."))
-            leaders = "stands" if len(team) == 1 else "stand"
-            return Scene([f"{who} {leaders} in {self.place(here)} with {men} soldiers: {self._kinds(team)}."
-                          + (" Every road out is closed or peaceful this month." if not found else " Where to?")], choices, "war")
-        return None
 
-    @staticmethod
-    def _varied(found: list[steward.Target]) -> list[steward.Target]:
-        """At most three targets: the easiest, then a throne or a rival's land, then the next easiest."""
-        special = next((t for t in found[1:] if t.throne or (t.holder or 0) > 4), None)
-        out = found[:1] + ([special] if special else [])
-        return (out + [t for t in found if t not in out])[:3]
-
-    def _kinds(self, team: list[Commander]) -> str:
-        names = Counter(gamedata.kind(u.kind).name for c in team for u in self.view.orders.army(c))
-        return ", ".join(f"{n} {name}" for name, n in names.most_common(4))
-
-    def _scene_purse(self) -> Scene | None:
-        f, home = self.view.orders, self.view.home
-        done = self.memory.get("bought", [0, 0])
-        done = done if done[0] == f.turn else [f.turn, 0]
-        if home not in self.view.mine or f.gold < 100 or done[1] >= 4:
-            return None
-        waiting = len(f.provinces[home].troops)
-        heads = f.provinces[home].commanders
-        choices: list[Choice] = []
-
-        def spent():
-            self.memory["bought"] = [f.turn, done[1] + 1]
-        if waiting < 40:
-            for kind, price in steward.soldiers(self.view, home):
-                count = min(40 - waiting, 25 if price < 20 else 12, f.gold // price)
-                if count >= 3:
-                    k = gamedata.kind(kind)
-                    gear = f", with {', '.join(k.gear[:3])}" if k.gear else ""
-                    choices.append(Choice(f"Raise {count} {k.name}{gear} ({count * price} gold)",
-                                          [{"do": "hire", "at": home, "troops": {str(kind): count}}],
-                                          "The drums go round the villages.", spent))
-        if not heads:
-            if (lead := steward.leader(self.view, home)) and lead[1] <= f.gold:
-                k = gamedata.kind(lead[0])
-                choices.append(Choice(f"Hire a {k.name} who can lead {k.leads} soldiers ({lead[1]} gold)",
-                                      [{"do": "hire", "at": home, "commanders": {str(lead[0]): 1}}], "A new banner is sewn.", spent))
-            if wise := steward.mage(self.view, home, min(f.gold, 400)):
-                k = gamedata.kind(wise[0])
-                paths = ", ".join(f"{p} {n}" for p, n in k.levels.items() if p != "holy") or "magic of a random kind"
-                choices.append(Choice(f"Invite a {k.name}, a mage of {paths} ({wise[1]} gold)",
-                                      [{"do": "hire", "at": home, "commanders": {str(wise[0]): 1}}], "A light goes on in the tower.", spent))
-            eyes = steward.scout(self.view, home)
-            if eyes and eyes[1] <= f.gold and not any(gamedata.kind(c.unit.kind).stealthy for c in f.commanders):
-                choices.append(Choice(f"Hire a {gamedata.kind(eyes[0]).name} to look around ({eyes[1]} gold)",
-                                      [{"do": "hire", "at": home, "commanders": {str(eyes[0]): 1}}], "Someone you will not notice joins you.", spent))
-        weak = [n for n in sorted(self.view.mine) if self.view.reports[n].fort_holder == f.nation and f.facts(n)["defence"] < 10
-                and (self.view.reports[n].population or 0) >= 200 and any(m not in self.view.mine for m in self.view.near(n))][:3]
-        bill = sum(sum(range(max(2, f.facts(n)["defence"] + 1), 11)) for n in weak)
-        if weak and bill <= f.gold:
-            choices.append(Choice(f"Arm the villagers on the border: {', '.join(map(self.place, weak))} ({bill} gold)",
-                                  [{"do": "raise defence", "at": n, "level": 10} for n in weak], "Pitchforks are handed out.", spent))
-        free = [c for c in self.view.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
-        if free:
-            best = max(free, key=lambda c: c.troops * steward.worth(c.troop))
-            price = int(best.troops * max(9, gamedata.gold(best.troop)))
+            def march(n=n):
+                foes.append(n)
+                self.memory["course"] = "war"
+            orders = [{"do": "declare war", "nation": n}] if treaty < 0 else []
+            out.append((2.4, f"war {n}", Choice(f"Make war on {name}", orders, "The herald carries a broken arrow.", then(march))))
+            if treaty >= 0 and f"met {n}" not in self.memory:
+                self.memory[f"met {n}"] = f.turn
+                out.append((5, f"friend {n}", Choice(f"Offer your new neighbour {name} peace", [{"do": "offer peace", "nation": n}],
+                                                     "A herald rides out under a white flag.", then())))
+        free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
+        if free and v.home in v.mine:
+            band = max(free, key=lambda c: c.troops * steward.worth(c.troop))
+            price = int(1.2 * band.troops * max(9, gamedata.gold(band.troop)))
             if price <= f.gold:
-                choices.append(Choice(f"Bid for {best.name}, {best.troops} {gamedata.kind(best.troop).name} for hire ({price} gold)",
-                                      [{"do": "bid", "company": best.number, "gold": price, "at": home}], "The purse is on the table.", spent))
-        moving = {a["who"] for a in self.given if a["do"] in ("move", "become prophet", "claim throne")}
-        if f.gold >= FORT_GOLD and not any(self.view.reports[n].building for n in self.view.mine):
-            for c in f.commanders:
-                now = self.view.reports.get(c.unit.province)
-                if c.unit.province in self.view.mine and c.number not in moving and not now.fort and now.fort_holder == f.nation \
-                        and c.name != self.view.gods.get(f.nation):
-                    choices.append(Choice(f"Have {c.name} build a fort in {self.place(c.unit.province)} ({FORT_GOLD} gold, takes months)",
-                                          [{"do": "build fort", "who": c.number}], "The first stones are laid.", spent))
-                    break
-        if not choices:
-            return None
-        queue = f" {waiting} soldiers are already training." if waiting else ""
-        return Scene([f"The treasurer opens the chest: {f.gold} gold.{queue}" if not done[1] else f"{f.gold} gold left.{queue}"],
-                     choices[:5] + [Choice("Close the chest", leave=True)], "purse")
-
-    def _scene_magic(self) -> Scene | None:
-        f = self.view.orders
-        mages = [c for c in f.commanders if c.unit.province in self.view.mine and not f.army(c)
-                 and any(p != "holy" for p in f.levels(c))]
-        if not mages:
-            return None
+                out.append((2.6, "hire", Choice(f"Hire {band.name}: {band.troops} {gamedata.kind(band.troop).name} for {price} gold",
+                                                [{"do": "bid", "company": band.number, "gold": price, "at": v.home}], "The purse is on the table.", then())))
         levels = dict(f.research)
-        grown = [s for s, n in levels.items() if n > self.memory.get("levels", {}).get(s, 0)]
-        spells = []
-        for c in mages:
-            can = {r["do"]: r for r in brief.commander_options(self.view, c)["can"]}
-            spells += [(s, c) for s in can.get("cast", {}).get("spells", [])
-                       if s["reach"] == 0 and gamedata.spell(s["id"]).effect in steward.SUMMONS]
-        if not (grown or spells) and f.turn % 4 != 1:
-            return None
+        if levels != self.memory.get("levels", levels) or f.turn == 1:
+            school = next((s for s in random.Random(f.turn).sample(list(LORE), len(LORE)) if levels[s] < 9 and s not in ("Blood", f.studying)), None)
+            if school:
+                out.append((2.3, "study", Choice(f"Turn the mages to {school}, to {LORE[school]}", [{"do": "study", "schools": [school]}],
+                                                 "Old books are closed and others opened.", then())))
         self.memory["levels"] = levels
-        choices = []
-        for s, c in sorted(spells, key=lambda x: -gamedata.spell(x[0]["id"]).level)[:2]:
-            choices.append(Choice(f"Have {c.name} cast {s['name']} ({brief._bill(s['gems'])} gems)",
-                                  [{"do": "cast", "who": c.number, "spell": s["id"]}], "Candles are lit, and the doors are barred."))
-        searched = self.memory.setdefault("searched", {})
-        for c in mages:
-            here = c.unit.province
-            if searched.get(str(here), 0) < 2 and not f.why_not(c, codes.SEARCH):
-                def looked(here=here):
-                    searched[str(here)] = searched.get(str(here), 0) + 1
-                choices.append(Choice(f"Send {c.name} to search {self.place(here)} for places of power",
-                                      [{"do": "search", "who": c.number}], f"{c.name} packs a lantern.", looked))
-                break
-        now = f.studying
-        for school in [s for s in SCHOOLS if f.research[s] < 9 and s != now and (s != "Blood" or f.nation == 73)][:]:
-            if len(choices) >= 4:
-                break
-            if school in ("Evocation", "Conjuration", "Construction", "Enchantment", "Alteration"):
-                choices.append(Choice(f"Turn the mages to {school}, to {LORE[school]}", [{"do": "study", "schools": [school]}], "Old books are closed and others opened."))
-        news = f"Your mages have reached {' and '.join(f'{s} {levels[s]}' for s in grown)}. " if grown and f.turn > 1 else ""
-        return Scene([f"{news}The tower is studying {now}, to {LORE.get(now, 'learn')}."], choices + [Choice("Let them work")])
-
-    def _scene_envoy(self) -> Scene | None:
-        f, asked = self.view.orders, self.memory.setdefault("asked", {})
-        met = [n for n in sorted({h for h in self.view.holders.values() if h and h > 4} - {f.nation})
-               if self.view.treaties.get(n, 0) >= 0 and asked.get(str(n), -9) <= f.turn - 6 and n in brief.others(self.view)]
-        if not met:
-            return None
-        n = met[0]
-        asked[str(n)] = f.turn
-        return Scene([f"Your borders touch the land of {self.folk(n)}, who follow {self.view.gods.get(n, 'another god')}."], [
-            Choice("Offer them peace", [{"do": "offer peace", "nation": n}], "A herald rides out under a white flag."),
-            Choice("Declare war", [{"do": "declare war", "nation": n}], "The herald carries a broken arrow."),
-            Choice("Say nothing")], "envoy")
-
-    def _scene_seal(self) -> Scene:
-        return Scene(["The orders are written."], [Choice("Let the month pass", then=self._pass),
-                                                   Choice("Tear them up and think again", then=self._again)])
+        return out
 
     def _again(self) -> None:
         self.match.about.pop("saved", None)
         self.memory = self._memory(self.match.folder)
-        self.tell("", "You throw the orders into the fire.")
+        self.tell("", "You throw your orders into the fire.")
         self._month(news=False)
 
     # the month passes
 
+    def _wait(self, months: int) -> None:
+        for left in range(months - 1, -1, -1):
+            self.waiting = left > 0
+            self._pass()
+            if self.alarm or not self.view:
+                break
+        self.waiting = False
+
     def _pass(self) -> None:
+        self.alarm = False
+        bot = Bot(COURSES[self.memory.get("course", "balance")].temper, self.match.about.get("tale", 1), self.mind)
+        bot.turn(self.view, {a["who"] for a in self.given if "who" in a})
+        self.written = self.given + bot.given
+        self._deeds(self.written)
         self.match.save(self.view)
-        me, before = self.view.orders.nation, set(self.view.mine)
         self._remember()
+        me, before = self.view.orders.nation, set(self.view.mine)
         done = self.match.host()
         self.battles = done.battles
         if done.ended:
             self._finish(done.ended)
             return
-        for b in done.battles:
-            self._fight(b, me)
-        for line, n in Counter(done.refused.get(me, [])).items():
-            who = re.match(r"illegal (?:unit|com): (.+) in que", line)
-            self.tell(f"{n} {who[1]} would not come, and the gold is back in the chest." if who
-                      else f"One order could not be carried out: {line[:160]}", kind="quiet")
+        bot.learn(me, done.battles)
         for line in done.cheat:
             self.tell(f"The game objects: {line}", kind="bad")
         try:
@@ -524,35 +454,57 @@ class Tale:
         except OrderError:
             self._finish("Nobody is left to hear you. Your name fades from the prayers, and then from memory.")
             return
-        for n in sorted(view.mine - before):
-            self.tell(f"{view.names.get(n, n)} is yours.", kind="good")
-        for n in sorted(before - view.mine):
+        gained, lost, self.memory["hurt"] = view.mine - before, before - view.mine, False
+        for b in done.battles:
+            self._fight(b, me, b.province in gained, b.province in lost)
+        fought = {b.province for b in done.battles}
+        for n in sorted(gained - fought):
+            self.tell(f"{view.names.get(n, n)} is yours without a fight.", kind="good")
+        for n in sorted(lost - fought):
             self.tell(f"{view.names.get(n, n)} is lost.", kind="bad")
+        if lost:
+            self.alarm = self.memory["hurt"] = True
         self._month()
 
-    def _fight(self, b: Battle, me: int) -> None:
+    def _deeds(self, orders: list[dict]) -> None:
+        """The steward's month in one line."""
+        raised, heads, others = Counter(), [], []
+        marches: dict[int, int] = {}
+        for a in orders:
+            if a["do"] == "hire":
+                for part, into in (("troops", raised), ("commanders", None)):
+                    for k, n in (a.get(part) or {}).items():
+                        if into is None:
+                            heads.append(gamedata.kind(int(k)).name)
+                        else:
+                            into[gamedata.kind(int(k)).name] += n
+            elif a["do"] == "move" and a["to"] not in self.view.mine:
+                c = next((c for c in self.view.orders.commanders if c.number == a["who"]), None)
+                marches[a["to"]] = marches.get(a["to"], 0) + (len(self.view.orders.army(c)) if c else 0)
+            elif a["do"] in ("build fort", "build temple", "build lab"):
+                others.append(f"a {a['do'].split()[1]} is begun")
+            elif a["do"] == "become prophet":
+                others.append("a prophet is named")
+            elif a["do"] == "claim throne":
+                others.append("a throne is claimed")
+        parts = [f"{men} soldiers march on {self.place(n)}" for n, men in marches.items()]
+        if raised:
+            parts.append(f"{sum(raised.values())} recruits are called up ({', '.join(name for name, _ in raised.most_common(2))})")
+        if heads:
+            parts.append(f"{', '.join(heads[:3])} hired")
+        parts += dict.fromkeys(others)
+        self.tell("Your steward: " + ("; ".join(parts) if parts else "a quiet month, everyone at their work") + ".", kind="quiet")
+
+    def _fight(self, b: Battle, me: int, gained: bool, lost: bool) -> None:
         ours, theirs = ("attacker", "defender") if b.attacker == me else ("defender", "attacker")
         foe, won = b.defender if ours == "attacker" else b.attacker, b.winner == me
-        guard = self.memory.setdefault("guard", {})
-        if won:
-            guard.pop(str(b.province), None)
-        else:
-            left = [r.health[theirs] for r in b.rounds if theirs in r.health]
-            guard[str(b.province)] = max(150, left[-1] if left else 0) * 1.15
+        if foe > 4 and not won:
+            self.alarm = True
         many = lambda side: sum(b.start.get(side, Counter()).values())              # noqa: E731
-        self.tell("", f"The battle of {b.place}", kind="head2")
-        self.tell(f"Your {many(ours) or 'few'} against {many(theirs) or 'the local guard'} of {self.folk(foe)}.")
-        for r in [r for r in b.rounds if r.broke or r.routed or r.spells][:4]:
-            if r.spells:
-                (who, spell), n = Counter(r.spells).most_common(1)[0]
-                self.tell(f"  Round {r.number}: {who} casts {spell}{f', {n} times' if n > 1 else ''}.", kind="quiet")
-            elif r.broke:
-                self.tell(f"  Round {r.number}: {Counter(r.broke).most_common(1)[0][0]} squad breaks and runs.", kind="quiet")
-        best = next(((killer, how, victim, n) for (killer, how, victim), n in b.kills().most_common(5) if killer), None)
-        if best:
-            self.tell(f"  Deadliest: {best[0]}{f' with {best[1]}' if best[1] else ''}, who killed {best[3]} {best[2]}.", kind="quiet")
-        self.tell(f"After {len(b.rounds)} rounds you {'won' if won else 'lost'}. {b.lost(ours)} of yours died, and {b.lost(theirs)} of theirs.",
-                  kind="good" if won else "bad")
+        ends = ("is yours" if gained else "holds") if won else "is lost" if lost else "stays out of reach"
+        against = f"{many(theirs) or 'the local guard'}{' of ' + self.folk(foe) if foe > 4 else ''}"
+        dead = f"{b.lost(ours)} of yours and {b.lost(theirs)} of theirs died"
+        self.tell(f"{b.place} {ends}: {many(ours) or 'the guard'} against {against}. {dead}.", kind="good" if won else "bad")
 
     def _finish(self, how: str) -> None:
         self.tell("", how, kind="head2")
@@ -581,6 +533,22 @@ class Tale:
             return True
         if verb == "attack" and rest:
             self._attack(rest)
+        elif verb == "take" and rest:
+            land = self._find(rest)
+            if land in self.view.mine:
+                raise brief.BadAction(f"{self.place(land)} is already yours.")
+            holder = self.view.holders.get(land) or 0
+            if holder > 4 and holder not in self.mind.setdefault("foes", []):
+                raise brief.BadAction(f"{self.place(land)} belongs to {self.folk(holder)}. That means war: choose that first.")
+            self.mind["aim"] = land
+            self._remember()
+            self.tell(f"The armies will make for {self.place(land)} as soon as they can win there.")
+        elif verb == "first" and rest.lower() in COURSES:
+            self.memory["course"] = rest.lower()
+            self._remember()
+            self.tell(COURSES[rest.lower()].reply)
+        elif verb == "wait" and rest.isdigit() and 1 <= int(rest) <= 12:
+            self._wait(int(rest))
         elif verb == "hire" and (m := re.fullmatch(r"(\d{1,3})\s+(.+)", rest)):
             self._hire(int(m[1]), m[2])
         elif verb == "study" and rest:
@@ -605,9 +573,6 @@ class Tale:
         if not team:
             raise brief.BadAction(f"No army stands next to {self.place(land)} with an open road there.")
         self._order([{"do": "move", "who": c.number, "to": land} for c in team])
-        if self.scene and self.scene.again == "war":            # that army is spoken for now
-            self.left.insert(0, "war")
-            self._next()
 
     def _hire(self, count: int, name: str) -> None:
         home = self.view.home
@@ -645,6 +610,10 @@ class Tale:
         now = self.view.reports[n]
         return "a fort going up" if now.building else (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else ""
 
+    def _kinds(self, team: list) -> str:
+        names = Counter(gamedata.kind(u.kind).name for c in team for u in self.view.orders.army(c))
+        return ", ".join(f"{n} {name}" for name, n in names.most_common(4))
+
     def _army(self) -> None:
         f = self.view.orders
         for c in f.commanders:
@@ -663,4 +632,5 @@ class Tale:
             self.tell(*report(b, self.nations).split("\n"), "")
 
     def _orders(self) -> None:
-        self.tell("What I have written for the game so far:", *(f"  {json.dumps(a, ensure_ascii=False)}" for a in self.given or ["nothing"]))
+        self.tell("Ordered by you this month:" if self.given else "Ordered last month:",
+                  *(f"  {json.dumps(a, ensure_ascii=False)}" for a in self.given or self.written or ["nothing yet"]))

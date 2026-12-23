@@ -73,6 +73,7 @@ async function run(path, data) {
     }
     choices(page.choices);
     status(page.status);
+    chart.show(page.map);
   } catch (problem) {
     line(problem instanceof TypeError ? "The storyteller is gone. Start it again and reload this page." : problem.message, "bad");
   }
@@ -102,6 +103,7 @@ words.addEventListener("keydown", (e) => {
   at = Math.max(0, Math.min(typed.length, at + (e.key === "ArrowUp" ? -1 : 1)));
   words.value = typed[at] || "";
 });
+chart.onpick = (text) => { if (!busy) { words.value = text; words.focus(); } };
 addEventListener("keydown", () => { if (busy) hurry = true; });
 addEventListener("pointerdown", () => { if (busy) hurry = true; });
 status(null);

@@ -16,6 +16,9 @@ from . import brief, codes, gamedata, steward
 from .orders import FORT_GOLD, SCHOOLS, Commander
 
 
+GOD_FIGHTS = 1e9
+
+
 @dataclass(frozen=True)
 class Temper:
     name: str
@@ -41,52 +44,63 @@ class Temper:
 
 
 TEMPERS = {t.name: t for t in (
-    Temper("raider", "strikes first and counts later", 0.95, 1.6, 0.1, 14, 0.15, 1, 0, 1, 0.3, 0, 0, True, 0.15,
+    Temper("raider", "strikes first and counts later", 1.15, 1.6, 0.1, 14, 0.15, 1, 0, 1, 0.3, 0, 0, True, 0.15,
            ("Alteration", "Evocation", "Construction"), "attack",
            "Nice land you have there. We will be over shortly.", "That was easy. More, please.", "You hit back! Good. I was getting bored."),
-    Temper("turtle", "never leaves home without locking the door twice", 1.6, 0.8, 0.95, 45, 0.5, 2, 1, 1, 0.1, 15, 2, False, 0.0,
+    Temper("turtle", "never leaves home without locking the door twice", 1.8, 0.8, 0.95, 45, 0.5, 2, 1, 1, 0.1, 15, 2, False, 0.0,
            ("Construction", "Enchantment", "Alteration"), "hold and attack",
            "Greetings. Please note the walls. They are for looking at.", "Kindly stay on your own side.", "This will be remembered. In writing."),
-    Temper("sage", "has not looked up from a book in years", 1.3, 0.9, 0.75, 32, 0.3, 6, 0, 1, 0.1, 5, 1, False, 0.0,
+    Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 32, 0.3, 6, 0, 1, 0.1, 5, 1, False, 0.0,
            ("Conjuration", "Evocation", "Thaumaturgy", "Enchantment"), "hold and attack",
            "You are interrupting my research. Is it important?", "An instructive experiment.", "Fascinating. I must have misread a page."),
-    Temper("schemer", "smiles at everyone and means none of it", 1.3, 1.5, 1.0, 26, 0.3, 2, 0, 4, 0.8, 5, 0, True, 0.25,
+    Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 26, 0.3, 2, 0, 4, 0.8, 5, 0, True, 0.25,
            ("Thaumaturgy", "Conjuration", "Evocation"), "attack",
            "My dear friend! I have heard so much about you. From inside your palace.", "Nothing personal, dear friend.",
            "I am hurt. I thought we had something special."),
-    Temper("zealot", "hears a voice, and it is their own", 1.1, 1.3, 0.35, 24, 0.4, 1, 5, 1, 0.2, 3, 0, False, 0.05,
+    Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 24, 0.4, 1, 5, 1, 0.2, 3, 0, False, 0.05,
            ("Enchantment", "Evocation", "Construction"), "attack",
            "Repent! Or do not. The fire is the same size.", "The faithful prevail.", "You will burn twice for this."),
-    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.05, 1.0, 0.5, 18, 0.5, 2, 1, 1, 0.6, 2, 0, True, 0.1,
+    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 18, 0.5, 2, 1, 1, 0.6, 2, 0, True, 0.1,
            tuple(SCHOOLS[:6]), "attack",
            "Who are you? Who am I? Bring wine, we shall find out.", "Did we win something? Splendid.", "Ow. Was that you?"),
 )}
 
 
+# a capable, even-handed manager for a person's own nation. The adventure adjusts it with the priorities they choose.
+STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 10, 0.3, 4, 1, 2, 0.35, 5, 1, True, 0.0,
+                 ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "")
+
+
 class Bot:
-    def __init__(self, temper: str | None = None, seed: int = 0, memory: dict | None = None):
+    def __init__(self, temper: str | Temper | None = None, seed: int = 0, memory: dict | None = None):
         dice = random.Random(seed)
-        self.temper = TEMPERS[temper or dice.choice(list(TEMPERS))]
+        self.temper = temper if isinstance(temper, Temper) else TEMPERS[temper or dice.choice(list(TEMPERS))]
+        self.given: list[dict] = []                     # the orders of the month, as they were given
         self.seed, self.memory = seed, memory if memory is not None else {}
         # the same temperament, but never quite the same person
         self.nerve = self.temper.nerve * dice.uniform(0.85, 1.2)
         self.army = round(self.temper.army * dice.uniform(0.75, 1.3))
         self.elite = min(1.0, self.temper.elite * dice.uniform(0.5, 1.8))
+        if self.temper.name == "steward":               # steady, and no surprises
+            self.nerve, self.army, self.elite = self.temper.nerve, self.temper.army, self.temper.elite
 
     def save(self) -> dict:
         return {"temper": self.temper.name, "seed": self.seed, "memory": self.memory}
 
     # a month
 
-    def turn(self, view) -> list[str]:
+    def turn(self, view, taken: set[int] = frozenset()) -> list[str]:
+        """A month of orders. Commanders in *taken* already have theirs."""
         self.view, self.f = view, view.orders
         self.dice = random.Random(self.seed * 1000 + self.f.turn)
         self.notes: list[str] = []
-        self.moved: set[int] = set()
+        self.moved, self.given = set(taken), []
+        self.fights = self._god_fights()
         self._study()
-        self._talk()
+        if self.temper.name != "steward":               # a person speaks for themselves
+            self._talk()
         self._faith()
-        self._do(*steward.muster(view), quiet=True)
+        self._do(*steward.muster(view, self.fights), quiet=True)
         self._magic()
         self._war()
         self._errands()
@@ -96,9 +110,18 @@ class Bot:
     def _do(self, *actions: dict, quiet: bool = False) -> bool:
         """Give orders. True if the first went through."""
         results = brief.apply(self.view, list(actions))
+        self.given += [r["do"] for r in results if r["ok"]]
         if not quiet:
             self.notes += [r["said"] for r in results if r["ok"]]
         return bool(results) and results[0]["ok"]
+
+    def _god_fights(self) -> bool:
+        """Whether our god is awake, can lead and is worth a company of soldiers. The first year only: later there is more to lose."""
+        god = next((c for c in self.f.commanders if c.name == self.view.gods.get(self.f.nation)), None)
+        if not god or self.f.turn > 14 or self.temper.name in ("turtle", "sage"):
+            return False
+        k = gamedata.kind(god.unit.kind)
+        return bool(k.leads and k.map_move and steward.worth(k.number) >= GOD_FIGHTS)
 
     def _chance(self, p: float) -> bool:
         return self.dice.random() < p
@@ -201,29 +224,48 @@ class Bot:
                 continue
             here = team[0].unit.province
             if not f.why_not(team[0], codes.STORM):
-                self._all(team, "storm" if steward.strength(v, team) > 700 or self._chance(0.4) else "defend")
+                self._all(team, "storm" if steward.strength(v, team) > 1500 or self._chance(0.4) else "defend")
                 continue
             for c in team:
                 self._formation(c)
             if self.temper.split and len(team) > 1:         # each to a place of their own, if they can take it alone
-                for c in list(team):
-                    goal = self._goal([c], guard, claimed, self.nerve * 1.35)
-                    if goal:
-                        self._attack([c], goal, claimed)
-                        team.remove(c)
+                team.sort(key=lambda c: -steward.strength(v, [c]))
+                while team:                                 # only as many as each place needs
+                    party = next((team[:n] for n in range(1, len(team) + 1) if self._goal(team[:n], guard, claimed, self.nerve * 1.15)), None)
+                    if not party:
+                        break
+                    self._attack(party, self._goal(party, guard, claimed, self.nerve * 1.15), claimed)
+                    team = [c for c in team if c not in party]
                 if not team:
                     continue
             men = sum(len(f.army(c)) for c in team)
             ready = men >= self.army or here != home
             goal = self._goal(team, guard, claimed, self.nerve) if ready else None
+            aim = self.memory.get("aim", 0)
             if goal:
                 self._attack(team, goal, claimed)
-            elif here != home and home and (men < self.army * 0.6 or self._stuck(here)) and (way := v.paths(home).get(here)):
+            elif aim and aim not in v.near(here) and (step := steward.seek(v, here, lambda p: aim in v.near(p))):
+                self._all(team, "move", to=step)            # towards the place we were told to take
+            elif ready and (step := steward.seek(v, here, lambda p: any(self._fit(team, guard, claimed, self.nerve, p)))):
+                self._all(team, "move", to=step)            # towards the nearest place we can take
+            elif here != home and self._stuck(here) and (step := self._to_the_others(team)):
+                self._all(team, "move", to=step)
+            elif here != home and home and men < self.army * 0.6 and (way := v.paths(home).get(here)):
                 self._all(team, "move", to=way[1])          # too few, or no way forward: go and meet the recruits
             elif ready and (step := steward.front(v, here)) and not self._at_border(here):
                 self._all(team, "move", to=step)
             elif f.facts(here)["unrest"] > 20 if here in v.mine else False:
                 self._all(team, "patrol")
+
+    def _to_the_others(self, team: list[Commander]) -> int:
+        """The first step towards the strongest other army, or home if we are the strongest."""
+        v, here = self.view, team[0].unit.province
+        others = [a[0].unit.province for a in steward.armies(v, 4) if a[0].unit.province not in (here, *([v.home] if v.home else []))]
+        mine = steward.strength(v, team)
+        for goal in [n for n in others if sum(steward.strength(v, a) for a in steward.armies(v, 4) if a[0].unit.province == n) > mine] + [v.home]:
+            if goal in v.mine and (way := v.paths(goal).get(here)) and way[0]:
+                return way[1]
+        return 0
 
     def _stuck(self, here: int) -> bool:
         """Whether an army has found nothing it dares to attack from here for a second month."""
@@ -235,12 +277,21 @@ class Bot:
     def _at_border(self, here: int) -> bool:
         return any(n not in self.view.mine for n in self.view.near(here)) and not self._chance(0.4)
 
+    def _fit(self, team: list[Commander], guard: dict, claimed: set[int], need: float, start: int = 0) -> list[steward.Target]:
+        """What this army dares to attack from where it stands, or from *start*."""
+        aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
+        return [t for t in steward.targets(self.view, team, guard, start) if t.land not in claimed
+                and t.odds >= need * (1 if t.sure else 1.25) * (0.85 if t.land == aim else 1)
+                and (self.temper.name != "steward" or (t.holder or 0) <= 4 or t.holder in foes)]    # no war that nobody asked for
+
     def _goal(self, team: list[Commander], guard: dict, claimed: set[int], need: float):
-        fit = [t for t in steward.targets(self.view, team, guard) if t.land not in claimed and t.odds >= need * (1 if t.sure else 1.25)]
+        aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
+        fit = self._fit(team, guard, claimed, need)
 
         def value(t):
             now = self.view.reports[t.land]
             out = min(t.odds, 2.5) + (1.2 if t.throne else 0) + (now.population or 0) / 40000
+            out *= 4 if t.land == aim else 2 if t.holder in foes else 1
             return out * (self.temper.spite if (t.holder or 0) > 4 else 1) * self.dice.uniform(0.8, 1.25)
         return max(fit, key=value, default=None)
 
@@ -304,17 +355,38 @@ class Bot:
 
     # gold
 
+    def _locals(self) -> None:
+        """Raise the people of conquered provinces, with a leader of their own where nobody can lead them."""
+        f, v = self.f, self.view
+        lands = [n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation and (v.reports[n].unrest or 0) < 30
+                 and (v.reports[n].resources or 0) >= 40]
+        spare = 150 if self.temper.name == "raider" else 300
+        for n in sorted(lands, key=lambda n: -v.reports[n].resources)[:1 + int(f.gold > 900) + int(f.gold > 1800) + int(f.gold > 3000)]:
+            if f.gold < spare:
+                break
+            queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
+            lot = steward.levy(v, n, f.gold - spare // 2, 0.3)
+            if sum(lot.values()) + idle + len(queue.troops) < 8:
+                continue
+            here = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
+            if not here and not queue.commanders:
+                if not (lead := steward.leader(v, n)) or not self._do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
+                    continue
+            if lot and idle + len(queue.troops) < 40:
+                self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})
+
     def _purse(self) -> None:
         f, v, t = self.f, self.view, self.temper
         for n in sorted(v.mine):
             if v.reports[n].fort and v.reports[n].fort_holder == f.nation:
                 self._recruit(n)
         free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
-        if free and v.home in v.mine and self._chance(t.mercs):
+        if free and v.home in v.mine and self._chance(max(t.mercs, 0.9 if f.gold > 700 else 0)):
             best = max(free, key=lambda c: c.troops * steward.worth(c.troop))
             price = int(best.troops * max(9, gamedata.gold(best.troop)) * self.dice.uniform(0.8, 1.3))
             if price < f.gold - 100:
                 self._do({"do": "bid", "company": best.number, "gold": price, "at": v.home})
+        self._locals()
         if t.defence and f.gold > 250:
             for n in sorted(v.mine):
                 if any(m not in v.mine for m in v.near(n)) and v.reports[n].fort_holder == f.nation and f.gold > 200:
@@ -346,13 +418,9 @@ class Bot:
             if wants:
                 kind, _ = wants[0] if room < 10 and wants[0] == steward.leader(v, n) else self.dice.choice(wants)
                 self._do({"do": "hire", "at": n, "commanders": {str(kind): 1}})
-        choice, waiting = steward.soldiers(v, n), len(queue.troops)
-        purse = f.gold - saving - (60 if t.mages > 3 else 0)
-        if choice and waiting < 45 and purse > 40:
-            kind, price = choice[-1] if purse > 900 or self._chance(self.elite) else choice[0]
-            many = min(45 - waiting, purse // price)
-            if many > 0:
-                self._do({"do": "hire", "at": n, "troops": {str(kind): many}})
+        steward.clear_queue(v, n)
+        if troops := steward.levy(v, n, f.gold - saving, self.elite):
+            self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
 
     # afterwards
 
@@ -366,6 +434,8 @@ class Bot:
             if b.winner == me:
                 guard.pop(str(b.province), None)
             else:
+                if self.temper.name == "steward" and foe > 4 and b.attacker != me and foe not in self.memory.setdefault("foes", []):
+                    self.memory["foes"].append(foe)             # they came to us
                 left = [r.health[theirs] for r in b.rounds if theirs in r.health]
                 guard[str(b.province)] = max(150, left[-1] if left else 0) * 1.15
             if foe > 4:

@@ -33,7 +33,9 @@ INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 29
 
 SLOT_MASK = 182
 COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 12 were both refused in a mild climate
+PEOPLE = 168                                 # the size of a row in the table of local peoples
 LIMIT = 381                                 # how many can be recruited in a month
+WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
              "boots": range(17, 18), "misc": range(18, 24)}
@@ -193,6 +195,44 @@ class Kind:
         return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
 
     @property
+    def arms(self) -> int:
+        """Resources it takes to equip one, mount included. This, not gold, is what limits most recruiting."""
+        weapon, armour = _start(WEAPON, (1, "Spear"), (2, "Pike")), _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
+        at = _units() + self.number * UNIT
+        cost = self.resources + sum(_read("h", weapon + n * WEAPON + WEAPON_ARMS)[0] for n in _read("10h", at + WEAPONS_AT) if n > 0) \
+            + sum(_read("h", armour + n * ARMOR + ARMOR_ARMS)[0] for n in _read("5h", at + ARMOR_AT) if n > 0)
+        mount = self.value(MOUNT)
+        return max(1, cost + (kind(mount).arms if mount > 0 and mount != self.number else 0))
+
+    @property
+    def cover(self) -> tuple[float, int]:
+        """How well its armour covers it on average, and what its shield adds to not being hit."""
+        table, body, head, shield = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), 0.0, 0, 0
+        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+            if n > 0:
+                sort, *row = _read("16h", table + n * ARMOR + 36)       # body: chest, then arms and legs with a number before each
+                if sort == 2:
+                    body = max(body, (2 * row[0] + row[2] + row[4]) / 4)
+                elif sort == 1:
+                    head = row[0]
+                elif sort == 5:
+                    shield = max(shield, row[12])
+        return self.protection + 0.85 * body + 0.15 * head, shield
+
+    @property
+    def blows(self) -> tuple[int, int]:
+        """Damage of all its strikes together, and of its best shot."""
+        table, strikes, shot = _start(WEAPON, (1, "Spear"), (2, "Pike")), 0, 0
+        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+            if n > 0:
+                row = _read("11h", table + n * WEAPON + 36)
+                if row[10] > 0:                                         # it has a range
+                    shot = max(shot, row[2])
+                else:
+                    strikes += row[2] + self.strength
+        return strikes, shot
+
+    @property
     def gear(self) -> list[str]:
         """The weapons and armour these come with."""
         return self.weapons + self.armour
@@ -284,6 +324,31 @@ def kinds() -> list[Kind]:
             if out and n > out[-1].number + 200:
                 break
     return out
+
+
+@lru_cache(1)
+def _peoples() -> int:
+    """Where the game keeps what each sort of local people offers: a row each, troops, -2, commanders, -1."""
+    barbarians, horse_tribe = struct.pack("<5i", 139, 140, -2, 141, -1), struct.pack("<4i", 137, -2, 136, -1)      # sorts 25 and 26
+    at = _exe().find(barbarians)
+    while at >= 0 and _exe()[at + PEOPLE:at + PEOPLE + 16] != horse_tribe:
+        at = _exe().find(barbarians, at + 4)
+    if at < 0:
+        raise DataError("The table of local peoples was not found.")
+    return at - 25 * PEOPLE
+
+
+@lru_cache(None)
+def locals_of(people: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Troops and commanders that this sort of local people offers to whoever holds their province."""
+    if not 25 <= people < 120:
+        return (), ()
+    row = list(_read(f"{PEOPLE // 4}i", _peoples() + people * PEOPLE))
+    if -1 not in row or -2 not in row or row.index(-2) > row.index(-1):
+        return (), ()
+    middle, end = row.index(-2), row.index(-1)
+    troops, heads = row[:middle], row[middle + 1:end]
+    return (tuple(troops), tuple(heads)) if all(0 < k < 9000 for k in troops + heads) else ((), ())
 
 
 def _half_levels(k: Kind, best: bool) -> list[int]:
