@@ -67,7 +67,47 @@ strength out. A start's result is its owner's income, averaged over the last fiv
 below that game's average player. The interval covers all starts at once with 95% confidence. When it is too wide the
 answer is "not enough games to tell", with a rough guess at how many would be.
 
-<!-- results -->
+### What we measured (22 December 2026)
+
+Eight worlds, four Middle Age nations (Man, Arcoscephale, Abysia, Pythium), 25 turns, 12 games each, normal AI, one
+candidate map per world. Effects are income compared with the average player, in start order.
+
+| World | Effects (%) | Interval | Verdict |
+|---|---|---|---|
+| 7 (old set) | +1, -2, -23, +24 | ±24 | start 4 stronger |
+| 14 (old set) | -3, -1, +5, -1 | ±19 | not enough games to tell |
+| 3 (old set) | +11, -1, +9, -18 | ±25 | not enough games to tell |
+| 10 (old set) | -12, +37, -46, +20 | ±29 | start 2 stronger, start 3 weaker |
+| 24 | +31, -24, -11, +4 | ±26 | start 1 stronger (8 games counted) |
+| 5 | -22, +28, -20, +13 | ±26 | start 2 stronger |
+| 12 | +21, -27, +9, -3 | ±26 | start 2 weaker |
+| 9 | +1, +11, +25, -37 | ±20 | start 3 stronger, start 4 weaker |
+
+- **The test can find an unfair start.** On a world sabotaged on purpose (start 1 scored 0.41 by the forge) the arena
+  called start 1 weaker, at -37% ±30, from 11 finished games.
+- **Our balance score did not predict the games.** On the second set r = -0.30 (95% interval -0.73 to +0.30, 16 starts).
+  The forge had already evened out what it measures (scores 0.94 to 1.07), so there was little left to correlate.
+  This does not show that the score is useless. It shows that maps it calls even can still play unevenly.
+- **Distance to rivals is a lead, not a finding.** We noticed it in the first set, then tested it on the second.
+  By income r = +0.38 (-0.22 to +0.77): not confirmed. By provinces r = +0.58 (+0.04 to +0.86).
+- **Only the second set can be compared with the forge's numbers.** The generator changed while the first set was being
+  played, so the predictions rebuilt afterwards belong to different maps. The first set's own results still stand.
+- **Do not read this as "most maps are unfair".** The second set was picked for its uneven distances between capitals,
+  and all eight worlds were made without choosing the best of several candidates.
+- Computer players, four nations and 25 turns only. People may play the same starts differently.
+
+About 12 games find a gap of 25% or so. Smaller gaps need many more: the arena guessed 44 to 80 for the undecided worlds.
+Use 25 turns or so. Very short games look fair only because nothing has happened yet.
+
+**Speed.** Three games at once: about 2 seconds a turn at the start, 5 by turn 25, 99 seconds a game, and 7 to 9
+minutes for 12 games. Each game peaks at about 350 to 460 MB.
+
+**Save reader.** In the second set 46 of 47 finished games had every turn's owners read from the save and matching the
+score page. In the other, one save was refused as unclear and that turn was rebuilt from battles.
+
+**Known problem.** Now and then the game ends by itself: once with "Game Over!" after 8 turns, once with an error at
+turn 16. The cause is unknown. Independents taking the parked seat's home is not it; two such games ran to the end.
+The arena reports the game's last lines, leaves the incomplete set out, and fills the gap if you run it again.
 
 ## Scripted moves
 
