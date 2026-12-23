@@ -33,9 +33,9 @@
   "land": ["Isle", "Nest", "Reach", "Shelf", "Crag", "Terrace", "Bluff", "Spire", "Gale", "Heights", "Roost", "Drift", "Vane", "Mead"]
  },
  "palettes": [
-  {"name": "noon", "weight": 3, "ground": ["8aa66a", "66845a"], "ridge": "c4bca4", "growth": "6a9a58", "gulf": ["ffffff", "b4cce4", "4a86c4"], "glow": "fff0b0", "light": "ffffff"},
-  {"name": "sunset", "weight": 2, "ground": ["a0905c", "786848"], "ridge": "d0b094", "growth": "a88a4c", "gulf": ["fff0d8", "dca894", "76688e"], "glow": "ffcc7a", "light": "fff0d4"},
-  {"name": "thunderhead", "weight": 2, "ground": ["74886c", "52645a"], "ridge": "a4aca8", "growth": "5a805c", "gulf": ["b8c4d0", "5c6a80", "1e2838"], "glow": "c4e4ff", "light": "eaf4ff"}
+  {"name": "noon", "weight": 3, "ground": ["8cac68", "6c8c5a"], "ridge": "c8bca4", "growth": "4a8a54", "waste": "c0a478", "farm": "dcc060", "gulf": ["f4f8fc", "b0c8e0", "4a86c4"], "glow": "fff0b0", "light": "ffffff"},
+  {"name": "sunset", "weight": 2, "ground": ["9ca468", "788250"], "ridge": "ccac98", "growth": "5c7c4c", "waste": "b87c60", "farm": "e4b850", "gulf": ["fff0d8", "dca894", "76688e"], "glow": "ffcc7a", "light": "fff0d4"},
+  {"name": "thunderhead", "weight": 2, "ground": ["7c9474", "5c7060"], "ridge": "b0b4b8", "growth": "3c7458", "waste": "706474", "farm": "bcac70", "gulf": ["b8c4d0", "5c6a80", "1e2838"], "glow": "c4e4ff", "light": "eaf4ff"}
  ],
  "story": ["Over the clouds hangs {name}, and {host} let nobody pass for free.", "A stair climbs to {name}. Whoever takes it from {host} can come down anywhere."]
 }

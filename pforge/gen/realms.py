@@ -5,7 +5,8 @@ better guarded with depth. A *crossing* (the void) is small and poor, and links 
 above: the more a path saves, the worse what waits on it.
 
 Fairness comes first here, whatever the recipe says: gates are chosen from measured marching distances.
-Guardian strength is an estimate in ordinary heavy infantrymen, not something played out.
+Guardian strength is an estimate in ordinary heavy infantrymen, checked in wars between computer players
+(docs/REALMS.md): with half as many soldiers as points an army nearly always lost, with twice as many it nearly always won.
 """
 from __future__ import annotations
 
@@ -21,15 +22,16 @@ from ..core.graph import bfs, components, dijkstra, walk_back
 from ..core.model import Border, Gate, Squad, Terrain as T
 from ..core.registry import stages
 from . import recipes
-from .context import CROSSABLE, Context
+from .context import Context
 from .nature import orbit, pair_mean, plain_adjacency, province_mean
 from .parity import Reach
 from .realm_shapes import SHAPES
 from .sites import build_with_rings, relax
 from .terrain import assign
 
-GATE_STEP = 1.2                 # a march through a gate, in plains steps
+GATE_STEP = 1.5                 # a march through a gate, in plains steps
 FAIR = 1.5                      # most that nations' ways in may differ, in plains steps
+GAIN = 2.0                      # least marches a crossing should save each nation, in plains steps
 DANGER = {"uneasy": 0.6, "deadly": 1.0, "doomed": 1.7}
 DEPTH = {"subtle": (0, 0.15), "rich": (1, 0.6), "wild": (2, 1.0)}      # (twists, how far rolls may stray from the middle)
 # Guardian strength by tier: outskirts, way in, deep, heart.
@@ -143,16 +145,18 @@ def compose(ctx: Context, spec: dict) -> Plan:
 # -- distances -------------------------------------------------------------------
 
 def marches(planes, gates=()) -> np.ndarray:
-    """Marching cost between all provinces of *planes* for a land army, by borders open to armies."""
+    """Marching cost between all provinces of *planes* for a land army, by the evaluator's rules."""
     base = np.concatenate([[0], np.cumsum([len(p.provinces) for p in planes])]).astype(int).tolist()
     move = [economy.VALUES[p.terrain][2] for plane in planes for p in plane.provinces]
     wet = [p.is_water for plane in planes for p in plane.provinces]
     a, b, c = [], [], []
     for off, plane in zip(base, planes):
         for (i, j), kind in plane.borders.items():
-            if kind in CROSSABLE and plane.provinces[i].passable and plane.provinces[j].passable:
+            if kind is not Border.WALL and plane.provinces[i].passable and plane.provinces[j].passable:
                 i, j = i + off, j + off
-                a.append(i), b.append(j), c.append((move[i] + move[j]) / 6 * (2.6 if wet[i] or wet[j] else 1.0))
+                x, y = (max(2, m - 2) if kind is Border.ROAD else m for m in (move[i], move[j]))
+                wait = 2.0 if kind is Border.RIVER else 0.6 if kind is Border.PASS else 0.0
+                a.append(i), b.append(j), c.append(((x + y) / 6 + wait) * (2.6 if wet[i] or wet[j] else 1.0))
     for g in gates:
         a.append(base[g.plane_a] + g.prov_a), b.append(base[g.plane_b] + g.prov_b), c.append(GATE_STEP)
     return shortest_path(csr_matrix((c, (a, b)), (base[-1], base[-1])), directed=False)
@@ -194,6 +198,8 @@ def ground(ctx: Context, plan: Plan, doors: int):
             p.terrain = T.CAVE_WALL
     for k in plane.borders:
         plane.borders[k] = Border.OPEN if k[0] in opened and k[1] in opened else Border.WALL
+    if not plan.hold:
+        islands(ctx, plan, plane, opened, adj)
     for key, freq in (("elevation", 3), ("temperature", 2), ("moisture", 3)):
         f = below.noise(f"realm-{spec['key']}-{key}", freq, 3)
         plane.fields[key] = f
@@ -213,6 +219,51 @@ def ground(ctx: Context, plan: Plan, doors: int):
         best = min(free, key=lambda i: (np.hypot(u[i] - hu, v[i] - hv) - 0.05 * sum(j in opened for j in adj[i]), i))
         seats += [i for i in orbit(below, best, n) if i not in seats]
     return plane, sorted(opened), seats
+
+
+def islands(ctx: Context, plan: Plan, plane, opened: set[int], adj) -> None:
+    """Break a crossing into islands. Gulf parts them, and only the bridges lead over it."""
+    rng, n = plan.rng, len(plane.provinces)
+    mirror = (lambda i: (i + n // 2) % n) if ctx.twin else (lambda i: i)
+    todo = sorted(opened)
+    heads: list[int] = []
+    while len(heads) < max(3, round(len(todo) / rng.uniform(2.0, 3.4))):       # far apart first
+        away = bfs(adj, heads) if heads else np.zeros(n)
+        i = max(todo, key=lambda i: (away[i] + rng.uniform(0, 1.2), i))
+        heads += [j for j in dict.fromkeys((i, mirror(i))) if j not in heads]
+    dist = {h: dijkstra(adj, [h], lambda i, j: 1.0 if j in opened else 50.0)[0] for h in heads}
+    part: dict[int, int] = {}
+    for i in todo:
+        if i not in part:
+            h = min(heads, key=lambda h: (dist[h][i], h))
+            part[i] = h
+            part.setdefault(mirror(i), mirror(h))
+    group = {i: k for k, comp in enumerate(components([[j for j in adj[i] if j in part and part[j] == part[i]] if i in part else [] for i in range(n)], opened))
+             for i in comp}
+    gaps = [k for k in sorted(plane.borders) if k[0] in opened and k[1] in opened and group[k[0]] != group[k[1]]]
+    for k in gaps:
+        plane.borders[k] = Border.WALL
+    joined, linked, spans = {g: g for g in group.values()}, set(), []
+
+    def root(g):
+        while joined[g] != g:
+            g = joined[g]
+        return g
+
+    order = [gaps[int(i)] for i in rng.permutation(len(gaps))]
+    for extra in (False, True):                             # first enough to walk everywhere, then other roads round
+        for a, b in order:
+            pair = frozenset((group[a], group[b]))
+            if pair in linked or (root(group[a]) == root(group[b]) and not (extra and rng.random() < 0.6)):
+                continue
+            if extra and {a, b} & {i for k in spans for i in k}:            # bridges side by side would cross
+                continue
+            for a, b in {tuple(sorted(k)) for k in ((a, b), (mirror(a), mirror(b)))}:
+                plane.borders[a, b] = Border.OPEN
+                spans.append((a, b))
+                linked.add(frozenset((group[a], group[b])))
+                joined[root(group[a])] = root(group[b])
+    plane.fields["spans"] = sorted(spans)
 
 
 # -- the ways in ---------------------------------------------------------------------
@@ -401,6 +452,15 @@ def muster(host: dict, tier: int, strength: float, rng) -> list[Squad]:
     chosen = rng.choice(len(units), kinds, replace=False, p=odds / odds.sum())
     rows = [(units[i], int(np.clip(round(s * budget / pool[units[i]]["power"]), 1, MOST)))
             for i, s in sorted(zip(chosen.tolist(), rng.dirichlet(np.full(kinds, 3.0)).tolist()), reverse=True)]
+    # Full squads leave some strength over: call up whatever else this host has, worst first.
+    short = budget - sum(pool[u]["power"] * c for u, c in rows)
+    for u in reversed(units):
+        if short < 0.15 * budget:
+            break
+        if u not in [r[0] for r in rows] and pool[u]["power"] <= 1.2 * short:
+            c = int(np.clip(round(short / pool[u]["power"]), 1, MOST))
+            rows.append((u, c))
+            short -= c * pool[u]["power"]
     return [Squad(pool[lead]["id"], lead, "", [(pool[u]["id"], u, c) for u, c in rows],
                   round(pool[lead]["power"] + sum(pool[u]["power"] * c for u, c in rows), 1))]
 
@@ -542,22 +602,27 @@ def build(ctx: Context, spec: dict) -> None:
         doors = Doors(list(found[0]), inside_doors(ctx, plan, plane, opened, seats, inner, len(found[0])), found[1])
         match_doors(ctx, plan, doors, D, outside, inner, seats)
         reach = (D[:, doors.outside] + GATE_STEP + (inner[:, seats].min(1)[doors.inside] if plan.hold else 0)).min(1)
-        return float(np.ptp(reach)), plane, opened, seats, inner, doors
+        gap = lack = float(np.ptp(reach))
+        if not plan.hold and len(D) > 1:             # a crossing must be worth something to everyone
+            own, s = D[:, doors.outside].argmin(1), savings(doors, outside, inner)
+            np.fill_diagonal(s, -9)
+            lack += 2 * max(0.0, GAIN - float(s[own].max(1).min()))
+        return lack, gap, plane, opened, seats, inner, doors
 
     got = attempt()
     if plan.pattern != "doors" and (got is None or got[0] > FAIR):      # sharing would not be fair here
         plan.pattern, plan.entry = "doors", 1.0
         plan.twists = [t for t in plan.twists if t != "great_gate"]
         got = attempt()
-    for _ in range(3):
+    for _ in range(3 if plan.hold else 7):
         if got is None or got[0] <= FAIR:
             break
         again = attempt()
         got = again if again and again[0] < got[0] else got
-    if got is None or got[0] > 2 * FAIR:
+    if got is None or got[1] > 2 * FAIR:
         ctx.note(f"There was no room for fair gates to {spec['label']}, so this world goes without it.")
         return
-    _, plane, opened, seats, inner, doors = got
+    _, _, plane, opened, seats, inner, doors = got
     tier = tiers(ctx, plan, plane, opened, seats, doors, inner, outside)
     furnish(ctx, plan, plane, opened, seats, doors, tier)
 

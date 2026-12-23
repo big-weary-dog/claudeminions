@@ -5,7 +5,7 @@
  "size": [0.16, 0.30],
  "gulf": "stars",
  "shapes": {"shards": 3, "wheel": 2, "loop": 2, "bridge": 1.5, "spiral": 1.5, "petals": 1, "maze": 1},
- "terrain": {"plains": [4, 7], "waste": [2, 4], "highland": [0, 2], "forest": [0, 0.6]},
+ "terrain": {"plains": [3, 5], "waste": [2, 4], "highland": [0.5, 2], "forest": [0.2, 1.2]},
  "wealth": [0.08, 0.2],
  "guard": [0.9, 1.15],
  "gates": {"doors": 1},
@@ -33,10 +33,10 @@
   "land": ["Shard", "Isle", "Drift", "Span", "Reach", "Fragment", "Spar", "Shelf", "Ledge", "Causeway", "Rubble", "Splinter", "Orbit", "Fathom"]
  },
  "palettes": [
-  {"name": "violet nebula", "weight": 3, "ground": ["6a6480", "49455f"], "ridge": "a49cc0", "growth": "7a7ab0", "gulf": ["b45ae0", "2f56c0", "080818"], "glow": "c08aff", "light": "dcd4ff"},
-  {"name": "aurora", "weight": 2, "ground": ["5c7070", "3f5054"], "ridge": "9ab8ae", "growth": "6aa890", "gulf": ["3ae0a0", "1f6aa0", "050f18"], "glow": "6affc0", "light": "d0ffe8"},
-  {"name": "dying star", "weight": 2, "ground": ["78665e", "534648"], "ridge": "b8a08c", "growth": "b08858", "gulf": ["ff9a4a", "9c2a5a", "0e0612"], "glow": "ffc06a", "light": "ffe4c0"},
-  {"name": "cold deep", "weight": 2, "ground": ["64748a", "434f66"], "ridge": "a0b4cc", "growth": "7a98c0", "gulf": ["5ac0f0", "2a3a90", "04081a"], "glow": "8ad8ff", "light": "d4e8ff"}
+  {"name": "violet nebula", "weight": 3, "ground": ["74709a", "545276"], "ridge": "c0b4c8", "growth": "3c8a92", "waste": "4c3c5c", "farm": "b07ea0", "gulf": ["b45ae0", "2f56c0", "080818"], "glow": "c08aff", "light": "e4dcff"},
+  {"name": "aurora", "weight": 2, "ground": ["5e8078", "44605e"], "ridge": "c4c8a8", "growth": "4c9c5c", "waste": "3c4664", "farm": "a8a864", "gulf": ["3ae0a0", "1f6aa0", "050f18"], "glow": "6affc0", "light": "d8ffec"},
+  {"name": "dying star", "weight": 2, "ground": ["8c7264", "66544e"], "ridge": "d0baa0", "growth": "8c5474", "waste": "4a3c48", "farm": "c89448", "gulf": ["ff9a4a", "9c2a5a", "0e0612"], "glow": "ffc06a", "light": "ffe8cc"},
+  {"name": "cold deep", "weight": 2, "ground": ["6c809c", "4e5e78"], "ridge": "c0ccd4", "growth": "4c9a9c", "waste": "46426c", "farm": "9c92b4", "gulf": ["5ac0f0", "2a3a90", "04081a"], "glow": "8ad8ff", "light": "dcecff"}
  ],
  "story": ["The sky is thin here. Through {name} far places are near, if {host} let you pass.", "Some gates open on {name}, where distance means little and {host} are listening."]
 }

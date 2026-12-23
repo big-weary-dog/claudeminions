@@ -13,6 +13,8 @@ forge.bat forge --players 6 --realms hell,void --realm-danger deadly --realm-dep
 | The Otherworld (`otherworld`) | A gentler place to hold, with good land and lighter guards, worth an early expedition. |
 | The High Winds (`sky`) | A crossing with land worth keeping, and stronger guards than the void. |
 
+The Void and the High Winds are islands. Armies cross only where a bridge is painted; the gulf between the others cannot be passed on foot. Gold in the ground marks the richest provinces.
+
 Every map gets its own version. The forge rolls the outline, ways in, guardians, sites, terrain, colours, names and twists from the map's seed. Nothing is looked up online.
 
 - **Danger** (`uneasy`, `deadly`, `doomed`) sets how strong the guardians are.
@@ -44,7 +46,7 @@ A small optional mod could add a site that sells imps for gold, horror attacks o
 
 **Assumed**
 
-- **Guardian strength is an estimate**, counted in ordinary heavy infantry from each creature's statistics. No battle has tested it. The aim is that a turn 5 rush fails and a mid-game army gets through.
+- **Guardian strength is an estimate**, counted in ordinary heavy infantry. Computer players have tested it, people have not. See "Guardians in real wars" below.
 - Summoning at sites works as the site descriptions say. Nobody has done it in play.
 - A throne inside a realm behaves like any other.
 - Which ordinary troops realm provinces offer is the game's choice, and we have not checked it.
@@ -62,16 +64,49 @@ Measured on 100 mixed maps of 2 to 10 players, each asked for all four realms:
 | | Hell | Void | Otherworld | High Winds |
 |---|---|---|---|---|
 | Maps where it fitted | 100 | 100 | 99 | 86 |
-| Gap between nearest and furthest nation, typical | 0.7 | 0.7 | 0.9 | 1.2 |
-| Largest gap | 2.0 | 2.7 | 2.9 | 3.4 |
+| Gap between nearest and furthest nation, typical | 0.9 | 0.7 | 0.9 | 1.2 |
+| Largest gap | 2.2 | 2.7 | 2.9 | 3.1 |
 
 Gaps are in marches across plains. The High Winds go last, so they lose out when space is short.
 
-On those maps the best void crossing took about 5.4 marches where the road took 12. 552 of 568 nations saved at least half a march from their own nearest gate.
+On those maps the best void crossing took about 5.6 marches where the road took 12. 550 of 568 nations saved at least half a march from their own nearest gate.
 
 The balance and interest scores for the everyday world ignore realms. Realms have their own lines in the report.
 
 The underworld stays a separate setting, because cave nations start there. Nobody starts in a realm.
+
+## Guardians in real wars
+
+The game's computer players fought 18 wars of up to 40 turns on four-player maps with all four realms. The first twelve used four worlds, each at all three danger levels. After them we corrected three creatures (imps and Storm Demons were tougher than we thought, Will o' the Wisps weaker) and a fault that left large hosts too small. Six more wars, on two of those worlds, checked the result.
+
+**Does the estimate predict fights?** After the corrections, by attacking soldiers per point of guard:
+
+| Soldiers per point | Attacker won |
+|---|---|
+| About half or less | 1 of 13 |
+| About equal | 8 of 13 |
+| About double or more | 15 of 16 |
+
+**Do the computer players go in?** Each war counts once for each realm on its map.
+
+| Danger | Realms never attacked | Fights with guards won, first 12 wars | Last 6 wars |
+|---|---|---|---|
+| Uneasy | 12 of 24 | 29 of 46 | 15 of 22 |
+| Deadly | 11 of 24 | 17 of 21 | 8 of 12 |
+| Doomed | 18 of 24 | 4 of 16 | 1 of 8 |
+
+- The first attack usually came between turns 13 and 40. Three came by turn 10, all at hell in the first 12 wars. One of those worked.
+- Every realm was entered in some wars and left alone in others. The Otherworld was never attacked at doomed.
+
+**What this can tell you:** whether the guards are roughly as strong as intended, that doomed really is harder, and that computer players mostly leave realms alone until the middle of the war.
+
+**What it cannot tell you:**
+
+- How people will do. Computer players choose fights on numbers, and use spells, tactics and scouting poorly. A good player should break in earlier and with fewer losses.
+- Whether the shortcuts and sites are worth it. Computer players do not plan around them.
+- How much the right troops matter. Heads are a crude measure: on turn 5, nine elephants trampled 60 imps.
+- How different uneasy and deadly feel. Computer players entered realms about equally often at both, and picked only fights they liked.
+- Exact odds. The first table rests on the 42 fights of the last six wars.
 
 ## Your own realm
 
@@ -107,7 +142,7 @@ Without `based_on`, every entry below is needed.
 | `rosters` | Hosts of guardians: `name`, `units`, `leaders`, optional `weight` |
 | `sites` | Lists called `outer`, `inner`, `heart`, `recruit` |
 | `names` | Word lists `realm`, `start`, `middle`, `end`, `adjectives`, `gate`, `heart`, `land`. `realm` may use `{root}` and `{adj}` |
-| `palettes` | Six-digit colours: two `ground`, `ridge`, `growth`, three `gulf` from bright to dark, `glow`, `light` |
+| `palettes` | Six-digit colours: two `ground`, `ridge`, `growth`, three `gulf` from bright to dark, `glow`, `light`. `waste` and `farm` are optional. `ridge` colours highland and `growth` forest, so pick different hues |
 | `story` | Sentences that may use `{name}`, `{host}`, `{Host}` |
 
 A range is `[low, high]`. Creature and site names must be in `pforge/data/realms/_ingredients.json`. Mistakes are listed in plain words, and numbers outside the limits are pulled in.

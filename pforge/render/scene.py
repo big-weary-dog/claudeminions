@@ -195,6 +195,9 @@ class Scene:
             return np.full((self.h, self.w), 1.2 if sea.all() else -1.2, F)
         s = self.up(blur(self.down(sea[self.lab]).astype(F), 0.070 * self.S * self.lh / self.h, self.modes)) - F(0.5)
         s += F(0.42) * self.noise("coast", 0.30, 5, gain=0.62)
+        if self.realm and self.plane.fields.get("spans"):       # islands: the gulf runs between them, under the bridges
+            rifts = [k for k in self.pairs(Border.WALL) if not sea[k[0]] and not sea[k[1]]] + list(self.plane.fields["spans"])
+            s += F(1.15) * smooth(self.distance(self.pair_mask(rifts), 0.4), 0.21, 0.09)
         mask = s > 0
         d_in, d_out = self.distance(~mask, 1.2), self.distance(mask, 1.2)
         return np.where(mask, d_in, -d_out)

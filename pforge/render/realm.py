@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.model import Terrain as T
+from ..core.model import Border, Terrain as T
 from . import drawn as D, layers as L, stamps as st
 from .util import F, mix, rgb, shift, smooth
 
@@ -31,17 +31,22 @@ def colours(style, sc, base: dict) -> dict:
     if style.exposure < 1:                   # dark styles would swallow ground this dim
         a, b, ridge = a * F(1.4), b * F(1.5), ridge * F(1.3)
     hot, mid, deep = (rgb(x) for x in p["gulf"])
+    waste = rgb(p["waste"]) if "waste" in p else mix(b * F(0.75), mid, F(0.25))
+    farm = rgb(p["farm"]) if "farm" in p else mix(a, glow, F(0.45))
+    if style.exposure < 1:
+        waste, farm, growth = waste * F(1.4), farm * F(1.2), growth * F(1.2)
     c = dict(base)
     c.update({k: _hex(v) for k, v in {
-        "grass": a * 1.06, "grass2": mix(a, growth, 0.35), "forest": mix(b, growth, 0.45), "highland": mix(a, ridge, 0.55), "highland2": mix(b, ridge, 0.35),
-        "swamp": mix(b, deep, 0.35), "swamp2": b, "pool": mid * 0.8, "waste": mix(a, b, 0.35), "waste2": b * 0.9, "rock": ridge, "rock2": b * 0.8,
+        "grass": a * 1.12, "grass2": mix(a, b, 0.35), "forest": mix(b, growth, 0.70), "highland": mix(a, ridge, 0.80), "highland2": mix(b, ridge, 0.60),
+        "swamp": mix(b, deep, 0.35), "swamp2": b, "pool": mid * 0.8, "waste": waste * 1.25, "waste2": waste, "hedge": b * 0.6, "rock": ridge, "rock2": b * 0.8,
         "reed": growth, "stone": mix(ridge, F(1.0), 0.45), "gold": mix(glow, rgb("f2c14a"), 0.4), "border": deep * 0.5,
         "snow": mix(ridge, rgb(p["light"]), 0.45), "borderline": mix(rgb(p["light"]), F(1.0), 0.15), "void": deep * 0.6, "nebula": hot * 0.7, "nebula2": mid, "shoreglow": glow,
         "glass": mix(deep, b, 0.3) * 0.7}.items()})
+    c["farm"] = [_hex(farm * F(k)) for k in (0.82, 0.94, 1.06)] + [_hex(mix(farm, growth, F(0.35))), _hex(mix(farm, a, F(0.4)))]
     c["ember"] = p["glow"]
     c["leaf"] = [_hex(growth * F(k) + rgb(p["light"]) * F(j)) for k, j in ((0.85, 0.0), (1.0, 0.04), (1.12, 0.08), (0.72, 0.02))]
     if D.paper in style.layers:              # on vellum the land keeps the paper's lightness and only takes a tint
-        tint = {T.PLAINS: a, T.FARM: a, T.FOREST: growth, T.HIGHLAND: ridge, T.MOUNTAIN: ridge, T.SWAMP: mid, T.WASTE: mix(a, hot, 0.35)}
+        tint = {T.PLAINS: a, T.FARM: farm, T.FOREST: growth, T.HIGHLAND: ridge, T.MOUNTAIN: ridge, T.SWAMP: mid, T.WASTE: waste}
         for t, v in tint.items():
             c["wash_" + t.value] = _hex(mix(v / max(float(v.max()), 0.2) * F(0.92), rgb(base["paper"]), F(0.35)))
         c["rock"] = c["highland"] = _hex(mix(rgb(base["rock"]), ridge, F(0.3)))
@@ -63,9 +68,9 @@ def lava(sc):
     fine = np.abs(sc.noise("lavacrack", 0.17, 3))
     river, seep = smooth(n, 0.115, 0.0), smooth(fine, 0.055, 0.0) * smooth(n, 0.42, 0.10)
     crust = deep * (F(0.80) + F(0.95) * np.clip(sc.noise("crust", 0.11, 4, ridged=True) + F(0.25), 0, 1))[..., None]
-    out = mix(crust, mid * F(0.80), smooth(n, 0.34, 0.04) * F(0.62))                     # heat under the crust
-    out = mix(out, mid, np.clip(river * F(1.2) + seep * F(0.8), 0, 1))
-    return mix(out, hot, smooth(river, 0.45, 0.95) * F(0.92))
+    out = mix(crust, mid * F(0.55), smooth(n, 0.38, 0.02) * F(0.55))                     # heat under the crust
+    out = mix(out, mid * F(0.72), np.clip(river * F(0.9) + seep * F(0.35), 0, 1))       # dimmer than the land, which holds what matters
+    return mix(out, hot * F(0.74), smooth(river, 0.35, 1.0) * F(0.62))
 
 
 @gulf_kind
@@ -156,6 +161,58 @@ def veins(style, sc, img):
     power = F(1.0 if sc.realm["gulf"] == "lava" else 0.55)
     img = img + glow * (np.clip(1 - v * F(3.6), 0, 1) ** 2 * where * F(0.34) * power)[..., None]
     return mix(img, np.minimum(glow * F(1.1) + F(0.10), 1), np.clip(1 - v * F(12), 0, 1) * where * power)
+
+
+def riches(style, sc, img):
+    """Gold in the ground of the best provinces, so that a prize shows before anyone reads a number."""
+    op = [p.wealth for p in sc.provinces if p.passable]
+    top = max(1.0, sorted(op)[-max(1, len(op) // 5)])         # richer than ordinary land, or it is no prize
+    rich = sc.soft(sc.per_province([float(p.passable and p.wealth >= top) for p in sc.provinces]), 0.05) * (1 - sc.sea)
+    if not rich.any():
+        return img
+    gold = rgb("f2c14a")
+    img = mix(img, img * F(0.72) + gold * F(0.20), rich * F(0.75))
+    lode = smooth(np.abs(sc.noise("lode", 0.20, 3)), 0.045, 0.0) * smooth(sc.noise("lodepatch", 0.35, 2), -0.10, 0.20)
+    return mix(img, gold, lode * rich * (1 - F(0.8) * sc.calm) * F(0.85))
+
+
+def crossings(sc) -> list[tuple[int, int]]:
+    """Borders to bridge: between islands, and wherever the rough shoreline hides that armies may pass."""
+    found = list(sc.plane.fields.get("spans") or ())
+    for k, kind in sorted(sc.plane.borders.items()):
+        if kind is not Border.WALL and k not in found and k in sc.meeting:
+            x, y = sc.meeting[k]
+            if st.sample(sc.shore, [min(x, sc.w - 1)], [min(y, sc.h - 1)])[0] > -0.035:
+                found.append(k)
+    return found
+
+
+def spans(style, sc, img):
+    """A narrow bridge over the gulf wherever armies can cross it."""
+    p, S = sc.realm["colours"], sc.S
+    light, glow, deep = rgb(p["light"]), rgb(p["glow"]), rgb(p["gulf"][2])
+    for k in crossings(sc):
+        if k not in sc.meeting:
+            continue
+        x, y = sc.meeting[k]
+        dx, dy = np.subtract(sc.site[k[1]], sc.site[k[0]]) / (np.hypot(*np.subtract(sc.site[k[1]], sc.site[k[0]])) + 1e-6)
+        ends = []
+        for way in (-1, 1):
+            at = np.linspace(0.02, 0.55, 28) * S
+            sx, sy = np.clip(x + way * at * dx, 0, sc.w - 1), np.clip(y + way * at * dy, 0, sc.h - 1)
+            land = np.flatnonzero(st.sample(sc.shore, sx, sy) < -0.03)
+            ends.append(float(at[land[0]] if len(land) else at[-1]) + 0.03 * S)
+        ys, xs, ix = L._window(sc, x, y, 0.62 * S)
+        rx, ry = xs[None] - x, ys[:, None] - y
+        t, q = (rx * dx + ry * dy) / S, (ry * dx - rx * dy) / S
+        inside = smooth(np.maximum(-t - ends[0] / S, t - ends[1] / S), 0.008, -0.008)
+        near = lambda half: (np.clip((half - np.abs(q)) * S + 0.5, 0, 1) * inside).astype(F)[..., None]
+        a = img[ix]
+        a = a + glow * (np.exp(-(q / 0.075) ** 2) * inside * 0.38).astype(F)[..., None]
+        a = mix(a, deep * F(0.5), near(0.050)[..., 0])
+        deck = (F(0.72) + F(0.20) * (np.sin(t * 2 * np.pi / 0.042) > -0.6))[..., None] * mix(light, glow, F(0.30))
+        img[ix] = a + (np.minimum(deck, 0.97) - a) * near(0.036)
+    return img
 
 
 def edges(style, sc, img):
@@ -267,8 +324,8 @@ def layers_for(style) -> tuple:
     if own:
         return own
     if D.firmament in style.layers:
-        return (D.firmament, charted_gulf, D.contours, D.neon_edges, D.star_sites, L.grade)
+        return (D.firmament, charted_gulf, D.contours, D.neon_edges, spans, D.star_sites, L.grade)
     if D.paper in style.layers:
-        return (D.paper, D.washes, D.ink_ground, inked_gulf, D.coast_ink, D.ink_borders, growths, thrones, portals, L.grade)
+        return (D.paper, D.washes, D.ink_ground, inked_gulf, D.coast_ink, D.ink_borders, spans, growths, thrones, portals, L.grade)
     drawn = (D.coast_ink,) if D.coast_ink in style.layers else ()
-    return (L.ground, L.mountains, L.swamp, veins, L.sunlight, abyss, *drawn, edges, growths, thrones, portals, L.grade)
+    return (L.ground, L.farmland, L.mountains, L.swamp, riches, veins, L.sunlight, abyss, *drawn, edges, spans, growths, thrones, portals, L.grade)

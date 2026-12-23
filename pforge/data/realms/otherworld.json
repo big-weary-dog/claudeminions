@@ -33,10 +33,10 @@
   "land": ["Glade", "Meadow", "Thicket", "Grove", "Dell", "Mere", "Garden", "Hedge", "Lawn", "Knoll", "Copse", "Brake", "Maze", "Tangle"]
  },
  "palettes": [
-  {"name": "summer dusk", "weight": 3, "ground": ["7c9a5e", "566f4a"], "ridge": "a8ac84", "growth": "5c9c58", "gulf": ["e8d8f0", "8a7ab8", "28244a"], "glow": "ffe08a", "light": "fff4cc"},
-  {"name": "moonlight", "weight": 2, "ground": ["668c88", "45655f"], "ridge": "9cb8b4", "growth": "5a9c8c", "gulf": ["d8f0f4", "6a9ab8", "14283c"], "glow": "b8fff0", "light": "e8fffa"},
-  {"name": "autumn court", "weight": 2, "ground": ["a08a50", "74603a"], "ridge": "c0ac80", "growth": "c4743a", "gulf": ["f4dcc0", "b07c78", "3a2034"], "glow": "ffc45a", "light": "ffecc4"},
-  {"name": "foxglove", "weight": 2, "ground": ["8a7a9c", "605272"], "ridge": "b4a4c0", "growth": "b46aa4", "gulf": ["f8dcf0", "9a70b0", "2a1a40"], "glow": "ff9ae0", "light": "ffe4f8"}
+  {"name": "summer dusk", "weight": 3, "ground": ["86a35c", "66804a"], "ridge": "b8a888", "growth": "3e7e58", "waste": "8c7a9c", "farm": "d8b850", "gulf": ["e8d8f0", "8a7ab8", "28244a"], "glow": "ffe08a", "light": "fff4cc"},
+  {"name": "moonlight", "weight": 2, "ground": ["7a9c90", "587870"], "ridge": "b8bcc8", "growth": "3a7488", "waste": "5c5c84", "farm": "b8c48c", "gulf": ["d8f0f4", "6a9ab8", "14283c"], "glow": "b8fff0", "light": "e8fffa"},
+  {"name": "autumn court", "weight": 2, "ground": ["a89c58", "807440"], "ridge": "b8a898", "growth": "c4682c", "waste": "74504c", "farm": "e0b848", "gulf": ["f4dcc0", "b07c78", "3a2034"], "glow": "ffc45a", "light": "ffecc4"},
+  {"name": "foxglove", "weight": 2, "ground": ["8c9474", "68705c"], "ridge": "c0aec4", "growth": "a85a98", "waste": "5c4c78", "farm": "dca878", "gulf": ["f8dcf0", "9a70b0", "2a1a40"], "glow": "ff9ae0", "light": "ffe4f8"}
  ],
  "story": ["{name} lies one step behind every hedge, and {host} dance there.", "Milk goes missing, and so do shepherds. {Host} have opened the ways to {name}."]
 }

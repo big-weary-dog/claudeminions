@@ -179,10 +179,10 @@ def check(raw: dict, key: str = "recipe") -> dict:
     else:
         shape = {"ground": 2, "ridge": 0, "growth": 0, "gulf": 3, "glow": 0, "light": 0}
         for n, p in enumerate(raw["palettes"], 1):
-            if not isinstance(p, dict) or set(p) - {"name", "weight"} != set(shape):
+            if not isinstance(p, dict) or set(p) - {"name", "weight", "waste", "farm"} != set(shape):
                 errs.append(f"palette {n} needs {', '.join(shape)}")
                 continue
-            for k, count in shape.items():
+            for k, count in {**shape, **{k: 0 for k in ("waste", "farm") if k in p}}.items():
                 cols = p[k] if count else [p[k]]
                 if not isinstance(cols, list) or len(cols) != (count or 1) or not all(isinstance(c, str) and re.fullmatch(r"[0-9a-fA-F]{6}", c) for c in cols):
                     errs.append(f"palette {n} {k} needs {count or 'one'} colour(s) like 'ff8040'")

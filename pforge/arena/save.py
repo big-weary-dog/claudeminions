@@ -25,7 +25,7 @@ LINKS = 20                                      # neighbour list, relative to th
 POPULATION = -12                                # the same, in tens of people
 OWNED = b"\x63\x01"                            # sits OWNER bytes after the owner in every record
 OWNER = 20                                      # three nation numbers follow each other there: owner first
-LONGEST = 4000                                  # most bytes between records; about 350 is normal
+LONGEST = 12000                                 # most bytes between records; about 350 is normal, 6,300 seen with many magic sites
 
 
 class SaveError(ValueError):

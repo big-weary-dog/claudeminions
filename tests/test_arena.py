@@ -157,6 +157,13 @@ def test_other_peoples_games_and_other_versions_stay_closed(tmp_path, change, wh
         read_save(put(tmp_path, make_save(dict.fromkeys(LINKED, 50), **change)), LINKED, {50})
 
 
+def test_a_province_full_of_sites_is_still_read_but_a_wild_gap_is_not(tmp_path):
+    owners = {1: 50, 2: 57, 3: 57, 4: 50}
+    assert read_save(put(tmp_path, make_save(owners, queue={3: bytes(6400)})), LINKED, {50, 57}).owners == owners
+    with pytest.raises(SaveError, match="too large"):
+        read_save(put(tmp_path, make_save(owners, queue={3: bytes(12000)})), LINKED, {50, 57})
+
+
 def test_turn_files_are_refused_unread(tmp_path):
     with pytest.raises(SaveError, match="host's own save"):
         read_save(tmp_path / "mid_ulm.trn", LINKED, {50})

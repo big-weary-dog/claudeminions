@@ -14,7 +14,7 @@ bootstrap()
 from pforge import render as R  # noqa: E402
 from pforge.core import registry  # noqa: E402
 from pforge.core.config import ConfigError, MapConfig  # noqa: E402
-from pforge.core.graph import bfs  # noqa: E402
+from pforge.core.graph import bfs, components  # noqa: E402
 from pforge.core.model import Border, Terrain as T  # noqa: E402
 from pforge.dominions import export, game, install, lint  # noqa: E402
 from pforge.evaluate import evaluate  # noqa: E402
@@ -70,6 +70,42 @@ def test_realm_is_one_connected_place(key, depth):
     assert len(p.realm["twists"]) <= {"subtle": 0, "rich": 1, "wild": 2}[depth]
 
 
+@pytest.mark.parametrize("sym", ["none", "twin"])
+@pytest.mark.parametrize("key", ["void", "sky"])
+def test_crossings_are_islands_joined_by_bridges(key, sym):
+    for seed in range(4):
+        p = planes(world(seed=seed, realms=(key,), symmetry=sym)).get(key)
+        if p is None:
+            continue
+        op, spans = {q.index for q in p.provinces if q.passable}, set(p.fields["spans"])
+        assert spans and all(p.borders[k] is Border.OPEN for k in spans)
+        dry = [[j for j, k in row if k is not Border.WALL and tuple(sorted((i, j))) not in spans] for i, row in enumerate(p.adjacency())]
+        assert len(components(dry, op)) >= 3
+
+
+@pytest.mark.parametrize("key", ALL)
+def test_every_open_border_looks_open(key):
+    from pforge.render.realm import crossings
+    from pforge.render.scene import Scene
+    for seed in range(3):
+        w = world(seed=seed, realms=(key,))
+        if key not in planes(w):
+            continue
+        p = planes(w)[key]
+        sc = Scene(w, len(w.planes) - 1, 400, round(400 * p.partition.aspect))
+        drawn = set(crossings(sc))
+        for k, kind in p.borders.items():
+            if kind is not Border.WALL and k not in drawn:
+                x, y = sc.meeting[k]
+                assert sc.shore[min(int(y), sc.h - 1), min(int(x), sc.w - 1)] < 0.02
+
+
+def test_half_of_all_hells_are_fire():
+    pals = registry.realms.get("hell")["palettes"]
+    fire = sum(p["weight"] for p in pals if p["name"] in ("ember", "cinder"))
+    assert 0.4 < fire / sum(p["weight"] for p in pals) < 0.6
+
+
 def test_everyday_world_does_not_change():
     a, b = world(realms=()), world()
     look = lambda p: [(q.terrain, q.size, q.throne, q.start) for q in p.provinces]
@@ -108,6 +144,16 @@ def test_nations_are_equally_far_and_meet_equal_guards(seed):
 def test_danger_makes_guards_stronger():
     power = [sum(s.power for p in planes(world(realm_danger=d))["hell"].provinces for s in p.garrison) for d in ("uneasy", "deadly", "doomed")]
     assert power[0] < power[1] < power[2]
+
+
+def test_guards_are_as_strong_as_asked():
+    """Squads are capped, so a host of small creatures must call up something bigger instead of falling short."""
+    rng = np.random.default_rng(1)
+    for key in ALL:
+        for host in registry.realms.get(key)["rosters"]:
+            for want in (30, 100, 200, 400):
+                got = np.mean([G.muster(host, 2, want, rng)[0].power for _ in range(8)])
+                assert 0.6 * want < got < 1.4 * want, (host["name"], want, got)
 
 
 def test_hell_grows_worse_with_depth():
