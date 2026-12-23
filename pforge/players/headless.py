@@ -42,10 +42,12 @@ def play(map_dir: str | Path, turns: int = 15, *, level: str = "normal", player=
     source, player = Path(map_dir), player or Captain()
     texts = [f.read_text("latin-1") for f in plane_files(source)]
     total, names, links = read_links(texts)
-    blocked, base = set(), 0
+    blocked, borders, base = set(), {}, 0
     for text in texts:
         lands = [(int(a), int(b)) for a, b in re.findall(r"^#terrain (\d+) (\d+)", text, re.M)]
         blocked |= {base + n for n, mask in lands if mask & (SEA | CAVE_WALL)}
+        borders |= {frozenset((base + int(a), base + int(b))): int(kind)
+                    for a, b, kind in re.findall(r"^#neighbourspec (\d+) (\d+) (\d+)", text, re.M)}
         base += max(n for n, _ in lands)
     starts = len(re.findall(r"^#start ", texts[0], re.M))
     table = economy.nations()
@@ -82,7 +84,7 @@ def play(map_dir: str | Path, turns: int = 15, *, level: str = "normal", player=
             before = turn_file.read_bytes()
             began = time.time()
             try:
-                view = View(turn_file, links, blocked, names)
+                view = View(turn_file, links, blocked, names, borders)
             except OrderError as exc:
                 diary.ended = f"{diary.nation} has nobody left to give orders to, or the turn could not be read. {exc}"
                 break
@@ -97,7 +99,10 @@ def play(map_dir: str | Path, turns: int = 15, *, level: str = "normal", player=
                 store(view.orders.turn + 1, run.log + "\n--- output\n" + run.output)
                 break
             battles = [b for b in read_battles(run.log, names, turn_file.read_bytes(), kinds) if me in b.sides]
-            refused = re.findall(r"illegal (?:unit|com): .+", run.log)
+            ours = {(c.name, str(c.unit.province)) for c in view.orders.commanders}
+            refused = re.findall(r"illegal (?:unit|com): .+", run.log) + [
+                m[0] for m in re.finditer(r"\*\*\* (\S+) the .+ has an invalid host_order \d+ \(lnr (\d+).+", run.log)
+                if (m[1], m[2]) in ours]
             if hasattr(player, "learn"):
                 player.learn(me, battles, refused)
             now = {"turn": view.orders.turn, "provinces": len(view.mine), "troops": len(view.orders.units),

@@ -8,23 +8,27 @@ import pytest
 
 from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
+from pforge.dominions.install import find_install
+from pforge.players import actions
 from pforge.players import orders as o
+from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
-from pforge.players.actions import masked as hidden
 from pforge.players.news import HEAD, read_news
 from pforge.players.sight import GRANTS, Report, look
+
+needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
 
 
 def masked(text):
     return bytes(c ^ MASK for c in text.encode("latin-1")) + bytes([MASK])
 
 
-def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500):
+def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0):
     both = [*commanders, *troops]
     head = struct.pack("<I", number) + masked(name) * 2 + bytes(24)
     head += bytes(2) + struct.pack("<2H", len(commanders), len(troops)) + bytes(2) + struct.pack("<H", 96)
-    head += struct.pack("<3h", owner, owner, faith) + bytes([0, 0, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
+    head += struct.pack("<3h", owner, owner, faith) + bytes([0, lab, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
     head += b"\x50\0" + bytes([strength])
     lists = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
     rest = bytes(12) + struct.pack("<H", people) + bytes(30) + o.MARK + bytes(20)
@@ -65,7 +69,7 @@ def order_file(gold=300, builder=114, **land):
     body += province(3, "Ulm", troops=[(67, 10)], **land) + province(9, "Noram") + o.END
     body += nation_page(gold)
     body += b"".join([unit(50, builder, 3), unit(51, 67, 3), unit(52, 67, 3), unit(60, 67, 9)]) + o.END
-    body += commander(4, "Götvid", 50, MAGIC_OF.get(builder, ())) + commander(5, "Fallen", 0) + o.END * 2
+    body += commander(4, "Götvid", 50, MAGIC_OF.get(builder, ())) + commander(5, "Fallen", 0) + o.END * 2 + b"\0\x02\x31\0\0"
     return body + struct.pack("<H", o.checksum(body))
 
 
@@ -100,6 +104,7 @@ def test_moving_an_army():
         f.assign(chief, [f.units[60]])
 
 
+@needs_game
 def test_hiring_is_always_paid_for():
     f = o.OrderFile(order_file(gold=130))
     f.hire(3, [114], [67, 67])
@@ -128,6 +133,7 @@ def test_defence_is_paid_for_level_by_level():
         o.OrderFile(order_file(people=12)).defend(3, 13)
 
 
+@needs_game
 @pytest.mark.parametrize("builder, what, right", [
     (325, o.LAB, True), (325, o.TEMPLE, False), (1973, o.TEMPLE, True), (114, o.LAB, False), (114, o.TEMPLE, False)])
 def test_only_the_right_people_build(builder, what, right):
@@ -165,6 +171,120 @@ def test_gems_and_research():
     assert o.OrderFile(f.data()).study_plan == ["Evocation", "Blood"]
 
 
+def smith(gold=300):
+    """An order file with a Master Smith in a laboratory, and what they need to do magic."""
+    body = bytearray(order_file(gold=gold, builder=325, lab=1)[:-2])
+    f = o.OrderFile(bytes(body) + struct.pack("<H", o.checksum(body)))
+    struct.pack_into("<9i", f.body, f._gems_at(), *[30] * 9)
+    struct.pack_into(f"<{actions.TREASURY_SIZE}h", f.body, f._page + actions.TREASURY, *[-1] * actions.TREASURY_SIZE)
+    return f, f.commanders[0]
+
+
+@needs_game
+def test_magic_is_paid_for_and_needs_the_skill():
+    f, who = smith()
+    assert f.levels(who) == {"fire": 1, "earth": 2}
+    assert f.cast(who, 1085) == 4 and f.gems["earth"] == 26         # Clockwork Soldiers
+    with pytest.raises(o.OrderError, match="already busy"):
+        f.forge(who, 160)
+    f, who = smith()
+    before = f.gems
+    bill = f.forge(who, 160)
+    assert bill and all(f.gems[p] == before[p] - n for p, n in bill.items())
+    f, who = smith()
+    with pytest.raises(o.OrderError, match="not enough gems"):
+        f.empower(who, "earth")                                     # 45 gems for the third level
+    assert f.transmute("earth", 7) == 3 and (f.gems["earth"], f.gems["astral"]) == (24, 33)
+    with pytest.raises(o.OrderError, match="astral pearls"):
+        f.transmute("blood", 1)
+    f.give_gems(who, "earth", 5)
+    assert f.carried(who) == {"earth": 5} and f.gems["earth"] == 19
+
+
+@needs_game
+def test_items_move_between_the_treasury_and_a_commander():
+    f, who = smith()
+    with pytest.raises(o.OrderError, match="in the treasury"):
+        f.equip(who, 4)
+    f._put_away(-1, 4)
+    f.equip(who, 4)
+    assert f.treasury == [] and list(f.worn(who).values()) == [4]
+    f.unequip(who, 4)
+    assert f.treasury == [4] and not f.worn(who)
+
+
+@needs_game
+def test_battle_plans_and_squads():
+    f, who = smith()
+    troops = [f.units[51], f.units[52]]
+    f.join(who, troops[:1])
+    f.join(who, troops[1:], 3)
+    f.deploy(who, 3, "hold and attack", "cavalry", "skirmish", x=-4, y=3)
+    f.stand(who, x=-10)
+    f.script(who, ["hold", "attack"])
+    again = o.OrderFile(f.data())
+    chief = again.commanders[0]
+    assert [len(q) for q in again.squads(chief)] == [1, 0, 0, 1, 0]
+    assert again.body[chief.at + actions.PLACE_X + 3] == 252 and again.body[chief.at + actions.FORMATION + 3] == 3
+    assert struct.unpack_from("<5h", again.body, chief.at + actions.SCRIPT_AT) == (-3, -5, -1, -1, -1)
+    for wrong in (lambda: f.deploy(who, 0, "dance"), lambda: f.deploy(who, 0, x=40), lambda: f.script(who, ["hold"] * 6),
+                  lambda: f.join(who, [f.units[60]]), lambda: f.join(who, [f.units[50]])):
+        with pytest.raises(o.OrderError):
+            wrong()
+    f.release(troops)
+    assert not f.army(who)
+
+
+def test_mercenaries_and_letters():
+    f = o.OrderFile(order_file())
+    empty = len(f.body)
+    f.bid(2, 120, 3)
+    f.bid(2, 80, 3)
+    assert f.gold == 220 and f.bids[2] == (80, 3)
+    f.bid(2, 0, 3)
+    assert f.gold == 300 and 2 not in f.bids
+    with pytest.raises(o.OrderError):
+        f.bid(2, 301, 3)
+    f.message(79, "Hello", gold=50)
+    f.offer_peace(80)
+    assert f.gold == 250 and hidden("Hello") in f.data() and len(f.body) > empty
+    assert o.OrderFile(f.data()).body == f.body
+    with pytest.raises(o.OrderError, match="another player"):
+        f.message(60, "To myself")
+
+
+@needs_game
+def test_special_orders_need_the_right_person_and_place():
+    f, who = smith()
+    assert "ability" in f.why_not(who, o.ASSASSINATE) and "priest" in f.why_not(who, o.SACRIFICE)
+    assert "holy" in f.why_not(f.commanders[0], o.CLAIM_THRONE) or "priest" in f.why_not(who, o.CLAIM_THRONE)
+    assert f.why_not(who, o.RESEARCH) == "" and "hide" in f.why_not(who, o.HIDE)
+    spy = o.OrderFile(order_file(builder=428))
+    assert "somebody else's land" in spy.why_not(spy.commanders[0], o.ASSASSINATE)
+    with pytest.raises(o.OrderError, match="paid for"):
+        f.do(who, o.CAST)
+
+
+@needs_game
+def test_rivers_and_passes_open_with_the_season(tmp_path):
+    file = tmp_path / "mid_ulm.trn"
+    file.write_bytes(turn_file())                                   # turn 7: neither winter nor high summer
+    view = View(file, {1: [2, 3, 4, 5]}, {5}, {}, {frozenset((1, 2)): 2, frozenset((1, 3)): 33, frozenset((1, 4)): 36})
+    assert view.near(1) == []
+    view.orders.turn = 10
+    assert view.near(1) == [2]
+    view.orders.turn = 15
+    assert view.near(1) == [3]
+
+
+def test_wounds_and_experience():
+    f = o.OrderFile(order_file())
+    struct.pack_into("<Q", f.body, f.units[51].at + 4, 1 << 18 | 1)
+    struct.pack_into("<h", f.body, f.units[51].at + 40, 77)
+    assert f.afflictions(f.units[51]) == ["diseased", "limp"] and f.experience(f.units[51]) == 77
+    assert f.afflictions(f.units[52]) == []
+
+
 def told(number, sort, text, *values, to=60, sender=0xFFFF):
     return HEAD.pack(number, *values, *[0] * (8 - len(values)), to, sender if sender < 32768 else sender - 65536, sort) + hidden(text)
 
@@ -184,6 +304,7 @@ def turn_file():
     return body + struct.pack("<H", o.checksum(body))
 
 
+@needs_game
 def test_a_player_sees_only_what_the_manual_grants():
     seen = look(turn_file(), {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]})
     assert {n: r.seen for n, r in seen.items()} == {1: ("own",), 2: ("border",), 3: ("dominion", "border"), 4: ()}
@@ -280,3 +401,42 @@ def test_a_real_game_accepts_our_orders(tmp_path):
     assert not diary.ended and [t["turn"] for t in diary.turns] == [1, 2, 3, 4]
     assert diary.turns[-1]["troops"] > 5
     assert not any(t["cheat"] for t in diary.turns)
+
+
+@pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
+def test_the_game_finds_no_fault_with_the_newer_orders(tmp_path):
+    from pforge.core.config import MapConfig
+    from pforge.dominions import export
+    from pforge.pipeline import forge_one
+    from pforge.players.headless import play
+
+    class Busy:
+        """Tries a bit of everything on the first turn."""
+        def __init__(self):
+            self.seen = []
+
+        def turn(self, view):
+            f = view.orders
+            self.seen.append(view)
+            if f.turn == 1:
+                chief = next(c for c in f.commanders if f.army(c) or c.unit.kind == 114)
+                idle = [u for u in f.units.values() if u.squad == -1 and u.number not in {c.unit.number for c in f.commanders}]
+                f.release(f.army(chief))
+                f.join(chief, idle[:5], 1)
+                f.deploy(chief, 1, "hold and attack", "closest", "line", x=4)
+                f.stand(chief, x=-6)
+                f.script(chief, ["hold", "hold"])
+                f.bid(0, 60, f.commanders[0].unit.province)
+                f.offer_peace(max(n for n in (50, 51, 52) if n != f.nation))
+                f.study("Conjuration", "Evocation")
+            return []
+
+    world = forge_one(MapConfig(seed=5, players=3, provinces_per_player=8, candidates=1, winter=False))
+    folder = export(world, tmp_path / "maps", winter=False).folder
+    busy = Busy()
+    diary = play(folder, 3, keep=tmp_path / "kept", player=busy)
+    assert not diary.ended and not any(t["cheat"] or t["refused"] for t in diary.turns)
+    logs = "".join(f.read_text("utf-8", "ignore") for f in (tmp_path / "kept").rglob("log.txt"))
+    assert "invalid host_order" not in logs
+    last = busy.seen[-1]
+    assert last.news and any(r.scouted for r in last.reports.values()) and last.scores[60][-1].income > 0
