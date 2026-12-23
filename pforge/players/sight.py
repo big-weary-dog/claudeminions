@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from . import gamedata
 from . import orders as o
-from .actions import SQUADS
+from .actions import LEVELS, SQUADS
 from .news import News, Sighting, find_news, read_news, sightings
 
 OWN = tuple(("holder fort_holder lab temple fort defence unrest population resources faith strength scales "
@@ -25,6 +25,8 @@ GRANTS = {                      # why a province is seen -> what that shows
     "own": OWN,
     "dominion": ("holder", "population", "resources", "faith", "strength"),
     "commander": ("holder", "fort", "building"),
+    "priest": ("holder", "fort", "building", "faith", "strength"),
+    "spy": ("holder", "fort", "building", "population", "resources", "unrest", "defence", "lab", "temple"),
     "border": ("holder",),
 }
 GLOBAL = 81                     # the effect of spells that lie over the whole world, which everyone is told about
@@ -80,14 +82,18 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
     records = o._provinces(b)
     known = {n: o.facts(r) for n, r in records.items()}
     own = {n for n, f in known.items() if f["holder"] == me}
-    present = {c.unit.province for c in o.armies(b)[0][1] if c.unit.owner == me}
+    ours = [c for c in o.armies(b)[0][1] if c.unit.owner == me]
+    present = {c.unit.province for c in ours}
+    priests = {c.unit.province for c in ours if b[c.at + LEVELS + 9]}
+    spies = {c.unit.province for c in ours if gamedata.kind(c.unit.kind).spy}
     scouted = sightings(read_news(b) if news is None else news)
     # nothing is reported on the first turn, but the neighbours can be seen
     border = set(scouted) - present if scouted or turn > 1 else {n for p in own for n in links.get(p, [])}
     out = {}
     for n, f in known.items():
         seen = ("own",) if n in own else tuple(why for why, true in (
-            ("dominion", f["faith"] == me and f["strength"] > 0), ("commander", n in present), ("border", n in border)) if true)
+            ("dominion", f["faith"] == me and f["strength"] > 0), ("commander", n in present),
+            ("priest", n in priests), ("spy", n in spies), ("border", n in border)) if true)
         shown = {key for why in seen for key in GRANTS[why]}
         sites = tuple(v for v in struct.unpack_from("<12h", records[n], o._names_end(records[n])) if v > 0)
         out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites,
@@ -102,7 +108,7 @@ def _points(site: int) -> int:
         return 0
 
 
-_COMPANY = re.compile(rb"([\0-\x09])\0\0\0([^\x40-\x5f]{0,60})\x4f(.{48})\xbc\x68", re.S)
+_COMPANY = re.compile(rb"([\0-\x09])\0\0\0([^\x40-\x5f\xff]{0,60})\x4f(.{48})\xbc\x68", re.S)
 
 
 def _after_map(b: bytes) -> int:
@@ -118,7 +124,7 @@ def _company_list(b: bytes) -> tuple[list[Company], int]:
         chief, employer, *rest = struct.unpack("<i22h", m[3])
         lead = by.get(chief)
         squads = {n for n in struct.unpack_from("<5i", b, lead.at + SQUADS) if n >= 0} if lead else set()
-        out.append(Company(m[1][0], bytes(c ^ o.MASK for c in m[2]).decode("latin-1"), employer, max(0, rest[16]), rest[18],
+        out.append(Company(m[1][0], o.readable(bytes(c ^ o.MASK for c in m[2])), employer, max(0, rest[16]), rest[18],
                            sum(u.squad in squads for u in units) if lead else None, lead and lead.unit.kind))
         at = m.end()
     return out, at
@@ -187,6 +193,39 @@ def scores(turn_file: bytes) -> dict[int, list[Score]]:
         out.setdefault(nation, []).append(Score(*row))
         at += 22
     return {n: rows for n, rows in out.items() if n == me or any(r.provinces for r in rows)}
+
+
+@dataclass
+class Hero:
+    name: str
+    kind: int
+    nation: int                 # 0 for independents
+
+
+def hall_of_fame(turn_file: bytes) -> list[Hero]:
+    """The most famous commanders, which every player can look up. The first is the most famous."""
+    b = o._opened(turn_file)
+    _, news = find_news(turn_file)
+    who = {c.number: c for c in o.armies(b)[0][1]}
+    if not news:
+        return []
+    return [Hero(who[n].name, who[n].unit.kind, who[n].unit.owner)
+            for n in struct.unpack_from("<10i", b, news - 40) if n in who]
+
+
+def gods(turn_file: bytes) -> dict[int, str]:
+    """The name of each nation's god. Everyone can look those up, but nothing else about them is given."""
+    b = o._opened(turn_file)
+    records = o._provinces(b)
+    start = b.find(records[max(records)]) + len(records[max(records)])
+    out = {}
+    for m in re.finditer(rb"(?s)(?=(..\0\0)\x02\x31)", b[start:o.armies(b)[0][0][0].at]):
+        nation, = struct.unpack("<I", m[1])
+        at = start + m.start() + o.PRETENDER
+        name = bytes(c ^ o.MASK for c in b[at:b.index(bytes([o.MASK]), at)])
+        if 4 < nation < 500 and 0 < len(name) < 40:
+            out[nation] = o.readable(name)
+    return out
 
 
 def treaties(turn_file: bytes) -> dict[int, int]:

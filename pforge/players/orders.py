@@ -87,6 +87,7 @@ class Commander:
     order: int
     target: int
     at: int                     # where the fields after the name start
+    start: int = 0              # where the whole record starts
 
 
 def _opened(data: bytes) -> bytes:
@@ -97,20 +98,28 @@ def _opened(data: bytes) -> bytes:
     return data[:-2]
 
 
+def readable(name: bytes) -> str:
+    """Text from the game's files. Most names have one byte per letter, but some, such as Skjöld, are UTF-8."""
+    try:
+        return name.decode("utf-8")
+    except UnicodeDecodeError:
+        return name.decode("latin-1")
+
+
 def _is_unit(b: bytes, at: int) -> bool:
     kind, _, province = struct.unpack_from("<3h", b, at + KIND)
     return 0 < struct.unpack_from("<I", b, at)[0] < 600000 and 0 < kind < 20000 and -3000 < province < 3000
 
 
 def _commanders_from(b: bytes, at: int):
-    """The commander list that starts here as [(number, name, spot after the name)], or None."""
+    """The commander list that starts here as [(number, name, spot after the name, spot of the number)], or None."""
     out = []
     while b[at:at + 4] != END:
         stop = b.find(MASK, at + 4, at + 80)
         name = bytes(c ^ MASK for c in b[at + 4:stop])
         if stop < at + 6 or not all(32 <= c for c in name) or stop + 1 + AFTER_NAME > len(b):
             return None
-        out.append((struct.unpack_from("<i", b, at)[0], name.decode("latin-1"), stop + 1))
+        out.append((struct.unpack_from("<i", b, at)[0], readable(name), stop + 1, at))
         if out[-1][0] < 0:
             return None
         at = stop + 1 + AFTER_NAME
@@ -133,11 +142,11 @@ def armies(b: bytes) -> list[tuple[list[Unit], list[Commander]]]:
                                   *struct.unpack_from("<i", b, p + SQUAD), *struct.unpack_from("<h", b, p + OWNER), p))
                 p -= UNIT
             by = {u.number: u for u in units}
-            heads = [struct.unpack_from("<I", b, spot)[0] for _, _, spot in coms]
+            heads = [struct.unpack_from("<I", b, spot)[0] for _, _, spot, _ in coms]
             if all(h in by for h in heads if h):            # someone who just died is still listed, without a unit
                 found.append((units[::-1], [
-                    Commander(n, name, by[h], b[spot + ORDER], struct.unpack_from("<h", b, spot + TARGET)[0], spot)
-                    for (n, name, spot), h in zip(coms, heads) if h]))
+                    Commander(n, name, by[h], b[spot + ORDER], struct.unpack_from("<h", b, spot + TARGET)[0], spot, start)
+                    for (n, name, spot, start), h in zip(coms, heads) if h]))
                 at = coms[-1][2] + AFTER_NAME
                 continue
         at += 1
@@ -205,7 +214,7 @@ def _read_province(record: bytes) -> Province:
     n = heads + bodies
     kinds, costs = struct.unpack_from(f"<{n}h", record, at), struct.unpack_from(f"<{n}h", record, at + 2 * n)
     both = list(zip(kinds, costs))
-    name = bytes(c ^ MASK for c in record[4:record.index(MASK, 4)]).decode("latin-1")
+    name = readable(bytes(c ^ MASK for c in record[4:record.index(MASK, 4)]))
     return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:])
 
 
@@ -231,7 +240,7 @@ def from_turn(data: bytes) -> bytes:
     coms = [c for c in coms if c.unit.number in mine]
     out = bytes(head) + b"".join(land) + END + b[start:stop] + b[more:over]
     out += b"".join(b[u.at:u.at + UNIT] for u in units) + END
-    out += b"".join(b[c.at - len(c.name.encode("latin-1")) - 5:c.at + AFTER_NAME] for c in coms)
+    out += b"".join(b[c.start:c.at + AFTER_NAME] for c in coms)
     out += END * 2 + b"\0\x02\x31\0\0"
     return out + struct.pack("<H", checksum(out))
 
@@ -261,13 +270,24 @@ class OrderFile(Actions):
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
         self._read()
-        self._sent = 0                          # messages: a file made from a turn has none yet
+        self._sent = self._count_messages()
 
     def _read(self) -> None:
         try:
             self._parse()
         except (struct.error, IndexError) as exc:
             raise OrderError(f"The file is not laid out as expected: {exc}.") from None
+
+    def _count_messages(self) -> int:
+        """How many messages are in the file already: none in one made from a turn, some in one saved earlier."""
+        at = max((c.at + AFTER_NAME for c in self.commanders), default=0) + 4
+        count = 0
+        while at > 4 and at + 11 < len(self.body) and self.body[at:at + 4] != END:
+            at, key = at + 11, 0x78
+            while at < len(self.body) and (letter := self.body[at] ^ key):
+                key, at = key + letter & 255, at + 1
+            count, at = count + 1, at + 1
+        return count
 
     def _parse(self) -> None:
         units, self.commanders = armies(bytes(self.body))[0]
@@ -311,7 +331,7 @@ class OrderFile(Actions):
             raise OrderError("Only garrison troops in the commander's own province can join.")
         squads = struct.unpack_from("<5i", self.body, who.at + SQUADS)
         taken = [u.squad for u in self.units.values()]
-        squad = squads[0] if squads[0] >= 0 else max([1_000_000, *taken]) + 1
+        squad = squads[0] if squads[0] >= 0 else max([1_000_000 + 10_000 * self.nation, *taken]) + 1
         struct.pack_into("<i", self.body, who.at + SQUADS, squad)
         for u in troops:
             u.squad = squad

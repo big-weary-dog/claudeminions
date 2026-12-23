@@ -287,7 +287,7 @@ class Actions:
             raise _error("Only your own troops in the commander's province can join.")
         ids = list(struct.unpack_from("<5i", self.body, who.at + SQUADS))
         if ids[squad] < 0:
-            ids[squad] = max([1_000_000, *(u.squad for u in self.units.values()),
+            ids[squad] = max([1_000_000 + 10_000 * self.nation, *(u.squad for u in self.units.values()),
                               *(n for c in self.commanders for n in struct.unpack_from("<5i", self.body, c.at + SQUADS))]) + 1
             struct.pack_into("<5i", self.body, who.at + SQUADS, *ids)
         self._squad(troops, ids[squad])
@@ -366,7 +366,8 @@ class Actions:
     # other players
 
     def message(self, to: int, text: str, gold: int = 0, item: int = 0, gems: tuple[str, int] | None = None) -> None:
-        """Write to another player, with at most one present: gold, an item from the treasury or some gems."""
+        """Write to another player, with at most one present: gold, an item from the treasury or some gems.
+        The game does not deliver the text of a message that carries a present, so send words separately."""
         if sum(map(bool, (gold, item, gems))) > 1:
             raise _error("A message carries one present. Send another message for the next.")
         if gold < 0 or gems and (gems[0] not in PATHS[:9] or gems[1] <= 0):

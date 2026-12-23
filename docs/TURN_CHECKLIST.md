@@ -40,8 +40,8 @@ The game cannot be asked directly: its text mode refuses to open a player's turn
 | You own it | Everything; owner and rough army size next door | ✅ all of `Report` for your own, `Report.holder` and `Report.scouted` next door |
 | Your dominion covers it | Owner, income, temperature | ✅ `Report.holder`, `Report.population`, `Report.resources`, `Report.strength` |
 | A scout or any commander is there | Owner, army, fort building, history | ✅ `Report.holder`, `Report.scouted`, `Report.fort`, `Report.building`; ⬜ history |
-| A priest is there | As a scout, plus dominion | ⬜ counts as any commander |
-| A spy is there | As a scout, plus income, supplies, sites, unrest, defence | ✅ `Report.sites`; ⬜ the rest counts as any commander |
+| A priest is there | As a scout, plus dominion | ✅ also `Report.faith`, `Report.strength` |
+| A spy is there | As a scout, plus income, supplies, sites, unrest, defence | ✅ also `Report.population`, `Report.resources`, `Report.unrest`, `Report.defence`, `Report.lab`, `Report.temple`, `Report.sites`; ⬜ supplies |
 | You scry on it | Nearly everything | ✅ `Report.scouted` if the game reports it; ⬜ the rest |
 | None of these | Only what is drawn on the map | ✅ nothing, `Report.seen` is empty |
 
@@ -92,7 +92,8 @@ The game's built-in AI does get extra: the manual says it knows who owns every p
 | ✅ | Treaties and wars with other nations | `View.treaties` |
 | ✅ | Which orders a commander may be given | `OrderFile.why_not` |
 | ⬜ | Supplies and recruitment points | the game works these out on screen; they are not in the file |
-| ⬜ | Hall of fame, other gods' titles and scales | |
+| ✅ | Hall of fame, names of the other gods | `View.fame`, `View.gods` |
+| ⬜ | Other gods' titles and forms | |
 
 ## Orders
 
@@ -108,7 +109,7 @@ The game's built-in AI does get extra: the manual says it knows who owns every p
 | ✅ | Bid for mercenaries, withdraw a bid | `OrderFile.bid`, `OrderFile.bids` |
 | ✅ | Messages, with gold, gems or an item | `OrderFile.message` |
 | ✅ | Offer peace, declare war | `OrderFile.offer_peace`, `OrderFile.declare_war` |
-| 🔶 | Answer a peace offer | `OrderFile.answer_peace` (computer players never made us one) |
+| ✅ | Answer a peace offer | `OrderFile.answer_peace` (two of our own players made peace this way) |
 | ✅ | Alchemy | `OrderFile.transmute`; 🔶 `OrderFile.make_gems` |
 | ✅ | Hand gems and items to commanders and take items back | `OrderFile.give_gems`, `OrderFile.equip`, `OrderFile.unequip` |
 | ⬜ | Repeat recruitment, items for a mount | a player can simply hire again each turn |
@@ -141,8 +142,10 @@ The game's built-in AI does get extra: the manual says it knows who owns every p
 | ✅ | Raise the dead, summon allies, take slaves, breed serpents | `RAISE_GHOULS`, `RAISE_WARRIORS`, `SUMMON_ALLIES`, `TAKE_SLAVES`, `TRAIN_MONSTER` (new units appeared) |
 | ✅ | Heal, demolish a laboratory or temple | `HEAL`, `DEMOLISH_LAB`, `DEMOLISH_TEMPLE` |
 | 🔶 | Orders the game accepted without complaint, but whose effect we did not see | `UPRISING`, `SPREAD_PLAGUE`, `CULTIVATE_PEARLS`, `COLLECT_CARCASSES`, `CALL_SUPAYAS`, `CALL_GOD`, `DISPEL`, `RECRUIT`, `WAIT`, `HIDE_AND_WAIT`, `PREACH_HERESY`, `COMMUNION`, `REANIMATE`, `RAISE_SOULLESS`, `RAISE_HORSEMEN`, `RAISE_LICTORS`, `BREAK_SIEGE` |
-| 🔶 | Orders the game turned down where we tried them | `LURE`, `UNIFY`, `FETCH_MOUNT` |
-| 🔶 | Orders nobody in our tests could give | `SACRIFICE`, `HIDE_AND_PREACH`, `DEATH_MATCH`, `ENTER_SITE`, event choices |
+| ✅ | Lure, sacrifice blood slaves | `LURE` (tried and failed to lure two commanders), `SACRIFICE` (slaves were used up) |
+| 🔶 | Orders the game turned down where we tried them | `UNIFY`, `FETCH_MOUNT` |
+| 🔶 | Accepted while hidden abroad, no effect seen in two months | `HIDE_AND_PREACH` |
+| 🔶 | Orders nobody in our tests could give | `DEATH_MATCH`, `ENTER_SITE`, event choices |
 
 ### Armies
 
@@ -161,6 +164,8 @@ The game does **not** check two things when it hosts, so our code does:
 - **Prices.** `OrderFile` always takes the real price. A laboratory or temple is 600 gold, a new fort 1,000 and each step up 600
   (for Middle Age Ulm). Defence costs each level's own number, and the first is free. The game's cheat check reports
   unexplained gold to the exact coin, which is how the building prices were confirmed.
+- **Two known gaps.** What local people offer for hire outside your forts is not decoded, so it is never listed. And the game refused to
+  let the Carrion Centaurs of Asphodel preach, although they are priests. We do not know the rule, so `Match` remembers such refusals.
 - **Who can do it.** A plain soldier's order to build a temple went through. The manual says a temple needs a priest and
   a laboratory needs a mage. `OrderFile.why_not` holds the conditions the game's own menu uses, and
   `OrderFile.do` and the paid orders go through it. The plain `OrderFile.order` does not check. When a test order broke one, the host's log said so by name ("invalid host_order").

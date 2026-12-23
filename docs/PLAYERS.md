@@ -12,6 +12,66 @@ python scripts/players.py battles some/log.txt --short
 `play` starts a new game against the computer in a throwaway profile. Your own saves are never touched. It needs one
 saved Middle Age Ulm pretender, like the arena. `--out` keeps each turn's files, log and a diary.
 
+## Dominions, Text Adventure Edition
+
+```
+forge.bat adventure
+```
+
+This opens a terminal in your browser. The first start makes a world for four players; `--map` uses one of yours. It tells you what happened this month and offers a few numbered choices. Pick one, or type
+`help`, `map`, `attack Mirwood`, `hire 20 crossbowmen`, `study evocation`, `undo`. A scripted storyteller turns each choice into real orders, and the
+game itself hosts the month. `orders` shows what it wrote. No language model is involved. Tales are kept in `out/adventures`.
+Routine work is done for you: recruits join a leader, mages study, priests preach and scouts wander.
+
+It listens on this PC only. Peoples who live under the sea cannot be played, because armies are only sent over land.
+
+## Playing one month at a time, from any program
+
+```
+python scripts/players.py new out/mygame out/Forge_Test --nation 73
+python scripts/players.py show out/mygame               # Markdown, made for a language model
+python scripts/players.py show out/mygame --json        # {"state": what you know, "options": what you can do}
+python scripts/players.py act out/mygame orders.json    # or - for standard input
+python scripts/players.py end out/mygame                # host the month; prints battles and refused orders
+python scripts/players.py help                          # every order; --json for a JSON Schema, --tool for a tool definition
+```
+
+Orders are a list of small objects, and every one is answered on its own:
+
+```json
+[{"do": "move", "who": 45, "to": 12},
+ {"do": "hire", "at": 44, "troops": {"67": 10}},
+ {"do": "study", "schools": ["Evocation"]}]
+```
+
+- An order that fails changes nothing, says why in words, and does not stop the others.
+- `options` lists, for each commander, what they `can` do with targets and prices, and under `cannot` the reason for everything else.
+- Orders can be added until `end`. Tables, schema, help and the code that carries orders out come from one list, `ACTIONS` in
+  `pforge/players/brief.py`, so they cannot disagree.
+- Name several nations with `--nation` to play them against each other. In Python, use `Match` in `pforge/players/match.py`.
+
+Any land nation can be played. The god is a copy of your saved pretender, in a form that nation may take and with only that form's own
+magic. The game checks it, and a form it objects to is swapped for another. All 37 Middle Age nations have started this way; games of 5 to 14 months were played with 10 of them.
+
+## Scripted rivals
+
+`pforge/players/bots.py` has six temperaments. `Match.create(..., bots=["raider", None, "sage"])` seats them; `None` leaves a seat to the game's
+own AI. The adventure always mixes both. They get the same view and the same orders as anyone else.
+
+| | |
+|---|---|
+| raider | attacks early, spreads out, breaks treaties |
+| turtle | walls, forts and peace; leaves home late with a big army |
+| sage | many mages, summons creatures, does not mind the neighbours |
+| schemer | spies, mercenaries, peace with everyone until you look weak |
+| zealot | priests and temples, sends unfriendly letters |
+| reveller | a bit of everything, by chance |
+
+Each also gets its own courage, army size and taste in soldiers from a seed, so two raiders are not the same.
+
+Against the game's normal AI they are about level on land and behind in soldiers. In six 14-turn games on one map, two bots and one AI
+each, the bots ended with 7.8 provinces on average and the AI with 8.2. An idle fourth player sat in each game. That is a small test.
+
 ## Writing your own player
 
 `pforge/players/captain.py` is a small example. A player is any object with `turn(view)`, and optionally
@@ -54,7 +114,7 @@ beginner: it leaves 1,000 to 3,600 gold unspent.
 - The game has its own cheat check, which reports gold that appears from nowhere. It stays on, and every report is
   kept in the diary. There were none in the test games.
 - The number in each file that says which copy of the game wrote it is never changed.
-- Whole games have only been played as Middle Age Ulm, because that is the only saved pretender here.
+- The example player only knows Middle Age Ulm. The scripted rivals and the adventure play any land nation.
 
 ## Battle breakdowns
 

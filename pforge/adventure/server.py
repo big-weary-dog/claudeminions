@@ -1,0 +1,90 @@
+"""Serves the adventure to a browser on this PC. It refuses everyone else, like the map forge's own server."""
+from __future__ import annotations
+
+import random
+import re
+import threading
+import webbrowser
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from ..players.match import MatchError
+from ..web.server import Handler, HttpError
+from .tale import Tale
+
+ROUTES = [("POST", re.compile(r"/api/begin"), "begin"), ("POST", re.compile(r"/api/say"), "say")]
+
+
+class Teller(Handler):
+    server_version = "DominionsAdventure"
+    static, routes = Path(__file__).parent / "static", ROUTES
+
+    def _turn(self, act) -> None:
+        if not self.server.busy.acquire(blocking=False):
+            raise HttpError(409, "The month is still passing. Wait for it.")
+        try:
+            self._json(act(self.server.tale))
+        except MatchError as exc:
+            raise HttpError(409, str(exc)) from None
+        finally:
+            self.server.busy.release()
+
+    def on_begin(self, data: dict) -> None:
+        self._turn(lambda tale: tale.begin())
+
+    def on_say(self, data: dict) -> None:
+        words = data.get("words")
+        if not isinstance(words, str):
+            raise HttpError(400, "Say something.")
+        self._turn(lambda tale: tale.say(words) if tale.scene else tale.begin())
+
+
+class AdventureServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def __init__(self, port: int, tale: Tale):
+        super().__init__(("127.0.0.1", port), Teller)
+        self.tale, self.busy = tale, threading.Lock()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.server_address[1]}/"
+
+
+def open_server(port: int, tale: Tale, tries: int = 20) -> AdventureServer:
+    for p in range(port, port + tries) if port else (0,):
+        try:
+            return AdventureServer(p, tale)
+        except OSError:
+            continue
+    raise OSError(f"No free port between {port} and {port + tries - 1}.")
+
+
+def own_world(folder: Path) -> Path:
+    """The world for tales when no map was named: made once, then kept with them."""
+    from ..core.config import MapConfig
+    from ..dominions import export
+    from ..pipeline import forge_one
+
+    home = Path(folder) / "world"
+    if made := sorted(home.glob("*/*.map")):
+        return made[0].parent
+    print("Making a world. This takes a moment.", flush=True)
+    return Path(export(forge_one(MapConfig(seed=random.randrange(1, 10 ** 6), players=4, candidates=4)), home).folder)
+
+
+def serve(port: int, map_dir: Path | None, folder: Path, browser: bool = True) -> None:
+    map_dir = map_dir or own_world(folder)
+    if not list(Path(map_dir).glob("*.map")):
+        raise MatchError(f"There is no map in {map_dir}. Make one with: forge.bat forge")
+    server = open_server(port, Tale(folder, map_dir))
+    print(f"Dominions, Text Adventure Edition: {server.url}\nClose this window or press Ctrl+C to stop. Your tales are kept in {folder}.", flush=True)
+    if browser:
+        webbrowser.open(server.url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

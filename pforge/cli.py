@@ -171,6 +171,18 @@ def cmd_check_game(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def cmd_adventure(args) -> int:
+    from .adventure.server import serve
+    from .players.match import MatchError
+
+    try:
+        serve(args.port, args.map, args.games, not args.no_browser)
+    except MatchError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_plugins(args) -> int:
     names = engine.boot()
     say("Plugins: " + (", ".join(names) or "none"))
@@ -189,6 +201,12 @@ def parser() -> argparse.ArgumentParser:
     a.add_argument("--port", type=int, default=DEFAULT_PORT)
     a.add_argument("--no-browser", action="store_true")
     a.set_defaults(run=cmd_app)
+    a = sub.add_parser("adventure", help="play Dominions 6 as a text adventure in your browser")
+    a.add_argument("--map", type=Path, help="a map folder this forge exported; without one it makes a world for four")
+    a.add_argument("--games", type=Path, default=Path("out/adventures"), help="where your tales are kept")
+    a.add_argument("--port", type=int, default=8770)
+    a.add_argument("--no-browser", action="store_true")
+    a.set_defaults(run=cmd_adventure)
     for name, text, run in (("forge", "make a map and write its game files", cmd_forge),
                             ("batch", "score many seeds and name the best", cmd_batch),
                             ("evaluate", "print the full verdict on one world", cmd_evaluate),

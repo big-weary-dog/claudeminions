@@ -12,7 +12,7 @@ from . import gamedata
 from . import orders as o
 from .gamedata import gold
 from .news import PEACE_OFFER, read_news
-from .sight import companies, enchantments, look, scores, treaties
+from .sight import companies, enchantments, gods, hall_of_fame, look, scores, treaties
 
 COMMANDER, SMITH, INFANTRY, PLATE = 114, 325, 67, 69        # Middle Age Ulm
 SOLDIERS, CLOCKWORK, LED = 1085, 2321, 30                   # a ritual, what it makes, and how many of those a smith leads
@@ -33,9 +33,12 @@ class View:
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)
         self.companies, self.enchantments, self.treaties = companies(data), enchantments(data), treaties(data)
+        self.gods, self.fame = gods(data), hall_of_fame(data)
         self.scores = scores(data)                          # month by month; the rivals' only if the game shows them
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
+        self.silent: set[int] = set()                       # sorts of priests the game has not let preach; from `Match`
+        self.home = 0                                       # where we began; `Match` fills it in
 
     def near(self, province: int) -> list[int]:
         """The neighbours an ordinary army can walk to this month."""

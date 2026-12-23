@@ -162,6 +162,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version, sys_version = "PantokratorForge", ""
     protocol_version = "HTTP/1.1"
     timeout = 60
+    static, routes = STATIC, None           # another small app can bring its own pages and addresses
 
     @property
     def app(self) -> App:
@@ -222,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             self._guard()
             path = urlsplit(self.path).path
             data = self._body() if method == "POST" else {}
-            for verb, pattern, name in ROUTES:
+            for verb, pattern, name in self.routes or ROUTES:
                 m = pattern.fullmatch(path)
                 if m and verb == method:
                     return getattr(self, "on_" + name)(*m.groups(), **({"data": data} if method == "POST" else {}))
@@ -267,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path: str) -> None:
         name = "index.html" if path == "/" else path.lstrip("/")
-        file = STATIC / name
+        file = self.static / name
         if not re.fullmatch(r"[a-z_]+\.[a-z]+", name) or file.suffix not in TYPES or not file.is_file():
             raise HttpError(404, "No such page.")
         self._send(file.read_bytes(), TYPES[file.suffix])

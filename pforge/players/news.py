@@ -10,6 +10,8 @@ import re
 import struct
 from dataclasses import dataclass, field
 
+from .orders import readable
+
 HEAD = struct.Struct("<i8iHhB")         # number, eight values, to whom, from whom, what sort
 LETTER, EVENT, PERSONAL, BATTLE, SCOUTING, RESEARCHED, RETREAT, PEACE_OFFER, WAR_DECLARED = 0, 1, 2, 4, 5, 7, 10, 20, 21
 EVERYONE = 0xFFFE
@@ -43,7 +45,7 @@ def _unmasked(b: bytes, at: int) -> tuple[str, int] | None:
         c = b[at] ^ key
         at += 1
         if not c:
-            return out.decode("latin-1"), at
+            return readable(bytes(out)), at
         out.append(c)
         key = key + c & 255
     return None

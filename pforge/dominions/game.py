@@ -109,10 +109,13 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
 
 def _text(data: bytes) -> str:
     """The game writes names like Götvid one byte per letter; anything else it prints is plain ASCII."""
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        text = data.decode("latin-1")
+    lines = []
+    for line in data.split(b"\n"):              # a few names are UTF-8, and both kinds can be in one log
+        try:
+            lines.append(line.decode("utf-8"))
+        except UnicodeDecodeError:
+            lines.append(line.decode("latin-1"))
+    text = "\n".join(lines)
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominions, Text Adventure Edition</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="status" aria-label="Your realm"></header>
+<main id="story" role="log" aria-live="polite" tabindex="0" aria-label="The story"></main>
+<form id="ask" autocomplete="off">
+  <ol id="choices"></ol>
+  <label><span aria-hidden="true">&gt;</span><input id="words" aria-label="Pick a number or type a command" maxlength="200" spellcheck="false" placeholder="a number, or help"></label>
+</form>
+<script src="app.js"></script>
+</body>
+</html>

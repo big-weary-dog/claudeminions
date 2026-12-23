@@ -32,6 +32,9 @@ INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 29
 
 
 SLOT_MASK = 182
+COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 12 were both refused in a mild climate
+LIMIT = 381                                 # how many can be recruited in a month
+WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
              "boots": range(17, 18), "misc": range(18, 24)}
 DEFAULT_SLOTS = 2 | 4 | 1 << 9 | 1 << 13 | 1 << 16 | 1 << 17 | 1 << 18 | 1 << 19
@@ -178,6 +181,23 @@ class Kind:
         return _named(self.values)
 
     @property
+    def weapons(self) -> list[str]:
+        table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
+        ids = _read("10h", _units() + self.number * UNIT + WEAPONS_AT)
+        return [name for n in ids if n > 0 and (name := _text(table + n * WEAPON))]
+
+    @property
+    def armour(self) -> list[str]:
+        table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
+        ids = _read("5h", _units() + self.number * UNIT + ARMOR_AT)
+        return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
+
+    @property
+    def gear(self) -> list[str]:
+        """The weapons and armour these come with."""
+        return self.weapons + self.armour
+
+    @property
     def slots(self) -> dict[str, int]:
         """How many items of each sort it can use."""
         mask = self.value(SLOT_MASK) or DEFAULT_SLOTS
@@ -213,6 +233,15 @@ class Kind:
         return 27 in self.flags or self.value(108) > 0
 
     @property
+    def undead(self) -> bool:
+        return 5 in self.flags
+
+    @property
+    def magical(self) -> bool:
+        """A magic being. Like the undead, ordinary commanders cannot lead it."""
+        return 64 in self.flags
+
+    @property
     def slow(self) -> bool:
         """Slow to recruit: takes two months' worth of a commander's place, and is a tenth cheaper."""
         return 35 in self.flags
@@ -242,6 +271,19 @@ def kind(number: int) -> Kind:
                 _read("h", at + 862)[0], _read("h", at + 864)[0], _read("i", at + 868)[0] % 1000,
                 frozenset(r * 16 + b for r in range(6) for b in range(16) if rows[r] >> b & 1),
                 tuple(_pairs(at + 64)), tuple(_magic().get(number, ())))
+
+
+@lru_cache(1)
+def kinds() -> list[Kind]:
+    """Every unit type in the game."""
+    out = []
+    for n in range(1, 9000):
+        try:
+            out.append(kind(n))
+        except DataError:
+            if out and n > out[-1].number + 200:
+                break
+    return out
 
 
 def _half_levels(k: Kind, best: bool) -> list[int]:

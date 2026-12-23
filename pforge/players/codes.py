@@ -33,7 +33,7 @@ PRIESTS = {PREACH, HIDE_AND_PREACH, CALL_GOD, SACRIFICE, CLAIM_THRONE, TEMPLE, P
            RAISE_CHARIOTS, CALL_SPIRITS, CALL_SHADOWS, CALL_APPARITIONS, CALL_SHADE_BEASTS, CALL_SPECTRES}
 MAGES = {RESEARCH, EMPOWER, CAST, FORGE, LAB, CAST_MONTHLY, FORGE_MONTHLY, SEARCH_ON, DISPEL, COMMUNION}
 IN_LAB = {RESEARCH, EMPOWER, CAST, FORGE, CAST_MONTHLY, FORGE_MONTHLY, CULTIVATE_PEARLS, COLLECT_CARCASSES, COMMUNION}
-ABROAD = {ASSASSINATE, SEDUCE, LURE, CORRUPT, UPRISING, INFILTRATE}         # only while hiding on somebody else's land
+ABROAD = {ASSASSINATE, SEDUCE, LURE, CORRUPT, UPRISING, INFILTRATE, HIDE_AND_PREACH}         # only while hiding on somebody else's land
 
 # What can be wrong with a unit: the bit in its record, from the game's own list of wounds
 AFFLICTIONS = {0: "diseased", 12: "blind", 18: "limp", 20: "weakened", 21: "battle fright", 22: "mute", 23: "chest wound",

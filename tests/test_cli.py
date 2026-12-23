@@ -3,11 +3,19 @@ import json
 
 import pytest
 
+from pforge.bootstrap import bootstrap
 from pforge import cli
 from pforge.core.config import MapConfig
 from pforge.web import engine
 
 SMALL = ["--players", "2", "--provinces-per-player", "9", "--candidates", "1", "--province-px", "90"]
+
+
+@pytest.fixture(autouse=True, scope="module")
+def loaded():
+    """The built-in themes and landforms, whichever test runs first."""
+    bootstrap()
+
 
 
 def test_evaluate_json(capsys):
