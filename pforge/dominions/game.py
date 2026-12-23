@@ -104,8 +104,16 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
         if proc.poll() is None:
             proc.kill()
             out, _ = proc.communicate()
-    return RunResult(code, out.decode("utf-8", "replace"),
-                     log.read_text("utf-8", "replace") if log.exists() else "", time.time() - began)
+    return RunResult(code, _text(out), _text(log.read_bytes()) if log.exists() else "", time.time() - began)
+
+
+def _text(data: bytes) -> str:
+    """The game writes names like Götvid one byte per letter; anything else it prints is plain ASCII."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def version(install: Install | None = None) -> str:

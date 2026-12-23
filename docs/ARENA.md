@@ -115,13 +115,13 @@ game's last lines, leaves the incomplete set out, and fills the gap if you run i
 
 ## Scripted moves
 
-- **Order files (`.2h`): not possible within our rules.** Changing any single byte of one makes the game reject it as
-  corrupted. Its closing check matches none of the usual checksums. The game also has a "CD key violation" message for
-  order files. We cannot show that this is only an accident check, so we stopped there and wrote no orders.
+- **Order files (`.2h`): these work.** An earlier version of this page said they could not be written within our
+  rules. That was wrong: their closing check is a plain corruption check with no key. Players written in Python now
+  give orders with no window. See [PLAYERS.md](PLAYERS.md).
 - **No official command gives a unit a move order.** The event command `#order` only offers choices to a player.
 - **Starting positions work.** `#setland`, `#owner`, `#commander` and `#units` in the map file set who holds what, and
   with which army, on turn 1. Tested headless.
 - **Scripted invasions work.** An event in a mod can make a nation's troops appear in a province on a chosen turn; they
   fight, and take it. Tested headless. `#req_land` did not limit our test event to one province, so aiming needs
   another marker, which has not been built.
-- Both stage a scenario in advance. Neither lets a bot react to the game turn by turn.
+- The last two stage a scenario in advance. To react turn by turn, write orders instead.
