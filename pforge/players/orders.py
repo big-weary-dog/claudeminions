@@ -15,7 +15,10 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import gamedata
 from ..arena.save import MAGIC, MASK, VERSION
+from .actions import Actions
+from .codes import *                    # noqa: F401,F403 - the order names
 
 UNIT = 173                      # bytes per unit, its number included
 AFTER_NAME = 205                # bytes of a commander after the name
@@ -29,20 +32,12 @@ MARK = b"\x4f\x4f" + b"\xff" * 18
 NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
 PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
 GOAL = 48                       # from the school levels: what is being studied
+QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
-
-# What Middle Age Ulm pays, as written by the game itself when a queue repeats. The game takes the
-# price in an order file at its word, so a player must use these and pay them. See docs/PLAYERS.md.
-COMMANDER_GOLD = {114: 95, 115: 95, 116: 95, 117: 95, 325: 185, 1591: 80, 1973: 145, 1974: 65}
-TROOP_GOLD = {66: 20, 67: 10, 68: 10, 69: 60, **{k: 10 for k in range(71, 81)}, 417: 10}
 
 # The game reports gold out of nowhere to the exact coin, which is how these were found.
 BUILDING_GOLD, FORT_GOLD = 600, 1000        # a laboratory, a temple or a fort's next step; a new fort
 CASTLE = 3
-SKILLS = {325: {"mage"}, 1973: {"priest"}, **{k: set() for k in (114, 115, 116, 117, 1591)}}
-
-DEFEND, MOVE, HIDE, PATROL, RESEARCH, PREACH, SEARCH, PROPHET = 0, 1, 2, 3, 4, 6, 7, 10
-LAB, TEMPLE, FORT, PILLAGE, DEMOLISH, MOVE_AND_PATROL = 18, 19, 20, 30, 44, 46
 
 SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood")
 GEMS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood")
@@ -260,12 +255,13 @@ def facts(record: bytes) -> dict:
     }
 
 
-class OrderFile:
+class OrderFile(Actions):
     def __init__(self, data: bytes):
         self.body = bytearray(_opened(data))
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
         self._read()
+        self._sent = 0                          # messages: a file made from a turn has none yet
 
     def _read(self) -> None:
         try:
@@ -332,16 +328,19 @@ class OrderFile:
         no resources for stays in the queue, already paid.
         """
         try:
-            new = [(k, COMMANDER_GOLD[k]) for k in commanders], [(k, TROOP_GOLD[k]) for k in troops]
-        except KeyError as exc:
-            raise OrderError(f"The price of monster {exc} is not known, so it cannot be paid for.") from None
+            new = [(k, gamedata.gold(k, True)) for k in commanders], [(k, gamedata.gold(k)) for k in troops]
+        except gamedata.DataError as exc:
+            raise OrderError(str(exc)) from None
         bill = sum(c for part in new for _, c in part)
         self._pay(bill)
+        old = self.provinces[province]
+        self._queue(province, old.commanders + new[0], old.troops + new[1])
+
+    def _queue(self, province: int, heads: list[tuple[int, int]], bodies: list[tuple[int, int]]) -> None:
         start, stop = self._land[province]
         record = bytes(self.body[start:stop])
         old = self.provinces[province]
         counts, at = _queue_spot(record)
-        heads, bodies = old.commanders + new[0], old.troops + new[1]
         both = heads + bodies
         entries = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
         after = at + 4 * (len(old.commanders) + len(old.troops))
@@ -349,12 +348,20 @@ class OrderFile:
                                  + record[counts + 4:at] + entries + record[after:])
         self._read()
 
-    def _able(self, who: Commander, *skills: str) -> None:
-        """The window offers some orders only to priests or mages, but the game does not check that when it hosts."""
-        if who.unit.kind not in SKILLS:
-            raise OrderError(f"It is not known what {who.name} (monster {who.unit.kind}) can do.")
-        if not SKILLS[who.unit.kind] & set(skills):
-            raise OrderError(f"{who.name} is not a {' or '.join(skills)}.")
+    def unhire(self, province: int, commanders: list[int] = (), troops: list[int] = ()) -> int:
+        """Take these monster types out of a province's queue again, and get back what was paid."""
+        old = self.provinces[province]
+        left, back = (list(old.commanders), list(old.troops)), 0
+        for part, kinds in zip(left, (commanders, troops)):
+            for k in kinds:
+                entry = next((e for e in reversed(part) if e[0] == k), None)
+                if not entry:
+                    raise OrderError(f"There is no {gamedata.kind(k).name} in the queue of {old.name}.")
+                part.remove(entry)
+                back += entry[1]
+        self._pay(-back)
+        self._queue(province, *left)
+        return back
 
     def _pay(self, bill: int) -> None:
         if bill > self.gold:
@@ -390,7 +397,8 @@ class OrderFile:
         if now["fort_holder"] != self.nation:
             raise OrderError("Nothing can be built while someone else holds the fort there.")
         if what in (LAB, TEMPLE):
-            self._able(who, "mage" if what == LAB else "priest")
+            if reason := self.why_not(who, what):
+                raise OrderError(f"{who.name} {reason}.")
             if now["lab" if what == LAB else "temple"]:
                 raise OrderError("There is one already.")
             if any(c.order == what and c.unit.province == here for c in self.commanders):
@@ -415,13 +423,11 @@ class OrderFile:
         return bill
 
     def preach(self, who: Commander) -> None:
-        self._able(who, "priest")
-        self.order(who, PREACH)
+        self.do(who, PREACH)
 
     def search(self, who: Commander) -> None:
         """Look for magic sites."""
-        self._able(who, "mage", "priest")
-        self.order(who, SEARCH)
+        self.do(who, SEARCH)
 
     @property
     def gems(self) -> dict[str, int]:
@@ -440,16 +446,29 @@ class OrderFile:
 
     @property
     def studying(self) -> str:
-        school, = struct.unpack_from("<h", self.body, self._magic() + GOAL)
-        return SCHOOLS[max(0, school)] if school < len(SCHOOLS) else ""
+        return next(iter(self.study_plan), "")
 
-    def study(self, school: str) -> None:
-        """Choose the school this month's research goes to."""
-        if school not in SCHOOLS:
-            raise OrderError(f"There is no school called {school}. They are {', '.join(SCHOOLS)}.")
-        if self.research[school] >= 9:
-            raise OrderError(f"{school} is finished.")
-        struct.pack_into("<h", self.body, self._magic() + GOAL, SCHOOLS.index(school))
+    @property
+    def study_plan(self) -> list[str]:
+        """The research queue: which school comes next once the first has gone up a level."""
+        out = []
+        for school in struct.unpack_from(f"<{QUEUED}h", self.body, self._magic() + GOAL):
+            if not 0 <= school < len(SCHOOLS):
+                break
+            out.append(SCHOOLS[school])
+        return out
+
+    def study(self, *schools: str) -> None:
+        """Choose the school this month's research goes to, and up to four more to take up after it."""
+        if not 0 < len(schools) <= QUEUED - 1:
+            raise OrderError(f"Name between one and {QUEUED - 1} schools.")
+        for school in schools:
+            if school not in SCHOOLS:
+                raise OrderError(f"There is no school called {school}. They are {', '.join(SCHOOLS)}.")
+            if self.research[school] >= 9:
+                raise OrderError(f"{school} is finished.")
+        plan = [SCHOOLS.index(s) for s in schools]
+        struct.pack_into(f"<{QUEUED}h", self.body, self._magic() + GOAL, *plan, *[-1] * (QUEUED - len(plan)))
 
     def data(self) -> bytes:
         return bytes(self.body) + struct.pack("<H", checksum(self.body))

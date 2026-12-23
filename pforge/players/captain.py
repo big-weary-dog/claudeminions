@@ -9,7 +9,9 @@ from collections import deque
 from pathlib import Path
 
 from . import orders as o
-from .sight import look
+from .gamedata import gold
+from .news import read_news
+from .sight import companies, enchantments, look, scores, treaties
 
 COMMANDER, SMITH, INFANTRY, PLATE = 114, 325, 67, 69        # Middle Age Ulm
 LEADERS = {114, 115, 116, 117, 507}
@@ -23,7 +25,10 @@ class View:
         data = Path(turn_file).read_bytes()
         self.orders = o.OrderFile(o.from_turn(data))
         self.links, self.blocked, self.names = links, blocked, names
-        self.reports = look(data, links)
+        self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
+        self.reports = look(data, links, self.news)
+        self.companies, self.enchantments, self.treaties = companies(data), enchantments(data), treaties(data)
+        self.scores = scores(data)                          # month by month; the rivals' only if the game shows them
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
 
@@ -111,8 +116,8 @@ class Captain:
                 heads.append(COMMANDER)
             if view.reports[here].lab and smiths < 1 + f.turn // 4 and f.gold >= 95 * len(heads) + 185 + 100:
                 heads.append(SMITH)
-        gold = f.gold - sum(o.COMMANDER_GOLD[k] for k in heads)
-        body = [INFANTRY] * max(0, min(40 - len(queue.troops), gold // o.TROOP_GOLD[INFANTRY]))
+        purse = f.gold - sum(gold(k, True) for k in heads)
+        body = [INFANTRY] * max(0, min(40 - len(queue.troops), purse // gold(INFANTRY)))
         if not heads and not body:
             return []
         f.hire(here, heads, body)

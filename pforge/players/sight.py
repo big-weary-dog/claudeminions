@@ -1,15 +1,23 @@
-"""What a player may know about each province: the fair view of a turn file.
+"""What a player may know: the fair view of a turn file.
 
 A turn file holds more than the game's window shows. We found every rival's exact treasury, the
 place of every capital, and the exact position of pretenders and mercenaries across the map. Those
-are never read here. What each province shows follows the scouting table in the game's manual
-(page 30), and anything it does not grant is left as None.
+are never read here.
+
+Which provinces our scouts reach, how well, and what stands there comes from the reports the game itself
+wrote for this player (news.py), so its own rules decide. What else a seen province shows follows the
+table in the game's manual (page 30), and anything it does not grant is left as None.
 """
 from __future__ import annotations
 
+import re
+import struct
 from dataclasses import dataclass
 
+from . import gamedata
 from . import orders as o
+from .actions import SQUADS
+from .news import News, Sighting, find_news, read_news, sightings
 
 OWN = tuple(("holder fort_holder lab temple fort defence unrest population resources faith strength scales "
              "building months").split())
@@ -19,6 +27,7 @@ GRANTS = {                      # why a province is seen -> what that shows
     "commander": ("holder", "fort", "building"),
     "border": ("holder",),
 }
+GLOBAL = 81                     # the effect of spells that lie over the whole world, which everyone is told about
 
 
 @dataclass
@@ -39,20 +48,156 @@ class Report:
     scales: dict[str, int] | None = None
     building: int | None = None     # the fort going up, 0 for none
     months: int | None = None       # already spent on it
+    sites: tuple[int, ...] = ()     # magic sites known to this player; the game leaves the others out of the file
+    throne: int = 0                 # ascension points of a throne that stands here
+    scouted: Sighting | None = None     # enemy units, as the game reports them
 
 
-def look(turn_file: bytes, links: dict[int, list[int]]) -> dict[int, Report]:
+@dataclass
+class Company:
+    """Mercenaries for hire."""
+    number: int                 # what OrderFile.bid takes
+    name: str
+    employer: int               # the nation they work for now, or -1
+    months: int                 # left of that contract
+    troop: int                  # unit type
+    troops: int | None          # how many, where the file lists them
+    leader: int | None
+
+
+@dataclass
+class Enchantment:
+    spell: int                  # 0 for something an event started
+    owner: int
+    months: int
+    province: int               # 0 when it lies over the whole world
+
+
+def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None = None) -> dict[int, Report]:
     """A report on every province, holding only what its player is entitled to see."""
     b = o._opened(turn_file)
-    me = int.from_bytes(b[26:30], "little")
-    known = {n: o.facts(r) for n, r in o._provinces(b).items()}
+    me, turn = int.from_bytes(b[26:30], "little"), int.from_bytes(b[14:18], "little")
+    records = o._provinces(b)
+    known = {n: o.facts(r) for n, r in records.items()}
     own = {n for n, f in known.items() if f["holder"] == me}
     present = {c.unit.province for c in o.armies(b)[0][1] if c.unit.owner == me}
-    border = {n for p in own for n in links.get(p, [])}
+    scouted = sightings(read_news(b) if news is None else news)
+    # nothing is reported on the first turn, but the neighbours can be seen
+    border = set(scouted) - present if scouted or turn > 1 else {n for p in own for n in links.get(p, [])}
     out = {}
     for n, f in known.items():
         seen = ("own",) if n in own else tuple(why for why, true in (
             ("dominion", f["faith"] == me and f["strength"] > 0), ("commander", n in present), ("border", n in border)) if true)
         shown = {key for why in seen for key in GRANTS[why]}
-        out[n] = Report(n, seen, **{key: f[key] for key in shown})
+        sites = tuple(v for v in struct.unpack_from("<12h", records[n], o._names_end(records[n])) if v > 0)
+        out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites,
+                        throne=sum(map(_points, sites)), scouted=scouted.get(n))
+    return out
+
+
+def _points(site: int) -> int:
+    try:
+        return gamedata.site(site).throne
+    except gamedata.DataError:
+        return 0
+
+
+_COMPANY = re.compile(rb"([\0-\x09])\0\0\0([^\x40-\x5f]{0,60})\x4f(.{48})\xbc\x68", re.S)
+
+
+def _after_map(b: bytes) -> int:
+    return max(c.at for c in o.armies(b)[0][1]) + o.AFTER_NAME
+
+
+def _company_list(b: bytes) -> tuple[list[Company], int]:
+    units, commanders = o.armies(b)[0]
+    by = {c.number: c for c in commanders}
+    start = re.compile(rb"\xff{4}(?=" + _COMPANY.pattern + rb")", re.S).search(b, _after_map(b))
+    out, at = [], start.end() if start else 0
+    while start and (m := _COMPANY.match(b, at)):
+        chief, employer, *rest = struct.unpack("<i22h", m[3])
+        lead = by.get(chief)
+        squads = {n for n in struct.unpack_from("<5i", b, lead.at + SQUADS) if n >= 0} if lead else set()
+        out.append(Company(m[1][0], bytes(c ^ o.MASK for c in m[2]).decode("latin-1"), employer, max(0, rest[16]), rest[18],
+                           sum(u.squad in squads for u in units) if lead else None, lead and lead.unit.kind))
+        at = m.end()
+    return out, at
+
+
+def companies(turn_file: bytes) -> list[Company]:
+    """The mercenaries on offer, as in the game's window for hiring them."""
+    return _company_list(o._opened(turn_file))[0]
+
+
+def enchantments(turn_file: bytes) -> list[Enchantment]:
+    """Lasting magic this player knows of: their own, what lies on their land, and what covers the whole world."""
+    b = o._opened(turn_file)
+    me = int.from_bytes(b[26:30], "little")
+    mine = {n for n, r in o._provinces(b).items() if o._holder(r) == me}
+    _, at = _company_list(b)
+    out: list[Enchantment] = []
+    if at:
+        at += 4                                             # the end of the list of companies
+    else:                                                   # nobody for hire: count back from the news, past the hall of fame
+        _, news = find_news(turn_file)
+        at = next((e for h in (10, *range(5, 16)) if b[(e := news - 4 * h - 4):e + 4] == o.END), 0) if news else 0
+        if not at:
+            return out
+        while b[at - 42:at - 40] == b"\x02\x31":
+            at -= 46
+    while b[at:at + 4] != o.END and b[at + 4:at + 6] == b"\x02\x31":
+        _, _, spell, owner, where, months = struct.unpack_from("<i5h", b, at + 6)
+        world = spell > 0 and gamedata.spell(spell).effect == GLOBAL
+        if world or owner == me or where in mine:
+            out.append(Enchantment(spell, owner, months, 0 if world else max(0, where)))
+        at += 46
+    return out
+
+
+@dataclass
+class Score:
+    """One nation in one month, as in the game's score graphs."""
+    provinces: int
+    forts: int
+    income: int                 # gold
+    gems: int
+    slaves: int
+    dominion: int
+    research: int
+    army: int
+    points: int                 # ascension points: thrones claimed
+
+
+def scores(turn_file: bytes) -> dict[int, list[Score]]:
+    """The score graphs, month by month: your own always, the others only if the game was set up to show them.
+
+    The game itself blanks the rivals' numbers in the file when the graphs are off.
+    """
+    b = o._opened(turn_file)
+    me = int.from_bytes(b[26:30], "little")
+    at = b.find(b"\xff\xff", b.rfind(struct.pack("<i", 7761)) + 4) + 2       # after the last table of treaties
+    if at < 6 or at + 16 > len(b):
+        return {}
+    months, out = struct.unpack_from("<i", b, at + 4)[0], {}
+    at += 16
+    while at + 22 <= len(b):
+        month, nation, *row = struct.unpack_from("<11h", b, at)
+        if not (0 <= month < months and 0 <= nation < 500):
+            break
+        out.setdefault(nation, []).append(Score(*row))
+        at += 22
+    return {n: rows for n, rows in out.items() if n == me or any(r.provinces for r in rows)}
+
+
+def treaties(turn_file: bytes) -> dict[int, int]:
+    """How things stand with each nation we have dealt with: below zero for a non-aggression pact, above for war."""
+    b = o._opened(turn_file)
+    me = int.from_bytes(b[26:30], "little")
+    at = b.rfind(struct.pack("<i", 7711)) + 4               # the mark before the table
+    out = {}
+    while 4 <= at < len(b) - 4 and b[at:at + 2] != b"\xff\xff":
+        one, other, state = struct.unpack_from("<2hb", b, at)
+        if one == me and other not in (me, 0):
+            out[other] = state
+        at += 5
     return out

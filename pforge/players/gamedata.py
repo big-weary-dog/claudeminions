@@ -1,0 +1,477 @@
+"""The game's own tables, read from the installed Dominions 6 program file: units, spells, items, sites, nations.
+
+Nothing here is typed in from a guide. The program is only read, never run or changed for this. Each table
+is found by what it contains, not by a fixed position, so an update that moves it does no harm; an update
+that changes the shape of the records is noticed and refused.
+
+The meaning of many fields was learned from the open extractor behind the community's mod inspector
+(github.com/larzm42/dom6utils). We checked the results against the game itself: see docs/PLAYERS.md.
+"""
+from __future__ import annotations
+
+import re
+import struct
+from collections import defaultdict
+from dataclasses import dataclass, field
+from functools import lru_cache
+
+PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood", "holy")
+SCHOOL_NAMES = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood", "Divine")
+SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4: "shield", 5: "armor", 6: "helmet",
+         7: "boots", 8: "misc", 9: "barding"}
+
+UNIT, SPELL, ITEM, WEAPON, ARMOR, SITE, NATION = 888, 280, 528, 152, 104, 312, 3000
+# leadership: which flag gives how many troops a commander can lead
+LEADS = {88: 0, 89: 10, 90: 100, 91: 150, 92: 200}
+LEAD_GOLD = {10: 15, 50: 30, 100: 60, 150: 100, 200: 150}
+TOP_PATH = (0, 15, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300)       # by half levels
+OTHER_PATH = (0, 10, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200)
+PRIEST = (0, 10, 20, 30, 40, 60, 100, 100, 140, 160)
+# keys in a unit's list of special values
+INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 298, 354, 1015, 1019, 1018
+
+
+SLOT_MASK = 182
+SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
+             "boots": range(17, 18), "misc": range(18, 24)}
+DEFAULT_SLOTS = 2 | 4 | 1 << 9 | 1 << 13 | 1 << 16 | 1 << 17 | 1 << 18 | 1 << 19
+FORGE_BONUS, REBATE, COST_1, COST_2, NO_FORGE_BONUS = 453, 574, 1400, 1401, 1402
+
+
+class DataError(RuntimeError):
+    """The game's tables are not where or what we expect."""
+
+
+@lru_cache(1)
+def _exe() -> bytes:
+    from ..dominions.game import find_install
+
+    found = find_install()
+    if not found:
+        raise DataError("Dominions 6 was not found, and its tables are needed for this.")
+    return found.exe.read_bytes()
+
+
+@lru_cache(None)
+def _start(size: int, *names: tuple[int, str]) -> int:
+    """Where record 0 of a table is, given a few records we know by number and name."""
+    d = _exe()
+    (first, name), *rest = names
+    for m in re.finditer(b"(?<=\0)" + re.escape(name.encode("latin-1")) + b"\0", d):
+        zero = m.start() - first * size
+        if zero > 0 and all(_text(zero + i * size) == other for i, other in rest):
+            return zero
+    raise DataError(f"The game's table with {name} was not found. The game may have been updated.")
+
+
+def _text(at: int, most: int = 36) -> str:
+    return _exe()[at:at + most].split(b"\0")[0].decode("latin-1")
+
+
+def _read(fmt: str, at: int) -> tuple:
+    return struct.unpack_from("<" + fmt, _exe(), at)
+
+
+def _pairs(at: int) -> list[tuple[int, int]]:
+    out = []
+    while (key := _read("I", at)[0]):
+        out.append((key, _read("q", at + 8)[0]))
+        at += 16
+    return out
+
+
+@lru_cache(1)
+def ability_names() -> dict[int, str]:
+    """What the numbers in a unit's or an item's list of special values mean, in the game's own modding words.
+
+    The program's mod reader compares each command with a word and hands over the number it stands for.
+    One routine receives them all, so it is the one called most often in that way.
+    """
+    d = _exe()
+    head, = struct.unpack_from("<I", d, 60)
+    count, skip = struct.unpack_from("<H", d, head + 6)[0], struct.unpack_from("<H", d, head + 20)[0]
+    parts = [struct.unpack_from("<8s4I", d, head + 24 + skip + 40 * i) for i in range(count)]
+    _, _, base, length, raw = parts[0]              # the program's instructions
+    calls = defaultdict(list)
+    for m in re.finditer(rb"\x48\x8d\x15", d[raw:raw + length]):
+        at = m.start()
+        spot = base + at + 7 + struct.unpack_from("<i", d, raw + at + 3)[0]
+        where = next((spot - va + r for _, _, va, n, r in parts if va <= spot < va + n), None)
+        word = where and re.match(rb"([a-z][a-z0-9_]{1,24})\0", d[where:where + 26])
+        if not word:
+            continue
+        after = d[raw + at + 7:raw + at + 75].split(m[0])[0]
+        key = re.search(rb"(?s)\xb8(..\0\0)", after)
+        call = key and re.search(rb"(?s)\xe8(....)", after[key.end():])
+        if call:
+            to = at + 7 + key.end() + call.end() + struct.unpack("<i", call[1])[0]
+            calls[to].append((struct.unpack("<I", key[1])[0], word[1].decode()))
+    best = max(calls.values(), key=len, default=[])
+    names: dict[int, str] = {}
+    for key, word in best:
+        names.setdefault(key, word)
+    if names.get(574) != "nationrebate" or names.get(132) != "alchemy":
+        raise DataError("The game's list of ability names was not found. The game may have been updated.")
+    return names
+
+
+def _named(values) -> dict[str, int]:
+    names = ability_names()
+    return {names[k]: v for k, v in values if k in names}
+
+
+def _units() -> int:
+    return _start(UNIT, (114, "Commander of Ulm"), (325, "Master Smith"), (1973, "Black Priest"))
+
+
+@lru_cache(1)
+def _magic() -> dict[int, list[tuple[int, int]]]:
+    """Unit -> [(path or mask of paths, level or chance)]: 12 bytes each, in one long list."""
+    d = _exe()
+    known = struct.pack("<9i", 325, 3, 2, 325, 0, 1, 325, 3456, 20)         # the Master Smith
+    at = d.find(known)
+    if at < 0:
+        raise DataError("The list of magic paths was not found. The game may have been updated.")
+
+    def entry(at: int):
+        u, path, level = _read("3i", at)
+        return (u, path, level) if 0 < u < 9000 and 0 <= path < 200000 and 0 < level < 1000 else None
+
+    while entry(at - 12):
+        at -= 12
+    out = defaultdict(list)
+    while (e := entry(at)):
+        out[e[0]].append(e[1:])
+        at += 12
+    return dict(out)
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A type of unit."""
+    number: int
+    name: str
+    size: int
+    health: int
+    protection: int
+    strength: int
+    attack: int
+    defence: int
+    resistance: int
+    morale: int
+    precision: int
+    speed: int                                  # in battle
+    map_move: int
+    base_gold: int
+    resources: int
+    slots_needed: int                           # commander points; 0 where the game works it out
+    flags: frozenset = field(repr=False)
+    values: tuple = field(repr=False)
+    magic: tuple = ()                           # (path, level) and (mask of paths, chance)
+
+    def value(self, key: int, default: int = 0) -> int:
+        return next((v for k, v in self.values if k == key), default)
+
+    @property
+    def abilities(self) -> dict[str, int]:
+        """Everything special about it, in the words mods use."""
+        return _named(self.values)
+
+    @property
+    def slots(self) -> dict[str, int]:
+        """How many items of each sort it can use."""
+        mask = self.value(SLOT_MASK) or DEFAULT_SLOTS
+        return {name: sum(mask >> b & 1 for b in bits) for name, bits in SLOT_BITS.items()}
+
+    @property
+    def levels(self) -> dict[str, int]:
+        """Magic every one of these has. Random paths are not included."""
+        out: dict[str, int] = defaultdict(int)
+        for path, level in self.magic:
+            if path < 10:
+                out[PATHS[path]] += level
+        return dict(out)
+
+    @property
+    def mage(self) -> bool:
+        return any(p != 9 and (p < 10 or p & 0xFF80) for p, _ in self.magic)
+
+    @property
+    def priest(self) -> int:
+        return self.levels.get("holy", 0)
+
+    @property
+    def sacred(self) -> bool:
+        return 21 in self.flags
+
+    @property
+    def leads(self) -> int:
+        return next((n for flag, n in LEADS.items() if flag in self.flags), 50)
+
+    @property
+    def stealthy(self) -> bool:
+        return 27 in self.flags or self.value(108) > 0
+
+    @property
+    def slow(self) -> bool:
+        """Slow to recruit: takes two months' worth of a commander's place, and is a tenth cheaper."""
+        return 35 in self.flags
+
+    @property
+    def flies(self) -> bool:
+        return 12 in self.flags
+
+    @property
+    def spy(self) -> bool:
+        return self.value(214) > 0
+
+    @property
+    def assassin(self) -> bool:
+        return self.value(213) > 0
+
+
+@lru_cache(None)
+def kind(number: int) -> Kind:
+    at = _units() + number * UNIT
+    name = _text(at)
+    if not 0 < number < 9000 or not name or name == "end":
+        raise DataError(f"There is no unit type {number}.")
+    speed, move, size, hp, prot, strength, _, prec, att, dfn, mr, mor = _read("12h", at + 40)
+    rows = _read("6H", at + 872)
+    return Kind(number, name, size, hp, prot, strength, att, dfn, mr, mor, prec, speed, move,
+                _read("h", at + 862)[0], _read("h", at + 864)[0], _read("i", at + 868)[0] % 1000,
+                frozenset(r * 16 + b for r in range(6) for b in range(16) if rows[r] >> b & 1),
+                tuple(_pairs(at + 64)), tuple(_magic().get(number, ())))
+
+
+def _half_levels(k: Kind, best: bool) -> list[int]:
+    half = [0] * 10
+    for path, level in k.magic:
+        if path < 10:
+            half[path] += 2 * level
+    for mask, chance in k.magic:
+        if mask < 10:
+            continue
+        if chance % 100 == 0:
+            chance = max(100, chance)
+        among = [p for p in range(10) if mask >> 7 + p & 1]
+        if chance <= 24 or not among or among == list(range(8)):
+            continue
+        pick = max if best else min
+        half[pick(among, key=lambda p: half[p])] += (chance + 25) // 50
+    return half
+
+
+def _alone(k: Kind, commander: bool, best: bool = False) -> int:
+    if k.base_gold < 5000:
+        return k.base_gold
+    cost = k.base_gold - 10000
+    priest = 0
+    if commander:
+        half = _half_levels(k, best)
+        lead = LEAD_GOLD.get(k.leads, 10) + (10 * max(k.value(INSPIRES), -2) if k.leads else 0)
+        magic = half[:9]
+        top = magic.index(max(magic))
+        paths = sum((TOP_PATH if p == top else OTHER_PATH)[min(11, n)] for p, n in enumerate(magic)) if any(magic) else 0
+        if paths:
+            paths += 5 * max(-1, k.value(RESEARCH_BONUS))
+        priest = PRIEST[min(9, half[9])]
+        spying = 40 * k.assassin + 40 * k.spy + 60 * (k.value(SEDUCES) > 0)
+        first, *others = sorted((lead, paths, priest, spying), reverse=True)
+        cost += first + sum(v // 2 for v in others)
+        cost += min(60, 10 * (k.value(HEALS) + 2)) if k.value(HEALS) else 0
+        cost += 5 * (k.value(108) >= 40 or 27 in k.flags)
+    cost += 10 * (1 in k.flags)
+    if k.sacred or priest:
+        cost = int(cost * 130 / 100)
+    if k.slow or commander and 4 <= k.slots_needed <= 6:
+        cost = int(cost * 90 / 100)
+    return max(0, int(cost * 140 / 100) if commander else cost)
+
+
+@lru_cache(None)
+def gold(number: int, commander: bool = False) -> int:
+    """What the game charges to recruit one of these."""
+    k = kind(number)
+    price = _alone(k, commander)
+    if commander:
+        price = (price + 3 * _alone(k, True, best=True)) // 4
+    if (riders := k.value(RIDERS)) > 1:
+        price += (riders - 1) * _alone(kind(k.value(CO_RIDER) or number), False)
+    if k.value(MOUNT):
+        price += _alone(kind(k.value(MOUNT)), False)
+    return price - price % 5 if commander or price > 30 else price
+
+
+@dataclass(frozen=True)
+class Spell:
+    number: int
+    name: str
+    school: str                     # empty for spells nobody can research
+    level: int
+    needs: dict[str, int] = field(hash=False)       # path -> level of the caster
+    gems: int                       # of the first path; for a ritual this is always paid
+    fatigue: int
+    ritual: bool
+    effect: int
+    amount: int                     # a unit type, damage or something else, depending on the effect
+    reach: int                      # a ritual's range in provinces, 0 for the caster's own
+    nations: tuple[int, ...]        # who may research it; empty for everyone
+
+
+@lru_cache(None)
+def spell(number: int) -> Spell:
+    zero = _start(SPELL, (659, "Fireball"), (634, "Fire Darts"), (1283, "Augury"))
+    at = zero + number * SPELL
+    name = _text(at)
+    if number <= 0 or not name or name == "end":
+        raise DataError(f"There is no spell {number}.")
+    school, level, first, second, n1, n2 = _read("6B", at + 36)
+    cost, _, effect, reach = _read("4h", at + 42)
+    keys, values = _read("15i", at + 100), _read("15q", at + 160)
+    special = [(k, v) for k, v in zip(keys, values) if k]
+    needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p < 10 and n}
+    return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
+                 effect >= 10000, effect % 1000, _read("q", at + 56)[0],
+                 next((v for k, v in special if k == 700), 0), tuple(v for k, v in special if k == 278))
+
+
+@lru_cache(1)
+def spells() -> list[Spell]:
+    out = []
+    while True:
+        try:
+            out.append(spell(len(out) + 1))
+        except DataError:
+            return out
+
+
+@dataclass(frozen=True)
+class Item:
+    number: int
+    name: str
+    level: int                      # Construction needed; -1 for things nobody can forge
+    needs: dict[str, int] = field(hash=False)
+    slot: str
+    nations: tuple[int, ...]        # who can forge it; empty for everyone
+    values: tuple = field(repr=False, default=())
+
+    @property
+    def abilities(self) -> dict[str, int]:
+        return _named(self.values)
+
+    @property
+    def gems(self) -> dict[str, int]:
+        """What forging it costs, before any discount."""
+        return self.price()
+
+    def price(self, nation: int = 0, bonus: int = 0) -> dict[str, int]:
+        """Gems to forge it for this nation, by a smith with this fixed forge bonus. The game's own prices agree."""
+        has = dict(self.values)
+        out = {}
+        for (path, level), own in zip(self.needs.items(), (COST_1, COST_2)):
+            cost = ITEM_GEMS[level] * (100 + has.get(own, 0)) / 100
+            if (REBATE, nation) in self.values:
+                cost *= 0.8
+            if not has.get(NO_FORGE_BONUS):
+                cost -= bonus / len(self.needs)
+            out[path] = max(1, round(cost))
+        return out
+
+
+ITEM_GEMS = {1: 5, 2: 10, 3: 15, 4: 25, 5: 40, 6: 60, 7: 80, 8: 100, 9: 120}
+
+
+@lru_cache(None)
+def item(number: int) -> Item:
+    at = _start(ITEM, (1, "Fire Sword"), (2, "Ice Sword"), (49, "Fire Brand")) + number * ITEM
+    name = _text(at)
+    if number <= 0 or not name or name == "end":
+        raise DataError(f"There is no item {number}.")
+    level, first, second, n1, n2, slot = _read("6b", at + 36)
+    needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if 0 <= p < 9 and n > 0}
+    return Item(number, name, 2 * level + 1 if 0 <= level < 5 else -1, needs, SLOTS.get(slot, ""),
+                tuple(v for k, v in _pairs(at + 120) if k == 278), tuple(_pairs(at + 120)))
+
+
+@lru_cache(1)
+def items() -> list[Item]:
+    out = []
+    while True:
+        try:
+            out.append(item(len(out) + 1))
+        except DataError:
+            return out
+
+
+@dataclass(frozen=True)
+class Site:
+    number: int
+    name: str
+    path: str
+    level: int
+    gems: dict[str, int] = field(hash=False)
+    gold: int
+    troops: tuple[int, ...]         # anyone who holds the site can hire these
+    commanders: tuple[int, ...]
+    home_troops: tuple[int, ...]    # only the nation whose capital it is
+    home_commanders: tuple[int, ...]
+    throne: int = 0                 # ascension points for whoever claims it; 0 if it is no throne
+
+
+@lru_cache(None)
+def site(number: int) -> Site:
+    at = _start(SITE, (1, "The Smouldercone"), (2, "The Coral Towers")) + number * SITE
+    name = _text(at)
+    if number <= 0 or not name or name == "end":
+        raise DataError(f"There is no magic site {number}.")
+    path, level = _read("Bxh", at + 42)
+    has = defaultdict(list)
+    for k, v in _pairs(at + 48):
+        has[k].append(v)
+    return Site(number, name, PATHS[path] if path < 10 else "", level,
+                {p: sum(has[i + 1]) for i, p in enumerate(PATHS[:9]) if has[i + 1]}, sum(has[659]),
+                tuple(has[11]), tuple(has[12]), tuple(has[29]), tuple(has[30]),
+                sum(has[277]) if has[276] else 0)
+
+
+@dataclass(frozen=True)
+class Nation:
+    number: int
+    name: str
+    title: str
+    era: int
+    troops: tuple[int, ...]             # in any fort
+    commanders: tuple[int, ...]
+    open_troops: tuple[int, ...]        # without a fort
+    open_commanders: tuple[int, ...]
+    coast_troops: tuple[int, ...]
+    coast_commanders: tuple[int, ...]
+    home_troops: tuple[int, ...]        # only in the capital
+    home_commanders: tuple[int, ...]
+    sites: tuple[int, ...]
+    values: tuple = field(repr=False, default=())
+
+
+@lru_cache(None)
+def nation(number: int) -> Nation:
+    at = _start(NATION, (5, "Arcoscephale"), (60, "Ulm"), (80, "Jotunheim")) + number * NATION
+    name = _text(at)
+    if not 4 < number < 250 or not name or name == "end":
+        raise DataError(f"There is no nation {number}.")
+    lists = {0: [], -2: [], -3: [], -4: [], -5: [], -6: []}
+    now = 0
+    for v in _read("42i", at + 2576):
+        if v == 0:
+            break
+        if v > 0:
+            lists[now].append(v)
+        elif v in lists:
+            now = v
+    keys, values = _read("200i", at + 176), _read("200q", at + 976)
+    places = tuple(v for k, v in zip(keys, values) if k in (52, 100))
+    home = [site(v) for v in places]
+    return Nation(number, name, _text(at + 36, 38), _read("h", at + 172)[0], *(tuple(lists[k]) for k in (0, -2, -3, -4, -5, -6)),
+                  tuple(k for h in home for k in h.home_troops + h.troops),
+                  tuple(k for h in home for k in h.home_commanders + h.commanders), places,
+                  tuple((k, v) for k, v in zip(keys, values) if k))

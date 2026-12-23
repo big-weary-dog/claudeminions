@@ -11,6 +11,8 @@ from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.players import orders as o
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
+from pforge.players.actions import masked as hidden
+from pforge.players.news import HEAD, read_news
 from pforge.players.sight import GRANTS, Report, look
 
 
@@ -37,8 +39,12 @@ def unit(number, kind, where, squad=-1, owner=60):
     return bytes(b)
 
 
-def commander(number, name, unit_number):
+MAGIC_OF = {325: (1, 0, 0, 2, 0, 0, 0, 0, 0, 0), 1973: (0, 0, 0, 1, 0, 0, 0, 0, 0, 2)}
+
+
+def commander(number, name, unit_number, magic=()):
     b = bytearray(o.AFTER_NAME)
+    b[154:154 + len(magic)] = bytes(magic)
     struct.pack_into("<I", b, 0, unit_number)
     struct.pack_into("<5i", b, o.SQUADS, *[-1] * 5)
     return struct.pack("<I", number) + masked(name) + bytes(b)
@@ -49,7 +55,7 @@ def nation_page(gold, nation=60):
     struct.pack_into("<I2si", b, 0, nation, b"\x02\x31", gold)
     b[o.PRETENDER:o.PRETENDER + 5] = masked("Bari")
     struct.pack_into("<9i", b, o.PRETENDER + 4 + o.GEMS_AFTER_NAME, *range(9))
-    magic = struct.pack("<2H", 0xF4, 0xF5) + b"\xff\xff" + struct.pack("<8H8I", 2, 1, 3, 4, 0, 0, 0, 0, *[0] * 8) + b"\xff" * 6
+    magic = struct.pack("<2H", 0xF4, 0xF5) + b"\xff\xff" + struct.pack("<8H8I", 2, 1, 3, 4, 0, 0, 0, 0, *[0] * 8) + struct.pack("<8h", 0, -1, -1, 0, 0, 0, 0, 0)
     return bytes(b) + b"\x86\x22" + magic
 
 
@@ -59,7 +65,7 @@ def order_file(gold=300, builder=114, **land):
     body += province(3, "Ulm", troops=[(67, 10)], **land) + province(9, "Noram") + o.END
     body += nation_page(gold)
     body += b"".join([unit(50, builder, 3), unit(51, 67, 3), unit(52, 67, 3), unit(60, 67, 9)]) + o.END
-    body += commander(4, "Götvid", 50) + commander(5, "Fallen", 0) + o.END * 2
+    body += commander(4, "Götvid", 50, MAGIC_OF.get(builder, ())) + commander(5, "Fallen", 0) + o.END * 2
     return body + struct.pack("<H", o.checksum(body))
 
 
@@ -104,8 +110,8 @@ def test_hiring_is_always_paid_for():
     assert again.provinces[9].troops == [] and len(again.units) == 4
     with pytest.raises(o.OrderError, match="there is 15"):
         f.hire(3, [114])
-    with pytest.raises(o.OrderError, match="not known"):
-        f.hire(3, [], [2803])
+    with pytest.raises(o.OrderError, match="no unit type"):
+        f.hire(3, [], [8999])
 
 
 def test_defence_is_paid_for_level_by_level():
@@ -123,7 +129,7 @@ def test_defence_is_paid_for_level_by_level():
 
 
 @pytest.mark.parametrize("builder, what, right", [
-    (325, o.LAB, True), (325, o.TEMPLE, False), (1973, o.TEMPLE, True), (1973, o.LAB, False), (114, o.TEMPLE, False), (9999, o.LAB, False)])
+    (325, o.LAB, True), (325, o.TEMPLE, False), (1973, o.TEMPLE, True), (114, o.LAB, False), (114, o.TEMPLE, False)])
 def test_only_the_right_people_build(builder, what, right):
     f = o.OrderFile(order_file(gold=700, builder=builder))
     if right:
@@ -155,6 +161,12 @@ def test_gems_and_research():
     assert o.OrderFile(f.data()).studying == "Evocation"
     with pytest.raises(o.OrderError, match="no school"):
         f.study("Knitting")
+    f.study("Evocation", "Blood")
+    assert o.OrderFile(f.data()).study_plan == ["Evocation", "Blood"]
+
+
+def told(number, sort, text, *values, to=60, sender=0xFFFF):
+    return HEAD.pack(number, *values, *[0] * (8 - len(values)), to, sender if sender < 32768 else sender - 65536, sort) + hidden(text)
 
 
 def turn_file():
@@ -166,6 +178,9 @@ def turn_file():
     body += nation_page(777, 51) + b"\x86\x22" + nation_page(300)
     body += b"".join([unit(50, 114, 1), unit(70, 2138, 4, owner=51)]) + o.END
     body += commander(4, "Adolf", 50) + commander(5, "Tyrant", 70) + o.END * 2
+    body += told(0, 1, "An unexpected event has occured in Orm.", 1) + told(1, 0, "Greetings.", sender=51)
+    body += told(2, 5, "The province contains about 20 enemy units.", 2, 50, 20, 40, 0, 0, 0, 21)
+    body += told(3, 5, "The province is free from enemy military units.", 3, 50) + o.END
     return body + struct.pack("<H", o.checksum(body))
 
 
@@ -174,8 +189,16 @@ def test_a_player_sees_only_what_the_manual_grants():
     assert {n: r.seen for n, r in seen.items()} == {1: ("own",), 2: ("border",), 3: ("dominion", "border"), 4: ()}
     assert seen[1].defence == 1 and seen[1].population == 5000 and seen[1].scales["drain"] == 3
     assert seen[4] == Report(4, ())                                     # a rival capital across the map: not a word
-    assert seen[2] == Report(2, ("border",), holder=51)                 # next door: the flag, not the defence or the fort
+    assert (seen[2].holder, seen[2].defence, seen[2].fort) == (51, None, None)      # next door: the flag, not what is there
+    assert (seen[2].scouted.units, seen[2].scouted.kinds) == (20, (40, 21)) and seen[3].scouted.units == 0
     assert (seen[3].population, seen[3].strength, seen[3].defence) == (5000, 1, None)
+
+
+def test_the_months_news_is_readable():
+    news = read_news(turn_file())
+    assert [(n.sort, n.sender) for n in news] == [(1, -1), (0, 51), (5, -1), (5, -1)]
+    assert news[0].text == "An unexpected event has occured in Orm." and news[0].province == 1
+    assert read_news(order_file()) == []
 
 
 def test_the_checklist_matches_the_code():
