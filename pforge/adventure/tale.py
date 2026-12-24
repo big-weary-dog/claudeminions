@@ -20,7 +20,7 @@ from typing import Callable
 from . import chart, scenes
 from .scenes import URGENT, Choice, Scene
 from ..core import economy
-from ..players import brief, gamedata, steward
+from ..players import brief, gamedata, plans, steward
 from ..players.battle import Battle, report
 from ..players.bots import STEWARD, TEMPERS, Bot, Temper, cast
 from ..players.match import Ground, Match, MatchError
@@ -62,7 +62,7 @@ HELP = ("Your steward runs the realm. People come to you when something needs a 
         "  end         leave the rest to the steward and let the month pass",
         "  take X      send the armies to take X next",
         "  first X     what comes first from now on: balance, expand, build, study, guard or war",
-        "  study X     set your mages to a school of magic",
+        "  study X     set your mages to a spell worth having, or to a school of magic",
         "  wait N      let up to N months pass, unless something happens",
         "  look        where you stand",
         "  map         the land you know, in words",
@@ -244,6 +244,7 @@ class Tale:
         if "plan" not in self.memory:                   # a tale from before there were plans
             self.memory["plan"] = self.memory.pop("course", "balance")
         self.memory.setdefault("steward", {k: self.memory[k] for k in ("guard", "prophet") if k in self.memory})
+        steward.remember(self.view, self.mind)
         if self.mind.get("aim") in self.view.mine or f.turn - self.memory.get("aimed", f.turn) > 5:
             self.mind.pop("aim", None)                  # done, or there was no way to do it
             self.mind.pop("bold", None)
@@ -549,8 +550,11 @@ class Tale:
         elif verb == "hire" and (m := re.fullmatch(r"(\d{1,3})\s+(.+)", rest)):
             self._hire(int(m[1]), m[2])
         elif verb == "study" and rest:
-            school = next((s for s in SCHOOLS if s.lower().startswith(rest.lower())), rest)
-            self._order([{"do": "study", "schools": [school]}])
+            goal = next((g for g in plans.goals(self.view) if g.name.lower().startswith(rest.lower())), None)
+            school = goal.school if goal else next((s for s in SCHOOLS if s.lower().startswith(rest.lower())), rest)
+            if self._order([{"do": "study", "schools": plans.study(self.view, goal) if goal else [school]}]):
+                level = goal.level if goal else self.view.orders.research[school] + 1
+                self.mind["goal"] = [goal.name if goal else "", school, level]          # the steward works towards the same
         else:
             return False
         return True

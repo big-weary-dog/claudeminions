@@ -12,7 +12,7 @@ from pforge.adventure.server import AdventureServer
 from pforge.adventure.tale import Tale, _clean
 from pforge.arena.play import ready
 from pforge.dominions.install import find_install
-from pforge.players import brief, codes, gamedata, steward
+from pforge.players import brief, codes, gamedata, plans, steward
 from pforge.players.bots import TEMPERS, Bot, cast
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
@@ -72,6 +72,59 @@ def test_equipment_costs_and_local_peoples_come_from_the_game():
     assert gamedata.locals_of(49)[0] == (18, 28, 39) and gamedata.locals_of(28)[0] == (18, 33, 39) and 240 in gamedata.locals_of(28)[1]
     assert gamedata.locals_of(0) == gamedata.locals_of(999) == ((), ())
     assert steward.worth(135) > steward.worth(133) > steward.worth(18)          # knight, man at arms, militia
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_size_and_kind_decide_what_a_soldier_costs():
+    named = {k.number: k for k in gamedata.kinds()}
+    assert (named[2153].arms, named[278].arms) == (9, 39)                       # a war dog and a giant with a spear, as hosted
+    points = {n: named[n].points for n in (2004, 61, 133, 57)}                  # slave, spearman, man at arms, knight on a horse
+    assert points[2004] == 3 and points[61] == 9 and 15 <= points[133] <= 21 and 38 <= points[57] <= 50
+
+
+@hosted
+def test_a_month_recruits_what_we_expect(world, tmp_path):
+    match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
+    view = match.view()
+    month, home = steward.means(view, view.home), view.home
+    lot = steward.levy(view, home, view.orders.gold, have=month)
+    view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
+    spare = steward.left(view, home, month)
+    assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0 and sum(lot.values()) >= 5
+    match.save(view)
+    match.host()
+    assert not match.view().orders.provinces[home].troops                       # everyone we planned for has come
+
+
+@hosted
+def test_the_long_view(world, tmp_path):
+    match = Match.create(tmp_path / "game", world, seats=[57], seed=2)
+    view = match.view()
+    steward.remember(view, {})
+    best = plans.rank(view)
+    assert len({g.school for g in best}) >= 3 and all(g.level > view.orders.research[g.school] for g in best)
+    assert set(plans.study(view, best[0])) == {best[0].school}
+    near = view.near(view.home)
+    assert view.home not in plans.fort_sites(view) and not set(near) & set(plans.fort_sites(view))     # one circle each
+    assert plans.forts_wanted(view, 2) == 1
+    captain = next(c for c in view.orders.commanders if gamedata.kind(c.unit.kind).leads >= 40)
+    asked = {a["who"] for a in steward.muster(view)}
+    assert not any(gamedata.kind(c.unit.kind).mage for c in view.orders.commanders if c.number in asked)
+    assert captain.number not in {a["who"] for a in steward.muster(view, spare=captain.number)}
+
+
+def test_more_looks_and_more_soldiers_make_better_odds():
+    seen = SimpleNamespace(units=40, kinds=(28,))
+    army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
+    who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
+    view = SimpleNamespace(near=lambda n: [2], holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, looks={2: 1},
+                           reports={2: SimpleNamespace(scouted=seen, throne=0)}, orders=SimpleNamespace(army=lambda c: army(c.men)))
+    once = steward.targets(view, [who], {})[0]
+    more = steward.wanted(view, [who], once, 2 * once.odds)
+    assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
+    view.looks[2] = 6
+    often = steward.targets(view, [who], {})[0]
+    assert often.odds > once.odds and not steward.wanted(view, [who], often, once.odds)
 
 
 def _told(*news):
@@ -169,6 +222,9 @@ def test_a_tale_is_told_kept_and_taken_up_again(world, tmp_path):
     goal = next(n for n, row in known.items() if row["near"] and row.get("who") == 0)
     tale.say(f"take {known[goal]['name']}")
     assert tale.mind["aim"] == goal
+    dream = next(g for g in plans.rank(tale.view) if g.school != tale.view.orders.studying)
+    tale.say(f"study {dream.name}")
+    assert tale.mind["goal"] == [dream.name, dream.school, dream.level] and tale.view.orders.studying == dream.school
     asked = []
     for _ in range(6):
         asked.append(tuple(page["choices"]))

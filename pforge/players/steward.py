@@ -5,6 +5,7 @@ and it knows only what `View` shows, so it can be wrong.
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
@@ -15,8 +16,14 @@ from .orders import Commander
 
 UNKNOWN_FOES = 48           # units to expect where nobody has looked: the average of 138 garrisons
 UNSEEN = 1.2                # scouts miss some: the real garrison for each unit they report
-FOE_WORTH = 23              # what one ordinary enemy unit counts for, on the scale of `worth`
-PER_HEALTH = 2.3            # the same for each point of health, which is what a lost battle tells us
+FOE_WORTH = 36              # what one ordinary enemy unit counts for, on the scale of `worth`
+PER_HEALTH = 3.0            # the same for each point of health, which is what a lost battle tells us
+SPECIAL = {"regeneration": 0.3, "fear": 0.4, "awe": 0.4, "heat": 0.3, "cold": 0.3, "poisoncloud": 0.5, "invulnerable": 0.4,
+           "damagerev": 0.3, "fireshield": 0.2, "berserk": 0.1, "stormpower": 0.3, "coldpower": 0.3, "iceprot": 0.1}
+NATURE = {8: 0.1, 12: 0.3, 73: 0.4}     # flags: cold-blooded or otherworldly kinds, flyers, magic beings
+DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
+THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
+WITH_MAGES = 1.6            # a spellcaster among them makes the rest far more dangerous than their own arms do
 FULL_SQUAD = 80
 SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
 
@@ -31,15 +38,28 @@ class Target:
     throne: bool = False
 
 
+def _soft(x: float, width: float = 2.3) -> float:
+    """x where it is well above zero, fading to nothing below: dice let a weak blow through good armour now and then."""
+    return width * math.log1p(math.exp(max(-30.0, min(30.0, x / width))))
+
+
 @lru_cache(None)
 def worth(kind: int) -> float:
-    """A rough fighting value: what it can take times what it can deal. An archer or a militiaman is about 20.
+    """What one of these counts for in battle. A militiaman is about 10, and two of the same count double.
 
-    Checked against 138 battles of our own test games. Attacks at odds below 1.2 won 22 of 80, and those above won 36 of 49.
+    It asks how many ordinary blows (damage 14) someone can take through their armour, and what their own blows do to ordinary
+    armour (12.5), each with the chance to hit, times morale. The numbers were fitted to 214 battles of our own test games. It
+    calls 79% of them right. A measure without the armour threshold managed 70%. What is special about them was weighed by eye
+    and only checked: on 703 battles, mages and gods included, it made the predictions a little better.
     """
     k = gamedata.kind(kind)
     (armour, shield), (strikes, shot) = k.cover, k.blows
-    return ((k.health * (1 + armour / 10) * (1 + max(0, k.defence + 2 * shield) / 30)) * ((strikes + shot / 2) * (1 + max(0, k.attack) / 20))) ** 0.5
+    hit = lambda edge: 1 / (1 + math.exp(-edge / 5.2))                                              # noqa: E731
+    lasts = k.health / max(0.3, _soft(14 - armour)) / max(0.05, hit(10 - k.defence - shield))
+    deals = max(0.2, _soft(strikes - 12.5)) * hit(k.attack - 10) + 0.6 * _soft(shot - 12.5) * (shot > 0)
+    has = k.abilities
+    extra = sum(more for name, more in SPECIAL.items() if has.get(name, 0) > 0) + sum(more for bit, more in NATURE.items() if bit in k.flags)
+    return 10 * (lasts * deals) ** 0.425 * max(5, min(20, k.morale)) / 10 * math.exp(extra - 0.3 * ("undisciplined" in has))
 
 
 def strength(view, team: list[Commander]) -> float:
@@ -56,12 +76,13 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
     return sorted(out, key=lambda g: -strength(view, g))
 
 
-def muster(view, god: bool = False) -> list[dict]:
-    """Put idle troops under whoever can lead them, in each province. With *god*, that includes the god."""
+def muster(view, god: bool = False, spare: int = 0) -> list[dict]:
+    """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
+    With *god*, that includes the god. *spare* is a commander with other work to do."""
     out = []
     for n in sorted(view.mine):
         idle = len(brief.idle_troops(view, n))
-        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads
+        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage and c.number != spare
                  and (god or c.name != view.gods.get(view.orders.nation))]
         for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
             room = min(gamedata.kind(c.unit.kind).leads, FULL_SQUAD) - len(view.orders.army(c))
@@ -74,16 +95,47 @@ def muster(view, god: bool = False) -> list[dict]:
 def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*. Best odds first."""
     ours, out = strength(view, team), []
+    men = sum(len(view.orders.army(c)) for c in team) + len(team)
     for n in view.near(start or team[0].unit.province):
         holder, now = view.holders.get(n), view.reports.get(n)
         if n in view.mine or view.treaties.get(holder or 0, 0) < 0:
             continue
         seen = now.scouted if now else None
-        units = seen.units if seen else UNKNOWN_FOES
-        sorts = [worth(k) for k in seen.kinds] if seen else []
+        units = view.averages.get(n, seen.units) if seen else UNKNOWN_FOES
+        casts = [k for k in seen.kinds if gamedata.kind(k).mage] if seen else []
+        sorts = [worth(k) for k in seen.kinds if k not in casts] if seen else []
         foes = remembered.get(str(n), 0) * PER_HEALTH or units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
-        out.append(Target(n, units, ours / max(foes, 1), holder, bool(seen or str(n) in remembered), bool(now and now.throne)))
+        if seen and str(n) not in remembered:
+            foes *= 1 + 0.35 / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
+        if now and now.throne and holder == 0:
+            foes *= THRONE_GUARD
+        if casts:
+            foes *= WITH_MAGES
+        crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** 0.5            # a handful gets surrounded, however good they are
+        out.append(Target(n, round(units), crowd * ours / max(DUG_IN * foes, 1), holder, bool(seen or str(n) in remembered), bool(now and now.throne)))
     return sorted(out, key=lambda t: -t.odds)
+
+
+def wanted(view, team: list[Commander], t: Target, odds: float) -> int:
+    """How many more soldiers like the ones we have it takes to attack *t* at these odds. 0 if there are enough."""
+    men = sum(len(view.orders.army(c)) for c in team)
+    return max(0, math.ceil(men * (odds / max(t.odds, 0.01) - 1)))
+
+
+def remember(view, memory: dict) -> None:
+    """Average what scouts said over the months. One report can be off by half, and the lowest of several is the most tempting."""
+    seen, turn = memory.setdefault("seen", {}), view.orders.turn
+    for n, now in view.reports.items():
+        if n in view.mine or not now.scouted:
+            continue
+        holder, mean, count, last = seen.get(str(n), (now.holder, 0, 0, 0))
+        if holder != now.holder or turn - last > 8:
+            mean, count = 0, 0
+        if last != turn or not count:
+            count = min(count + 1, 6)
+            seen[str(n)] = [now.holder, mean + (now.scouted.units - mean) / count, count, turn]
+    view.averages = {int(n): row[1] for n, row in seen.items()}
+    view.looks = {int(n): row[2] for n, row in seen.items()}
 
 
 def front(view, start: int) -> int:
@@ -115,8 +167,8 @@ def seek(view, start: int, good: Callable[[int], bool]) -> int:
 
 
 def odds_words(odds: float, sure: bool) -> str:
-    words = ("a sure thing" if odds >= 2.4 else "good odds" if odds >= 1.5 else "an even fight" if odds >= 1.15
-             else "long odds" if odds >= 0.7 else "folly")
+    words = ("a sure thing" if odds >= 2 else "good odds" if odds >= 1.25 else "an even fight" if odds >= 0.9
+             else "long odds" if odds >= 0.5 else "folly")
     return words if sure else f"perhaps {words}, but nobody has looked"
 
 
@@ -127,64 +179,100 @@ def soldiers(view, province: int) -> list[tuple[int, int]]:
     can = [(k, price) for k, price in brief.hiring(view, province)["troops"].items() if gamedata.kind(k).map_move]
     if not can:
         return []
-    value = max(can, key=lambda x: worth(x[0]) ** 1.6 / (x[1] + 3))         # cheap troops die for nothing
+    value = max(can, key=lambda x: worth(x[0]) / (x[1] + 3))         # cheap troops die for nothing
     best = max(can, key=lambda x: (worth(x[0]), -x[1]))
     return [value] if best == value else [value, best]
 
 
-ARMED = 1.6                 # resources to spend for each one a province shows: 1.3 to 1.8 were used up in our measurements
+PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
+HOME_FORT, BUILT_FORT = 2.0, 1.5        # what a fort makes of the points: 1.75 to 2.25 in the capitals we measured, 1.5 for palisades
+DRAWN = 0.3                             # the share of a neighbour's resources that a fort draws in
 
 
-def room_for(view, province: int) -> tuple[float, int]:
-    """What this month can still arm behind those already queued: resources, and sacred troops."""
-    now, queue = view.reports[province], [gamedata.kind(k) for k, _ in view.orders.provinces[province].troops]
-    holy = sum(k.sacred for k in queue)
-    return ARMED * (now.resources or 0) - sum(k.arms for k in queue), max(1, now.strength or 0) - holy
+@dataclass
+class Means:
+    """What a province can spend on soldiers in one month. All three run out separately, and gold is shared by the whole realm."""
+    arms: float                 # resources
+    points: float               # recruitment points
+    holy: int                   # sacred soldiers
 
 
-def levy(view, province: int, purse: int, taste: float = 0.0) -> dict[int, int]:
-    """The best mixed lot of troops this province can really arm this month: {type: number}.
+def means(view, province: int) -> Means:
+    """The month's resources and recruitment points, by the rules we could confirm by hosting."""
+    now = view.reports[province]
+    scale = lambda n, key: ((view.reports[n].scales or {}).get(key, 0))                             # noqa: E731
+    def iron(n: int) -> float:
+        return ((view.reports[n].resources or 0) * (1 - 0.15 * scale(n, "sloth")) * (1 - 0.03 * scale(n, "turmoil"))
+                * 100 / (100 + (view.reports[n].unrest or 0)))
+    people, points, low = now.population or 0, 20.0, 0
+    for top, each in PEOPLE:
+        points += max(0, min(people, top) - low) / each
+        low = top
+    points *= 1 - 0.1 * scale(province, "turmoil")
+    arms = iron(province)
+    if now.fort:
+        points *= HOME_FORT if province == view.home else BUILT_FORT
+        arms += DRAWN * sum(iron(n) for n in view.links.get(province, []) if n in view.mine and not view.reports[n].fort)
+    else:
+        arms /= 2
+    if (now.unrest or 0) >= 100:
+        arms = points = 0
+    return Means(arms, points, max(1, now.strength or 0))
 
-    Soldiers who hold the line get two thirds of the resources and those who shoot get the rest. *taste*, from
-    0 to 1, shifts it towards few and good. Gold spent beyond this only waits in the queue.
+
+def left(view, province: int, have: Means) -> Means:
+    """The same after everyone who already waits in the queue."""
+    queue = [gamedata.kind(k) for k, _ in view.orders.provinces[province].troops]
+    return Means(have.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue), have.holy - sum(k.sacred for k in queue))
+
+
+def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
+    """The best mixed lot of troops this province can really raise this month: {type: number}.
+
+    Gold, resources and recruitment points all limit it, and whichever runs out first decides: heavy infantry eats resources,
+    light troops eat points. Those who hold the line get two thirds of both and those who shoot get the rest. *taste*,
+    from 0 to 1, shifts it towards few and good. Gold spent beyond this only waits in the queue.
     """
-    arms, holy = room_for(view, province)
+    now = left(view, province, have or means(view, province))
     can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items() if gamedata.kind(k).map_move]
     out: dict[int, int] = {}
 
-    def take(kinds: list, share: float, most: int = 40) -> None:
-        nonlocal purse, arms
+    def take(kinds: list, share: float, most: int = 60) -> None:
+        nonlocal purse
         best, count = None, 0.0
         for k, price in kinds:
             limit = k.value(gamedata.LIMIT)
-            n = int(min(share // k.arms, purse // max(1, price), most, limit if limit > 0 else most))
-            if n > 0 and (value := n * worth(k.number) ** (1.6 + 0.8 * taste)) > count:
+            n = int(min(share * now.arms // k.arms, share * now.points // k.points, purse // max(1, price), most, limit if limit > 0 else most))
+            if n > 0 and (value := n * worth(k.number) ** (1 + 0.4 * taste)) > count:
                 best, count = (k, price, n), value
         if best:
             k, price, n = best
             out[k.number] = out.get(k.number, 0) + n
-            purse, arms = purse - n * price, arms - n * k.arms
+            purse, now.arms, now.points = purse - n * price, now.arms - n * k.arms, now.points - n * k.points
 
     plain = [x for x in can if not x[0].sacred]
-    fair = lambda k: worth(k.number) ** 1.6 / (k.arms + 3)                                          # noqa: E731
+    fair = lambda k: worth(k.number) / max(k.arms / max(1, now.arms), k.points / max(1, now.points))      # noqa: E731
     usual = max((fair(k) for k, _ in plain), default=0)
-    take([x for x in can if x[0].sacred and fair(x[0]) >= 0.6 * usual], arms, holy)     # few may come, so only if they are worth the iron
+    if now.holy > 0:                                                    # few may come, so only if they are worth their share
+        take([x for x in can if x[0].sacred and fair(x[0]) >= 0.9 * usual], 1, now.holy)
     shooters = [x for x in plain if x[0].blows[1] > x[0].blows[0] / 3 and not x[0].value(gamedata.MOUNT)]
     line = [x for x in plain if x not in shooters]
-    take(line, arms * (0.66 if shooters else 1))
-    take(shooters or line, arms)
+    take(line, 0.66 if shooters else 1)
+    take(shooters or line, 1)
+    take(line or shooters, 1)                                           # and whoever still fits
     return out
 
 
-def clear_queue(view, province: int) -> int:
+def clear_queue(view, province: int, have: Means | None = None) -> int:
     """Take back troops who would wait for more than another month. Returns the gold."""
-    f, now, back = view.orders, view.reports[province], 0
-    most, used, late = 2 * ARMED * (now.resources or 0), 0, []
+    f, have = view.orders, have or means(view, province)
+    arms = points = 0
+    late = []
     for k, _ in f.provinces[province].troops:
-        used += gamedata.kind(k).arms
-        if used > most:
+        arms, points = arms + gamedata.kind(k).arms, points + gamedata.kind(k).points
+        if arms > 2 * have.arms or points > 2 * have.points:
             late.append(k)
-    return f.unhire(province, troops=late) if late else back
+    return f.unhire(province, troops=late) if late else 0
 
 
 def leader(view, province: int) -> tuple[int, int] | None:

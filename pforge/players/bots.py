@@ -12,8 +12,8 @@ from __future__ import annotations
 import random
 from dataclasses import asdict, dataclass
 
-from . import brief, codes, gamedata, steward
-from .orders import FORT_GOLD, SCHOOLS, Commander
+from . import brief, codes, gamedata, plans, steward
+from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
 
 GOD_FIGHTS = 1e9
@@ -94,13 +94,16 @@ class Bot:
         self.view, self.f = view, view.orders
         self.dice = random.Random(self.seed * 1000 + self.f.turn)
         self.notes: list[str] = []
+        self.saving, self.builder = 0, False
         self.moved, self.given = set(taken), []
+        steward.remember(view, self.memory)
         self.fights = self._god_fights()
         self._study()
         if self.temper.name != "steward":               # a person speaks for themselves
             self._talk()
         self._faith()
-        self._do(*steward.muster(view, self.fights), quiet=True)
+        self._do(*steward.muster(view, self.fights, self._mason()), quiet=True)
+        self._build()
         self._magic()
         self._war()
         self._errands()
@@ -127,11 +130,22 @@ class Bot:
         return self.dice.random() < p
 
     def _study(self) -> None:
-        plan = [s for s in self.temper.schools if self.f.research[s] < 9] or [s for s in SCHOOLS if self.f.research[s] < 9]
-        if self.temper.name == "reveller":
-            self.dice.shuffle(plan)
-        if plan and (not self.f.study_plan or self.temper.name == "reveller" and self._chance(0.2)):
-            self._do({"do": "study", "schools": plan[:4]}, quiet=True)
+        """Work towards one good spell at a time. memory["goal"] is [its name, school, level]; a person may have picked it."""
+        f, goal = self.f, self.memory.get("goal")
+        if goal and f.research.get(goal[1], 9) >= goal[2]:
+            goal = None
+        if not goal:
+            best = plans.rank(self.view, self.temper.schools)
+            loose = {"steward": 1, "reveller": 8}.get(self.temper.name, 3)
+            if best:
+                pick = self.dice.choice(best[:loose])
+                goal = [pick.name, pick.school, pick.level]
+            else:                                       # nothing special in reach: read widely
+                school = min((s for s in SCHOOLS[:6] if f.research[s] < 9), key=lambda s: f.research[s], default="")
+                goal = ["", school, f.research[school] + 1] if school else None
+            self.memory["goal"] = goal
+        if goal and f.studying != goal[1]:
+            self._do({"do": "study", "schools": [goal[1]] * min(4, max(1, goal[2] - f.research[goal[1]]))}, quiet=True)
 
     # other players
 
@@ -206,19 +220,140 @@ class Bot:
                     if self._do({"do": "cast", "who": c.number, "spell": best["id"]}):
                         self.moved.add(c.number)
                         continue
+            if v.reports[here].lab and (self._scholars_item(c) or self._look_from_afar(c)):
+                self.moved.add(c.number)
+                continue
             looked = self.memory.setdefault("searched", {})
             if looked.get(str(here), 0) < 1 and self._chance(0.5):
                 if self._do({"do": "search", "who": c.number}, quiet=True):
                     looked[str(here)] = looked.get(str(here), 0) + 1
                     self.moved.add(c.number)
 
+    def _scholars_item(self, c: Commander) -> bool:
+        """Forge something that helps a mage to study, as long as somebody can use one."""
+        f = self.f
+        if f.why_not(c, codes.FORGE):
+            return False
+        helps = lambda i: i > 0 and "researchbonus" in gamedata.item(i).abilities                            # noqa: E731
+        readers = sum(gamedata.kind(x.unit.kind).mage and bool(self.view.reports.get(x.unit.province)) for x in f.commanders)
+        have = sum(map(helps, f.treasury)) + sum(helps(i) for x in f.commanders for i in f.worn(x).values()) + self.memory.get("forging", {}).get(str(f.turn), 0)
+        if have >= readers:
+            return False
+        levels = f.levels(c)
+        can = [i for i in gamedata.items() if 0 < i.level <= f.research["Construction"] and not i.nations and i.abilities.get("researchbonus", 0) > 3
+               and all(levels.get(p, 0) >= n for p, n in i.needs.items()) and all(f.gems.get(p, 0) >= n for p, n in i.price(f.nation).items())]
+        best = max(can, key=lambda i: i.abilities["researchbonus"] / sum(i.price(f.nation).values()), default=None)
+        if best and self._do({"do": "forge", "who": c.number, "item": best.number}):
+            self.memory["forging"] = {str(f.turn): self.memory.get("forging", {}).get(str(f.turn), 0) + 1}
+            return True
+        return False
+
+    def _look_from_afar(self, c: Commander) -> bool:
+        """Cast a ritual that finds magic sites, once for each path and province."""
+        f, v, seen = self.f, self.view, self.memory.setdefault("divined", [])
+        if f.why_not(c, codes.CAST):
+            return False
+        levels = f.levels(c)
+        for s in f.rituals:
+            path = next(iter(s.needs), "")
+            if s.name not in plans.SEARCHES or any(levels.get(p, 0) < n for p, n in s.needs.items()) or f.gems.get(path, 0) < s.gems + 3:
+                continue
+            way = v.paths(c.unit.province)
+            for n in sorted((n for n in v.mine if way.get(n, (99,))[0] <= s.reach and f"{path} {n}" not in seen), key=lambda n: way[n][0]):
+                if self._do({"do": "cast", "who": c.number, "spell": s.number, "to": n}, quiet=True):
+                    seen.append(f"{path} {n}")
+                    return True
+                break
+        return False
+
+    def _hand_out(self) -> None:
+        """Scholars' items go to mages who sit in a laboratory without one."""
+        f = self.f
+        spare = [i for i in f.treasury if i > 0 and gamedata.item(i).abilities.get("researchbonus", 0) > 0]
+        for c in f.commanders:
+            if not spare:
+                break
+            if gamedata.kind(c.unit.kind).mage and not f.army(c) and not any(gamedata.item(i).abilities.get("researchbonus") for i in f.worn(c).values() if i > 0):
+                if self._do({"do": "equip", "who": c.number, "item": spare[0]}, quiet=True):
+                    spare.pop(0)
+
+    # forts and laboratories
+
+    def _mason(self) -> int:
+        """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
+        f, v = self.f, self.view
+        if len(plans.forts(v)) >= plans.forts_wanted(v, self.temper.forts):
+            return 0
+        can = [c for c in f.commanders if c.unit.province in v.mine and not gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
+               and c.number != self.memory.get("prophet") and not gamedata.kind(c.unit.kind).stealthy]
+        old = self.memory.get("mason", 0)
+        if not any(c.number == old for c in can):
+            free = [c for c in can if not f.army(c)]
+            captains = sum(gamedata.kind(c.unit.kind).leads >= 40 for c in can)
+            free = [c for c in free if captains > 1 or gamedata.kind(c.unit.kind).leads < 40]       # the only captain leads the army
+            old = self.memory["mason"] = min(free, key=lambda c: gamedata.kind(c.unit.kind).leads).number if free else 0
+        return old
+
+    def _build(self) -> None:
+        """Forts whose circles do not overlap, a laboratory in each, and laboratories where mages live. Sets what to save for."""
+        f, v, t = self.f, self.view, self.temper
+        self.saving, god = 0, v.gods.get(f.nation)
+        free = [c for c in f.commanders if c.number not in self.moved and not f.army(c) and c.unit.province in v.mine and c.name != god
+                and c.order != codes.FORT]
+
+        def send(people: list, site: int) -> Commander | None:
+            """Whoever is nearest goes there. Returns them once they have arrived."""
+            way = v.paths(site)
+            who = min((c for c in people if c.unit.province in way and c.number not in self.moved), key=lambda c: (way[c.unit.province][0], c.number), default=None)
+            if not who:
+                return None
+            self.moved.add(who.number)
+            if who.unit.province == site:
+                return who
+            self._do({"do": "move", "who": who.number, "to": way[who.unit.province][1]}, quiet=True)
+            return None
+
+        mages = [c for c in free if set(f.levels(c)) - {"holy"}]
+        extra = sum(bool(v.reports[n].lab and not v.reports[n].fort) for n in v.mine)
+        for site in plans.lab_sites(v):
+            fort = bool(v.reports[site].fort)
+            if not fort and (f.turn < 6 or extra > f.turn // 7 or f.gold < BUILDING_GOLD + 150
+                             or len(plans.forts(v)) < 2 and f.gold < FORT_GOLD + BUILDING_GOLD):
+                continue                                    # the second fort comes before shamans
+            if len(mages) < 2 and not fort:
+                break
+            here = send(mages, site)
+            if fort and f.gold < BUILDING_GOLD:
+                self.saving = BUILDING_GOLD
+            if here and f.gold >= BUILDING_GOLD:
+                self._do({"do": "build lab", "who": here.number})
+            break
+        if len(plans.forts(v)) >= plans.forts_wanted(v, t.forts):
+            return
+        sites = plans.fort_sites(v)[:3]
+        hands = [c for c in free if c.number == self._mason()]
+        if not sites:
+            return
+        self.saving = max(self.saving, FORT_GOLD)
+        self.builder = not hands                        # nobody free: hire someone
+        if hands:
+            old = self.memory.get("site")
+            near = lambda n: min((v.paths(n).get(c.unit.province, (99,))[0] for c in hands), default=99)     # noqa: E731
+            site = old if old in sites else min(sites, key=lambda n: near(n) + sites.index(n))
+            self.memory["site"] = site
+            here = send(hands, site)
+            if here and f.gold >= FORT_GOLD and self._do({"do": "build fort", "who": here.number}):
+                self.saving = 0
+
     # war
 
     def _war(self) -> None:
         v, f, claimed = self.view, self.f, set()
         guard = self.memory.setdefault("guard", {})
+        self.memory.pop("massing", None)
         home = v.home if v.home in v.mine else 0
         self._errand_of_the_player(guard, claimed)
+        self._watch_forts(guard, claimed)
         for team in steward.armies(v, 4):
             team = [c for c in team if c.number not in self.moved]
             if not team:
@@ -241,14 +376,16 @@ class Bot:
                     continue
             men = sum(len(f.army(c)) for c in team)
             ready = men >= self.army or here != home
-            goal = self._goal(team, guard, claimed, self.nerve) if ready else None
+            goal = self._goal(team, guard, claimed, self.nerve if ready else 1.3 * self.nerve)      # a few will do if the odds are fine
             aim = self.memory.get("aim", 0)
+            if not goal and here in v.mine:
+                self._mass(team, guard, claimed)
             if goal:
                 self._attack(team, goal, claimed)
             elif aim and aim not in v.near(here) and (step := steward.seek(v, here, lambda p: aim in v.near(p))):
                 self._all(team, "move", to=step)            # towards the place we were told to take
             elif ready and (step := steward.seek(v, here, lambda p: any(self._fit(team, guard, claimed, self.nerve, p)))):
-                self._all(team, "move", to=step)            # towards the nearest place we can take
+                self._all(self._staffed(team), "move", to=step)     # towards the nearest place we can take
             elif here != home and self._stuck(here) and (step := self._to_the_others(team)):
                 self._all(team, "move", to=step)
             elif here != home and home and men < self.army * 0.6 and (way := v.paths(home).get(here)):
@@ -257,6 +394,46 @@ class Bot:
                 self._all(team, "move", to=step)
             elif f.facts(here)["unrest"] > 20 if here in v.mine else False:
                 self._all(team, "patrol")
+
+    def _mass(self, team: list[Commander], guard: dict, claimed: set[int]) -> None:
+        """Choose what to gather for: the place next door that asks for the fewest more soldiers. The scouts' word decides how many."""
+        fit = [t for t in self._fit(team, guard, claimed, 0.1) if t.sure]
+        if not fit:
+            return
+        aim = self.memory.get("aim", 0)
+        t = min(fit, key=lambda t: (t.land != aim, steward.wanted(self.view, team, t, self.nerve)))
+        more, here = steward.wanted(self.view, team, t, self.nerve), team[0].unit.province
+        old = self.memory.get("massing")
+        if more and (not old or old[3] != self.f.turn or more < old[2]):
+            self.memory["massing"] = [t.land, here, more, self.f.turn]
+
+    def _watch_forts(self, guard: dict, claimed: set[int]) -> None:
+        """When a rival's army stands next to the capital or a fort, ours beats it, stays, or comes back."""
+        v, f = self.view, self.f
+        rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine and v.treaties.get(v.holders[n], 0) >= 0      # noqa: E731
+        teams = [t for t in ([c for c in team if c.number not in self.moved] for team in steward.armies(v, 4)) if t]
+        for fort in sorted((n for n in v.mine if v.reports[n].fort), key=lambda n: (n != v.home, n)):
+            close = [m for m in v.near(fort) if rival(m) and v.reports[m].scouted and v.reports[m].scouted.units >= 15]
+            if not close:
+                continue
+            threat = max(v.averages.get(m, v.reports[m].scouted.units) for m in close) * steward.UNSEEN * steward.FOE_WORTH
+            here = next((t for t in teams if t[0].unit.province == fort), None)
+            have = (steward.strength(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
+            if here and (goal := next((t for t in steward.targets(v, here, guard) if t.land in close and t.odds >= self.nerve
+                                       and (self.temper.name != "steward" or t.holder in self.memory.get("foes", []))), None)):
+                self._attack(here, goal, claimed)
+                teams.remove(here)
+                continue
+            if here:
+                for c in here:
+                    self._formation(c)
+                    self.moved.add(c.number)
+                teams.remove(here)
+            if have < 0.8 * threat and teams:
+                way = v.paths(fort)
+                if back := min((t for t in teams if way.get(t[0].unit.province, (9,))[0] <= 3), key=lambda t: way[t[0].unit.province][0], default=None):
+                    self._all(back, "move", to=way[back[0].unit.province][1])
+                    teams.remove(back)
 
     def _errand_of_the_player(self, guard: dict, claimed: set[int]) -> None:
         """A place the player picked knowing the odds comes before our own judgement: "bold" is that place."""
@@ -319,7 +496,21 @@ class Bot:
 
     def _attack(self, team: list[Commander], goal, claimed: set[int]) -> None:
         claimed.add(goal.land)
-        self._all(team, "move", to=goal.land)
+        self._all(self._staffed(team), "move", to=goal.land)
+
+    def _staffed(self, team: list[Commander]) -> list[Commander]:
+        """The team with up to two mages who know something useful in battle, if enough of them stay with their books."""
+        f, v, here = self.f, self.view, team[0].unit.province
+        if sum(len(f.army(c)) for c in team) < 20 or here not in v.mine:
+            return team
+        mages = [c for c in f.commanders if gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
+        lab = v.reports[here].lab
+        able = [c for c in mages if c.unit.province == here and c.number not in self.moved and not f.army(c) and c not in team]
+        able = sorted((c for c in able if plans.battle_magic(v, c) >= 5), key=lambda c: -plans.battle_magic(v, c))[:2]
+        if lab and len(mages) - len(able) < 4:
+            return team
+        self._do(*({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12} for c in able), quiet=True)
+        return team + able
 
     def _all(self, team: list[Commander], do: str, **more) -> None:
         for c in team:
@@ -327,12 +518,28 @@ class Bot:
                 self.moved.add(c.number)
 
     def _formation(self, c: Commander) -> None:
-        shoots = sum(any(w in gear for w in ("Bow", "bow", "Sling", "Javelin")) for u in self.f.army(c)
-                     for gear in [" ".join(gamedata.kind(u.kind).weapons)]) * 2 > len(self.f.army(c))
-        stance = "fire" if shoots else self.temper.stance
-        shape = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, "line")
-        self._do({"do": "battle plan", "who": c.number, "order": stance, "target": "closest", "formation": shape, "x": 2 if shoots else 6},
-                 {"do": "battle place", "who": c.number, "x": -8}, quiet=True)
+        """Foot soldiers in front, those who shoot behind them, riders on the wing. Lines take a commander who can lead 80."""
+        f, k = self.f, gamedata.kind(c.unit.kind)
+        roles: dict[str, list] = {"line": [], "shoot": [], "ride": []}
+        for u in f.army(c):
+            kind = gamedata.kind(u.kind)
+            strikes, shot = kind.blows
+            roles["ride" if kind.value(gamedata.MOUNT) > 0 else "shoot" if shot > strikes / 3 else "line"].append(u)
+        for part in ("ride", "shoot"):
+            if len(roles[part]) < 4 and roles["line"]:                          # too few to stand alone
+                roles["line"] += roles[part]
+                roles[part] = []
+        wide = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, "line")
+        cover = len(roles["shoot"]) >= 6
+        plan = {"line": ("hold and attack" if cover else self.temper.stance, wide, 5, 0),
+                "shoot": ("fire", "line", -3, 0), "ride": ("hold and attack", "box", 3, 9)}
+        for squad, (part, units) in enumerate(roles.items()):
+            if units:
+                f.join(c, units, squad)
+                order, shape, x, y = plan[part]
+                self._do({"do": "battle plan", "who": c.number, "squad": squad, "order": order, "target": "closest",
+                          "formation": shape if k.leads >= 80 and len(units) >= 12 else "box", "x": x, "y": y}, quiet=True)
+        self._do({"do": "battle place", "who": c.number, "x": -10}, quiet=True)
 
     # everyone else
 
@@ -345,17 +552,6 @@ class Bot:
             here = v.reports[c.unit.province]
             if self.temper.priests > 2 and not here.temple and f.gold > 900 and self._do({"do": "build temple", "who": c.number}):
                 self.moved.add(c.number)
-        idle = [c for c in f.commanders if c.number not in self.moved and not f.army(c) and c.unit.province in v.mine
-                and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
-        forts = sum(bool(v.reports[n].fort or v.reports[n].building) for n in v.mine) - 1
-        if forts < self.temper.forts + (f.gold > 1300) + (f.gold > 2500) and idle and f.gold >= FORT_GOLD:
-            here = max((c for c in idle if not v.reports[c.unit.province].fort), key=lambda c: v.reports[c.unit.province].resources or 0, default=None)
-            if here and self._do({"do": "build fort", "who": here.number}):
-                self.moved.add(here.number)
-            elif steps := v.near(idle[0].unit.province):
-                own = [n for n in steps if n in v.mine]
-                if own and self._do({"do": "move", "who": idle[0].number, "to": self.dice.choice(own)}, quiet=True):
-                    self.moved.add(idle[0].number)
         for c in f.commanders:                              # forts take months, and the builder has to stay
             if c.order == codes.FORT:
                 self.moved.add(c.number)
@@ -374,6 +570,16 @@ class Bot:
         for c in lost:                                      # leaders without soldiers go home to fetch some
             if c.unit.province in way:
                 self._do({"do": "move", "who": c.number, "to": way[c.unit.province][1]}, quiet=True)
+        busy = {c.unit.province for c in f.commanders if f.army(c)}
+        for c in f.commanders:                              # mages left behind by an army look for the nearest laboratory
+            here = c.unit.province
+            if c.number in self.moved or not gamedata.kind(c.unit.kind).mage or f.army(c) or here not in v.mine or v.reports[here].lab \
+                    or here in busy or c.order != codes.DEFEND:
+                continue
+            ways = v.paths(here)
+            if labs := [(steps[0], n) for n, steps in ways.items() if v.reports[n].lab]:
+                self._do({"do": "move", "who": c.number, "to": v.paths(min(labs)[1])[here][1]}, quiet=True)
+        self._hand_out()
 
     # gold
 
@@ -384,7 +590,7 @@ class Bot:
                  and (v.reports[n].resources or 0) >= 40]
         spare = 150 if self.temper.name == "raider" else 300
         for n in sorted(lands, key=lambda n: -v.reports[n].resources)[:1 + int(f.gold > 900) + int(f.gold > 1800) + int(f.gold > 3000)]:
-            if f.gold < spare:
+            if f.gold < spare + self.saving // 2:
                 break
             queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
             lot = steward.levy(v, n, f.gold - spare // 2, 0.3)
@@ -399,17 +605,24 @@ class Bot:
 
     def _purse(self) -> None:
         f, v, t = self.f, self.view, self.temper
-        for n in sorted(v.mine):
-            if v.reports[n].fort and v.reports[n].fort_holder == f.nation:
+        for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
+            if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == f.nation:
                 self._recruit(n)
         free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
         if free and v.home in v.mine and f.turn >= self.memory.get("no mercs", 0) and self._chance(max(t.mercs, 0.9 if f.gold > 700 else 0)):
             best = max(free, key=lambda c: c.troops * steward.worth(c.troop))
             price = int(best.troops * max(9, gamedata.gold(best.troop)) * self.dice.uniform(0.8, 1.3))
-            if price < f.gold - 100:
+            if price < f.gold - 100 - self.saving:
                 self._do({"do": "bid", "company": best.number, "gold": price, "at": v.home})
         self._locals()
-        if t.defence and f.gold > 250:
+        rivals = {n for n, h in v.holders.items() if (h or 0) > 4 and n not in v.mine and v.treaties.get(h, 0) >= 0}
+        for n in sorted(v.mine, key=lambda n: (n != v.home, n)):        # local guards where a rival could walk in
+            exposed = any(m in rivals for m in v.near(n))
+            level = 15 if v.reports[n].fort and f.turn > 7 else 10 if exposed else 0
+            level = min(level, (v.reports[n].population or 0) // 10)
+            if level > f.facts(n)["defence"] and v.reports[n].fort_holder == f.nation and f.gold > 350 + self.saving // 3:
+                self._do({"do": "raise defence", "at": n, "level": level}, quiet=True)
+        if t.defence and f.gold > 250 + self.saving:
             for n in sorted(v.mine):
                 if any(m not in v.mine for m in v.near(n)) and v.reports[n].fort_holder == f.nation and f.gold > 200:
                     level = min(t.defence, (v.reports[n].population or 0) // 10, 100)
@@ -417,32 +630,56 @@ class Bot:
                         self._do({"do": "raise defence", "at": n, "level": level}, quiet=True)
 
     def _recruit(self, n: int) -> None:
+        """One commander a month in every fort and laboratory, a mage unless something else is needed more. Then soldiers."""
         f, v, t = self.f, self.view, self.temper
-        saving = FORT_GOLD if t.forts and f.turn > 8 and len(v.mine) > 3 and self._chance(0.4) else 0
-        queue, can = f.provinces[n], brief.hiring(v, n)
-        count = lambda test: sum(test(gamedata.kind(c.unit.kind)) for c in f.commanders)                # noqa: E731
+        fort, queue, can = bool(v.reports[n].fort), f.provinces[n], brief.hiring(v, n)["commanders"]
+        kinds = [gamedata.kind(c.unit.kind) for c in f.commanders]
+        count = lambda test: sum(map(test, kinds))                                                      # noqa: E731
         year = min(1.0, 0.3 + f.turn / 12)
-        if not queue.commanders and f.gold - saving > 60:
+        cheapest = lambda test: min(((k, price) for k, price in can.items() if test(gamedata.kind(k))), key=lambda x: x[1], default=None)    # noqa: E731
+        if not queue.commanders and f.gold > 40:
             room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, steward.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
                        if not gamedata.kind(c.unit.kind).mage and c.unit.province == n)
+            waiting = len(brief.idle_troops(v, n)) + len(queue.troops)
             wants = []
-            if room < 30:
+            heads = count(lambda k: k.leads >= 40 and not k.mage)
+            if fort and self.builder and f.turn > 3:
+                wants.append(cheapest(lambda k: not k.stealthy and not k.mage))
+                self.builder = False
+            elif fort and (waiting >= 12 and room < waiting or f.turn < 6 and heads < 2 and f.turn > 1):
                 wants.append(steward.leader(v, n))
-            if count(lambda k: k.mage) < 1 + t.mages * year:
-                wants.append(steward.mage(v, n, max(120, f.gold - 80)))
-            if count(lambda k: k.stealthy and not k.leads) < t.scouts:
-                spies = [k for k in can["commanders"] if gamedata.kind(k).stealthy and (gamedata.kind(k).assassin or gamedata.kind(k).spy)]
-                wants.append((spies[0], can["commanders"][spies[0]]) if spies and t.scouts > 2 and self._chance(0.6) else steward.scout(v, n))
-            if count(lambda k: k.priest and not k.mage) < t.priests * year:
-                holy = [(k, price) for k, price in can["commanders"].items() if gamedata.kind(k).priest and not gamedata.kind(k).mage]
-                wants.append(self.dice.choice(holy) if holy else None)
-            wants = [w for w in wants if w and w[1] <= f.gold - saving]
-            if wants:
-                kind, _ = wants[0] if room < 10 and wants[0] == steward.leader(v, n) else self.dice.choice(wants)
-                self._do({"do": "hire", "at": n, "commanders": {str(kind): 1}})
-        steward.clear_queue(v, n)
-        if troops := steward.levy(v, n, f.gold - saving, self.elite):
+            if fort and count(lambda k: k.stealthy and not k.leads) < t.scouts and f.turn > 1 and self._chance(0.5):
+                spies = [k for k in can if gamedata.kind(k).stealthy and (gamedata.kind(k).assassin or gamedata.kind(k).spy)]
+                wants.append((spies[0], can[spies[0]]) if spies and t.scouts > 2 and self._chance(0.6) else steward.scout(v, n))
+            if fort and count(lambda k: k.priest and not k.mage) < t.priests * year and self._chance(0.4):
+                wants.append(cheapest(lambda k: k.priest and not k.mage))
+            if count(lambda k: k.mage) < 3 + t.mages * f.turn / 6:
+                goal = self.memory.get("goal") or [""]
+                needs = next((s.needs for s in gamedata.spells() if s.name == goal[0]), {})
+                wants.append(plans.mage(v, n, f.gold, needs))
+            if pick := next((w for w in wants if w and w[1] <= f.gold), None):
+                self._do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
+        if not fort:
+            return
+        have = self._means(n)
+        steward.clear_queue(v, n, have)
+        purse = f.gold
+        massing = self.memory.get("massing") or [0, 0, 0]
+        if self.saving and f.gold < self.saving + 200 and f.turn > 4 and not (massing[0] and massing[2] <= 40):
+            purse = min(purse, int(0.5 * plans.income(v)))      # a fort is worth more than this month's soldiers
+        if troops := steward.levy(v, n, purse, self.elite, have):
             self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
+        self.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
+
+    def _means(self, n: int) -> steward.Means:
+        """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
+        have, better = steward.means(self.view, n), self.memory.setdefault("better", {})
+        last, now = self.memory.get("queued", {}).get(str(n)), better.get(str(n), 1.05)
+        if last and last[2]:
+            late = len(self.f.provinces[n].troops)
+            now = min(1.5, now * 1.08) if not late else max(0.8, now * 0.93) if late > 0.25 * last[2] else now
+        better[str(n)] = round(now, 3)
+        return steward.Means(have.arms * now, have.points * now, have.holy)
 
     # afterwards
 
@@ -452,6 +689,7 @@ class Bot:
         for b in battles:
             if me not in b.sides:
                 continue
+            self.memory.get("seen", {}).pop(str(b.province), None)          # what stood there before no longer counts
             foe, theirs = (b.defender, "defender") if b.attacker == me else (b.attacker, "attacker")
             if b.winner == me:
                 guard.pop(str(b.province), None)

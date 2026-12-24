@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
-from ..players import brief, gamedata, steward
+from ..players import brief, gamedata, plans, steward
 
 LORE = {"Conjuration": "call creatures and find what lies hidden", "Alteration": "harden skin and bend matter",
         "Evocation": "throw fire, ice and lightning", "Construction": "forge magic weapons and build things that walk",
@@ -68,7 +68,7 @@ def _within_reach(tale) -> list[steward.Target]:
 
 
 def _about(t: steward.Target) -> str:
-    return steward.odds_words(t.odds, t.sure) + (f", about {t.foes} defenders" if t.sure else "")
+    return steward.odds_words(t.odds, t.sure) + (("" if not t.sure else f", about {t.foes} defenders" if t.foes >= 5 else ", hardly any defenders"))
 
 
 def _neighbours(tale) -> list[int]:
@@ -330,20 +330,33 @@ def _unrest(tale, dice) -> Iterator:
                                                      f"The tax cart from {name} came back empty, without its horse."]) + f" (unrest {level})"], choices, 4, 5)
 
 
+def _steps(n: int) -> str:
+    return "one level away" if n == 1 else f"{n} levels away"
+
+
 @_maker
 def _books(tale, dice) -> Iterator:
     f = tale.view.orders
     levels = dict(f.research)
     if levels == tale.memory.get("levels", levels) and f.turn > 3:
         return
-    schools = [s for s in LORE if levels[s] < 9 and s not in ("Blood", f.studying)]
-    if len(schools) < 2:
+    now, best = tale.mind.get("goal") or ["", "", 0], {}
+    for g in plans.rank(tale.view)[:14]:                    # the best of each school, so the choice is a real one
+        best.setdefault(g.school, g)
+    picks = [g for g in best.values() if g.name != now[0]]
+    if len(picks) < 2:
         return
-    picks = dice.sample(schools, 2)
+    picks = sorted(dice.sample(picks, min(3 if not now[0] else 2, len(picks))), key=lambda g: g.level)
+
+    def work(g):
+        done = "we can forge" if g.name in {i.name for i in gamedata.items()} else "we can cast"
+        return Choice(f"{g.name}: {g.school} until {done} it, {_steps(g.level - levels[g.school])}",
+                      [{"do": "study", "schools": plans.study(tale.view, g)}], "Old books are closed and others opened.",
+                      lambda: tale.mind.update(goal=[g.name, g.school, g.level]))
     who = next((c.name for c in _captains(tale) if gamedata.kind(c.unit.kind).mage), "The eldest mage")
-    choices = [Choice(f"{s}, to {LORE[s]}", [{"do": "study", "schools": [s]}], "Old books are closed and others opened.") for s in picks]
-    if f.studying in LORE:
-        choices.append(Choice(f"Stay with {f.studying}, to {LORE[f.studying]}", reply="A page is turned."))
+    choices = [work(g) for g in picks]
+    if now[0]:
+        choices.append(Choice(f"Stay with {now[0]}", reply="A page is turned."))
     yield "books", Scene([dice.choice([f"{who} has ink up to the elbows and wants to know what to read next.", f"The mages are arguing. {who} asks you to end it: what do they study?"])],
                          choices, 2.5, 6)
 

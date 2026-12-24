@@ -82,11 +82,25 @@ own AI. The adventure always mixes both. They get the same view and the same ord
 
 Each also gets its own courage, army size and taste in soldiers from a seed, so two raiders are not the same.
 
-How they judge things was measured in the game: equipment costs decide how many recruits a month can arm, and fights were checked against
-138 battles. Attacks at odds below 1.2 won 22 of 80, and those above won 36 of 49.
+### What the scripts know about playing well
 
-In six mixed games on one map, compared after 10 to 12 months, the bots held 7.6 provinces on average and the game's normal AI 6.0. The bots also
-had more soldiers. That is a small test. One of those games was stopped by an error in one of Dominions' own random events. The same month passed
+The steward and the rivals share these habits. The numbers were measured by hosting games.
+
+- **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
+  Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
+  by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
+- **Odds.** Scouts name the types they see. Each is weighed by its real health, armour, weapons, morale and abilities, and reports are
+  averaged over months. One glance gets a safety margin. An army too small for a target gathers until it has enough.
+- **Forts.** One commander is the builder and leads no soldiers. Forts go where their circles do not share provinces. Each gets a laboratory.
+- **Mages.** One a month from each fort or laboratory unless something else is needed, local mages included. They stay in and study, except for up to two with a big army.
+- **Research goals.** One spell or item at a time, chosen for what our mages can cast. `study Falling Fires` in the adventure sets it yourself.
+- **Formations.** Infantry in front, archers behind, cavalry on the flanks.
+- **Defence.** Armies come back when a rival stands next to a fort.
+
+Compared with the version before, from 15 identical starts with 8 nations on one map with about 20 provinces a player: 8.7 provinces by month 12 instead
+of 6.4, and 6.9 mages instead of 4.1. Nations differ a lot: from 5 provinces to 12.
+
+In six mixed games on the same map, after 13 months, the scripted rivals held 10.0 provinces on average and the game's normal AI 6.4. These are small tests. In an earlier one, one game was stopped by an error in one of Dominions' own random events. The same month passed
 when it was hosted again, so `Match` now restores the month and tries up to three times.
 
 ## Writing your own player

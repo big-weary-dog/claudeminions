@@ -91,7 +91,8 @@ The game's built-in AI does get extra: the manual says it knows who owns every p
 | ✅ | Lasting enchantments | `View.enchantments` |
 | ✅ | Treaties and wars with other nations | `View.treaties` |
 | ✅ | Which orders a commander may be given | `OrderFile.why_not` |
-| ⬜ | Supplies and recruitment points | the game works these out on screen; they are not in the file |
+| 🔶 | Resources and recruitment points for the month | `steward.means`, and `left this month` in the options. Not in the file, so estimated by the game's rules |
+| ⬜ | Supplies | the game works these out on screen; they are not in the file |
 | ✅ | Hall of fame, names of the other gods | `View.fame`, `View.gods` |
 | ⬜ | Other gods' titles and forms | |
 

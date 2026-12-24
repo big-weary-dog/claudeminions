@@ -38,6 +38,8 @@ class View:
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
         self.silent: set[int] = set()                       # sorts of priests the game has not let preach; from `Match`
+        self.averages: dict[int, float] = {}                # enemy units a province shows on average; from steward.remember
+        self.looks: dict[int, int] = {}                     # how many months of reports each average rests on
         self.home = 0                                       # where we began; `Match` fills it in
 
     def near(self, province: int) -> list[int]:

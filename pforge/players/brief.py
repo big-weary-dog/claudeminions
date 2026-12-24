@@ -702,13 +702,14 @@ def _forgeable(nation: int, construction: int) -> tuple:
 def _recruit(k: int, price: int) -> dict:
     kind = gamedata.kind(k)
     row = {"id": k, "name": kind.name, "gold": price, "most a month": max(0, kind.value(gamedata.LIMIT)) or None,
-           "gear": kind.gear, "health": kind.health, "attack": kind.attack,
+           "resources": kind.arms, "recruitment points": kind.points, "gear": kind.gear, "health": kind.health, "attack": kind.attack,
            "defence": kind.defence, "protection": kind.protection, "morale": kind.morale, "moves": kind.map_move, "magic": kind.levels}
     return {key: v for key, v in row.items() if v not in ({}, [], None)}
 
 
 def options(view) -> dict:
     """Everything that can be done right now. Orders already given are taken into account."""
+    from . import steward                                               # it uses this module too
     f = view.orders
     lands = []
     for n in sorted(view.mine):
@@ -716,6 +717,10 @@ def options(view) -> dict:
         hire = hiring(view, n)
         row["hire"] = {part: [_recruit(k, price) for k, price in kinds.items()]
                        for part, kinds in hire.items() if kinds}
+        if hire["troops"]:
+            month = steward.left(view, n, steward.means(view, n))       # what soldiers can still use: gold is only one of three limits
+            row["left this month"] = {"resources": max(0, round(month.arms)), "recruitment points": max(0, round(month.points)),
+                                      "sacred": max(0, month.holy)}
         level, most = f.facts(n)["defence"], min(100, (now.population or 0) // 10)
         if level < most and now.fort_holder == f.nation:
             row["raise defence"] = {"now": level, "next costs": max(1, level + 1) if level else 0, "most": most}
@@ -852,7 +857,7 @@ def _offer(r: dict, part: str) -> str:
     words = f"{r['name']} [{r['id']}] {r['gold']} gold"
     if part == "commanders":
         return words + (f" ({', '.join(f'{p} {n}' for p, n in r['magic'].items())})" if r.get("magic") else "")
-    return words + f" ({', '.join(r.get('gear', ['bare hands']))})"
+    return words + f", {r['resources']} resources, {r['recruitment points']} points ({', '.join(r.get('gear', ['bare hands']))})"
 
 
 def text(view, most: int = 12) -> str:
@@ -906,6 +911,8 @@ def text(view, most: int = 12) -> str:
         out.append(f"- {place(p['id'])}: {'; '.join(bits)}. Open to {', '.join(map(place, p['open to'])) or 'nowhere'}")
         for part, rows in ways[p["id"]]["hire"].items():
             out.append(f"  hire {part}: " + ", ".join(_offer(r, part) for r in rows))
+        if spare := ways[p["id"]].get("left this month"):
+            out.append("  left for troops this month, about: " + ", ".join(f"{n} {what}" for what, n in spare.items()))
     out += ["", "## Other land you know about"]
     for p in s["provinces"]:
         if p["id"] in view.mine or "holder" not in p:

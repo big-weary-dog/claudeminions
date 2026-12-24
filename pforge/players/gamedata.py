@@ -196,13 +196,35 @@ class Kind:
 
     @property
     def arms(self) -> int:
-        """Resources it takes to equip one, mount included. This, not gold, is what limits most recruiting."""
+        """Resources it takes to equip one, mount included. Gear is dearer for the big and cheaper for the small: measured by
+        hosting, a size 6 giant pays double and a size 2 dog two thirds."""
         weapon, armour = _start(WEAPON, (1, "Spear"), (2, "Pike")), _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
         at = _units() + self.number * UNIT
-        cost = self.resources + sum(_read("h", weapon + n * WEAPON + WEAPON_ARMS)[0] for n in _read("10h", at + WEAPONS_AT) if n > 0) \
+        gear = sum(_read("h", weapon + n * WEAPON + WEAPON_ARMS)[0] for n in _read("10h", at + WEAPONS_AT) if n > 0) \
             + sum(_read("h", armour + n * ARMOR + ARMOR_ARMS)[0] for n in _read("5h", at + ARMOR_AT) if n > 0)
         mount = self.value(MOUNT)
-        return max(1, cost + (kind(mount).arms if mount > 0 and mount != self.number else 0))
+        fit = (self.abilities.get("ressize") or self.size) / 3
+        return max(1, int(self.resources + gear * fit) + (kind(mount).arms if mount > 0 and mount != self.number else 0))
+
+    @property
+    def points(self) -> int:
+        """Recruitment points it takes to raise one, as a soldier. An estimate.
+
+        We hosted months with nothing but points in short supply and fitted this to 104 types of 15 nations. It is off by 14% on
+        average. An ordinary soldier takes 9. The game goes by how dear one is for its kind, so a 7 gold slave takes 3
+        and a 15 gold guard 20, while a giant is dear anyway and takes 17.
+        """
+        base = _read("i", _units() + self.number * UNIT + 868)[0]
+        if 0 < base < 1000:
+            cost = float(base)
+        else:
+            usual = round(base / 1000) or 10
+            dear = (self.base_gold % 10000) / usual - 1
+            cost = 9.2 + min(6.3, 0.54 * max(0, usual - 16)) + base - 1000 * usual
+            cost += 24.7 * dear / (1 + 0.31 * dear) if dear > 0 else 22 * dear
+            cost = max(3.0, cost - 5 * ("undisciplined" in self.abilities))
+        mount = self.value(MOUNT)
+        return max(1, round(cost + (kind(mount).points if mount > 0 and mount != self.number else 0)))
 
     @property
     def cover(self) -> tuple[float, int]:
