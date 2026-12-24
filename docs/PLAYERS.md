@@ -46,9 +46,14 @@ Beside the story there are three more views:
 Dominions keeps no positions of a battle. A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can
 only do in its 3D window. So the replay here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that
 the game writes while it hosts. Where both armies lined up is in the turn file. The log also measures: the distance from soldiers to the squad
-they go for, ten times a round, and the square of every volley and spell. Squads take the calmest way that fits all of those at once. When a
-fifth of the distances is held back, the way is off by about one square on them in the middle case. Small fights have few measurements, and
-where a soldier stands within a squad is made up. Unit pictures are read from the installed game and never copied into this project.
+they go for, ten times a round, and the square of every volley and spell.
+
+Every soldier walks by rules that were read off real logs: squads that hold stand for two rounds and then attack; those who fire walk until
+they are in range; those who attack go for the squad the log names; nobody walks through a crowd of their own; a foe who runs away counts as
+50 squares farther. Squads told to stand on one spot fill the squares around it, and province defence starts in one box in the middle, five
+squares forward. Then all of them are pulled towards what was measured. When a fifth of the distances is held back, the two soldiers are off by
+a bit more than one square in the middle case and by about five in the worst twentieth. By the rules alone it is about four squares in the
+middle case. Small fights have few measurements. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 

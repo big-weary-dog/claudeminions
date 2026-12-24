@@ -104,7 +104,8 @@ const theatre = (() => {
     pause();
     if (!open_stage()) return false;
     film = null;
-    const poses = await sheet(data.types);
+    const poses = await sheet(data.types), walked = data.feet ? await unpack(data.feet, data.men.length) : null;
+    feet = walked;
     said = tell; names = who; at = 0; heard = -1; last = data.moments.length - 1;
     const n = data.squads.length;
     squads = data.squads.map((q, i) => ({ ...q, side: SIDE[q.side], men: [], broke: Infinity, heat: new Float32Array(last + 1), foe: new Int16Array(last + 1).fill(-1), shoots: new Float32Array(last + 1) }));
@@ -137,7 +138,7 @@ const theatre = (() => {
       q.close = soft(q.close, 4);
     });
     const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-    about.textContent = c ? `Dominions doesn't save where units stood. Squad movement here is worked out from ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} in the game's log. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
+    about.textContent = c ? `Dominions doesn't save where units stood. Here every soldier follows the orders and targets in the game's log, and is held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
       : "This is an older replay with rough movement. Its units can jump around.";
     slide.max = last;
     film = data;
@@ -149,7 +150,18 @@ const theatre = (() => {
   }
 
   const between = (i, t) => { const a = Math.floor(t), b = Math.min(last, a + 1), k = t - a, p = film.moments[a].at[i], q = film.moments[b].at[i]; return [mix(p[0], q[0], k), mix(p[1], q[1], k)]; };
+  let feet = null;                                      // where every soldier is at every moment, two numbers each
+  async function unpack(text, many) {
+    const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), steps = new Int16Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    const out = new Float32Array(steps.length), wide = many * 2;
+    for (let i = 0; i < steps.length; i++) out[i] = steps[i] / 20 + (i < wide ? 0 : out[i - wide]);
+    return out;
+  }
   function where(m, t) {                                // the same moment always looks the same, so it can be wound back
+    if (feet) {
+      const a = Math.min(last, Math.floor(t)), k = t - a, i = (a * men.length + m.i) * 2, j = a < last ? i + men.length * 2 : i;
+      return [mix(feet[i], feet[j], k), mix(feet[i + 1], feet[j + 1], k)];
+    }
     const q = squads[m.squad], a = Math.floor(t), forward = q.side ? -1 : 1, [x, y] = between(m.squad, t), close = mix(q.close[a], q.close[Math.min(last, a + 1)], t - a), ran = clamp((t - q.broke) / 6, 0, 1);
     let ox = m.ox * forward, oy = m.oy;
     const loose = Math.max(close * .8, ran * 2.2);
@@ -199,7 +211,7 @@ const theatre = (() => {
       if (!dead) standing[q.side]++;
       const forward = q.side ? -1 : 1, ran = !dead && t > q.broke + 1, face = (ran ? -forward : forward) * c.r[0], alive = Math.max(1, q.men.length);
       const strikes = !dead && q.heat[a] >= 1 && dice(m.i, a) < q.heat[a] / alive * 2.2, shoots = !dead && !strikes && q.shoots[a] > 0 && m.shoots && dice(m.i, a + 99) < q.shoots[a] / alive * 1.4, hit = strikes || shoots ? Math.sin(Math.PI * part) : 0;
-      const pose = m.pose[strikes || shoots ? 1 : 0], fall = dead ? smooth((t - m.dead) / 1.6) : 0, moving = !dead && (a < last) && Math.abs(film.moments[a].at[m.squad][0] - film.moments[a + 1].at[m.squad][0]) > .12;
+      const pose = m.pose[strikes || shoots ? 1 : 0], fall = dead ? smooth((t - m.dead) / 1.6) : 0, moving = !dead && (a < last) && (feet ? Math.hypot(...[0, 1].map((k) => feet[((a + 1) * men.length + m.i) * 2 + k] - feet[(a * men.length + m.i) * 2 + k])) > .25 : Math.abs(film.moments[a].at[m.squad][0] - film.moments[a + 1].at[m.squad][0]) > .12);
       const up = m.flies && !dead ? 1.1 + .25 * Math.sin(t * 2 + m.i) : moving ? Math.abs(Math.sin(t * 2.4 + m.i * 1.7)) * .1 : 0, px = x + (strikes ? forward * hit * .45 : 0);
       const [u0, v0, u1, v1] = pose.cut;
       bills.push(px, up, y, ...(face > 0 ? [u1, v0, u0, v1] : [u0, v0, u1, v1]), pose.w, pose.h, fall, face > 0 ? 1 : -1, dead ? mix(1, .5, fall) : ran ? .82 : 1);

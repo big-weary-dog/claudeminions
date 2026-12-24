@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from pforge.arena.play import ready
@@ -16,6 +17,7 @@ from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
 from pforge.players.film import film
+from pforge.players.march import deploy, march
 from pforge.players.news import HEAD, read_news
 from pforge.players.orders import Unit
 from pforge.players.sight import GRANTS, Report, look
@@ -441,6 +443,41 @@ def test_squads_walk_where_the_log_measured_them(monkeypatch):
     assert abs((apart[1] - apart[11]) - 20) < 5 and apart[14] < apart[1]                   # as measured, and not 50 squares farther when they run
     steps = [((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for one, two in zip(at, at[1:]) for p, q in zip(one, two)]
     assert max(steps) < 2.6                                                                # nobody jumps
+
+
+def _sides(told_left=1, told_right=1, count=9, **more):
+    squads = [{"side": 1, "x": 26, "y": 25, "told": told_left}, {"side": -1, "x": 74, "y": 25, "told": told_right}]
+    squads = [{"broke": None, "chief": "", "range": 28, "size": 3, "formation": 0} | s | more for s in squads]
+    squad_of = np.repeat([0, 1], count)
+    members = [np.flatnonzero(squad_of == i) for i in (0, 1)]
+    return squads, squad_of, members, np.full(count * 2, 99), np.full(count * 2, 3.0)
+
+
+def _walk(squads, squad_of, members, dies, sizes, moments=40, orders=None):
+    start = deploy(squads, members, sizes, dies)
+    return march(squads, squad_of, dies, orders or [{} for _ in range(moments)], None, np.full(len(squad_of), 12.0), sizes, start)
+
+
+def test_soldiers_move_by_their_orders():
+    gap = lambda feet, t: float(np.hypot(*(feet[t][:9].mean(0) - feet[t][9:].mean(0))))                 # noqa: E731
+    fight = _walk(*_sides())
+    assert gap(fight, 0) > 45 and gap(fight, 39) < 5
+    assert np.abs(np.diff(fight, axis=0)).max() < 2.2                                       # nobody jumps
+    holds = _walk(*_sides(6, 6))
+    assert gap(holds, 14) > 46 > 30 > gap(holds, 30)                                        # two rounds on the spot, then they go
+    shoots = _walk(*_sides(2, 6), moments=15)
+    assert 24 < gap(shoots, 14) < 36                                                        # as near as they have to be, and no nearer
+    flees = _walk(*_sides(broke=5))
+    assert flees[39][:9, 0].mean() < 10 and flees[39][9:, 0].mean() > 90
+
+
+def test_a_box_fills_squares_and_two_squads_on_one_spot_share_it():
+    squads, squad_of, members, dies, sizes = _sides(count=30)
+    squads[1] = squads[0] | {}
+    here = deploy(squads, members, sizes, dies)
+    assert max(Counter(map(tuple, np.floor(here).astype(int))).values()) <= 3                # three men to a square
+    assert np.abs(here - (26, 25)).max() < 6                                                 # around the spot, and not side by side
+    assert abs(here[:30].mean(0) - here[30:].mean(0)).max() < 4
 
 
 @needs_game

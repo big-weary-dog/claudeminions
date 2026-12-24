@@ -78,8 +78,8 @@ class Battle:
     leaders: list = field(default_factory=list, repr=False)
     squads: list = field(default_factory=list, repr=False)          # (number, size) in the order they were set up
     lines: list = field(default_factory=list, repr=False)           # its part of the log
-    places: dict[int, tuple[int, int]] = field(default_factory=dict)     # squad number -> how far forward and across it was told to stand
-    stands: dict[int, tuple[int, int]] = field(default_factory=dict)     # the same for commanders
+    places: dict[int, tuple] = field(default_factory=dict)    # squad number -> how far forward and across to stand, order, formation
+    stands: dict[int, tuple] = field(default_factory=dict)    # commander number -> how far forward and across
 
     @property
     def sides(self) -> tuple[int, int]:
@@ -313,13 +313,13 @@ def _from_turn(b: Battle, ids: dict[int, str], muster: tuple, kinds: dict[int, s
 
 
 def _deployed(turn: bytes, leaders: list) -> tuple[dict, dict]:
-    """Where both armies were told to line up: squad number -> (forward, across), and the same by commander number."""
-    from .actions import PLACE_X, PLACE_Y, SQUADS, STAND
+    """Where both armies were told to line up: squad number -> (forward, across, order, formation), and the first two by commander number."""
+    from .actions import FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, SQUADS, STAND
     squads, stands = {}, {}
     for c in leaders:
         for i, number in enumerate(struct.unpack_from("<5i", turn, c.at + SQUADS)):
             if number >= 0:
-                squads[number] = struct.unpack_from("b", turn, c.at + PLACE_X + i)[0], struct.unpack_from("b", turn, c.at + PLACE_Y + i)[0]
+                squads[number] = tuple(struct.unpack_from("b", turn, c.at + at + i)[0] for at in (PLACE_X, PLACE_Y, SQUAD_ORDER, FORMATION))
         stands[c.number] = struct.unpack_from("2b", turn, c.at + STAND)
     return squads, stands
 

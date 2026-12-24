@@ -3,13 +3,15 @@
 The game keeps no positions: a saved battle is the two armies and a seed, and its own replay fights it again. But it measures a lot while
 it hosts. The log has ten moments a round, and in each the distance from a soldier to the squad they go for, by number; the square where
 every volley and spell comes down; who strikes whom, who breaks and who dies. The turn file has where both armies were told to line up.
-Where a squad was is worked out from all of those at once: the calmest way that fits them. So who, what and when are the game's, and
-where is a close estimate for squads that were measured often. Where one soldier stands within the squad is made up.
+Every soldier walks by the game's rules (see march.py), and is held to all of those measurements. So who, what and when are the game's, and
+where is a close estimate for those who were measured often. Which man of a squad stands in which place at the start is made up.
 """
 from __future__ import annotations
 
 import re
+from base64 import b64encode
 from collections import Counter, defaultdict
+from zlib import compress
 
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -18,14 +20,17 @@ from scipy.sparse.linalg import spsolve
 from . import gamedata
 from .battle import (BREAK, CASTER, CHECK, GONE, HEALTH, LEFT, PLAYER, RIGHT, ROUT, SHOT, SPELL, STRIKE, THING, TICK, Battle, called,
                      first_orders)
+from .march import FIRE, LONG, WIDE, deploy, march
 
-LONG, WIDE = 100, 50                    # squares of a battlefield
 STANDS = {LEFT: 21, RIGHT: 79}          # the middle of each side's own ground
 CLOSEST = re.compile(r"Closest enemy \(for (.+), w -?\d+\) = (.+), dist (\d+),")
-GROUP = re.compile(r"putgrouporder (\d+) (-?\d+) -?\d+ (\d+)")
+GROUP = re.compile(r"putgrouporder (\d+) (-?\d+) (-?\d+) (\d+)")
 LANDS = re.compile(r"calcblastarea hb -?\d+, aoe (\d+), xy (-?\d+),(-?\d+)")
-STEP = 0.18                             # squares a soldier covers in a moment for each point of speed, at the most
-CALM = 0.2                              # how much a squad would rather stand still than explain a number
+BEND, ROUNDS = 2.0, 2                   # how smoothly a squad goes, and how often the rules and the numbers are brought together
+RANGE = 28                              # how near a squad goes to shoot when nothing tells
+EDGE = 5                                # the middle of a squad keeps this far from the long sides
+DOUBT = 10                              # a number that is off by more squares than this is trusted less
+CALM = 0.2                              # how much a squad would rather do as the rules say than explain a number
 RUNS = 50                               # the game counts a foe who runs away as this much farther off, so that others are gone for first
 CARRY = 12                              # how many lines after a spell its place can come
 
@@ -39,7 +44,7 @@ def film(b: Battle) -> dict | None:
 
 class _Film:
     def __init__(self, b: Battle):
-        self.b, self.squads, self.men, self.by_number, self.moments, self.gaps = b, [], [], {}, [], []
+        self.b, self.squads, self.men, self.by_number, self.moments, self.gaps, self.pairs = b, [], [], {}, [], [], []
         self.cast, self.at_unit, self.spare = {}, {}, defaultdict(list)
         self._line_up()
 
@@ -52,11 +57,11 @@ class _Film:
         return self.cast.setdefault((plain, kind), len(self.cast))
 
     def _squad(self, side: str, number: int, men: list[tuple[str, int, int]], x: float, y: float, chief: str = "", guard: bool = False,
-               order: str = "") -> None:
+               told: int = 1, formation: int = 0) -> None:
         i = len(self.squads)
         counts = Counter(name for name, *_ in men)
         self.squads.append({"side": side, "number": number, "x": x, "y": y, "names": set(counts), "alive": len(men), "chief": chief,
-                            "guard": guard, "order": order, "speed": min((_speed(k) for _, k, _ in men if k), default=12),
+                            "guard": guard, "told": told, "formation": formation, "speed": min((_speed(k) for _, k, _ in men if k), default=12),
                             "title": chief or ", ".join(f"{n} {name}" for name, n in counts.most_common(3)), "broke": None, "half": 0.5 + 0.28 * len(men) ** 0.5})
         for name, kind, unit in men:
             if unit:
@@ -96,19 +101,17 @@ class _Film:
             sign = 1 if side == LEFT else -1
             troops = sorted((r for r in all_of if not r[2]), key=lambda r: -len(r[1]))
             lead = [r for r in all_of if r[2]]
-            taken: Counter = Counter()
             for i, (number, men, chief, guard) in enumerate(troops):            # where they were told to stand, else the largest in the middle
+                told, formation = 2 if _shoots(men[0][1] or self._number(men[0][0])) else 1, 0
                 if number in b.places:
-                    x, y = b.places[number]
-                    n = taken[x, y]                                             # many squads can be told the same place: they stand side by side
-                    taken[x, y] += 1
-                    y += (n % 5 + 1) // 2 * (1 if n % 2 else -1) * 5
-                    x -= n // 5 * 3
+                    x, y, told, formation = b.places[number]
+                elif guard:                                                     # the province's own defence: all in the middle, in one box
+                    x, y = 5, 0
                 else:
-                    shoots = _shoots(men[0][1] or self._number(men[0][0]))
+                    shoots = told == 2
                     x, y = 4 - 5 * (i // 5) - (6 if shoots else 0), (i % 5 + 1) // 2 * (1 if i % 2 else -1) * 8.5
-                self._squad(side, number, men, STANDS[side] + sign * x, WIDE / 2 + y, chief, guard)
-            taken = Counter()
+                self._squad(side, number, men, STANDS[side] + sign * x, WIDE / 2 + y, chief, guard, told, formation)
+            taken: Counter = Counter()
             for i, (number, men, chief, guard) in enumerate(lead):
                 x, y = b.stands.get(-number - 1, (-13, 0))
                 n = taken[x, y]
@@ -137,11 +140,13 @@ class _Film:
             elif m := CLOSEST.match(line):
                 ruler = m[1], int(m[3])
             elif m := GROUP.match(line):
-                foe, who = self.by_number.get(int(m[3])), self.at_unit.get(int(m[1]))
+                foe, who = self.by_number.get(int(m[4])), self.at_unit.get(int(m[1]))
                 one = self.men[who][0] if who is not None else asker.get(int(m[1]))
                 if one is None and ruler:                       # a guard: known by type and side alone
                     fits = [i for i, s in enumerate(self.squads) if s["guard"] and s["side"] == side_now and ruler[0] in s["names"]]
                     one = asker[int(m[1])] = fits[0] if len(fits) == 1 else None
+                if one is not None and foe is not None and self.squads[one]["side"] != self.squads[foe]["side"]:
+                    now["orders"][one] = int(m[2]), foe
                 if ruler and one is not None and foe is not None and self.squads[one]["side"] != self.squads[foe]["side"]:
                     gap, before = ruler[1], recent.get((one, foe), 999)
                     broke = self.squads[foe]["broke"]
@@ -149,6 +154,7 @@ class _Film:
                         gap -= RUNS
                     recent[one, foe] = gap
                     self.gaps.append((t, one, foe, gap))
+                    self.pairs.append((who, self.at_unit.get(int(m[3]))))
                 ruler = None
             elif m := STRIKE.match(line):
                 now["strikes"][m[1], m[2]] += 1
@@ -183,27 +189,85 @@ class _Film:
                         s["broke"] = t
         self.moments.append(now)
 
+    @property
+    def kinds(self) -> list[int]:
+        return [k for _, k in self.cast]
+
     def run(self) -> dict:
         self._read()
         last = len(self.moments)
         self.lives = np.tile([float(s["alive"]) for s in self.squads], (last, 1))
-        ways = self._solve([], [])
-        for _ in range(2):                                      # where they are says who a name means, and that says where they are
+        feet = self._march(None)                                # first by the rules alone, then held to what was measured
+        for _ in range(ROUNDS):                                 # where they are says who a name means, and that says where they are
+            ways = self._middles(feet)
             self._who(ways)
-            ways = self._solve(*self._meetings())
-        ways = self._steady(ways)
+            feet = self._march(self._solve(*self._meetings(), ways, feet))
+        ways = self._middles(feet)
         self._who(ways)
+        self.feet = feet
         types = [{"name": n, "kind": k, "size": _size(k), "shoots": _shoots(k), "flies": _flies(k)} for n, k in self.cast]
         return {"long": LONG, "wide": WIDE, "types": types, "men": self.men,
                 "squads": [{k: s[k] for k in ("side", "title", "chief", "guard")} for s in self.squads],
                 "clues": {"distances": len(self.gaps), "landings": sum(len(m["shots"]) for m in self.moments),
                           "placed": sum(s["number"] in self.b.places for s in self.squads)},
-                "moments": [self._plain(m, ways[t]) for t, m in enumerate(self.moments)]}
+                "feet": _packed(feet), "moments": [self._plain(m, ways[t]) for t, m in enumerate(self.moments)]}
+
+    def _march(self, ways: np.ndarray | None) -> np.ndarray:
+        """Every soldier's way by the rules of the game, kept near *ways*."""
+        dies = np.full(len(self.men), 10 ** 6)
+        for t, m in enumerate(self.moments):
+            dies[m["dead"]] = t + 1
+        kinds = self.kinds
+        sizes, speeds = (np.array([of(kinds[k]) for _, k in self.men], float) for of in (_size, _speed))
+        squad_of = np.array([i for i, _ in self.men])
+        members = [np.flatnonzero(squad_of == i) for i in range(len(self.squads))]
+        near = defaultdict(list)                                # how near those who shoot go is seen from the distances they keep
+        for t, i, _, gap in self.gaps:
+            if self.moments[t]["orders"].get(i, (0,))[0] == FIRE and gap > 2:
+                near[i].append(gap)
+        squads = [s | {"side": 1 if s["side"] == LEFT else -1, "size": sizes[men[0]],
+                       "range": max(6, np.percentile(near[i], 15)) if len(near[i]) > 5 else RANGE}
+                  for i, (s, men) in enumerate(zip(self.squads, members))]
+        return march(squads, squad_of, dies, [m["orders"] for m in self.moments], ways, speeds, sizes,
+                     deploy(squads, members, sizes, dies), self._measured())
+
+    def _measured(self) -> list[list]:
+        """The distances of every moment, soldier to soldier. Between two readings of one pair the distance goes evenly."""
+        out: list[list] = [[] for _ in self.moments]
+        before: dict[tuple, tuple] = {}
+        for (t, i, j, gap), (one, other) in zip(self.gaps, self.pairs):
+            one, other = -1 if one is None else one, -1 if other is None else other
+            out[t].append((one, other, i, j, gap))
+            if (i, one) in before:
+                was, foe, last = before[i, one]
+                if foe == (j, other) and 1 < t - was <= 9:
+                    for k in range(was + 1, t):
+                        out[k].append((one, other, i, j, last + (gap - last) * (k - was) / (t - was)))
+            before[i, one] = t, (j, other), gap
+        return out
+
+    def _middles(self, feet: np.ndarray) -> np.ndarray:
+        """The middle of the living of every squad; of an empty one, where its last man fell."""
+        squad_of = np.array([i for i, _ in self.men])
+        dies = np.full(len(self.men), 10 ** 6)
+        for t, m in enumerate(self.moments):
+            dies[m["dead"]] = t + 1
+        out = np.empty((len(feet), len(self.squads), 2))
+        for i in range(len(self.squads)):
+            men = np.flatnonzero(squad_of == i)
+            here = (dies[men][None, :] > np.arange(len(feet))[:, None])[..., None]
+            n = here.sum(1)
+            mid = (feet[:, men] * here).sum(1) / np.maximum(n, 1)
+            stop = int((n[:, 0] > 0).sum())
+            if stop < len(feet):
+                mid[stop:] = mid[stop - 1] if stop else (self.squads[i]["x"], self.squads[i]["y"])
+            out[:, i] = mid
+        return out
 
     @staticmethod
     def _blank(number: int) -> dict:
         return {"round": number, "strikes": Counter(), "volleys": Counter(), "blows": Counter(), "shots": Counter(), "seen": defaultdict(list),
-                "spells": [], "gone": [], "dead": [], "broke": [], "routed": []}
+                "spells": [], "gone": [], "dead": [], "broke": [], "routed": [], "orders": {}}
 
     @staticmethod
     def _plain(m: dict, at: np.ndarray) -> dict:
@@ -277,14 +341,14 @@ class _Film:
 
     # where they were
 
-    def _solve(self, touch: list, seen: list, rounds: int = 5) -> np.ndarray:
+    def _solve(self, touch: list, seen: list, model: np.ndarray, feet: np.ndarray, rounds: int = 5) -> np.ndarray:
         """The calmest way for every squad that fits what the game measured, all at once.
 
         Every distance, landing and blow is a spring, and so is a steady pace. The answer is where they all balance, so one odd
         number bends the way a little instead of throwing a squad across the field.
         """
         many, last = len(self.squads), len(self.moments)
-        ways = np.tile([[s["x"], s["y"]] for s in self.squads], (last, 1, 1)).astype(float)
+        ways, model = model.copy(), model.astype(float)
         half = np.array([s["half"] for s in self.squads])
         spot = lambda t, i, k: (t * many + i) * 2 + k                                                   # noqa: E731
         rows, cols, vals, want = [], [], [], []
@@ -301,21 +365,16 @@ class _Film:
         ids = np.arange(many * 2)
         firm = np.repeat([2.0 if s["number"] in self.b.places or s["chief"] else 0.5 for s in self.squads], 2)
         add(ids, ids, firm, ways[0].ravel() * firm)                                                     # where they lined up
-        pace = np.zeros((last - 1, many, 2))                                                            # they stand, or run for home
+        pace = np.diff(model, axis=0)                                                                   # as the rules have them walk
         calm = np.tile([1.0 if s["chief"] else CALM for s in self.squads], (last - 1, 1))
-        told = defaultdict(int)
-        for t, _, j, _ in self.gaps:
-            told[j] = max(told[j], t)
-        for i, s in enumerate(self.squads):
-            if s["broke"] is not None:                                                                  # the log's own distances go first
-                pace[s["broke"]:, i, 0] = (-1 if s["side"] == LEFT else 1) * STEP * s["speed"] * 0.7
-                calm[max(s["broke"], told[i]):, i] = 1.0
+        empty = self.lives[1:] <= 0
+        pace[empty], calm[empty] = 0, 1.0
         steps, calm = np.arange((last - 1) * many * 2), calm.ravel().repeat(2)
         add(np.c_[steps, steps], np.c_[steps, steps + many * 2], np.c_[-calm, calm], pace.ravel() * calm)
         if last > 2:
             bends = np.arange((last - 2) * many * 2)
-            stiff = np.full(len(bends), 2.5)
-            add(np.c_[bends, bends, bends], np.c_[bends, bends + many * 2, bends + many * 4], np.c_[stiff, -2 * stiff, stiff], np.zeros(len(bends)))
+            stiff = np.full(len(bends), BEND)
+            add(np.c_[bends, bends, bends], np.c_[bends, bends + many * 2, bends + many * 4], np.c_[stiff, -2 * stiff, stiff], np.diff(model, 2, axis=0).ravel() * stiff)
         for t, i, x, y, n in seen:
             w = min(n, 6) ** 0.5 / 4
             add(np.arange(2), np.array([spot(t, i, 0), spot(t, i, 1)]), np.full(2, w), np.array([x, y]) * w)
@@ -326,14 +385,19 @@ class _Film:
             rounds = 1
         else:
             when, one, other, gap, trust, near = (np.array(c) for c in zip(*links))
-            goal = gap + (half[one] + half[other]) * np.where(near, 0.8, 1.0)
+            between = np.hypot(*(model[when, one] - model[when, other]).T)                              # middle to middle against man to man
+            who, whom = (np.array(c) for c in zip(*[(a if a is not None else -1, b if b is not None else -1) for a, b in self.pairs] + [(-1, -1)] * len(touch)))
+            both = (who >= 0) & (whom >= 0)
+            men = np.hypot(*(feet[when, who] - feet[when, whom]).T)
+            wide = half[one] + half[other]
+            goal = gap + np.where(both, np.clip(between - men, -wide, 1.5 * wide), np.where(near, 0.8, 1.0) * wide)
         for _ in range(rounds):
             del rows[fixed[1]:], cols[fixed[1]:], vals[fixed[1]:], want[fixed[1]:]
             add.rows = fixed[0]
             if links:
                 off = ways[when, one] - ways[when, other]
                 long = np.maximum(np.hypot(off[:, 0], off[:, 1]), 0.3)
-                sure = trust / np.sqrt(np.maximum(1, np.abs(long - goal) / 4))                          # far off: likelier another meaning
+                sure = trust / np.sqrt(np.maximum(1, np.abs(long - goal) / DOUBT))                          # far off: likelier another meaning
                 sure = np.where(near & (long < goal), 0, sure)
                 n = np.arange(len(links))
                 u = off / long[:, None]
@@ -341,29 +405,15 @@ class _Film:
                 add(np.c_[n, n, n, n], np.c_[a, a + 1, b, b + 1], np.c_[u * sure[:, None], -u * sure[:, None]], goal * sure)
             grid = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), (add.rows, last * many * 2)).tocsr()
             ways = spsolve((grid.T @ grid).tocsc(), grid.T @ np.concatenate(want)).reshape(last, many, 2)
+            ways[:, :, 1] = np.clip(ways[:, :, 1], EDGE, WIDE - EDGE)       # distances alone cannot tell one flank from the field's outside
         return ways
 
-    def _steady(self, ways: np.ndarray) -> np.ndarray:
-        """Nobody goes faster than they can, or off the sides."""
-        out = ways.copy()
-        most = np.array([STEP * s["speed"] for s in self.squads])
-        sign = np.array([1 if s["side"] == LEFT else -1 for s in self.squads])
-        lead = np.array([bool(s["chief"]) for s in self.squads])
-        broke = np.array([len(ways) if s["broke"] is None else s["broke"] for s in self.squads])
-        for t in range(1, len(out)):
-            goal = ways[t].copy()
-            for side in (1, -1):                                # commanders keep behind their men, and come after them
-                men = (sign == side) & ~lead & (self.lives[t] > 0) & (broke > t)
-                heads = (sign == side) & lead & (broke > t)
-                if men.any() and heads.any():
-                    back = np.percentile(out[t - 1, men, 0] * side, 25) - 9
-                    goal[heads, 0] = np.maximum(goal[heads, 0] * side, back) * side
-            move = goal - out[t - 1]
-            far = np.hypot(move[:, 0], move[:, 1])
-            out[t] = out[t - 1] + move * np.minimum(1, most / np.maximum(far, 1e-9))[:, None]
-        out[:, :, 0] = np.clip(out[:, :, 0], -6, LONG + 6)
-        out[:, :, 1] = np.clip(out[:, :, 1], 2, WIDE - 2)
-        return out
+
+def _packed(feet: np.ndarray) -> str:
+    """All steps as text, in twentieths of a square: first where everyone starts and then how far they go each moment."""
+    whole = np.round(feet * 20).astype(np.int32)
+    steps = np.diff(whole, axis=0, prepend=np.zeros_like(whole[:1]))
+    return b64encode(compress(steps.astype("<i2").tobytes(), 6)).decode()
 
 
 def _named(name: str) -> list:
@@ -371,7 +421,7 @@ def _named(name: str) -> list:
 
 
 def _speed(kind: int) -> int:
-    return gamedata.kind(kind).speed or 12
+    return (gamedata.kind(kind).speed if kind else 0) or 12
 
 
 def _size(kind: int) -> int:
