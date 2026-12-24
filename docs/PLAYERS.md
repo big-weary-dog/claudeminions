@@ -70,7 +70,9 @@ fights. These same fights helped to choose how strongly to pull, so expect somew
 | 30 to 40 | 3.4 | 5.4 |
 | after 40 | 2.9 | 6.6 |
 
-So the replay is an estimate, not what happened, and in a melee a rough one. Unit pictures are read from the installed game and never copied into this project.
+So the replay is an estimate, not what happened, and in a melee a rough one. The last row is
+from moments 45 and 46 only. In a separate check at moments 55 and 56 the middle case was 4.4 squares, and 4.2 for soldiers on the run.
+[BATTLE_RULES.md](BATTLE_RULES.md) has the game's own rules, for an exact replay. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 
