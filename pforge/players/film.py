@@ -1,40 +1,40 @@
-"""A battle as a film: where every squad was, moment by moment, for a page to draw.
+"""A battle as a film: every step, blow and fall, for a page to draw.
 
-A saved battle is the two armies and a seed, and the game's own replay fights it again. But it tells a lot while it hosts. The log has about
-eight moments a round, and in each the distance from a soldier to the one they go for, by number; the exact square of whoever a spell touches;
-where every volley and spell comes down; who strikes whom, who breaks and who dies. The turn file has where both armies were told to line up.
-Every soldier starts and walks by the game's rules (see march.py), and is held to all of those measurements. So who, what and when are the
-game's, and where is exact at the start and wherever the game told it, and a close estimate in between.
+A saved battle is the two armies and a seed, and the game's own replay fights it again. But it tells a lot while it hosts: who strikes whom,
+who breaks and who dies, whom each squad goes for, and where every volley and spell comes down. The turn file has where both armies were told
+to line up. This reads all of that, and walk.py plays it through by the game's rules. So who, what and when are the game's; the line-up and
+the march are by its own rules; and the squares in a melee are a way that it could have gone. referee.py checks that they are.
 """
 from __future__ import annotations
 
 import re
 from base64 import b64encode
 from collections import Counter, defaultdict
+from functools import lru_cache
 from zlib import compress
 
 import numpy as np
-from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import spsolve
 
 from . import gamedata
-from .battle import (BREAK, CASTER, CHECK, GONE, HEALTH, LEFT, PLAYER, RIGHT, ROUT, SHOT, SPELL, STRIKE, THING, TICK, Battle, called,
+from .battle import (BREAK, CASTER, CHECK, GONE, HEALTH, LEFT, PLAYER, RIGHT, ROUT, SCENERY, SHOT, SPELL, STRIKE, THING, TICK, Battle, called,
                      first_orders)
-from .march import FIRE, HOLD, LONG, STEP, TOLD, WIDE, deploy, march, ruler
+from .march import ATTACK, FIRE, HOLD, LONG, STEP, TOLD, WIDE, deploy
+from .walk import CLOCK, MOMENT, Act, Walked, walk
 
 STANDS = {LEFT: 24, RIGHT: 76}          # the middle of each side's own ground
 CLOSEST = re.compile(r"Closest enemy \(for (.+), w -?\d+\) = (.+), dist (\d+),")
 GROUP = re.compile(r"putgrouporder (\d+) (-?\d+) (-?\d+) (\d+)")
 LANDS = re.compile(r"calcblastarea hb -?\d+, aoe (\d+), xy (-?\d+),(-?\d+)")
-BEND, ROUNDS = 2.0, 2                   # how smoothly a squad goes, and how often the rules and the numbers are brought together
+LARGE = 20_000                          # soldiers times moments: a battle this large is played only once
+TRIES = 3                               # the starting delays are not known: play it this often and keep the one that fits the log best
 RANGE = 28                              # how near a squad goes to shoot when nothing tells
-EDGE = 5                                # the middle of a squad keeps this far from the long sides
-DOUBT = 10                              # a number that is off by more squares than this is trusted less
-CALM = 0.2                              # how much a squad would rather do as the rules say than explain a number
 LUCK = 1                                # the game adds 0, 1 or 2 to every distance
 SQUARE = re.compile(r"\(unr (\d+), hp -?\d+, lnr -?\d+ \[(\d+),(\d+)\]\)")
 NEARER = re.compile(r"advclose (.+) dist (\d+)  \(d (\d+)\)")
 RUNS = 50                               # the game counts a foe who runs away as this much farther off, so that others are gone for first
+CAST = re.compile(r"castspell: cnr-?\d+ spl(\d+) \(.+\) vis-?\d+ x(-?\d+) y(-?\d+) spldmg(-?\d+)")
+CALLS, WAKES = {1, 43, 166}, 166         # effects of spells that bring creatures; one wakes whatever grows there
+MOST, NEVER = 40, 10 ** 8               # creatures by one spell, and a time that never comes
 CARRY = 12                              # how many lines after a spell its place can come
 
 
@@ -42,7 +42,10 @@ def film(b: Battle) -> dict | None:
     """The whole battle, or nothing when it cannot be told who took part."""
     if not b.certain or not b.lines:
         return None
-    return _Film(b).run()
+    f = _Film(b)
+    if {s["side"] for s in f.squads} != {LEFT, RIGHT}:          # an army that the turn file does not have
+        return None
+    return f.run()
 
 
 class _Film:
@@ -50,13 +53,14 @@ class _Film:
         self.b, self.squads, self.men, self.by_number, self.moments, self.gaps, self.pairs = b, [], [], {}, [], [], []
         self.cast, self.at_unit, self.spare = {}, {}, defaultdict(list)
         self.told, self.nearer = [], []
+        self.casts, self.comes, self.mounts = [], {}, {}
         self._line_up()
 
     # who stands where
 
     def _kind(self, name: str, kind: int = 0) -> int:
         """A place in the list of types that the page draws from."""
-        plain = name.split(" the ", 1)[-1]
+        plain = _plain_name(name)
         kind = kind or next((k.number for k in _named(plain)), 0)
         return self.cast.setdefault((plain, kind), len(self.cast))
 
@@ -78,7 +82,14 @@ class _Film:
     def _line_up(self) -> None:
         b, heads = self.b, {c.unit.number: c for c in self.b.leaders}
         groups: dict[tuple, list] = defaultdict(list)
+        ridden = {}                                             # horse and rider are two units to the game, and one soldier to look at
+        for u in b.units:
+            if u.kind and (mount := gamedata.kind(u.kind).rides):
+                ridden[b.owner.get(u.number), mount.number] = called(u.kind, None)
         for u in sorted(b.units, key=lambda u: u.number):
+            if rider := ridden.get((b.owner.get(u.number), u.kind)):
+                self.mounts[called(u.kind, None)] = rider
+                continue
             if u.number not in heads and (side := b.owner.get(u.number)):
                 groups[side, u.squad].append((called(u.kind, None), u.kind, u.number))        # by number: so they line up
         rows: dict[str, list] = {LEFT: [], RIGHT: []}
@@ -149,7 +160,7 @@ class _Film:
                     fits = [i for i, s in enumerate(self.squads) if s["guard"] and s["side"] == side_now and reading[0] in s["names"]]
                     one = asker[int(m[1])] = fits[0] if len(fits) == 1 else None
                 if one is not None and foe is not None and self.squads[one]["side"] != self.squads[foe]["side"]:
-                    now["orders"][one] = int(m[2]), foe
+                    now["orders"][one] = int(m[2]), foe, self.at_unit.get(int(m[3]), -1)
                 if reading and one is not None and foe is not None and self.squads[one]["side"] != self.squads[foe]["side"]:
                     gap, before = reading[1] - LUCK, recent.get((one, foe), 999)
                     broke = self.squads[foe]["broke"]
@@ -163,6 +174,7 @@ class _Film:
                 self.nearer.append((t, m[1], int(m[2]), int(m[3])))
             elif m := STRIKE.match(line):
                 now["strikes"][m[1], m[2]] += 1
+                now["acts"].append(Act(t, self.mounts.get(m[1], m[1]), self.mounts.get(m[2], m[2]), m[1] + m[3], swing=at + 1))
             elif m := LANDS.match(line):
                 hands["place"] = int(m[2]), int(m[3])
                 if spell and at - spell[1] <= CARRY and "at" not in spell[0]:
@@ -173,12 +185,18 @@ class _Film:
             elif m := CASTER.match(line):
                 hands["caster"] = m[1]
             elif m := SPELL.match(line):
+                if c := CAST.match(line):
+                    self.casts.append((t, int(c[1]), int(c[2]), int(c[3]), int(c[4]), self._of(hands.get("caster", ""))))
                 who = hands.get("caster", "")
                 spell = {"by": self._of(who), "who": who, "what": m[1]}, at
                 now["spells"].append(spell[0])
             elif m := GONE.match(line):
                 if not THING.match(self.b.lines[at - 1]) and int(m[3]) <= 0 and m[5]:
                     now["gone"].append((m[1], int(m[2])))
+                    by = now["acts"][-1] if now["acts"] else None
+                    if by is None or by.whom not in (m[1], _plain_name(m[1])) or by.dead:
+                        now["acts"].append(by := Act(t))
+                    by.dead.append((m[1], int(m[2])))
             elif m := CHECK.match(line):
                 checked = int(m[1])
             elif BREAK.match(line):
@@ -200,56 +218,137 @@ class _Film:
 
     def run(self) -> dict:
         self._read()
-        last = len(self.moments)
-        self.lives = np.tile([float(s["alive"]) for s in self.squads], (last, 1))
-        feet = self._march(None)                                # first by the rules alone, then held to what was measured
-        for _ in range(ROUNDS):                                 # where they are says who a name means, and that says where they are
-            ways = self._middles(feet)
-            self._who(ways)
-            feet = self._march(self._solve(*self._meetings(), ways, feet))
-        ways = self._middles(feet)
-        self._who(ways)
-        self.feet = feet
-        types = [{"name": n, "kind": k, "size": _size(k), "shoots": _shoots(k), "flies": _flies(k)} for n, k in self.cast]
+        self._newcomers()
+        for m in self.moments:
+            for a in m["acts"]:
+                a.dead = [group for name, number in a.dead if (group := self._could_be(name, number))]
+        self.walked = w = min((self._walk(seed) for seed in range(TRIES if len(self.men) * len(self.moments) < LARGE else 1)), key=lambda w: sum(w.missed.values()))
+        self.feet = w.squares + 0.5
+        for k, tick in w.falls.items():
+            self.moments[min(tick // MOMENT, len(self.moments) - 1)]["dead"].append(k)
+        for tick, k, j in w.hits:
+            self.moments[min(tick // MOMENT, len(self.moments) - 1)]["blows"][self.men[k][0], self.men[j][0]] += 1
+        ways = self._middles(self.feet)
+        self._shooters(ways)
+        types = [{"name": n, "kind": k, "size": _size(k), "shoots": _shoots(k), "flies": _flies(k), "pace": _speed(k)} for n, k in self.cast]
         return {"long": LONG, "wide": WIDE, "types": types, "men": self.men,
-                "squads": [{k: s[k] for k in ("side", "title", "chief", "guard")} for s in self.squads],
-                "clues": {"distances": len(self.gaps), "landings": sum(len(m["shots"]) for m in self.moments),
+                "squads": [{k: s[k] for k in ("side", "title", "chief", "guard", "broke")} | {"summoned": bool(s.get("summoned"))} for s in self.squads],
+                "clues": {"blows": sum(sum(m["strikes"].values()) for m in self.moments), "missed": dict(w.missed),
                           "placed": sum(s["number"] in self.b.places for s in self.squads)},
-                "feet": _packed(feet), "moments": [self._plain(m, ways[t]) for t, m in enumerate(self.moments)]}
+                "walk": self._steps(w), "hits": _packed([n for tick, a, b in w.hits for n in (tick // CLOCK, a, b)]),
+                "falls": [[k, tick // CLOCK] for k, tick in w.falls.items()],
+                "moments": [self._plain(m, ways[t]) for t, m in enumerate(self.moments)]}
 
-    def _march(self, ways: np.ndarray | None) -> np.ndarray:
-        """Every soldier's way by the rules of the game, kept near *ways*."""
-        dies = np.full(len(self.men), 10 ** 6)
-        for t, m in enumerate(self.moments):
-            dies[m["dead"]] = t + 1
+    def _walk(self, seed: int) -> Walked:
         kinds = self.kinds
-        sizes, speeds = (np.array([of(kinds[k]) for _, k in self.men], float) for of in (_size, _speed))
+        sizes, speeds, flies = (np.array([of(kinds[k]) for _, k in self.men]) for of in (_size, _speed, _flies))
         squad_of = np.array([i for i, _ in self.men])
         members = [np.flatnonzero(squad_of == i) for i in range(len(self.squads))]
         near = defaultdict(list)                                # how near those who shoot go is seen from the distances they keep
         for t, i, _, gap in self.gaps:
             if self.moments[t]["orders"].get(i, (0,))[0] == FIRE and gap > 2:
                 near[i].append(gap)
-        squads = [s | {"side": 1 if s["side"] == LEFT else -1, "size": sizes[men[0]],
+        squads = [s | {"side": 1 if s["side"] == LEFT else -1, "size": sizes[men[0]], "order": TOLD.get(s["told"], ATTACK),
                        "range": max(6, np.percentile(near[i], 15)) if len(near[i]) > 5 else RANGE}
                   for i, (s, men) in enumerate(zip(self.squads, members))]
-        return march(squads, squad_of, dies, [m["orders"] for m in self.moments], ways, speeds, sizes,
-                     deploy(squads, members, sizes, self._first()), self._measured(), casts=self._casts(), seen=self._told())
+        names = [n for n, _ in self.cast]
+        full = [s["chief"] or names[self.men[men[0]][1]] if len(men) == 1 else "" for s, men in zip(self.squads, members)]
+        there = [men if not s.get("summoned") else men[:0] for s, men in zip(squads, members)]
+        start = deploy(squads, there, sizes, self._first())
+        for k, (_, square) in self.comes.items():
+            start[k] = square
+        return walk(squads, squad_of, [{full[i], names[k]} - {""} for i, k in self.men], sizes, speeds, flies, start,
+                    [m["orders"] for m in self.moments], [m["acts"] for m in self.moments], self._casts(), self.comes, seed)
 
-    def _measured(self) -> list[list]:
-        """The distances of every moment, soldier to soldier. Between two readings of one pair the distance goes evenly."""
-        out: list[list] = [[] for _ in self.moments]
-        before: dict[tuple, tuple] = {}
-        for (t, i, j, gap), (one, other) in zip(self.gaps, self.pairs):
-            one, other = -1 if one is None else one, -1 if other is None else other
-            out[t].append((one, other, i, j, gap))
-            if (i, one) in before:
-                was, foe, last = before[i, one]
-                if foe == (j, other) and 1 < t - was <= 9:
-                    for k in range(was + 1, t):
-                        out[k].append((one, other, i, j, last + (gap - last) * (k - was) / (t - was)))
-            before[i, one] = t, (j, other), gap
-        return out
+    def _steps(self, w: Walked) -> str:
+        """Everyone's way as numbers: when they come, first square, place in it and count of steps, and then for each step how long after the last one it
+        starts, how far it goes, the place in the new square and how long it takes. Time is in tens of ticks."""
+        rows: list[list] = [[] for _ in self.men]
+        for tick, k, x, y, place, ticks, _ in w.steps:
+            rows[k].append((tick // CLOCK, x, y, place, ticks // CLOCK))
+        out: list[int] = []
+        for k, steps in enumerate(rows):
+            x, y = w.first.get(k) or w.squares[0, k].tolist()
+            then = w.born.get(k, 0 if k not in self.comes else NEVER) // CLOCK
+            out += [then, x, y, w.slots[k], len(steps)]
+            for when, a, b, place, ticks in steps:
+                out += [when - then, a - x, b - y, place, ticks]
+                then, x, y = when, a, b
+        return _packed(out)
+
+    def _twice(self) -> set[str]:
+        """Weapons that strike twice in one go, like claws: in the log their blows come in pairs."""
+        runs: dict[str, list[int]] = defaultdict(list)
+        was = None
+        for m in self.moments:
+            for a in m["acts"]:
+                if a.who and was == (a.who, a.whom, a.how):
+                    runs[a.how][-1] += 1
+                elif a.who:
+                    runs[a.how].append(1)
+                    was = a.who, a.whom, a.how
+        return {how for how, n in runs.items() if sum(n) >= 4 and sum(k for k in n if k % 2 == 0) >= 0.8 * sum(n)}
+
+    def _newcomers(self) -> None:
+        """Those who were summoned. The log has the square of every spell and mostly what it calls, and later the numbers of those who fell."""
+        known = {n for s in self.squads for name in s["names"] for n in (name, _plain_name(name))}
+        for name in {n for m in self.moments for a in m["acts"] for n in (a.who, a.whom)} - known:
+            if rider := next((r for r in _riders().get(name, ()) if r in known), ""):
+                self.mounts[name] = rider                       # the log names a horse by itself
+        twice = self._twice()
+        weapons: Counter = Counter()                            # one after the other, the same two and always another weapon: one swing
+        was = None
+        for m in self.moments:
+            for a in m["acts"]:
+                a.who, a.whom = self.mounts.get(a.who, a.who), self.mounts.get(a.whom, a.whom)
+                if a.who and was and (was.who, was.whom) == (a.who, a.whom) and weapons[a.how] < 1 + (a.how in twice):
+                    a.swing = was.swing
+                    weapons[a.how] += 1
+                elif a.who:
+                    weapons = Counter({a.how: 1})
+                was = a if a.who else was
+        seen: dict[str, list] = {}                              # type -> the moment they first fight, whom they fight, and their numbers
+        for t, m in enumerate(self.moments):
+            for a in m["acts"]:
+                for one, other in ((a.who, a.whom), (a.whom, a.who)):
+                    if one and one not in known and not SCENERY.search(one):
+                        seen.setdefault(one, [t, set(), set()])[1].add(other)
+                for name, number in a.dead:
+                    if name in seen:
+                        seen[name][2].add(number)
+        side_of = {n: s["side"] for s in self.squads for name in s["names"] for n in (name, _plain_name(name))}
+        used = set()
+        crowd = {n: max(len({a.swing for m in self.moments[t:t + 7] for a in m["acts"] if a.who == n}) for t in range(0, len(self.moments), 4)) for n in seen}
+        for exact in (True, False, None):                       # first by what the spell says that it calls
+            for name, (first, foes, numbers) in list(seen.items()):
+                calls = [c for c in self.casts if exact is not None and c[0] <= first + 60 and c not in used
+                         and (_calls(c[4]) == name if exact else (c[4] < 0 or gamedata.spell(c[1]).effect == WAKES) and gamedata.spell(c[1]).effect in CALLS)]
+                if exact is None:                               # nobody in the log called them: there from the start, beside their leaders
+                    sides = Counter(side_of[f] for f in foes if f in side_of)
+                    if not sides:
+                        continue
+                    left = sides.most_common(1)[0][0] == RIGHT
+                    calls = [(0, 0, 18 if left else 81, WIDE // 2, next((k.number for k in _named(name)), 0), None)]
+                elif not calls or calls[0][0] > first:
+                    continue
+                used |= set(calls)
+                del seen[name]
+                sides = Counter(side_of[f] for f in foes if f in side_of)
+                kind = calls[0][4] if exact or exact is None else next((k.number for k in _named(name)), 0)
+                for t, spell, x, y, _, by in calls:
+                    side = self.squads[by]["side"] if by is not None else {LEFT: RIGHT, RIGHT: LEFT}[sides.most_common(1)[0][0]] if sides else LEFT if x < LONG / 2 else RIGHT
+                    many = min(MOST, max(1, -(-max(len(numbers), crowd[name]) // len(calls))))
+                    before = len(self.men)
+                    self._squad(side, -10 ** 6 - before, [(name, kind, 0)] * many, x, y)
+                    self.squads[-1]["summoned"] = True
+                    for k in range(before, len(self.men)):
+                        self.comes[k] = t * MOMENT + (MOMENT // 2 if t else 0), (x, y)
+
+    def _could_be(self, name: str, number: int) -> list[int]:
+        """Everyone who can be the one that fell, as far as anybody can see: the same type in the same squad."""
+        if (k := self.at_unit.get(number)) is not None:
+            return [j for j in self.at_unit.values() if self.men[j] == self.men[k]]
+        return self.spare.get(name) or self.spare.get(_plain_name(name)) or []
 
     def _first(self) -> dict[int, tuple]:
         """The first distance of every squad, before anyone has gone far."""
@@ -260,16 +359,10 @@ class _Film:
                 out.setdefault(i, (other, gap + gone))
         return out
 
-    def _told(self) -> list[list]:
-        out: list[list] = [[] for _ in self.moments]
-        for t, man, x, y in self.told:
-            out[t].append((man, x, y))
-        return out
-
     def _casts(self) -> np.ndarray:
         """How near to a foe each commander wants to be, while they walk up to cast. The log has only their type."""
         out = np.zeros((len(self.moments), len(self.squads)))
-        heads = [(i, s["title"].split(" the ", 1)[-1]) for i, s in enumerate(self.squads) if s["chief"]]
+        heads = [(i, _plain_name(s["title"])) for i, s in enumerate(self.squads) if s["chief"]]
         for t, name, near, _ in self.nearer:
             these = [i for i, plain in heads if name in (plain, self.squads[i]["title"])]
             if len(these) == 1:
@@ -278,26 +371,27 @@ class _Film:
 
     def _middles(self, feet: np.ndarray) -> np.ndarray:
         """The middle of the living of every squad; of an empty one, where its last man fell."""
-        squad_of = np.array([i for i, _ in self.men])
-        dies = np.full(len(self.men), 10 ** 6)
-        for t, m in enumerate(self.moments):
-            dies[m["dead"]] = t + 1
-        out = np.empty((len(feet), len(self.squads), 2))
-        for i in range(len(self.squads)):
+        squad_of, moment = np.array([i for i, _ in self.men]), np.arange(len(feet))[:, None]
+        w = self.walked
+        ends = {**w.left, **w.falls}
+        until = np.array([ends.get(k, NEVER) for k in range(len(self.men))]) / MOMENT
+        since = np.array([w.born.get(k, NEVER if k in self.comes else -1) for k in range(len(self.men))]) / MOMENT
+        out, self.lives = np.empty((len(feet), len(self.squads), 2)), np.empty((len(feet), len(self.squads)))
+        for i, s in enumerate(self.squads):
             men = np.flatnonzero(squad_of == i)
-            here = (dies[men][None, :] > np.arange(len(feet))[:, None])[..., None]
-            n = here.sum(1)
-            mid = (feet[:, men] * here).sum(1) / np.maximum(n, 1)
-            stop = int((n[:, 0] > 0).sum())
-            if stop < len(feet):
-                mid[stop:] = mid[stop - 1] if stop else (self.squads[i]["x"], self.squads[i]["y"])
+            here = (until[men] > moment) & (since[men] <= moment)
+            n = self.lives[:, i] = here.sum(1)
+            mid = (feet[:, men] * here[..., None]).sum(1) / np.maximum(n, 1)[:, None]
+            last = (s["x"], s["y"])
+            for t in range(len(feet)):
+                last = mid[t] = mid[t] if n[t] else last
             out[:, i] = mid
         return out
 
     @staticmethod
     def _blank(number: int) -> dict:
         return {"round": number, "strikes": Counter(), "volleys": Counter(), "blows": Counter(), "shots": Counter(), "seen": defaultdict(list),
-                "spells": [], "gone": [], "dead": [], "broke": [], "routed": [], "orders": {}}
+                "acts": [], "spells": [], "gone": [], "dead": [], "broke": [], "routed": [], "orders": {}}
 
     @staticmethod
     def _plain(m: dict, at: np.ndarray) -> dict:
@@ -316,149 +410,60 @@ class _Film:
     def _of(self, name: str) -> int | None:
         return next((i for i, s in enumerate(self.squads) if name in s["names"]), None)
 
-    # whom a name means
-
-    def _who(self, ways: np.ndarray) -> None:
-        """Give every blow, volley and death to the squad that a name most likely means: one that still stands, and is near."""
-        left = [s["alive"] for s in self.squads]
-        spare, taken = {k: list(v) for k, v in self.spare.items()}, dict(self.at_unit)
-        holds = defaultdict(list)
-        for i, s in enumerate(self.squads):
-            for name in s["names"]:
-                holds[name].append(i)
-        side = [s["side"] for s in self.squads]
-        chosen: dict[tuple, tuple] = {}                         # who fought whom stays so while they are about as near
-        met: Counter = Counter()
+    def _shooters(self, ways: np.ndarray) -> None:
+        """Give every volley to the nearest squad that the name can mean."""
         for t, m in enumerate(self.moments):
-            here = ways[t]
-            far = lambda i, j: float(np.hypot(*(here[i] - here[j]))) - self.squads[i]["half"] - self.squads[j]["half"]  # noqa: B023, E731
-            stands = lambda i: left[i] > 0 and (self.squads[i]["broke"] is None or t <= self.squads[i]["broke"] + 3)    # noqa: B023, E731
-            m["blows"], m["shots"], m["seen"], m["dead"] = Counter(), Counter(), defaultdict(list), []
-            for (one, other), n in m["strikes"].items():
-                pairs = [(i, j) for i in holds[one] for j in holds[other] if side[i] != side[j] and left[i] > 0 and left[j] > 0]
-                if pairs:
-                    old = chosen.get((one, other))
-                    best = min(pairs, key=lambda p: far(*p) + 4 * (not stands(p[1])) - 3 * (p == old))
-                    chosen[one, other] = best
-                    m["blows"][best] += n
-                    met[best[0]] += n
-                    met[best[1]] += n
             for (one, other, x, y), n in m["volleys"].items():
-                foes = [j for j in holds[other] if left[j] > 0]
-                foe = min(foes, key=lambda j: float(np.hypot(here[j][0] - x, here[j][1] - y)) - self.squads[j]["half"], default=None)
-                bows = [i for i in holds[one] if left[i] > 0 and (foe is None or side[i] != side[foe])]
+                hit = {self.squads[j]["side"] for j, s in enumerate(self.squads) if other in s["names"]}
+                bows = [i for i, s in enumerate(self.squads) if one in s["names"] and self.lives[t][i] and hit != {s["side"]}]
                 if bows:
-                    m["shots"][min(bows, key=lambda i: float(np.hypot(here[i][0] - x, here[i][1] - y))), x, y] += n
-                if foe is not None and bows:
-                    m["seen"][foe].append((x, y))
-            for name, number in m["gone"]:
-                man = taken.get(number)
-                if man is None:
-                    pool = spare.get(name) or spare.get(name.split(" the ", 1)[-1])
-                    if not pool:
-                        continue
-                    man = max(pool, key=lambda k: (met[self.men[k][0]] > 0, -k))
-                    pool.remove(man)
-                    taken[number] = man
-                m["dead"].append(man)
-                left[self.men[man][0]] -= 1
-            self.lives[t] = left
-
-    def _meetings(self) -> tuple[list, list]:
-        touch = [(t, i, j) for t, m in enumerate(self.moments) for (i, j), n in m["blows"].items()]
-        seen = [(t, i, *np.median(places, axis=0), len(places)) for t, m in enumerate(self.moments) for i, places in m["seen"].items()]
-        return touch, seen
-
-    # where they were
-
-    def _solve(self, touch: list, seen: list, model: np.ndarray, feet: np.ndarray, rounds: int = 5) -> np.ndarray:
-        """The calmest way for every squad that fits what the game measured, all at once.
-
-        Every distance, landing and blow is a spring, and so is a steady pace. The answer is where they all balance, so one odd
-        number bends the way a little instead of throwing a squad across the field.
-        """
-        many, last = len(self.squads), len(self.moments)
-        ways, model = model.copy(), model.astype(float)
-        half = np.array([s["half"] for s in self.squads])
-        spot = lambda t, i, k: (t * many + i) * 2 + k                                                   # noqa: E731
-        rows, cols, vals, want = [], [], [], []
-
-        def add(row, col, val, goal) -> None:                   # many springs of one sort: row is counted on by itself
-            n = len(goal)
-            base = add.rows
-            rows.append((row + base).ravel())
-            cols.append(col.ravel())
-            vals.append(val.ravel())
-            want.append(goal)
-            add.rows += n
-        add.rows = 0
-        ids = np.arange(many * 2)
-        firm = np.repeat([2.0 if s["number"] in self.b.places or s["chief"] else 0.5 for s in self.squads], 2)
-        add(ids, ids, firm, ways[0].ravel() * firm)                                                     # where they lined up
-        pace = np.diff(model, axis=0)                                                                   # as the rules have them walk
-        calm = np.tile([1.0 if s["chief"] else CALM for s in self.squads], (last - 1, 1))
-        empty = self.lives[1:] <= 0
-        pace[empty], calm[empty] = 0, 1.0
-        steps, calm = np.arange((last - 1) * many * 2), calm.ravel().repeat(2)
-        add(np.c_[steps, steps], np.c_[steps, steps + many * 2], np.c_[-calm, calm], pace.ravel() * calm)
-        if last > 2:
-            bends = np.arange((last - 2) * many * 2)
-            stiff = np.full(len(bends), BEND)
-            add(np.c_[bends, bends, bends], np.c_[bends, bends + many * 2, bends + many * 4], np.c_[stiff, -2 * stiff, stiff], np.diff(model, 2, axis=0).ravel() * stiff)
-        for t, i, x, y, n in seen:
-            w = min(n, 6) ** 0.5 / 4
-            add(np.arange(2), np.array([spot(t, i, 0), spot(t, i, 1)]), np.full(2, w), np.array([x, y]) * w)
-        for t, man, x, y in self.told:                                                                  # the exact square of one of them
-            i = self.men[man][0]
-            add(np.arange(2), np.array([spot(t, i, 0), spot(t, i, 1)]), np.full(2, 1.5), (np.array([x, y]) + model[t, i] - feet[t, man]) * 1.5)
-        fixed = add.rows, len(rows)
-        crowd = Counter((t, i) for t, i, *_ in self.gaps)
-        links = [(t, i, j, d, 1 / 1.5 / crowd[t, i] ** 0.5, False) for t, i, j, d in self.gaps] + [(t, i, j, 0, 0.5, True) for t, i, j in touch]
-        if not links:
-            rounds = 1
-        else:
-            when, one, other, gap, trust, near = (np.array(c) for c in zip(*links))
-            between = ruler(model[when, one] - model[when, other])                              # middle to middle against man to man
-            who, whom = (np.array(c) for c in zip(*[(a if a is not None else -1, b if b is not None else -1) for a, b in self.pairs] + [(-1, -1)] * len(touch)))
-            both = (who >= 0) & (whom >= 0)
-            men = ruler(feet[when, who] - feet[when, whom])
-            wide = half[one] + half[other]
-            goal = gap + np.where(both, np.clip(between - men, -wide, 1.5 * wide), np.where(near, 0.8, 1.0) * wide)
-        for _ in range(rounds):
-            del rows[fixed[1]:], cols[fixed[1]:], vals[fixed[1]:], want[fixed[1]:]
-            add.rows = fixed[0]
-            if links:
-                off = ways[when, one] - ways[when, other]
-                long = np.maximum(ruler(off), 0.3)
-                sure = trust / np.sqrt(np.maximum(1, np.abs(long - goal) / DOUBT))                          # far off: likelier another meaning
-                sure = np.where(near & (long < goal), 0, sure)
-                n = np.arange(len(links))
-                u = np.sign(off) * (1, 0.5)
-                a, b = spot(when, one, 0), spot(when, other, 0)
-                add(np.c_[n, n, n, n], np.c_[a, a + 1, b, b + 1], np.c_[u * sure[:, None], -u * sure[:, None]], goal * sure)
-            grid = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), (add.rows, last * many * 2)).tocsr()
-            ways = spsolve((grid.T @ grid).tocsc(), grid.T @ np.concatenate(want)).reshape(last, many, 2)
-            ways[:, :, 1] = np.clip(ways[:, :, 1], EDGE, WIDE - EDGE)       # distances alone cannot tell one flank from the field's outside
-        return ways
+                    m["shots"][min(bows, key=lambda i: float(np.hypot(ways[t, i, 0] - x, ways[t, i, 1] - y))), x, y] += n
 
 
-def _packed(feet: np.ndarray) -> str:
-    """All steps as text, in twentieths of a square: first where everyone starts and then how far they go each moment."""
-    whole = np.round(feet * 20).astype(np.int32)
-    steps = np.diff(whole, axis=0, prepend=np.zeros_like(whole[:1]))
-    return b64encode(compress(steps.astype("<i2").tobytes(), 6)).decode()
+def _packed(numbers: list[int]) -> str:
+    return b64encode(compress(np.array(numbers, "<i4").tobytes(), 6)).decode()
 
 
+@lru_cache(None)
 def _named(name: str) -> list:
     return [k for k in gamedata.kinds() if k.name == name]
 
 
+@lru_cache(1)
+def _riders() -> dict[str, list[str]]:
+    """The name of every mount -> who can ride it."""
+    out: dict[str, list[str]] = defaultdict(list)
+    for k in gamedata.kinds():
+        try:
+            if mount := k.rides:
+                out[mount.name].append(k.name)
+        except gamedata.DataError:
+            pass
+    return out
+
+
+def _plain_name(name: str) -> str:
+    """The type of "Totila the Commander of Ulm". But a "Knight of the Chalice" is a type already."""
+    return name if " the " not in name or _named(name) else name.split(" the ", 1)[-1]
+
+
+def _calls(kind: int) -> str:
+    try:
+        return gamedata.kind(kind).name if kind > 0 else ""
+    except gamedata.DataError:
+        return ""
+
+
 def _speed(kind: int) -> int:
-    return (gamedata.kind(kind).speed if kind else 0) or 12
+    return gamedata.kind(kind).pace if kind else 12
 
 
 def _size(kind: int) -> int:
-    return gamedata.kind(kind).size if kind else 3
+    """A rider takes the room of the mount."""
+    if not kind:
+        return 3
+    k = gamedata.kind(kind)
+    return max(k.size, k.rides.size if k.rides else 0)
 
 
 def _flies(kind: int) -> bool:

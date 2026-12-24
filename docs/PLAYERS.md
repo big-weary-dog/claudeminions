@@ -44,9 +44,22 @@ Beside the story there are three more views:
 - **Battles** has a 3D replay, and how every type of unit did, with the province defence counted apart. The last 36 months with battles are kept.
 
 A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can only do in its 3D window. So the replay
-here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that the game writes while it hosts. Where
-both armies lined up is in the turn file. About eight times a round the log also has the distance from soldiers to the squad they go for, and
-now and then an exact square: of whoever a spell touches, and of every volley and spell.
+here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that the game writes while it hosts, and so
+is the soldier that each squad goes for. Where both armies lined up is in the turn file. The squares after that are hardly ever told.
+
+So the battle is played through again by the game's rules ([BATTLE_RULES.md](BATTLE_RULES.md)), and the blows and deaths in the log are
+appointments to keep. Everything you see **could** happen in the game, but in a melee it is one way it could have gone, not a record:
+
+- A soldier only ever steps to one of the eight squares around, and takes as long for it as in the game. Only fliers leap.
+- A square holds ten points of size, of one side. Friends can change places.
+- A blow needs two who stand side by side, and a soldier strikes once a round, with each weapon.
+- Summoned creatures come where and when the log has their spell. How many is a guess from how many fell and struck. A few types with no spell
+  in the log are there from the start.
+- A rider and the mount are one soldier. Someone whose horse has died still moves at the horse's speed.
+
+`pforge/players/referee.py` checks finished replays against these rules, and shares no code with what makes them. In 245 battles, 119 of them
+from played games and the rest staged, it found no breach. What does not fit is left out and counted, and the page says how many: 11 blows of 100 in the
+played games had nobody free to strike them, and 3 or 4 deaths of 100 have no foe beside them.
 
 How soldiers line up and walk was measured in the real game, with staged fights (see below):
 
@@ -55,24 +68,21 @@ How soldiers line up and walk was measured in the real game, with staged fights 
 - A square holds ten points of size, of one side only. Each formation fills squares in a fixed order, soldier by soldier in the order of their
   numbers: a box winds outward from its middle and is six squares deep at most; a line is one square deep, and fills left and right in turn;
   a sparse line and skirmishers leave every other square free. A squad whose spot is taken starts from a free square beside it.
-- A squad marches as one block, about 0.08 squares in a moment for each point of speed, and only in eight directions. Those who hold set off
-  after two rounds. Lines that are told to attack walk straight ahead, past whoever is not in their way.
+- A squad goes at one soldier, whom the log names, and everyone in it steps by themselves. Those who hold set off after two rounds.
 - The distance that the game reckons with is the squares ahead plus half the squares sideways, plus 0, 1 or 2 by chance.
 
-By these rules, and later in the fight pulled towards what was measured, soldiers are this far from their real square, in 25 staged
-fights. These same fights helped to choose how strongly to pull, so expect somewhat worse in others:
+Soldiers are this far from their real square, in 25 staged fights that also helped to find mistakes in the rules:
 
-| Moment (about 8 a round) | middle case | worst fifth, at least |
+| Moment (about 8 a round) | middle case | four of five within |
 |---|---|---|
-| up to 8 | 0.7 squares | 2.5 |
-| 8 to 20 | 1.3 | 3.8 |
-| 20 to 30 | 1.9 | 3.1 |
-| 30 to 40 | 3.4 | 5.4 |
-| after 40 | 2.9 | 6.6 |
+| up to 8 | 0 squares | 2.2 |
+| 8 to 20 | 1.4 | 3.6 |
+| 20 to 30 | 2.0 | 3.6 |
+| 30 to 40 | 3.2 | 5.7 |
+| after 40 | 3.6 | 5.4 |
 
-So the replay is an estimate, not what happened, and in a melee a rough one. The last row is
-from moments 45 and 46 only. In a separate check at moments 55 and 56 the middle case was 4.4 squares, and 4.2 for soldiers on the run.
-[BATTLE_RULES.md](BATTLE_RULES.md) has the game's own rules, for an exact replay. Unit pictures are read from the installed game and never copied into this project.
+In other staged fights, looked at only at moments 55 and 56, the middle case was 4.0 squares.
+Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 

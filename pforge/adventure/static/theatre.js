@@ -104,16 +104,19 @@ const theatre = (() => {
     pause();
     if (!open_stage()) return false;
     film = null;
-    const poses = await sheet(data.types), walked = data.feet ? await unpack(data.feet, data.men.length) : null;
-    feet = walked;
+    const poses = await sheet(data.types), old = data.feet ? await unpack(data.feet, data.men.length) : null, ways = data.walk ? steps_of(await numbers(data.walk), data.men.length) : null, hits = data.hits ? await numbers(data.hits) : [];
+    feet = old;
     said = tell; names = who; at = 0; heard = -1; last = data.moments.length - 1;
     const n = data.squads.length;
     squads = data.squads.map((q, i) => ({ ...q, side: SIDE[q.side], men: [], broke: Infinity, heat: new Float32Array(last + 1), foe: new Int16Array(last + 1).fill(-1), shoots: new Float32Array(last + 1) }));
-    men = data.men.map(([squad, type], i) => ({ squad, type, i, dead: Infinity, slot: squads[squad].men.push(i) - 1, pose: poses[type], ...data.types[type] }));
+    men = data.men.map(([squad, type], i) => ({ squad, type, i, dead: Infinity, born: 0, way: ways?.[i], blows: [], slot: squads[squad].men.push(i) - 1, pose: poses[type], ...data.types[type] }));
+    if (ways) for (const m of men) { m.born = m.way[0].from; m.room = Math.max(1, Math.floor(10 / Math.min(10, m.size))); }
+    for (let i = 0; i < hits.length; i += 3) men[hits[i + 1]].blows.push([hits[i] / 100, hits[i + 2]]);
+    for (const [k, t] of data.falls || []) men[k].dead = t / 100;
     data.moments.forEach((m, t) => {
       for (const [a, b, k] of m.blows || []) { squads[a].heat[t] += k; squads[a].foe[t] = b; squads[b].heat[t] += .001; if (squads[b].foe[t] < 0) squads[b].foe[t] = a; }
       for (const [a, , , k] of m.shots || []) squads[a].shoots[t] += k;
-      for (const i of m.dead || []) men[i].dead = Math.min(men[i].dead, t + dice(i, 3) * .8);
+      if (!data.falls) for (const i of m.dead || []) men[i].dead = Math.min(men[i].dead, t + dice(i, 3) * .8);
       for (const i of m.broke || []) squads[i].broke = Math.min(squads[i].broke, t);
       for (const s of m.routed || []) for (const q of squads) if (q.side === SIDE[s]) q.broke = Math.min(q.broke, t);
     });
@@ -138,8 +141,9 @@ const theatre = (() => {
       q.close = soft(q.close, 4);
     });
     const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-    about.textContent = c ? `This replay is an estimate. Every soldier starts where the game's line-up rules put them, and follows the orders and targets in its log. Dominions rarely writes down where they are after that, so the rest is an estimate, held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
-      : "This is an older replay with rough movement. Its units can jump around.";
+    const missed = Object.entries(c?.missed || {}).reduce((n, [k, v]) => n + (k.startsWith("blow") ? v : 0), 0);
+    about.textContent = data.walk ? `Every step here follows the game's rules: one square at a time, at each soldier's own speed, with ten points of size to a square and one blow a round. The armies line up and march by the game's own rules and targets. Who fought, fled and died, and when, is from the log. The game does not write down the squares, so in the melee this is one way it could have gone, not a record.${missed ? ` ${count_of(missed, "blow", "blows")} of ${c.blows.toLocaleString("en")} in the log could not be placed, so you do not see ${missed === 1 ? "it" : "them"}.` : ""}`
+      : "This is an older replay with estimated movement. Its units can slide or jump around.";
     slide.max = last;
     film = data;
     named.checked = asked_names ?? n <= 14;
@@ -151,6 +155,25 @@ const theatre = (() => {
 
   const between = (i, t) => { const a = Math.floor(t), b = Math.min(last, a + 1), k = t - a, p = film.moments[a].at[i], q = film.moments[b].at[i]; return [mix(p[0], q[0], k), mix(p[1], q[1], k)]; };
   let feet = null;                                      // where every soldier is at every moment, two numbers each
+  async function numbers(text) {
+    const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    return new Int32Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+  }
+  function steps_of(n, many) {                          // everyone's steps: when each begins and ends, and the square and place it leads to
+    const out = [];
+    for (let i = 0, k = 0; k < many; k++) {
+      let t = n[i], x = n[i + 1], y = n[i + 2]; const way = [{ from: t / 100, to: t / 100, x, y, place: n[i + 3], dx: 0 }], end = i + 5 + n[i + 4] * 5;
+      for (i += 5; i < end; i += 5) { t += n[i]; x += n[i + 1]; y += n[i + 2]; way.push({ from: t / 100, to: (t + n[i + 4]) / 100, x, y, place: n[i + 3], dx: n[i + 1], far: Math.max(Math.abs(n[i + 1]), Math.abs(n[i + 2])) }); }
+      out.push(way);
+    }
+    return out;
+  }
+  const stand = (m, s) => { if (m.room < 2) return [s.x + .5, s.y + .5]; const a = (s.place / m.room + (m.room === 2 ? .125 : 0)) * 2 * Math.PI, far = m.room > 4 ? .33 : .26; return [s.x + .5 + far * Math.cos(a), s.y + .5 + far * Math.sin(a)]; };
+  function step(m, t) {                                 // the step they are on, or the last one they took
+    let lo = 0, hi = m.way.length - 1;
+    while (lo < hi) { const k = (lo + hi + 1) >> 1; if (m.way[k].from <= t) lo = k; else hi = k - 1; }
+    return lo;
+  }
   async function unpack(text, many) {
     const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), steps = new Int16Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     const out = new Float32Array(steps.length), wide = many * 2;
@@ -158,6 +181,12 @@ const theatre = (() => {
     return out;
   }
   function where(m, t) {                                // the same moment always looks the same, so it can be wound back
+    if (m.way) {
+      const k = step(m, t), s = m.way[k], [x, y] = stand(m, s);
+      if (!k || t >= s.to) return [x, y];
+      const [u, v] = stand(m, m.way[k - 1]), p = (t - s.from) / (s.to - s.from);
+      return [mix(u, x, p), mix(v, y, p)];
+    }
     if (feet) {
       const a = Math.min(last, Math.floor(t)), k = t - a, i = (a * men.length + m.i) * 2, j = a < last ? i + men.length * 2 : i;
       return [mix(feet[i], feet[j], k), mix(feet[i + 1], feet[j + 1], k)];
@@ -206,18 +235,21 @@ const theatre = (() => {
     const bills = [], rings = [], lines = [], standing = [0, 0];
     seen = [];
     for (const m of men) {
-      const q = squads[m.squad], dead = t >= m.dead, moment = dead ? m.dead : t, [x, y] = where(m, moment), gone = !dead && moment > q.broke && (x < -1 || x > 101);
+      if (t < m.born) continue;
+      const q = squads[m.squad], dead = t >= m.dead, moment = dead ? m.dead : t, [x, y] = where(m, moment), on = m.way ? m.way[step(m, moment)] : null, gone = !dead && (on ? (on.x < 0 || on.x > 99) && moment >= on.to : moment > q.broke && (x < -1 || x > 101));
       if (gone) continue;
       if (!dead) standing[q.side]++;
-      const forward = q.side ? -1 : 1, ran = !dead && t > q.broke + 1, face = (ran ? -forward : forward) * c.r[0], alive = Math.max(1, q.men.length);
-      const strikes = !dead && q.heat[a] >= 1 && dice(m.i, a) < q.heat[a] / alive * 2.2, shoots = !dead && !strikes && q.shoots[a] > 0 && m.shoots && dice(m.i, a + 99) < q.shoots[a] / alive * 1.4, hit = strikes || shoots ? Math.sin(Math.PI * part) : 0;
-      const pose = m.pose[strikes || shoots ? 1 : 0], fall = dead ? smooth((t - m.dead) / 1.6) : 0, moving = !dead && (a < last) && (feet ? Math.hypot(...[0, 1].map((k) => feet[((a + 1) * men.length + m.i) * 2 + k] - feet[(a * men.length + m.i) * 2 + k])) > .25 : Math.abs(film.moments[a].at[m.squad][0] - film.moments[a + 1].at[m.squad][0]) > .12);
-      const up = m.flies && !dead ? 1.1 + .25 * Math.sin(t * 2 + m.i) : moving ? Math.abs(Math.sin(t * 2.4 + m.i * 1.7)) * .1 : 0, px = x + (strikes ? forward * hit * .45 : 0);
+      const forward = q.side ? -1 : 1, blow = on && !dead ? m.blows.find((b) => t >= b[0] - .15 && t < b[0] + .85) : null, foe = blow ? where(men[blow[1]], Math.min(blow[0], men[blow[1]].dead)) : null, aim = foe ? Math.hypot(foe[0] - x, foe[1] - y) || 1 : 1;
+      const ran = !dead && t > q.broke + (on ? 0 : 1) && (!on || on.dx * forward < 0), face = (ran ? -forward : foe && Math.abs(foe[0] - x) > .3 ? Math.sign(foe[0] - x) : forward) * c.r[0], alive = Math.max(1, q.men.length);
+      const strikes = on ? !!blow : !dead && q.heat[a] >= 1 && dice(m.i, a) < q.heat[a] / alive * 2.2, shoots = !dead && !strikes && q.shoots[a] > 0 && m.shoots && dice(m.i, a + 99) < q.shoots[a] / alive * 1.4, hit = blow ? Math.sin(Math.PI * clamp(t - blow[0] + .15, 0, 1)) : strikes || shoots ? Math.sin(Math.PI * part) : 0;
+      const pose = m.pose[strikes || shoots ? 1 : 0], fall = dead ? smooth((t - m.dead) / 1.6) : 0, moving = on ? !dead && t < on.to : !dead && (a < last) && (feet ? Math.hypot(...[0, 1].map((k) => feet[((a + 1) * men.length + m.i) * 2 + k] - feet[(a * men.length + m.i) * 2 + k])) > .25 : Math.abs(film.moments[a].at[m.squad][0] - film.moments[a + 1].at[m.squad][0]) > .12);
+      const up = m.flies && !dead ? 1.1 + .25 * Math.sin(t * 2 + m.i) + (on && moving && on.far > 1 ? Math.sin(Math.PI * (t - on.from) / (on.to - on.from)) * Math.min(4, on.far / 6) : 0) : moving ? Math.abs(Math.sin(t * 2.4 + m.i * 1.7)) * .1 : 0, px = x + (foe ? (foe[0] - x) / aim * hit * .4 : strikes ? forward * hit * .45 : 0), py = y + (foe ? (foe[1] - y) / aim * hit * .4 : 0);
+      if (m.born && t < m.born + 3) rings.push(x, .05, y, .4 + .5 * (t - m.born), .72, .5, 1, .8 * (1 - (t - m.born) / 3));
       const [u0, v0, u1, v1] = pose.cut;
-      bills.push(px, up, y, ...(face > 0 ? [u1, v0, u0, v1] : [u0, v0, u1, v1]), pose.w, pose.h, fall, face > 0 ? 1 : -1, dead ? mix(1, .5, fall) : ran ? .82 : 1);
+      bills.push(px, up, py, ...(face > 0 ? [u1, v0, u0, v1] : [u0, v0, u1, v1]), pose.w, pose.h, fall, face > 0 ? 1 : -1, dead ? mix(1, .5, fall) : ran ? .82 : 1);
       const tint = colours[q.side];
-      if (!dead) rings.push(px, .03, y, .2 + .075 * m.size + (q.chief ? .3 : 0), ...tint, ran ? .3 : .75);
-      seen.push([px, up + pose.h * .5, y, m, dead]);
+      if (!dead) rings.push(px, .03, py, .2 + .075 * m.size + (q.chief ? .3 : 0), ...tint, ran ? .3 : .75);
+      seen.push([px, up + pose.h * .5, py, m, dead]);
     }
     for (let k = Math.max(0, a - 2); k <= a; k++) for (const [from, x, y, n] of film.moments[k].shots || []) {   // arrows in the air: two moments from the bow to the ground
       const archers = squads[from].men.filter((i) => men[i].dead > k);

@@ -11,14 +11,15 @@ import pytest
 from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.dominions.install import find_install
-from pforge.players import actions, battle, gamedata, pictures
+from pforge.players import actions, battle, gamedata, pictures, referee
 from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
-from pforge.players.film import film
-from pforge.players.march import deploy, march, ruler
+from pforge.players.film import _packed, film
+from pforge.players.march import deploy, ruler
 from pforge.players.staged import Fight, Squad, Stage, picture
+from pforge.players.walk import Act, cost, walk
 from pforge.players.news import HEAD, read_news
 from pforge.players.orders import Unit
 from pforge.players.sight import GRANTS, Report, look
@@ -421,7 +422,7 @@ def test_the_same_troops_on_both_sides_and_the_guard_are_told_apart(monkeypatch)
     assert len(told["men"]) == 22 and [s["side"] for s in told["squads"]] == ["attacker", "defender"] and told["squads"][1]["guard"]
     dead = [told["men"][i][0] for m in told["moments"] for i in m.get("dead", [])]
     assert sorted(dead) == [0, 1]
-    assert told["clues"]["distances"] == 1
+    assert told["clues"]["blows"] == 2 and not referee.judge(told)
     first, later = told["moments"][0]["at"], told["moments"][-1]["at"]
     assert first[0][0] < later[0][0] <= later[1][0] <= first[1][0]                         # they walk towards each other
     assert film(read_battles(LOG, {9: "Noram"})[0]) is None                                # without a turn file nobody knows who was there
@@ -442,6 +443,7 @@ def test_squads_walk_where_the_log_measured_them(monkeypatch):
     at = [m["at"] for m in told["moments"]]
     apart = [((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5 for p, q in at]
     assert abs((apart[1] - apart[11]) - 20) < 5 and apart[14] < apart[1]                   # as measured, and not 50 squares farther when they run
+    assert not referee.judge(told)
     steps = [((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for one, two in zip(at, at[1:]) for p, q in zip(one, two)]
     assert max(steps) < 2.6                                                                # nobody jumps
 
@@ -454,35 +456,99 @@ def _sides(told_left=1, told_right=1, count=9, **more):
     return squads, squad_of, members, np.full(count * 2, 99), np.full(count * 2, 3.0)
 
 
-def _walk(squads, squad_of, members, dies, sizes, moments=40, orders=None):
+def _walk(squads, squad_of, members, dies, sizes, moments=40, acts=None, pace=12):
     start = deploy(squads, members, sizes)
-    return march(squads, squad_of, dies, orders or [{} for _ in range(moments)], None, np.full(len(squad_of), 12.0), sizes, start)
+    squads = [s | {"order": {2: 4, 6: 13}.get(s["told"], 12)} for s in squads]
+    names = [{"Left"} if i == 0 else {"Right"} for i in squad_of]
+    many = len(squad_of)
+    return walk(squads, squad_of, names, sizes, np.full(many, pace), np.zeros(many, bool), start, [{} for _ in range(moments)],
+                acts or [[] for _ in range(moments)], np.zeros((moments, 2)), {})
 
 
 def test_soldiers_move_by_their_orders():
-    gap = lambda feet, t: float(np.hypot(*(feet[t][:9].mean(0) - feet[t][9:].mean(0))))                 # noqa: E731
+    gap = lambda w, t: float(np.hypot(*(w.squares[t][:9].mean(0) - w.squares[t][9:].mean(0))))          # noqa: E731
     fight = _walk(*_sides())
     assert gap(fight, 0) > 45 and gap(fight, 39) < 5
-    assert np.abs(np.diff(fight, axis=0)).max() < 2.2                                       # nobody jumps
+    assert np.abs(np.diff(fight.squares, axis=0)).max() <= 2                                # nobody jumps
     holds = _walk(*_sides(6, 6))
     assert gap(holds, 14) > 46 > 30 > gap(holds, 30)                                        # two rounds on the spot, then they go
     shoots = _walk(*_sides(2, 6), moments=15)
-    assert 24 < gap(shoots, 14) < 36                                                        # as near as they have to be, and no nearer
+    assert 24 < gap(shoots, 14) < 39                                                        # as near as they have to be, and no nearer
     flees = _walk(*_sides(broke=5))
-    assert flees[39][:9, 0].mean() < 10 and flees[39][9:, 0].mean() > 90
+    assert flees.squares[39][:9, 0].mean() < 10 and flees.squares[39][9:, 0].mean() > 90
+
+
+def test_a_step_takes_as_long_as_in_the_game():
+    assert [cost(v) for v in (12, 11, 13, 6)] == [840, 910, 770, 1670]                      # as logged, on a clock of ten ticks
+    assert cost(12, slant=True) == 1250
+
+
+@needs_game
+def test_armour_slows_soldiers_and_a_horse_carries_them():
+    pace = {65: 11, 437: 13, 845: 14, 3790: 6, 769: 29, 209: 7, 30: 12}                     # from the logged time of a step
+    assert {k: gamedata.kind(k).pace for k in pace} == pace
+    knight = gamedata.kind(22)
+    assert knight.pace == knight.rides.pace > 12
 
 
 def test_a_square_holds_ten_points_of_one_side():
-    squads, squad_of, members, dies, sizes = _sides(count=60)
-    ways = np.zeros((40, 2, 2)) + [[40, 25], [60, 25]]                                       # with something to pull at them, and smoothed
-    start = deploy(squads, members, sizes)
-    for w in (None, ways):
-        feet = march(squads, squad_of, dies, [{} for _ in range(40)], w, np.full(120, 12.0), sizes, start, [[] for _ in range(40)])
-        for now in feet:
-            held = {}
-            for man, square in enumerate(map(tuple, np.floor(now).astype(int))):
-                held.setdefault(square, []).append(man)
-            assert all(sizes[men].sum() <= 10 and len(set(squad_of[men])) == 1 for men in held.values())
+    w = _walk(*_sides(count=60))
+    _, squad_of, _, _, sizes = _sides(count=60)
+    for now in w.squares:
+        held = {}
+        for man, square in enumerate(map(tuple, now.tolist())):
+            held.setdefault(square, []).append(man)
+        assert all(sizes[men].sum() <= 10 and len(set(squad_of[men])) == 1 for men in held.values())
+
+
+def test_a_blow_needs_two_who_stand_side_by_side_and_takes_a_round():
+    acts = [[] for _ in range(60)]
+    for n in range(12):
+        acts[40].append(Act(40, "Left", "Right", "Spear", swing=n + 1))
+    acts[45].append(Act(45, "Left", "Right", "Spear", [list(range(9, 18))], swing=99))
+    w = _walk(*_sides(), moments=60, acts=acts)
+    assert len(w.falls) == 1 and min(w.falls.values()) >= 45_000
+    first = {}
+    for tick, one, other in w.hits:
+        assert tick - first.get(one, -9999) >= 6500
+        first[one] = tick
+        assert np.abs(w.squares[tick // 1000][one] - w.squares[tick // 1000][other]).max() <= 2
+    assert w.missed["blow without a meeting"] == 13 - len(w.hits)                            # what could not be is counted
+
+
+def _film_of(paths, hits=(), falls=(), sides=("attacker", "defender"), size=3, flies=False):
+    """A film by hand: for each soldier (start x, y) and steps (when, dx, dy, how long), in tens of ticks."""
+    out = []
+    for (x, y), steps in paths:
+        out += [0, x, y, 0, len(steps)]
+        then = 0
+        for when, dx, dy, long in steps:
+            out += [when - then, dx, dy, 0, long]
+            then = when
+    return {"men": [[i % 2, 0] for i in range(len(paths))], "types": [{"name": "Militia", "size": size, "flies": flies, "pace": 12}],
+            "squads": [{"side": s, "summoned": False} for s in sides], "walk": _packed(out), "hits": _packed(list(hits)), "falls": list(falls)}
+
+
+FAR = ((60, 25), [])
+
+
+@pytest.mark.parametrize("cheat, film_", [
+    ("", _film_of([((24, 25), [(0, 1, 0, 84), (84, 1, 1, 125)]), ((27, 26), [])], hits=[210, 0, 1], falls=[[1, 210]])),
+    ("a jump", _film_of([((24, 25), [(0, 5, 0, 500)]), FAR])),
+    ("", _film_of([((24, 25), [(0, 5, 0, 500)]), FAR], flies=True)),
+    ("faster than they can walk", _film_of([((24, 25), [(0, 1, 0, 40)]), FAR])),
+    ("faster than they can walk", _film_of([((24, 25), [(0, 1, 1, 84)]), FAR])),
+    ("a step before the last was over", _film_of([((24, 25), [(0, 1, 0, 84), (50, 1, 0, 84)]), FAR])),
+    ("a step after death", _film_of([((24, 25), [(90, 1, 0, 84)]), FAR], falls=[[0, 50]])),
+    ("in a square with a foe", _film_of([((24, 25), [(0, 1, 0, 84)]), ((25, 25), [])])),
+    ("too many in a square", _film_of([((24, 25), []), FAR, ((24, 25), []), FAR, ((24, 25), []), FAR, ((24, 25), [])])),
+    ("a blow out of reach", _film_of([((24, 25), []), ((26, 25), [])], hits=[10, 0, 1])),
+    ("a blow while walking", _film_of([((24, 25), [(0, 1, 0, 84)]), ((26, 25), [])], hits=[40, 0, 1])),
+    ("a blow by or at someone who is gone", _film_of([((24, 25), []), ((25, 25), [])], hits=[60, 0, 1], falls=[[1, 50]])),
+    ("strikes again too soon", _film_of([((24, 25), []), ((25, 25), [])], hits=[100, 0, 1, 400, 0, 1])),
+])
+def test_the_referee_catches_every_cheat(cheat, film_):
+    assert set(referee.judge(film_)) == ({cheat} if cheat else set())
 
 
 def test_a_box_fills_squares_and_two_squads_on_one_spot_share_it():

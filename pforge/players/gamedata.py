@@ -35,6 +35,7 @@ SLOT_MASK = 182
 COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 12 were both refused in a mild climate
 PEOPLE = 168                                 # the size of a row in the table of local peoples
 LIMIT = 381                                 # how many can be recruited in a month
+ARMOR_BURDEN = 64                           # how much each piece of armour slows whoever wears it
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
@@ -193,6 +194,25 @@ class Kind:
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
         ids = _read("5h", _units() + self.number * UNIT + ARMOR_AT)
         return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
+
+    @property
+    def burden(self) -> int:
+        """What its armour weighs it down by."""
+        table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
+        return sum(_read("h", table + n * ARMOR + ARMOR_BURDEN)[0] for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT) if n > 0)
+
+    @property
+    def rides(self) -> Kind | None:
+        mount = self.value(MOUNT)
+        return kind(mount) if mount > 0 and mount != self.number else None
+
+    @property
+    def pace(self) -> int:
+        """Its speed on the battlefield: a step takes 10,000 ticks divided by this. Checked against logged steps of seven types.
+        A rider goes at the speed of the mount."""
+        if mount := self.rides:
+            return mount.pace
+        return max(2, self.speed - self.burden)
 
     @property
     def arms(self) -> int:

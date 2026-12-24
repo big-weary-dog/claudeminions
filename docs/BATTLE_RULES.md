@@ -1,6 +1,7 @@
 # How a battle runs, from the game itself
 
-Notes for an exact replay. The replay in the browser does **not** use most of this yet. Build 27060954. The rules were read from the
+Notes for an exact replay. The replay in the browser walks by these rules, but does not
+know the dice, so it is a battle that could have been and not the exact one. Build 27060954. The rules were read from the
 installed program, which was not changed. "Checked" means compared with logs of real fights.
 
 ## What the log can show
@@ -29,6 +30,13 @@ value in the log of 63 battles out of 63. Not found yet: where the starting dela
   across, and slantwise the other way, in that order. After that come dice, and then a search for a way around.
 - A square has room for ten points of size, of one side only. Whoever is more than two sizes larger ignores smaller friends and pushes them
   aside. Bushes seem to take room too. (Not checked.)
+
+- Speed is what the unit type has, less the burden of all its armour. A rider has the speed of the mount. (Checked on seven types on foot, not on riders.)
+
+## A blow
+
+A soldier strikes once in 7,500 ticks, with every weapon at once; claws and the like strike twice. Checked on soldiers who were the only one
+of their type: of 159 gaps between their blows, 2 were shorter than 7 moments.
 
 ## How far this is
 
