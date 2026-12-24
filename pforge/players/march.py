@@ -2,7 +2,7 @@
 
 The rules are read off the logs of real battles. Every squad has an order, and the log repeats it with the soldier they go for:
 hold (they stand for two rounds and then attack), attack (walk at the nearest foe) and fire (walk until the foe is in range, then stand).
-Nobody walks through a crowd of their own who stand still: archers behind a line that holds have to wait. A foe who runs away
+A square holds soldiers of ten points of size together, all of one side: who finds it full goes around or waits. A foe who runs away
 counts as 50 squares farther, so others are gone for first. A broken squad runs for its own side. Commanders keep behind their men.
 On top of that every squad is steered, gently and never faster than it can walk, to where the measured distances and landings put it.
 """
@@ -16,9 +16,10 @@ ATTACK, HOLD, FIRE = 12, 13, 4          # as the log numbers them
 TOLD = {0: ATTACK, 1: ATTACK, 2: FIRE, 3: ATTACK, 6: HOLD, 9: FIRE, 11: HOLD}   # from the order that a squad was given in the turn file
 WAIT = 15                               # the moment when those who hold may go
 STEP = 0.112                            # squares a soldier covers in a moment for each point of speed
-REACH = 1.0                             # how near a foe has to be to strike them
-CROWD = 4                               # as many of their own in the way stop a soldier
+REACH = 1.2                             # how near a foe has to be to strike them
 PULL, ALONE = 0.6, 0.6                  # how hard a measured distance pulls on the squads, and on the two soldiers themselves
+ROOM = 10                               # points of size that fit in one square
+EDGE = 0.06                             # how far inside its square a soldier stays
 PARTS = 2                               # steps in a moment
 STEER = 0.4                             # how much of the way to the measured place a squad makes up in a moment
 RUNS = 50
@@ -43,20 +44,77 @@ def slots(count: int, size: float, formation: int) -> np.ndarray:
 def deploy(squads: list[dict], members: list[np.ndarray], sizes: np.ndarray, dies: np.ndarray) -> np.ndarray:
     """Everyone's first place. Squads told to stand on one spot do not stand side by side: they fill the free squares around it."""
     here = np.zeros((len(sizes), 2))
-    room = np.full((LONG, WIDE), 10.0)                          # what is free in every square, in points of size
+    room = np.full((LONG, WIDE), float(ROOM))                   # what is free in every square, in points of size
     xs, ys = np.meshgrid(np.arange(LONG) + 0.5, np.arange(WIDE) + 0.5, indexing="ij")
     held = np.zeros((LONG, WIDE))
     for s, men in sorted(zip(squads, members), key=lambda p: bool(p[0]["chief"])):
         order = men[np.argsort(dies[men], kind="stable")]       # those who fall first stood in front
         spots = slots(len(men), s["size"], s["formation"]) * (s["side"], 1) + (s["x"], s["y"])
         for man, (x, y) in zip(order, spots):
-            far = (xs - x) ** 2 + (ys - y) ** 2 + np.where(room >= min(sizes[man], 10), 0, 1e6)
+            far = (xs - x) ** 2 + (ys - y) ** 2 + np.where(room >= min(sizes[man], ROOM), 0, 1e6)
             at = np.unravel_index(far.argmin(), far.shape)
             room[at] -= sizes[man]
             turn = held[at] * 2.4 + at[0]
             held[at] += 1
             here[man] = xs[at] + 0.27 * np.cos(turn), ys[at] + 0.27 * np.sin(turn)
     return here
+
+
+def _enter(here: np.ndarray, goal: np.ndarray, live: np.ndarray, side: np.ndarray, sizes: np.ndarray, near: np.ndarray) -> list[int]:
+    """Move everyone from *here* towards *goal* by the rule of squares, and say who had to stop.
+
+    A square holds soldiers of ten points of size together, and never both sides. Who finds one full goes around, or waits.
+    """
+    was, to = np.floor(here).astype(int), np.floor(goal).astype(int)
+    full: dict[tuple, float] = {}
+    owner: dict[tuple, int] = {}
+    head: dict[tuple, int] = {}
+    for k in live.tolist():
+        at = was[k, 0], was[k, 1]
+        full[at] = full.get(at, 0) + sizes[k]
+        head[at] = head.get(at, 0) + 1
+        owner[at] = side[k]
+    moves = (was[live] != to[live]).any(1)
+    here[live[~moves]] = goal[live[~moves]]
+    movers, stopped = live[moves], []
+    for k in movers[np.argsort(near[movers], kind="stable")].tolist():      # those in front first, so that the next can follow
+        old, (gx, gy) = (int(was[k, 0]), int(was[k, 1])), goal[k].tolist()
+        ways = []
+        for cx in (old[0] - 1, old[0], old[0] + 1):
+            for cy in (old[1] - 1, old[1], old[1] + 1):
+                if 0 <= cy < WIDE:
+                    nx, ny = min(max(gx, cx + EDGE), cx + 1 - EDGE), min(max(gy, cy + EDGE), cy + 1 - EDGE)
+                    ways.append(((nx - gx) ** 2 + (ny - gy) ** 2, cx, cy, nx, ny))
+        for _, cx, cy, nx, ny in sorted(ways):
+            at = cx, cy
+            if at != old:
+                if head.get(at, 0) and (owner[at] != side[k] or full[at] + sizes[k] > ROOM):
+                    continue
+                full[old] -= sizes[k]
+                head[old] -= 1
+                full[at] = full.get(at, 0) + sizes[k]
+                head[at] = head.get(at, 0) + 1
+                owner[at] = side[k]
+            here[k] = nx, ny
+            if at != (to[k, 0], to[k, 1]):
+                stopped.append(k)
+            break
+    return stopped
+
+
+def _settle(out: np.ndarray, start: np.ndarray, dies: np.ndarray, side: np.ndarray, sizes: np.ndarray) -> np.ndarray:
+    """The same paths, walked again by the rule of squares: smoothing them has put some soldiers into full ones."""
+    here = start.copy()
+    done = np.empty_like(out)
+    for t in range(len(out)):
+        live = np.flatnonzero(dies >= t)
+        for _ in range(2):
+            off = out[t] - here
+            far = np.hypot(off[:, 0], off[:, 1])
+            _enter(here, here + off * np.minimum(1, 0.95 / np.maximum(far, 1e-6))[:, None], live, side, sizes, far)
+        cell = np.floor(here)
+        done[t] = np.clip(here, cell + EDGE, cell + 1 - EDGE)
+    return done
 
 
 def march(squads: list[dict], squad_of: np.ndarray, dies: np.ndarray, orders: list[dict], ways: np.ndarray | None,
@@ -131,16 +189,6 @@ def march(squads: list[dict], squad_of: np.ndarray, dies: np.ndarray, orders: li
                 else:                                           # each for themselves, until a foe is within reach
                     push = np.clip((np.minimum(gap, near[men]) - REACH) / 1.5, 0, 1)
                     want[men] = off / np.maximum(gap, 0.1)[:, None] * push[:, None]
-            going = np.flatnonzero(firm & (np.abs(want).sum(1) > 0))
-            still = np.flatnonzero(firm & (np.hypot(pace[:, 0], pace[:, 1]) < 0.15))
-            if len(going) and len(still):                       # behind their own who stand
-                ahead = here[going] + want[going] * 1.1
-                crowd = np.zeros(len(going))
-                for way in (1, -1):
-                    ours, block = side[going] == way, still[side[still] == way]
-                    if ours.any() and len(block):
-                        crowd[ours] = cKDTree(here[block]).query_ball_point(ahead[ours], 0.75, return_length=True)
-                want[going] *= np.where(crowd >= CROWD, 0.08, 1)[:, None]
             want *= speed[:, None]
             if ways is not None:                                # towards the place that was measured
                 for i, men in enumerate(members):
@@ -184,10 +232,10 @@ def march(squads: list[dict], squad_of: np.ndarray, dies: np.ndarray, orders: li
                 fast = np.hypot(want[:, 0], want[:, 1])
                 want *= np.minimum(1, speed * 1.6 / np.maximum(fast, 1e-6))[:, None]
             pace += (want - pace) * 0.45                        # nobody starts or stops on the spot
-            here += np.where(alive[:, None], pace / PARTS, 0)
+            goal = here + np.where(alive[:, None], pace / PARTS, 0)
             live = np.flatnonzero(alive)
             pairs = cKDTree(here[live]).query_pairs(0.5, output_type="ndarray")
-            if len(pairs):                                      # two men do not stand on one spot
+            if len(pairs):                                      # those in one square keep apart
                 a, b = live[pairs[:, 0]], live[pairs[:, 1]]
                 off = here[a] - here[b]
                 gap = np.maximum(np.hypot(off[:, 0], off[:, 1]), 0.02)
@@ -195,11 +243,14 @@ def march(squads: list[dict], squad_of: np.ndarray, dies: np.ndarray, orders: li
                 shove = np.zeros_like(here)
                 np.add.at(shove, a, push)
                 np.add.at(shove, b, -push)
-                here += np.clip(shove, -0.12, 0.12)
-            here[:, 1] = np.clip(here[:, 1], 0.5, 49.5)
+                goal += np.clip(shove, -0.12, 0.12)
+            goal[:, 1] = np.clip(goal[:, 1], 0.5, WIDE - 0.5)
+            stopped = _enter(here, goal, live, side, sizes, near)
+            pace[stopped] *= 0.4
     if ways is not None:                                        # take out the small back and forth of being pulled
         for _ in range(3):
             out[1:-1] = (out[:-2] + 2 * out[1:-1] + out[2:]) / 4
+        out = _settle(out, start, dies, side, sizes)
         for man in np.flatnonzero(dies < last):                 # the dead lie still
             out[dies[man]:, man] = out[dies[man], man]
     return out

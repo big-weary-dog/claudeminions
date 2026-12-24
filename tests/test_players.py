@@ -471,6 +471,19 @@ def test_soldiers_move_by_their_orders():
     assert flees[39][:9, 0].mean() < 10 and flees[39][9:, 0].mean() > 90
 
 
+def test_a_square_holds_ten_points_of_one_side():
+    squads, squad_of, members, dies, sizes = _sides(count=60)
+    ways = np.zeros((40, 2, 2)) + [[40, 25], [60, 25]]                                       # with something to pull at them, and smoothed
+    start = deploy(squads, members, sizes, dies)
+    for w in (None, ways):
+        feet = march(squads, squad_of, dies, [{} for _ in range(40)], w, np.full(120, 12.0), sizes, start, [[] for _ in range(40)])
+        for now in feet:
+            held = {}
+            for man, square in enumerate(map(tuple, np.floor(now).astype(int))):
+                held.setdefault(square, []).append(man)
+            assert all(sizes[men].sum() <= 10 and len(set(squad_of[men])) == 1 for men in held.values())
+
+
 def test_a_box_fills_squares_and_two_squads_on_one_spot_share_it():
     squads, squad_of, members, dies, sizes = _sides(count=30)
     squads[1] = squads[0] | {}

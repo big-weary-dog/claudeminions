@@ -49,10 +49,10 @@ the game writes while it hosts. Where both armies lined up is in the turn file. 
 they go for, ten times a round, and the square of every volley and spell.
 
 Every soldier walks by rules that were read off real logs: squads that hold stand for two rounds and then attack; those who fire walk until
-they are in range; those who attack go for the squad the log names; nobody walks through a crowd of their own; a foe who runs away counts as
+they are in range; those who attack go for the squad the log names; a square holds ten points of size and only one side, so whoever finds it full goes around or waits; a foe who runs away counts as
 50 squares farther. Squads told to stand on one spot fill the squares around it, and province defence starts in one box in the middle, five
 squares forward. Then all of them are pulled towards what was measured. When a fifth of the distances is held back, the two soldiers are off by
-a bit more than one square in the middle case and by about five in the worst twentieth. By the rules alone it is about four squares in the
+about one and a half squares in the middle case and by about six in the worst twentieth. By the rules alone it is about five squares in the
 middle case. Small fights have few measurements. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
