@@ -535,7 +535,8 @@ def test_a_staged_fight_shows_every_square(tmp_path):
         first.setdefault(who, (x, y))
     assert len(first) == 17 and result.battle.winner in (61, 57) and result.distances
     ours = [first["left", 0, k] for k in range(12)]
-    assert [y for _, y in ours] == [y for y in (29, 30, 28, 31) for _ in range(3)] and len({x for x, _ in ours}) == 1
+    rows = [y for _, y in ours]                                         # now and then a square has room for fewer than three
+    assert rows == sorted(rows, key=[29, 30, 28, 31, 27, 32].index) and max(map(rows.count, rows)) == 3 and len({x for x, _ in ours}) == 1
     assert "3" in picture(result) and "A" in picture(result)
 
 

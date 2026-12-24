@@ -59,8 +59,8 @@ How soldiers line up and walk was measured in the real game, with staged fights 
   after two rounds. Lines that are told to attack walk straight ahead, past whoever is not in their way.
 - The distance that the game reckons with is the squares ahead plus half the squares sideways, plus 0, 1 or 2 by chance.
 
-By these rules, and later in the fight pulled towards what was measured, soldiers are this far from their real square. This was checked with 25
-staged fights that were not used to find the rules:
+By these rules, and later in the fight pulled towards what was measured, soldiers are this far from their real square, in 25 staged
+fights. These same fights helped to choose how strongly to pull, so expect somewhat worse in others:
 
 | Moment (about 8 a round) | middle case | worst fifth, at least |
 |---|---|---|
@@ -70,7 +70,7 @@ staged fights that were not used to find the rules:
 | 30 to 40 | 3.4 | 5.4 |
 | after 40 | 2.9 | 6.6 |
 
-Once squads are mixed up in a melee it is an estimate. Unit pictures are read from the installed game and never copied into this project.
+So the replay is an estimate, not what happened, and in a melee a rough one. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 

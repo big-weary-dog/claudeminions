@@ -138,7 +138,7 @@ const theatre = (() => {
       q.close = soft(q.close, 4);
     });
     const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-    about.textContent = c ? `Every soldier starts in the square the game's rules give them, and follows the orders and targets in its log. Dominions rarely writes down where they are after that, so the rest is an estimate, held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
+    about.textContent = c ? `This replay is an estimate. Every soldier starts where the game's line-up rules put them, and follows the orders and targets in its log. Dominions rarely writes down where they are after that, so the rest is an estimate, held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
       : "This is an older replay with rough movement. Its units can jump around.";
     slide.max = last;
     film = data;
