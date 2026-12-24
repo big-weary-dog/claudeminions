@@ -5,6 +5,7 @@ want an army to fight is put on top. The month then ends with exactly these orde
 """
 from __future__ import annotations
 
+import json
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -63,9 +64,7 @@ def busy(orders: list[dict]) -> set[int]:
 
 def draft(tale, mind: dict | None = None) -> Draft:
     """The whole month. *mind* is what the steward remembers: a copy, unless the month really ends."""
-    from .tale import COURSES
-    bot = Bot(COURSES[tale.course()].temper, tale.match.about.get("tale", 1), deepcopy(tale.mind) if mind is None else mind)
-    bot.turn(tale.match.view(), busy(tale.given))
+    bot = _steward(tale, mind)
     out = Draft(tale.match.view(), bot, [{"key": key(p), "do": p, "by": "you", "ok": True, "said": "", "off": False}
                                          for a in tale.given for p in split(a)])
     for a in bot.given:
@@ -77,10 +76,33 @@ def draft(tale, mind: dict | None = None) -> Draft:
             off = key(p) in tale.vetoed
             r = {"ok": True, "said": ""} if off else next(said)
             out.rows.append({"key": key(p), "do": p, "by": "steward", "ok": r["ok"], "said": r["said"], "off": off})
+    for a in _follow(tale, out):
+        off = key(a) in tale.vetoed
+        r = {"ok": True, "said": ""} if off else brief.apply(out.view, [a])[0]
+        out.rows.append({"key": key(a), "do": a, "by": "army", "ok": r["ok"], "said": r["said"], "off": off})
     for a in tactics(tale, out.view):
         r = brief.apply(out.view, [a])[0]
         out.rows.append({"key": key(a), "do": a, "by": "you", "ok": r["ok"], "said": r["said"], "off": False})
     return out
+
+
+def _steward(tale, mind: dict | None) -> Bot:
+    """What the steward would do. How armies fight does not change it, so while only that is changed it is not thought out again."""
+    from .tale import COURSES
+    wits = lambda: {k: v for k, v in tale.mind.items() if k != "tactics"}                               # noqa: E731
+    same = _state(tale, tale.given, wits()) if mind is None else ""
+    if same and tale.thought and tale.thought[0] == same:
+        return tale.thought[1]
+    bot = Bot(COURSES[tale.course()].temper, tale.match.about.get("tale", 1), deepcopy(tale.mind) if mind is None else mind)
+    view = tale.match.view()
+    bot.turn(view, busy(tale.given) | set(_leaders(tale, view)))
+    if same:
+        tale.thought = same, bot
+    return bot
+
+
+def _state(tale, *what) -> str:
+    return json.dumps([str(tale.match.folder), tale.view.orders.turn, tale.course(), *what], default=str, sort_keys=True)
 
 
 def tactics(tale, view) -> list[dict]:
@@ -94,11 +116,8 @@ def tactics(tale, view) -> list[dict]:
 def change(tale, op: str, data: dict) -> None:
     """One thing the player did on the page."""
     if op == "order":
-        action = data.get("do")
-        if not isinstance(action, dict) or action.get("do") not in brief.ACTIONS:
-            raise brief.BadAction("That is not an order.")
         kept, vetoed = list(tale.given), set(tale.vetoed)
-        parts = split(action)
+        parts = [p for a in _several(data, brief.ACTIONS, "That is not an order.") for p in split(a)]
         keys = {key(p) for p in parts}
         tale.given = [p for a in kept for p in split(a) if key(p) not in keys] + parts
         tale.vetoed |= {k for k in keys if k.startswith("hire")}        # their number instead of the steward's, not on top of it
@@ -119,14 +138,27 @@ def change(tale, op: str, data: dict) -> None:
         else:
             tale.vetoed.discard(what)
     elif op == "fight":
-        action = data.get("do")
-        if not isinstance(action, dict) or action.get("do") not in FIGHT:
-            raise brief.BadAction("That is not a battle order.")
-        now = draft(tale)
-        result = brief.apply(now.view, [action])[0]
-        if not result["ok"]:
-            raise brief.BadAction(result["said"])
-        tale.mind.setdefault("tactics", {}).setdefault(str(action["who"]), {})[key(action)] = action
+        actions = _several(data, FIGHT, "That is not a battle order.")
+        if refused := next((r["said"] for r in brief.apply(draft(tale).view, actions) if not r["ok"]), ""):
+            raise brief.BadAction(refused)
+        for action in actions:
+            tale.mind.setdefault("tactics", {}).setdefault(str(action["who"]), {})[key(action)] = action
+        tale.keep()
+    elif op in ("join", "leave"):
+        who, lead = data.get("who"), data.get("lead")
+        heads = {c.number: c for c in tale.match.view().orders.commanders}
+        if who not in heads or op == "join" and (lead not in heads or lead == who):
+            raise brief.BadAction("That commander is not there any more.")
+        teams = tale.mind.setdefault("armies", {})
+        teams.pop(str(who), None)
+        if op == "join":
+            teams = tale.mind["armies"] = {w: n for w, n in teams.items() if n != who} | {str(who): lead}   # nobody follows a follower
+            if not tale.mind.get("tactics", {}).get(str(who)):      # behind the soldiers, not among them
+                place = {"do": "battle place", "who": who, "order": "cast spells" if gamedata.kind(heads[who].unit.kind).mage else "stay behind troops",
+                         "target": "none", "x": -14, "y": 0}
+                tale.mind.setdefault("tactics", {})[str(who)] = {key(place): place}
+            tale.given = [a for a in tale.given if a.get("who") != who or a["do"] in SIDE_JOBS]
+            tale.redo()
         tale.keep()
     elif op == "fight as before":
         tale.mind.get("tactics", {}).pop(str(data.get("who")), None)
@@ -135,9 +167,49 @@ def change(tale, op: str, data: dict) -> None:
         raise brief.BadAction("There is nothing like that on the desk.")
 
 
+def _several(data: dict, allowed, problem: str) -> list[dict]:
+    actions = data.get("do")
+    actions = actions if isinstance(actions, list) else [actions]
+    if not actions or not all(isinstance(a, dict) and a.get("do") in allowed for a in actions):
+        raise brief.BadAction(problem)
+    return actions
+
+
+def _leaders(tale, view) -> dict[int, int]:
+    """Commanders whom the player put in someone's army, and that leader."""
+    alive = {c.number for c in view.orders.commanders}
+    return {int(w): lead for w, lead in tale.mind.get("armies", {}).items() if int(w) in alive and lead in alive}
+
+
+def _follow(tale, now: Draft) -> list[dict]:
+    """Those who were put in an army do what its leader does, or catch up with it."""
+    v, out = now.view, []
+    where = {c.number: c.unit.province for c in v.orders.commanders}
+    told = {a["who"]: a for r in now.rows if "who" in (a := r["do"]) and r["ok"] and not r["off"] and a["do"] not in QUIET + SIDE_JOBS}
+    for who, lead in _leaders(tale, v).items():
+        if who in told:
+            continue
+        order, here = told.get(lead, {}), where[who]
+        if where[lead] != here:
+            step = v.paths(where[lead]).get(here)
+            order = {"do": "move", "to": step[1]} if step else {"do": "defend"}
+        elif order.get("do") not in ("move", "sneak", "attack here", "storm", "break siege"):
+            order = {"do": "research"} if v.reports[here].lab else {"do": "defend"}
+        out.append({**order, "who": who})
+    return out
+
+
 # as data for the page
 
 def page(tale) -> dict:
+    """The whole desk. It is kept until something on it changes, so going between the views takes no time."""
+    same = _state(tale, tale.given, sorted(tale.vetoed), tale.mind)
+    if not tale.laid_out or tale.laid_out[0] != same:
+        tale.laid_out = same, _page(tale)
+    return tale.laid_out[1]
+
+
+def _page(tale) -> dict:
     now = draft(tale)
     v, f = now.view, now.view.orders
     start = tale.match.view() if not tale.given else None
@@ -250,7 +322,7 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
     v, f = now.view, now.view.orders
     kind, plan = gamedata.kind(c.unit.kind), f.battle_plan(c)
     _type(types, c.unit.kind)
-    spells = [{"id": s.number, "name": s.name, "gems": s.gems} for s in f.spells
+    spells = [{"id": s.number, "name": s.name, "gems": s.gems, "needs": s.needs} for s in f.spells
               if not s.ritual and s.needs and brief._strong(f, c, s.needs)]
     squads = [{"squad": i, "units": _units(types, units), **plan["squads"][i]} for i, units in enumerate(f.squads(c)) if units]
     return {"id": c.number, "name": c.name, "kind": c.unit.kind, "type": kind.name, "at": c.unit.province,
@@ -259,6 +331,7 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
             "health": [c.unit.health, kind.health], "items": [gamedata.item(i).name for i in f.worn(c).values() if i > 0],
             "wounds": f.afflictions(c.unit), "squads": squads, "stand": plan["stand"], "script": plan["script"],
             "spells": sorted(spells, key=lambda s: s["name"]), "yours": str(c.number) in tale.mind.get("tactics", {}),
+            "with": _leaders(tale, v).get(c.number),
             "strength": round(steward.strength(v, [c]))}
 
 

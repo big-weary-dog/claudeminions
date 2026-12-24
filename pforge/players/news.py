@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import struct
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from .orders import readable
 
@@ -70,9 +71,10 @@ def _list(b: bytes, at: int, me: int) -> list[News] | None:
 
 def read_news(turn_file: bytes) -> list[News]:
     """Everything the game tells this player, from the bytes of a turn file."""
-    return find_news(turn_file)[0]
+    return list(find_news(turn_file)[0])
 
 
+@lru_cache(maxsize=16)
 def find_news(turn_file: bytes) -> tuple[list[News], int]:
     """The news and where it starts, 0 if there is none."""
     me, = struct.unpack_from("<I", turn_file, 26)

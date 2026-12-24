@@ -1,9 +1,10 @@
 """What happened in each battle of a hosted turn, from the log the game writes with ``-d``.
 
 The log has every melee strike, volley and spell in order, and names each unit as it dies on
-the line after whatever killed it. So kills can be credited exactly. The log does not say which
-side a unit is on: with the player's turn file that is looked up, without it, it is worked out
-from who hits whom. Dice, hit places and armour rolls are not in the log.
+the line after whatever killed it. So kills can be credited exactly. Every round it goes through
+the squads of one player and then of the other, which tells the sides apart, and it gives the size
+of every squad, so the local guard is known to a man. With the player's turn file each single unit
+is known too. Dice, hit places and armour rolls are not in the log.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from math import log
 
+from . import gamedata
 from .orders import OrderError, armies
 
 START = re.compile(r"\s*createvcr to-?\d+ lnr(\d+) .*?def(-?\d+) att(-?\d+)")
@@ -27,6 +29,13 @@ GONE = re.compile(r"expirebattleenches (.+) \(unr (\d+), hp (-?\d+), lnr (-?\d+)
 CHECK = re.compile(r"morale: squad (-?\d+) \((.+)\) check")
 BREAK = re.compile(r"morale: break")
 ROUT = re.compile(r"Army rout \(\d+\) for (.+)")
+PLAYER = re.compile(r"ensuregoodorders p(\d+)")                          # whose squads the next lines are about
+TOLD = re.compile(r"Get an order for (.+), ord ")
+SQUAD_TOLD = re.compile(r"receiveorder (.+)")                           # only soldiers, not commanders
+SQUAD = re.compile(r"Create squad size for (\d+) \(=(\d+)\)")
+TICK = re.compile(r"Saving checksum (\d+) ")
+BACK = re.compile(r"broken unit: (.+) \(unr (\d+), hp")                 # ran, but lives
+THING = re.compile(r"destroying (.+) at -?\d+,-?\d+")                  # bushes and such fight for nobody
 UNIT = re.compile(r"([^:(]+?) \(unr (\d+), hp")
 SCENERY = re.compile(r"(Shrub|Bush|Stone|Boulder|Tree|Stump)$")      # breakable things on the field fight for nobody
 # For working out sides without a turn file: usual health of a soldier, weight of the round by round shape, and how
@@ -60,6 +69,14 @@ class Battle:
     side: dict[str, str] = field(default_factory=dict)              # unit type -> attacker, defender or "" when unsure
     start: dict[str, Counter] = field(default_factory=dict)         # only with a turn file: side -> type -> number
     certain: bool = False                                           # sides and numbers come from the turn file
+    guards: Counter = field(default_factory=Counter)                # the province's own defence, by type
+    told: dict[str, set] = field(default_factory=dict)              # unit type -> the sides that gave it orders
+    owner: dict[int, str] = field(default_factory=dict)             # unit number -> side
+    ran: Counter = field(default_factory=Counter)                   # (type, side) of those who ran and lived
+    units: list = field(default_factory=list, repr=False)           # as in the turn file
+    leaders: list = field(default_factory=list, repr=False)
+    squads: list = field(default_factory=list, repr=False)          # (number, size) in the order they were set up
+    lines: list = field(default_factory=list, repr=False)           # its part of the log
 
     @property
     def sides(self) -> tuple[int, int]:
@@ -68,8 +85,21 @@ class Battle:
     def deaths(self) -> Counter:
         return Counter(name for r in self.rounds for name, *_ in r.deaths if not SCENERY.search(name))
 
+    def whose(self, name: str, number: int = 0) -> str:
+        """The side of one unit. Both sides can have the same type, so its number counts first."""
+        if number in self.owner:
+            return self.owner[number]
+        if name in self.guards:
+            return RIGHT
+        told = self.told.get(name, ())
+        return next(iter(told)) if len(told) == 1 else self.side.get(name, UNSURE)
+
+    def fallen(self) -> Counter:
+        """(type, side) -> how many died."""
+        return Counter((name, self.whose(name, n)) for r in self.rounds for name, n, *_ in r.deaths if not SCENERY.search(name))
+
     def lost(self, side: str) -> int:
-        return sum(n for name, n in self.deaths().items() if self.side.get(name) == side)
+        return sum(n for (_, whose), n in self.fallen().items() if whose == side)
 
     def kills(self) -> Counter:
         """(killer, with what, victim) -> how many."""
@@ -89,7 +119,9 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
     battle, act, caster, squad, ids = None, ("", ""), "", "", {}
     seen: list[dict[int, str]] = []
     pair: tuple[int, int, int] | None = None
-    for line in log.splitlines():
+    now_for, ran, lines, began = UNSURE, set(), log.splitlines(), 0
+    things = {m[1] for line in lines if (m := THING.match(line))}
+    for at, line in enumerate(lines):
         if m := FIGHT.match(line):
             pair = int(m[1]), int(m[2]), int(m[3])
         elif m := FIELD.match(line):
@@ -97,10 +129,22 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
             if battle is None or battle.province != where or battle.winner is not None or battle.rounds:
                 if pair and pair[2] == where:
                     battle, ids = Battle(where, names.get(where, f"province {where}"), pair[0], pair[1]), {}
+                    now_for, ran, began = UNSURE, set(), max(0, at - 6)
                     out.append(battle)
                     seen.append(ids)
-        if battle is None or battle.winner is not None:
+        if battle is None:
             continue
+        if battle.winner is not None:                           # the last to be named are those who ran
+            if (m := BACK.match(line)) and int(m[2]) not in ran:
+                ran.add(int(m[2]))
+                battle.ran[m[1], int(m[2])] += 1
+            continue
+        if m := PLAYER.match(line):
+            now_for = {battle.attacker: LEFT, battle.defender: RIGHT}.get(int(m[1]), UNSURE) if battle.attacker != battle.defender else UNSURE
+        elif (m := TOLD.match(line)) and now_for:
+            battle.told.setdefault(m[1], set()).add(now_for)
+        elif m := SQUAD.match(line):
+            battle.squads.append((int(m[1]), int(m[2])))
         if m := UNIT.search(line):
             ids[int(m[2])] = m[1].replace("expirebattleenches ", "").replace("defender: landowner ", "").strip()
         if m := HEALTH.match(line):
@@ -112,6 +156,7 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
             battle.full_health[side] = int(m[3])
         elif m := WINNER.match(line):
             battle.winner = int(m[1])
+            battle.lines = lines[began:at]
         if not battle.rounds:
             continue
         now = battle.rounds[-1]
@@ -128,6 +173,8 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
             now.spells.append((caster, m[1]))
             act = caster, m[1]
         elif m := GONE.match(line):
+            if m[1] in things:
+                continue
             if int(m[3]) <= 0 and m[5]:
                 now.deaths.append((m[1], int(m[2]), *act))
             elif int(m[4]) < 0:
@@ -143,11 +190,84 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
     for b, ids in zip(out, seen):
         match = [units for units in lists if units[0] == b.province and {u.owner for u in units[1]} <= {*b.sides, 0}
                  and {u.owner for u in units[1]} & set(b.sides)]
-        if len(match) == 1 and sum(x.province == b.province for x in out) == 1 and b.attacker != b.defender:
+        b.guards = _guards(b, match[0] if len(match) == 1 else None)
+        if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
             _from_turn(b, ids, match[0], kinds)
         else:
             _guess(b)
+            b.start = {RIGHT: b.guards.copy(), LEFT: Counter()} if b.guards else {}
+        for name, told in b.told.items():
+            if len(told) == 1:
+                b.side[name] = next(iter(told))
+        ran, b.ran = b.ran, Counter()
+        for (name, number), n in ran.items():
+            b.ran[name, b.whose(name, number)] += n
     return list(out)
+
+
+def called(kind: int, kinds: dict[int, str] | None = None) -> str:
+    """A unit type's name: as this game's log has it, else from the game's own table."""
+    if kinds and kind in kinds:
+        return kinds[kind]
+    try:
+        return gamedata.kind(kind).name or f"monster {kind}"
+    except (LookupError, OSError, ValueError, gamedata.struct.error):
+        return f"monster {kind}"
+
+
+def first_orders(b: Battle, side: str) -> tuple[list[str], list[str]]:
+    """The soldiers' types, squad by squad as they were set up, and the names of the commanders of one side."""
+    number, now, squads, all_told = b.attacker if side == LEFT else b.defender, UNSURE, [], []
+    for line in b.lines:
+        if TICK.match(line):
+            if TICK.match(line)[1] == "1" and side == RIGHT or TICK.match(line)[1] == "2":
+                break
+        elif m := PLAYER.match(line):
+            now = int(m[1]) == number
+        elif now is True and (m := SQUAD_TOLD.match(line)):
+            squads.append(m[1])
+        elif now is True and (m := TOLD.match(line)):
+            all_told.append(m[1])
+    return squads, [n for n in dict.fromkeys(all_told) if n not in squads]
+
+
+def _listed(lines: list[str]) -> list[tuple[int, int]]:
+    """The first types of the province defence, as the log lists them: (type, how many there are at this level)."""
+    level, out = 0, []
+    for line in lines[:400]:
+        if m := re.search(r"crvcr: put land .*pd (\d+)", line):
+            level = int(m[1])
+        elif line.startswith("autodef: whatPD"):
+            out = [(int(k), int(n)) for k, n in re.findall(r"\(-?\d+ (\d+) (\d+)\)", line) if int(k)]
+    return [(k, n * level // 10) for k, n in out]
+
+
+def _guards(b: Battle, muster: tuple | None) -> Counter:
+    """The province defence. Its squads are not in any turn file, but the log has the size of each and, in the same order, its type."""
+    _, units, coms = muster or (0, [], [])
+    which = {b.attacker: LEFT, b.defender: RIGHT}
+    ours = {u.squad: which.get(u.owner, RIGHT) for u in units if u.squad >= 0}
+    names, heads = first_orders(b, RIGHT)
+    if not muster or b.attacker == b.defender:
+        return Counter()
+    squads = [(n, size) for n, size in b.squads if ours.get(n) != LEFT]
+    loose = Counter(u.owner for u in units if u.squad < 0 and u.number not in {c.unit.number for c in coms})
+    out: Counter = Counter()
+    if len(squads) == len(names):
+        for (n, size), name in zip(squads, names):
+            if n not in ours and loose[b.defender] != size:         # a garrison of its own is one squad without a number
+                out[name] += size
+    else:                                                       # then what the game lists: so many of each type for ten points of defence
+        rest = Counter(size for n, size in squads if n not in ours)
+        for kind, size in _listed(b.lines):
+            if size and rest[size]:
+                rest[size] -= 1
+                out[called(kind)] += size
+    if out:
+        known = {c.name for c in coms}
+        out.update({h: 1 for h in heads if h.split(" the ")[0] not in known})
+    return out
+
 
 
 def _muster(turn: bytes) -> list:
@@ -174,12 +294,14 @@ def _from_turn(b: Battle, ids: dict[int, str], muster: tuple, kinds: dict[int, s
     b.start = {LEFT: Counter(), RIGHT: Counter()}
     for u in units:
         side = which.get(u.owner, RIGHT if 0 in b.sides else UNSURE)
-        name = kinds.get(u.kind, f"monster {u.kind}")
+        name = called(u.kind, kinds)
+        b.owner[u.number] = side
         if u.number in leaders:
-            name = titles.get(leaders[u.number], f"{leaders[u.number]} the {name}" if u.kind in kinds else leaders[u.number])
+            name = titles.get(leaders[u.number], f"{leaders[u.number]} the {name}")
         if side:
             b.start[side][name] += 1
-    b.certain = True
+    b.start[RIGHT].update(b.guards)
+    b.units, b.leaders, b.certain = units, coms, True
     _guess(b)
     for side, other in ((LEFT, RIGHT), (RIGHT, LEFT)):
         for name in b.start[side]:

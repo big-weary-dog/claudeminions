@@ -8,15 +8,17 @@ import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from ..players import pictures
 from ..players.brief import BadAction
 from ..players.match import MatchError
 from ..players.orders import OrderError
 from ..web.server import Handler, HttpError
-from . import chart
+from . import chart, fights
 from .tale import Tale
 
 ROUTES = [("POST", re.compile(r"/api/begin"), "begin"), ("POST", re.compile(r"/api/say"), "say"),
           ("POST", re.compile(r"/api/desk"), "desk"), ("POST", re.compile(r"/api/options"), "options"), ("POST", re.compile(r"/api/battles"), "battles"),
+          ("GET", re.compile(r"/api/film/(\d{1,4})/(\d{1,2})"), "film"), ("GET", re.compile(r"/unit/(\d{1,5})/([01])\.png"), "unit"),
           ("GET", re.compile(r"/map/([\w-]{1,80})/(\d)/(land|lands)"), "map")]
 
 
@@ -25,7 +27,7 @@ class Teller(Handler):
     static, routes = Path(__file__).parent / "static", ROUTES
 
     def _turn(self, act) -> None:
-        if not self.server.busy.acquire(blocking=False):
+        if not self.server.busy.acquire(timeout=2):
             raise HttpError(409, "The month is still passing. Wait for it.")
         try:
             self._json(act(self.server.tale))
@@ -50,7 +52,6 @@ class Teller(Handler):
             raise HttpError(400, "Say something.")
         self._turn(lambda tale: tale.say(words) if tale.scene else tale.begin())
 
-
     def on_desk(self, data: dict) -> None:
         op = data.get("op", "")
         if not isinstance(op, str):
@@ -67,6 +68,23 @@ class Teller(Handler):
         if month is not None and type(month) is not int:
             raise HttpError(400, "A month is a number.")
         self._turn(lambda tale: tale.fights(month))
+
+
+    def on_film(self, month: str, i: str) -> None:
+        match = self.server.tale.match
+        if not match:
+            raise HttpError(404, "There is no tale open.")
+        self._send(fights.film(match.folder, int(month), int(i)), "application/json")
+
+    def on_unit(self, kind: str, strikes: str) -> None:
+        """A unit's picture, out of the game that is installed here."""
+        try:
+            picture = pictures.unit(int(kind), strikes == "1")
+        except (LookupError, OSError, ValueError, pictures.struct.error):
+            picture = b""
+        if not picture:
+            raise HttpError(404, "The game has no such picture.")
+        self._send(picture, "image/png", Cache_Control="private, max-age=86400")
 
 
 class AdventureServer(ThreadingHTTPServer):

@@ -83,7 +83,7 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
     records = o._provinces(b)
     known = {n: o.facts(r) for n, r in records.items()}
     own = {n for n, f in known.items() if f["holder"] == me}
-    ours = [c for c in o.armies(b)[0][1] if c.unit.owner == me]
+    ours = [c for c in o._rolls(b, True)[0][1] if c.unit.owner == me]
     present = {c.unit.province for c in ours}
     priests = {c.unit.province for c in ours if b[c.at + LEVELS + 9]}
     spies = {c.unit.province for c in ours if gamedata.kind(c.unit.kind).spy}
@@ -113,11 +113,11 @@ _COMPANY = re.compile(rb"([\0-\x09])\0\0\0([^\x40-\x5f\xff]{0,60})\x4f(.{48})\xb
 
 
 def _after_map(b: bytes) -> int:
-    return max(c.at for c in o.armies(b)[0][1]) + o.AFTER_NAME
+    return max(c.at for c in o._rolls(b, True)[0][1]) + o.AFTER_NAME
 
 
 def _company_list(b: bytes) -> tuple[list[Company], int]:
-    units, commanders = o.armies(b)[0]
+    units, commanders = o._rolls(b, True)[0]
     by = {c.number: c for c in commanders}
     start = re.compile(rb"\xff{4}(?=" + _COMPANY.pattern + rb")", re.S).search(b, _after_map(b))
     out, at = [], start.end() if start else 0
@@ -207,7 +207,7 @@ def hall_of_fame(turn_file: bytes) -> list[Hero]:
     """The most famous commanders, which every player can look up. The first is the most famous."""
     b = o._opened(turn_file)
     _, news = find_news(turn_file)
-    who = {c.number: c for c in o.armies(b)[0][1]}
+    who = {c.number: c for c in o._rolls(b, True)[0][1]}
     if not news:
         return []
     return [Hero(who[n].name, who[n].unit.kind, who[n].unit.owner)
@@ -220,7 +220,7 @@ def gods(turn_file: bytes) -> dict[int, str]:
     records = o._provinces(b)
     start = b.find(records[max(records)]) + len(records[max(records)])
     out = {}
-    for m in re.finditer(rb"(?s)(?=(..\0\0)\x02\x31)", b[start:o.armies(b)[0][0][0].at]):
+    for m in re.finditer(rb"(?s)(?=(..\0\0)\x02\x31)", b[start:o._rolls(b, True)[0][0][0].at]):
         nation, = struct.unpack("<I", m[1])
         at = start + m.start() + o.PRETENDER
         name = bytes(c ^ o.MASK for c in b[at:b.index(bytes([o.MASK]), at)])

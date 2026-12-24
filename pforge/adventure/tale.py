@@ -22,6 +22,7 @@ from .scenes import URGENT, Choice, Scene
 from ..core import economy
 from ..players import brief, gamedata, plans, steward
 from ..players.battle import Battle, read_battles, report
+from ..players.film import film
 from ..players.bots import STEWARD, TEMPERS, Temper, cast
 from ..players.match import Ground, Match, MatchError
 from ..players.orders import SCHOOLS, OrderError
@@ -99,6 +100,7 @@ class Tale:
         self.queue: list[str] = []                      # matters still to come up this month: keys of scenes.find
         self.given: list[dict] = []                     # orders the player gave this month
         self.vetoed: set[str] = set()                   # what the steward would order and the player does not want: keys of desk.key
+        self.thought, self.laid_out = None, None        # the steward's plans and the desk as they are now, kept by desk.py
         self.written: list[dict] = []                   # everything that was ordered last month
         self.waiting = False                            # more months are to pass without a question
         self.alarm = False                              # something happened that should not be slept through
@@ -242,17 +244,28 @@ class Tale:
     keep = _remember
 
     def _last_battles(self) -> None:
-        """A tale from before battles were kept still has the log of its last month."""
+        """A tale from before battles were kept, or kept less of them, still has the log of its last month."""
         folder = self.match.folder
-        if fights.months(folder) or not (folder / "log.txt").exists():
+        if not (folder / "log.txt").exists():
             return
         try:
             view = self.match.view()
+            if fights.fresh(folder, view.orders.turn - 1):
+                return
             found = read_battles((folder / "log.txt").read_text("utf-8", "replace"), self.match.ground.names, self.match.turn_file().read_bytes(), {})
             me = view.orders.nation
-            fights.keep(folder, view.orders.turn - 1, [fights.data(b, me, self.nations) for b in found if me in b.sides])
+            self._keep_battles([b for b in found if me in b.sides], me, view.orders.turn - 1)
         except (OrderError, OSError):
             pass
+
+    def _keep_battles(self, battles: list[Battle], me: int, month: int) -> None:
+        films = []
+        for b in battles:
+            try:
+                films.append(film(b))
+            except (LookupError, ValueError, TypeError):        # a battle told in an unknown way still has its numbers
+                films.append(None)
+        fights.keep(self.match.folder, month, [fights.data(b, me, self.nations) for b in battles], films)
 
     # the desk: every order of the month, before it is sent
 
@@ -482,7 +495,7 @@ class Tale:
         except OrderError:
             self._finish("Nobody is left to hear you. Your name fades from the prayers, and then from memory.")
             return
-        fights.keep(self.match.folder, view.orders.turn - 1, [fights.data(b, me, self.nations) for b in done.battles])
+        self._keep_battles(done.battles, me, view.orders.turn - 1)
         for n in sorted(view.mine):
             now = view.reports[n]
             if n in works and not now.building and now.fort:

@@ -160,3 +160,71 @@ body[data-tab=battles] #board > .pair { max-width: 1180px; margin: 0 auto; }
 #board button:disabled { opacity: .35; cursor: default; }
 #board .bar .both, #board i.both { background: var(--quiet); }
 @media (max-width: 700px) { .versus { grid-template-columns: 1fr; } .pair { flex-direction: column; } .pair nav { flex: none; width: 100%; } }
+
+/* whole armies */
+#board img { image-rendering: auto; object-fit: contain; object-position: center bottom; width: 34px; height: 34px; flex: none; }
+#board .chip.army { display: flex; align-items: center; gap: 1ch; padding: 4px 6px; }
+.chip.army > span > span { display: block; font-size: .8rem; }
+.pair nav { flex-basis: 25ch; }
+.heads { display: flex; flex-wrap: wrap; gap: 8px 3ch; align-items: center; margin-bottom: 6px; }
+.head-card { display: flex; gap: 1ch; align-items: center; }
+#board .head-card img { width: 46px; height: 46px; }
+.head-card > div > span { display: block; font-size: .8rem; line-height: 1.35; }
+#board .composition th[scope=row], #board .plans th[scope=row] { display: flex; align-items: center; gap: 1ch; }
+#board .composition img, #board .plans img { width: 28px; height: 28px; }
+#board .plans td, #board .plans thead th { text-align: left; }
+#board .plans { width: 100%; }
+#board .plans tr.all th { min-height: 34px; color: var(--quiet); }
+.script { display: grid; grid-template-columns: 22ch 1fr auto; gap: 4px 2ch; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.script-who { display: flex; gap: 1ch; align-items: center; align-self: center; }
+.script-who span span { display: block; font-size: .8rem; }
+.slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#board .slot { text-align: left; padding: 3px .8ch; min-height: 46px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; background: #1a1f17; }
+#board .slot .quiet { display: block; font-size: .72rem; }
+#board .slot.empty { background: none; color: var(--quiet); }
+#board .slot.spell { border-color: #6d5a96; }
+#board .slot[aria-pressed=true], .choices button[aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.after { display: flex; gap: 1ch; }
+.palette { grid-column: 1 / -1; padding: 8px 0 6px; }
+#board .palette p { white-space: pre-wrap; }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
+.choices.spells { max-height: 240px; overflow-y: auto; scrollbar-color: var(--line) transparent; }
+.choices .path { flex-basis: 100%; color: var(--quiet); font-size: .8rem; margin-top: 4px; }
+.gems { color: #b79be8; font-size: .8rem; }
+#board .find { all: revert; font: inherit; color: var(--text); background: #1a1f17; border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; width: 32ch; max-width: 100%; }
+@media (max-width: 1500px) { .script { grid-template-columns: 1fr auto; } .slots { grid-column: 1 / -1; grid-row: 2; } }
+
+/* the 3D replay */
+.theatre { background: #11140f; }
+.theatre:fullscreen { display: flex; flex-direction: column; padding: 8px 14px; }
+.theatre:fullscreen .stage { flex: 1; height: auto; }
+.stage { position: relative; height: min(62vh, 600px); min-height: 320px; overflow: hidden; border: 1px solid var(--line); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; cursor: grab; touch-action: none; }
+.stage canvas:active { cursor: grabbing; }
+.stage canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.theatre.loading .stage { opacity: .4; }
+.labels { position: absolute; inset: 0; pointer-events: none; font-size: .74rem; }
+.labels span { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 0 .6ch; background: #11140fb0; border-radius: 3px; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; }
+.labels span[hidden] { display: none; }
+.labels .ran { opacity: .5; }
+.s0 { color: #e9c26c; } .s1 { color: #86b7f6; } .magic { color: #c5abf2; }
+.standing { position: absolute; left: 12px; top: 8px; display: flex; gap: 3ch; pointer-events: none; text-shadow: 0 1px 3px #000; }
+#board .standing b { font-size: 1.3rem; }
+#board .feed { position: absolute; left: 12px; bottom: 8px; margin: 0; padding: 0; list-style: none; pointer-events: none; text-shadow: 0 1px 3px #000; font-size: .84rem; }
+#board .tip { position: absolute; left: 0; top: 0; max-width: 230px; margin: 0; padding: 5px 9px; background: #11140ff0; border: 1px solid var(--line); border-radius: 3px; pointer-events: none; white-space: pre-line; font-size: .8rem; line-height: 1.4; }
+#board .tip[hidden] { display: none; }
+.theatre .scrub { margin: 8px 0 0; }
+.views { flex-wrap: wrap; }
+.when { min-width: 9ch; }
+#board .check { flex-direction: row; align-items: center; margin-left: auto; }
+#board .check input { all: revert; accent-color: var(--gold); }
+#board .troops li { grid-template-columns: 34px 1fr; align-items: center; gap: 0 1.5ch; }
+.troops li > :first-child { grid-row: 1 / 4; }
+.troops li > :not(:first-child) { grid-column: 2; }
+.troops .bar { margin-top: 3px !important; }
+body[data-tab=armies] #board { flex-grow: 1.9; }
+#board .plans select { max-width: 19ch; }
+#board .bar .fled, #board i.fled { background: #8a8466; }
+#board i.gone { background: #4a3530; }
+#board .composition td, #board .plans td { vertical-align: middle; }
+#board .composition th[scope=row], #board .plans th[scope=row] { min-height: 34px; }

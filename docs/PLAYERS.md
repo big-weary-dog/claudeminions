@@ -38,9 +38,15 @@ Beside the story there are three more views:
 
 - **Orders** shows everything the steward will send this month, with the odds of each attack and what the next fort is waiting for.
   Cancel, change or add any order. The month ends with exactly what is shown.
-- **Armies** shows who is in each army. Drag squads on the field, and set their orders, targets, formations and the commander's first five rounds.
-  Your battle plan stays until you give it back to the steward.
-- **Battles** replays each fight round by round: who died to what, and how every sort of soldier did. The last 36 months with battles are kept.
+- **Armies** groups everyone who stands in one place with one order, however many commanders lead them. Add mages or others to an army and they
+  follow its leader until they leave it. Drag squads on the field, set orders for one squad or all of them, and write each commander's
+  Scripted Orders. A script can be copied to the other mages. Your battle plan stays until you give it back to the steward.
+- **Battles** has a 3D replay, and how every type of unit did, with the province defence counted apart. The last 36 months with battles are kept.
+
+The replay is made from the log the game writes while it hosts, and from the turn file. Who fought, who struck whom, where volleys and spells
+came down, who broke and who died, and when, are the game's. The log says how far squads are from their targets ten times a round; the steps
+between, and where each soldier stands in the squad, are filled in. Unit pictures are read from the installed game and never copied into this
+project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 

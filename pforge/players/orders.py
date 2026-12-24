@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import re
 import struct
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from . import gamedata
@@ -90,6 +92,7 @@ class Commander:
     start: int = 0              # where the whole record starts
 
 
+@lru_cache(maxsize=16)
 def _opened(data: bytes) -> bytes:
     if data[:6] != MAGIC or struct.unpack_from("<I", data, 10)[0] != VERSION:
         raise OrderError(f"Not a player's file of save version {VERSION}.")
@@ -111,13 +114,16 @@ def _is_unit(b: bytes, at: int) -> bool:
     return 0 < struct.unpack_from("<I", b, at)[0] < 600000 and 0 < kind < 20000 and -3000 < province < 3000
 
 
+PLAIN = bytes(c ^ MASK for c in range(256))
+
+
 def _commanders_from(b: bytes, at: int):
     """The commander list that starts here as [(number, name, spot after the name, spot of the number)], or None."""
     out = []
     while b[at:at + 4] != END:
         stop = b.find(MASK, at + 4, at + 80)
-        name = bytes(c ^ MASK for c in b[at + 4:stop])
-        if stop < at + 6 or not all(32 <= c for c in name) or stop + 1 + AFTER_NAME > len(b):
+        name = b[at + 4:stop].translate(PLAIN)
+        if stop < at + 6 or min(name) < 32 or stop + 1 + AFTER_NAME > len(b):
             return None
         out.append((struct.unpack_from("<i", b, at)[0], readable(name), stop + 1, at))
         if out[-1][0] < 0:
@@ -126,12 +132,23 @@ def _commanders_from(b: bytes, at: int):
     return out or None
 
 
-def armies(b: bytes) -> list[tuple[list[Unit], list[Commander]]]:
+def armies(b: bytes, only_map: bool = False) -> list[tuple[list[Unit], list[Commander]]]:
     """The lists of units and commanders in a turn or order file.
 
     The first is the map. In a turn file, each battle fought last turn follows with its own
-    list: everyone who took part, as they were when it started.
+    list: everyone who took part, as they were when it started. The caller gets a copy to change as it likes.
     """
+    out = []
+    for units, coms in _rolls(b, only_map):
+        fresh = [copy(u) for u in units]
+        again = {u.number: u for u in fresh}
+        out.append((fresh, [replace(c, unit=again[c.unit.number]) for c in coms]))
+    return out
+
+
+@lru_cache(maxsize=16)
+def _rolls(b: bytes, only_map: bool) -> list[tuple[list[Unit], list[Commander]]]:
+    """The slow part of `armies`, done once for each file."""
     at, found = 0, []
     while (at := b.find(END, at)) >= 0:
         last = at - UNIT
@@ -147,6 +164,8 @@ def armies(b: bytes) -> list[tuple[list[Unit], list[Commander]]]:
                 found.append((units[::-1], [
                     Commander(n, name, by[h], b[spot + ORDER], struct.unpack_from("<h", b, spot + TARGET)[0], spot, start)
                     for (n, name, spot, start), h in zip(coms, heads) if h]))
+                if only_map:
+                    break
                 at = coms[-1][2] + AFTER_NAME
                 continue
         at += 1
@@ -160,6 +179,7 @@ def _is_province(b: bytes, at: int) -> bool:
     return bool(re.compile(rb"(?s)..\0\0" + NAMES).match(b, at))
 
 
+@lru_cache(maxsize=16)
 def _provinces(b: bytes) -> dict[int, bytes]:
     """Province number -> its record, number included. They are stored in order and end in the same two bytes."""
     # the map file names just before the first one look much like it, so take the last that fits
@@ -218,6 +238,7 @@ def _read_province(record: bytes) -> Province:
     return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:])
 
 
+@lru_cache(maxsize=16)
 def from_turn(data: bytes) -> bytes:
     """A blank order file made from a player's own turn file (.trn): what the game writes when you open a turn."""
     b = _opened(data)
@@ -234,7 +255,7 @@ def from_turn(data: bytes) -> bytes:
     over = b.find(b"\x02\x01" + b"\xff" * 6, more) + 8
     if min(start - 2, stop - 2, more - 8, over - 8) < 0:
         raise OrderError("The nation's own page could not be found.")
-    units, coms = armies(b)[0]
+    units, coms = _rolls(b, True)[0]
     units = [u for u in units if u.owner == me]
     mine = {u.number for u in units}
     coms = [c for c in coms if c.unit.number in mine]
@@ -290,7 +311,7 @@ class OrderFile(Actions):
         return count
 
     def _parse(self) -> None:
-        units, self.commanders = armies(bytes(self.body))[0]
+        units, self.commanders = armies(bytes(self.body), True)[0]
         self.units = {u.number: u for u in units}
         self._land: dict[int, tuple[int, int]] = {}
         self.provinces: dict[int, Province] = {}

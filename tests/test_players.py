@@ -10,12 +10,14 @@ import pytest
 from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.dominions.install import find_install
-from pforge.players import actions
+from pforge.players import actions, battle, gamedata, pictures
 from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
+from pforge.players.film import film
 from pforge.players.news import HEAD, read_news
+from pforge.players.orders import Unit
 from pforge.players.sight import GRANTS, Report, look
 
 needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
@@ -370,6 +372,65 @@ def test_a_battle_blow_by_blow():
     text = report(b, {60: "Ulm", 80: "Jotunheim"})
     assert "Noram: Ulm attacks Jotunheim. Ulm won" in text
     assert "Archer squad breaks" in text and "Jotunheim's army routs" in text and "Shrub" not in text.split("Strikes")[0]
+
+
+GUARDED = """\
+  60 vs 80 in lnr 9 (castlemode 2) lsatt0 lsdef0 xvcr-1
+  createvcr to60 lnr9 (own 80/80) def80 att60 cstlmode2 seed1
+crvcr: put land 9, owner 80, fortowner 80, pd 20
+initbattle lnr9 speclnr9 castlemode2 fort0 landowner80 highfarkillrit -1 (check=1)
+autodef: whatPD lnr 9, (0 30 10)  (0 0 0)  (0 0 0) (0 0 0)
+Create squad size for 9500001 (=20) hsm0
+Create squad size for 40 (=2) hsm1
+leftplayer teamhp 20 max 20 (batround 0)
+rightplayer teamhp 200-0 max 200 (batround 0)
+ensuregoodorders p80
+Get an order for Militia, ord 0, (oldord 0)
+receiveorder Militia
+Saving checksum 1 (5) (batround 0, ticks 1000)
+ensuregoodorders p60
+Get an order for Militia, ord 0, (oldord 0)
+receiveorder Militia
+Closest enemy (for Militia, w 0) = Militia, dist 40, evals 84
+putgrouporder 501 1 60 9500001
+Saving checksum 2 (6) (batround 0, ticks 2000)
+leftplayer teamhp 20 max 20 (batround 1)
+rightplayer teamhp 200-0 max 200 (batround 1)
+realbatmelee Militia strikes Militia with Spear (reach 1)
+expirebattleenches Militia (unr 3, hp -4, lnr 9 [-1,-1])
+realbatmelee Militia strikes Militia with Spear (reach 1)
+expirebattleenches Militia (unr 501, hp -4, lnr 9 [-1,-1])
+Saving checksum 3 (7) (batround 1, ticks 3000)
+_____ the winner is 60 _____
+broken unit: Militia (unr 4, hp 9, lnr -9), canret 1
+"""
+
+
+@needs_game
+def test_the_same_troops_on_both_sides_and_the_guard_are_told_apart(monkeypatch):
+    units = [Unit(n, 30, 10, 9, 40, 60, 0) for n in (501, 502)]
+    monkeypatch.setattr(battle, "_muster", lambda turn: [(9, units, [])])
+    b, = read_battles(GUARDED, {9: "Noram"}, b"a turn")
+    assert b.guards == Counter(Militia=20) and b.start == {"attacker": Counter(Militia=2), "defender": Counter(Militia=20)}
+    assert b.fallen() == {("Militia", "attacker"): 1, ("Militia", "defender"): 1} and (b.lost("attacker"), b.lost("defender")) == (1, 1)
+    assert b.ran == {("Militia", "defender"): 1}
+    told = film(b)
+    assert len(told["men"]) == 22 and [s["side"] for s in told["squads"]] == ["attacker", "defender"] and told["squads"][1]["guard"]
+    dead = [told["men"][i][0] for m in told["moments"] for i in m.get("dead", [])]
+    assert sorted(dead) == [0, 1]
+    first, later = told["moments"][0]["at"], told["moments"][-1]["at"]
+    assert first[0][0] < later[0][0] <= later[1][0] <= first[1][0]                         # they walk towards each other
+    assert film(read_battles(LOG, {9: "Noram"})[0]) is None                                # without a turn file nobody knows who was there
+
+
+@needs_game
+def test_units_have_the_pictures_of_the_game():
+    for name in ("Militia", "Centaur", "Godihuskarl", "Wolf"):
+        kind = next(k.number for k in gamedata.kinds() if k.name == name)
+        stands, strikes = pictures.unit(kind), pictures.unit(kind, True)
+        assert stands[:4] == strikes[:4] == b"\x89PNG" and stands != strikes
+        wide, high = (int.from_bytes(stands[i:i + 4], "big") for i in (16, 20))
+        assert 8 < wide <= 128 and 8 < high <= 128
 
 
 def test_the_same_troops_on_both_sides_are_not_guessed_at():

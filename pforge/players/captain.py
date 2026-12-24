@@ -6,6 +6,8 @@ point: write your own class with a ``turn(view)`` method that returns notes for 
 from __future__ import annotations
 
 from collections import deque
+from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 
 from . import gamedata
@@ -21,6 +23,12 @@ SUMMER, FROZEN = (3, 4), (9, 10, 11)                        # the turn, counted 
 LEADERS = {114, 115, 116, 117, 507}
 
 
+@lru_cache(maxsize=16)
+def _shown(data: bytes) -> tuple:
+    """What does not change while orders are given. A turn is looked at many times before it ends."""
+    return companies(data), enchantments(data), treaties(data), gods(data), hall_of_fame(data), scores(data)
+
+
 class View:
     """What the turn file shows its player, and the orders being written for it."""
 
@@ -32,9 +40,8 @@ class View:
         self.borders = borders or {}                        # pairs of provinces with a river, a pass or a wall between them
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)
-        self.companies, self.enchantments, self.treaties = companies(data), enchantments(data), treaties(data)
-        self.gods, self.fame = gods(data), hall_of_fame(data)
-        self.scores = scores(data)                          # month by month; the rivals' only if the game shows them
+        # the scores are month by month, and the rivals' only if the game shows them
+        self.companies, self.enchantments, self.treaties, self.gods, self.fame, self.scores = deepcopy(_shown(data))
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
         self.silent: set[int] = set()                       # sorts of priests the game has not let preach; from `Match`

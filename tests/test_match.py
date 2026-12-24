@@ -302,6 +302,13 @@ def test_the_month_is_sent_as_the_desk_shows_it(world, tmp_path, monkeypatch):
     with pytest.raises(brief.BadAction):
         tale.desk("order", {"do": {"do": "move", "who": captain["id"], "to": 999}})
     assert tale.options(captain["id"])["can"]
+    other = next(c for c in mine["commanders"] if c["id"] != captain["id"] and c["at"] == captain["at"])
+    joined = tale.desk("join", {"who": other["id"], "lead": captain["id"]})["desk"]
+    assert next(c for c in joined["commanders"] if c["id"] == other["id"])["with"] == captain["id"]
+    does = {o["who"]: o["do"] for o in joined["orders"] if "who" in o and not o["off"] and o["sort"] == "march"}
+    if does.get(captain["id"], {}).get("do") == "move":
+        assert does[other["id"]]["to"] == does[captain["id"]]["to"]
+    assert next(c for c in tale.desk("leave", {"who": other["id"]})["desk"]["commanders"] if c["id"] == other["id"])["with"] is None
     ready_to_go, sent, host = bytes(desk.draft(tale).view.orders.body), [], tale.match.host
     monkeypatch.setattr(tale.match, "host", lambda: (sent.append((bytes(tale.view.orders.body), list(tale.written))), host())[1])
     tale.say("end")
