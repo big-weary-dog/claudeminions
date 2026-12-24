@@ -17,12 +17,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
-from . import chart, scenes
+from . import chart, desk, fights, scenes
 from .scenes import URGENT, Choice, Scene
 from ..core import economy
 from ..players import brief, gamedata, plans, steward
-from ..players.battle import Battle, report
-from ..players.bots import STEWARD, TEMPERS, Bot, Temper, cast
+from ..players.battle import Battle, read_battles, report
+from ..players.bots import STEWARD, TEMPERS, Temper, cast
 from ..players.match import Ground, Match, MatchError
 from ..players.orders import SCHOOLS, OrderError
 
@@ -35,7 +35,9 @@ PEOPLES = {60: "smiths in black steel, slow and hard to kill",
 LEVELS = {"easy": "The other gods are half asleep.", "normal": "The other gods are awake.", "mighty": "The other gods are furious."}
 SEASONS = ("early spring", "spring", "late spring", "early summer", "summer", "late summer",
            "early autumn", "autumn", "late autumn", "early winter", "winter", "late winter")
-GRAVE = {"Gold": 100, "Unrest": 15, "Population": 300, "Tax": 25, "Dominion": 3}       # an event at least this big gets a line of its own
+GRAVE = {"Gold": 100, "Unrest": 15, "Population": 300, "Tax": 25, "Dominion": 5}       # an event at least this big gets a line of its own
+
+STALE = 12                  # months before the same sort of event is worth telling again
 
 
 @dataclass(frozen=True)
@@ -67,7 +69,7 @@ HELP = ("Your steward runs the realm. People come to you when something needs a 
         "  look        where you stand",
         "  map         the land you know, in words",
         "  army        your armies and commanders",
-        "  news        every message of this month",
+        "  news        every message of this month, small ones too",
         "  battles     the last battles, blow by blow",
         "  orders      the real orders that were given last month",
         "  attack X, hire N X      give an order yourself; the steward works around it",
@@ -96,6 +98,7 @@ class Tale:
         self.scene: Scene | None = None
         self.queue: list[str] = []                      # matters still to come up this month: keys of scenes.find
         self.given: list[dict] = []                     # orders the player gave this month
+        self.vetoed: set[str] = set()                   # what the steward would order and the player does not want: keys of desk.key
         self.written: list[dict] = []                   # everything that was ordered last month
         self.waiting = False                            # more months are to pass without a question
         self.alarm = False                              # something happened that should not be slept through
@@ -221,6 +224,7 @@ class Tale:
     def _open(self, save: Path) -> None:
         self.match, self.memory = Match.open(save), self._memory(save)
         self.battles = []
+        self._last_battles()
         self.tell("", "You remember where you were.")
         self.match.about.pop("saved", None)             # the month is taken up from its start
         self._month()
@@ -235,12 +239,55 @@ class Tale:
         self.memory["month"] = self.view.orders.turn
         (self.match.folder / "tale.json").write_text(json.dumps(self.memory, indent=1), "utf-8")
 
+    keep = _remember
+
+    def _last_battles(self) -> None:
+        """A tale from before battles were kept still has the log of its last month."""
+        folder = self.match.folder
+        if fights.months(folder) or not (folder / "log.txt").exists():
+            return
+        try:
+            view = self.match.view()
+            found = read_battles((folder / "log.txt").read_text("utf-8", "replace"), self.match.ground.names, self.match.turn_file().read_bytes(), {})
+            me = view.orders.nation
+            fights.keep(folder, view.orders.turn - 1, [fights.data(b, me, self.nations) for b in found if me in b.sides])
+        except (OrderError, OSError):
+            pass
+
+    # the desk: every order of the month, before it is sent
+
+    def redo(self) -> str:
+        """Start the month's orders afresh with those the player gave. What was refused first, or nothing."""
+        self.match.about.pop("saved", None)
+        self.view = self.match.view()
+        steward.remember(self.view, self.mind)
+        results = brief.apply(self.view, self.given)
+        self.given = [r["do"] for r in results if r["ok"]]
+        if self.given:
+            self.match.save(self.view)
+        return next((r["said"] for r in results if not r["ok"]), "")
+
+    def desk(self, op: str = "", data: dict | None = None) -> dict:
+        if not self.view:
+            raise brief.BadAction("There is no tale open. Begin one first.")
+        if op:
+            desk.change(self, op, data or {})
+        return {"desk": desk.page(self), "status": self.status()}
+
+    def options(self, who: int) -> dict:
+        if not self.view:
+            raise brief.BadAction("There is no tale open. Begin one first.")
+        return desk.options(self, who)
+
+    def fights(self, month: int | None = None) -> dict:
+        return fights.read(self.match.folder, month) if self.match and self.view else {"months": [], "month": None, "battles": []}
+
     # a month
 
     def _month(self, news: bool = True) -> None:
         self.view = self.match.view()
         f = self.view.orders
-        self.given = []
+        self.given, self.vetoed = [], set()
         if "plan" not in self.memory:                   # a tale from before there were plans
             self.memory["plan"] = self.memory.pop("course", "balance")
         self.memory.setdefault("steward", {k: self.memory[k] for k in ("guard", "prophet") if k in self.memory})
@@ -261,8 +308,9 @@ class Tale:
         return self.memory["steward"]
 
     def _news(self) -> None:
-        """Only what matters by itself gets a line. Small gains and losses are added up, and the rest is left to `news`."""
-        told, small, quiet = [], Counter(), 0
+        """Only what matters by itself gets a line, and nothing is told twice. The rest is left to `news`."""
+        told, learned, turn = [], {}, getattr(getattr(self.view, "orders", None), "turn", 0)
+        heard = getattr(self, "memory", {}).setdefault("heard", {})             # the opening of an event -> when it was last told
         for n in self.view.news:
             text = _clean(n.text)
             if n.sort in (0, 20) and n.sender > 4:
@@ -275,29 +323,22 @@ class Tale:
                 self.alarm = True
             elif n.sort == 7 and (m := re.search(r"Construction|Conjuration|Alteration|Evocation|Enchantment|Thaumaturgy|Blood", text)):
                 level = re.search(r"to level (\d+)", text)
-                told.append((2, "good", f"Your mages have mastered {m[0]}{' ' + level[1] if level else ''}."))
+                learned[m[0]] = max(learned.get(m[0], 0), int(level[1]) if level else 0)
             elif n.sort == 1 and text.startswith("The construction of"):
                 told.append((1, "good", text))
             elif n.sort == 1 and (m := re.match(r"An unexpected event has occured in (.+?)\. (.+?)(?: \((.+)\))?$", text)):
                 effects = [(e[1].strip(), int(e[2].replace("+-", "-").replace(" ", ""))) for e in re.finditer(r"([A-Z][A-Za-z ]+?) ([+-]+\s?\d+)", m[3] or "")]
                 if any(abs(amount) >= GRAVE.get(what, 10 ** 9) for what, amount in effects):
                     story = m[2].split(". ")[0].rstrip(".")
-                    told.append((1, "event", f"{m[1]}: {story} ({m[3].replace('+-', '-')})."))
-                elif effects:
-                    small.update({(what, amount > 0): amount for what, amount in effects})
-                    quiet += 1
-                else:
-                    quiet += 1
-            elif n.sort != 5:
-                quiet += 1
-        told.sort(key=lambda x: x[0])
+                    opening = " ".join(story.split()[:5])
+                    if turn - heard.get(opening, -99) >= STALE:         # the tenth festival is not a story any more
+                        heard[opening] = turn
+                        told.append((1, "event", f"{m[1]}: {story} ({m[3].replace('+-', '-')})."))
+        if learned:
+            told.append((2, "good", f"Your mages have mastered {' and '.join(f'{s} {n}' if n else s for s, n in learned.items())}."))
+        told = sorted(dict.fromkeys(told), key=lambda x: x[0])
         for _, kind, text in told[:4]:
             self.tell(text, kind=kind)
-        quiet += len(told[4:])
-        if small:
-            self.tell("Small things: " + ", ".join(f"{amount:+} {what.lower()}" for (what, _), amount in small.items() if amount) + ".", kind="quiet")
-        elif quiet > 5:
-            self.tell(f"({quiet} smaller messages. Type news to read them.)", kind="quiet")
 
     def place(self, n: int) -> str:
         return self.view.names.get(n) or f"province {n}"
@@ -418,10 +459,11 @@ class Tale:
     def _pass(self) -> None:
         self.alarm, self.scene, self.queue = False, None, []
         self.memory["levels"] = dict(self.view.orders.research)
-        bot = Bot(COURSES[self.course()].temper, self.match.about.get("tale", 1), self.mind)
-        bot.turn(self.view, {a["who"] for a in self.given if "who" in a})
-        self.written = self.given + bot.given
+        month = desk.draft(self, self.mind)
+        bot, self.view = month.bot, month.view
+        self.written = [r["do"] for r in month.rows if r["ok"] and not r["off"]]
         self._deeds(self.written)
+        works = {n for n in self.view.mine if self.view.reports[n].building}
         if self.mind.pop("road", 0) == self.view.orders.turn:
             self.tell(f"The army is on the road to {self.place(self.mind['bold'])}.", kind="quiet")
         self.match.save(self.view)
@@ -440,6 +482,13 @@ class Tale:
         except OrderError:
             self._finish("Nobody is left to hear you. Your name fades from the prayers, and then from memory.")
             return
+        fights.keep(self.match.folder, view.orders.turn - 1, [fights.data(b, me, self.nations) for b in done.battles])
+        for n in sorted(view.mine):
+            now = view.reports[n]
+            if n in works and not now.building and now.fort:
+                self.tell(f"The fort in {self.place(n)} is finished. It can now train mages and soldiers of our own.", kind="good")
+            elif now.building and n not in works:
+                self.tell(f"Masons are at work on a fort in {self.place(n)}. It takes some months.", kind="good")
         gained, lost = view.mine - before, before - view.mine
         self.memory["lost"] = sorted(lost)
         for b in done.battles:
@@ -462,32 +511,20 @@ class Tale:
         self._month()
 
     def _deeds(self, orders: list[dict]) -> None:
-        """The steward's month in one line."""
-        raised, heads, others = Counter(), [], []
+        """The steward's month in one line. Recruiting goes on every month, so only the Orders page has it."""
+        others = []
         marches: dict[int, int] = {}
         for a in orders:
-            if a["do"] == "hire":
-                for part, into in (("troops", raised), ("commanders", None)):
-                    for k, n in (a.get(part) or {}).items():
-                        if into is None:
-                            heads.append(gamedata.kind(int(k)).name)
-                        else:
-                            into[gamedata.kind(int(k)).name] += n
-            elif a["do"] == "move" and a["to"] not in self.view.mine:
+            if a["do"] == "move" and a["to"] not in self.view.mine:
                 c = next((c for c in self.view.orders.commanders if c.number == a["who"]), None)
                 marches[a["to"]] = marches.get(a["to"], 0) + (len(self.view.orders.army(c)) if c else 0)
-            elif a["do"] in ("build fort", "build temple", "build lab"):
+            elif a["do"] in ("build temple", "build lab"):          # forts are told about when the masons are there
                 others.append(f"a {a['do'].split()[1]} is begun")
             elif a["do"] == "become prophet":
                 others.append("a prophet is named")
             elif a["do"] == "claim throne":
                 others.append("a throne is claimed")
-        few = sum(raised.values()) < 25                 # the usual handful is not news
         parts = [f"{men} soldiers march on {self.place(n)}" for n, men in marches.items()]
-        if raised and not few:
-            parts.append(f"{sum(raised.values())} recruits are called up ({', '.join(name for name, _ in raised.most_common(2))})")
-        if len(heads) > 1:
-            parts.append(f"{', '.join(dict.fromkeys(heads))} hired")
         parts += dict.fromkeys(others)
         if parts:
             told = "; ".join(parts) + "."
@@ -609,7 +646,7 @@ class Tale:
 
     def _fort(self, n: int) -> str:
         now = self.view.reports[n]
-        return "a fort going up" if now.building else (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else ""
+        return f"a fort going up, month {now.months or 1} of the work" if now.building else (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else ""
 
     def _kinds(self, team: list) -> str:
         names = Counter(gamedata.kind(u.kind).name for c in team for u in self.view.orders.army(c))

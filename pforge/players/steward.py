@@ -6,7 +6,7 @@ and it knows only what `View` shows, so it can be wrong.
 from __future__ import annotations
 
 import math
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
@@ -129,6 +129,13 @@ def remember(view, memory: dict) -> None:
         if n in view.mine or not now.scouted:
             continue
         holder, mean, count, last = seen.get(str(n), (now.holder, 0, 0, 0))
+        guard = memory.get("guard", {})
+        if holder != now.holder:
+            guard.pop(str(n), None)                     # someone else stands there now
+        elif str(n) in guard and last != turn:
+            guard[str(n)] *= 0.85                       # a lost battle counts for less every month that scouts look again
+            if guard[str(n)] < 100:
+                del guard[str(n)]
         if holder != now.holder or turn - last > 8:
             mean, count = 0, 0
         if last != turn or not count:
@@ -253,8 +260,8 @@ def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None
     plain = [x for x in can if not x[0].sacred]
     fair = lambda k: worth(k.number) / max(k.arms / max(1, now.arms), k.points / max(1, now.points))      # noqa: E731
     usual = max((fair(k) for k, _ in plain), default=0)
-    if now.holy > 0:                                                    # few may come, so only if they are worth their share
-        take([x for x in can if x[0].sacred and fair(x[0]) >= 0.9 * usual], 1, now.holy)
+    if now.holy > 0:                                                    # the capital always raises its sacred troops first
+        take([x for x in can if x[0].sacred and (province == view.home or fair(x[0]) >= 0.9 * usual)], 1, now.holy)
     shooters = [x for x in plain if x[0].blows[1] > x[0].blows[0] / 3 and not x[0].value(gamedata.MOUNT)]
     line = [x for x in plain if x not in shooters]
     take(line, 0.66 if shooters else 1)
@@ -263,16 +270,16 @@ def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None
     return out
 
 
-def clear_queue(view, province: int, have: Means | None = None) -> int:
-    """Take back troops who would wait for more than another month. Returns the gold."""
+def late(view, province: int, have: Means | None = None) -> Counter:
+    """Troops in the queue who would wait for more than another month."""
     f, have = view.orders, have or means(view, province)
     arms = points = 0
-    late = []
+    out: Counter = Counter()
     for k, _ in f.provinces[province].troops:
         arms, points = arms + gamedata.kind(k).arms, points + gamedata.kind(k).points
         if arms > 2 * have.arms or points > 2 * have.points:
-            late.append(k)
-    return f.unhire(province, troops=late) if late else 0
+            out[k] += 1
+    return out
 
 
 def leader(view, province: int) -> tuple[int, int] | None:

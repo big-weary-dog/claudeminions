@@ -2,17 +2,20 @@
 import http.client
 import json
 import threading
+from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from pforge.adventure import chart, scenes
+from pforge.adventure import chart, desk, fights, scenes
 from pforge.adventure.server import AdventureServer
-from pforge.adventure.tale import Tale, _clean
+from pforge.adventure.tale import COURSES, Tale, _clean
 from pforge.arena.play import ready
 from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata, plans, steward
+from pforge.players.battle import Battle, Round
 from pforge.players.bots import TEMPERS, Bot, cast
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
@@ -113,6 +116,34 @@ def test_the_long_view(world, tmp_path):
     assert captain.number not in {a["who"] for a in steward.muster(view, spare=captain.number)}
 
 
+def _realm(turn: int, gold: int, lands: int, income: int = 600):
+    return SimpleNamespace(mine=set(range(lands)), scores={1: [SimpleNamespace(income=income)]},
+                           orders=SimpleNamespace(turn=turn, gold=gold, nation=1))
+
+
+def test_forts_follow_the_mages_we_want():
+    assert plans.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
+    assert plans.forts_wanted(_realm(3, 500, 2), 1, 4) == 2                     # the second as soon as there is land for it
+    assert plans.forts_wanted(_realm(20, 500, 12), 0, 8) > plans.forts_wanted(_realm(20, 500, 12), 0, 1)
+    assert plans.forts_wanted(_realm(8, 2000, 12), 1, 4) > plans.forts_wanted(_realm(8, 200, 12), 1, 4)
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_a_lost_attack_is_not_repeated_with_as_few():
+    bot = Bot("raider", 1)
+    bot.memory["sent"] = {"9": 3000}
+    lost = SimpleNamespace(province=9, sides=(60, 0), attacker=60, defender=0, winner=0, rounds=[])
+    bot.learn(60, [lost])
+    assert bot.memory["guard"]["9"] * steward.PER_HEALTH >= 1.5 * 3000
+
+
+@hosted
+def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
+    view = Match.create(tmp_path / "game", world, seats=[61], seed=2).view()
+    lot = steward.levy(view, view.home, view.orders.gold)
+    assert sum(n for k, n in lot.items() if gamedata.kind(k).sacred) >= 1
+
+
 def test_more_looks_and_more_soldiers_make_better_odds():
     seen = SimpleNamespace(units=40, kinds=(28,))
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
@@ -138,8 +169,10 @@ def test_only_news_that_matters_is_told():
     odd = "An unexpected event has occured in "
     assert _told((5, -1, "The province contains about 30 enemy units."), (2, -1, "Mari has cast Summon Sea Dogs.")) == []
     assert _told((1, -1, odd + "Ulm. A festival was held.")) == []
-    small = _told(*[(1, -1, odd + "Ulm. Gems were found.##EFFEarth Gems +3")] * 3)
-    assert len(small) == 1 and "+9 earth gems" in small[0]
+    assert _told(*[(1, -1, odd + "Ulm. Gems were found.##EFFEarth Gems +3")] * 3) == []
+    flood = (1, -1, odd + "Ulm. A flood has hit the land. Woe.##EFFPopulation -900")
+    assert len(_told(flood, (1, -1, flood[2].replace("Ulm", "Bern")))) == 1                 # one flood is a story, two are weather
+    assert len(_told((0, 61, "Hello."), (0, 61, "Hello."))) == 1
     assert "Famine has struck the land" in _told((1, -1, odd + "Ulm. Famine has struck the land. Woe.##EFFPopulation -400"))[0]
     assert "Hello" in _told((0, 61, "Hello there."))[0]
     assert "do not want peace" in _told((0, 61, "Now the head of our herald has been returned to us."))[0]
@@ -241,6 +274,54 @@ def test_a_tale_is_told_kept_and_taken_up_again(world, tmp_path):
     other = Tale(tmp_path / "tales", world)
     assert f"month {month}" in other.begin()["choices"][0]
     assert other.say("1")["choices"] == page["choices"] or tale.memory["quiet"]
+
+
+@hosted
+def test_the_month_is_sent_as_the_desk_shows_it(world, tmp_path, monkeypatch):
+    tale = Tale(tmp_path / "tales", world)
+    for words in ("", "1", "Man", "1"):
+        tale.say(words) if words else tale.begin()
+    alone = Bot(COURSES[tale.course()].temper, tale.match.about["tale"], deepcopy(tale.mind))
+    view = tale.match.view()
+    alone.turn(view)
+    assert bytes(view.orders.body) == bytes(desk.draft(tale).view.orders.body)              # untouched, it is the steward's own month
+    page = tale.desk()["desk"]
+    hires = [o for o in page["orders"] if o["key"].startswith(f"hire {tale.view.home} troops")]
+    assert hires and page["left"] < page["gold"] and all(o["ok"] and o["text"] for o in page["orders"])
+    without = tale.desk("cancel", {"key": hires[0]["key"]})["desk"]
+    assert without["left"] > page["left"] and next(o for o in without["orders"] if o["key"] == hires[0]["key"])["off"]
+    kind = int(hires[0]["key"].split()[-1])
+    mine = tale.desk("order", {"do": {"do": "hire", "at": tale.view.home, "troops": {str(kind): 2}}})["desk"]
+    assert [o["do"]["troops"] for o in mine["orders"] if o["key"] == hires[0]["key"] and not o["off"]] == [{str(kind): 2}]
+    captain = next(c for c in mine["commanders"] if c["men"])
+    squad = captain["squads"][0]
+    plan = {"do": "battle plan", "who": captain["id"], "squad": squad["squad"], "order": "hold and attack", "target": "archers",
+            "formation": "box", "x": -7, "y": 4}
+    after = next(c for c in tale.desk("fight", {"do": plan})["desk"]["commanders"] if c["id"] == captain["id"])
+    assert after["yours"] and (after["squads"][0]["x"], after["squads"][0]["y"], after["squads"][0]["target"]) == (-7, 4, "archers")
+    with pytest.raises(brief.BadAction):
+        tale.desk("order", {"do": {"do": "move", "who": captain["id"], "to": 999}})
+    assert tale.options(captain["id"])["can"]
+    ready_to_go, sent, host = bytes(desk.draft(tale).view.orders.body), [], tale.match.host
+    monkeypatch.setattr(tale.match, "host", lambda: (sent.append((bytes(tale.view.orders.body), list(tale.written))), host())[1])
+    tale.say("end")
+    assert sent[0][0] == ready_to_go and {"do": "hire", "at": page["lands"][0]["id"], "troops": {str(kind): 2}} in sent[0][1]
+    assert not tale.vetoed and not [line for line in tale.out if "objects" in line["text"]]
+
+
+def test_a_battle_as_data_adds_up_and_is_kept(tmp_path):
+    rounds = [Round(0, {"attacker": 100, "defender": 50}), Round(1, {"attacker": 90, "defender": 0})]
+    rounds[1].deaths = [("Militia", 7, "Knight", "Lance"), ("Militia", 8, "Knight", "Lance"), ("Shrub", 9, "Knight", "Lance")]
+    rounds[1].strikes["Knight", "Militia", "Lance"] = 5
+    b = Battle(3, "Ulm", 60, 0, 60, {"attacker": 100, "defender": 50}, rounds, side={"Knight": "attacker", "Militia": "defender"},
+               start={"attacker": Counter(Knight=4), "defender": Counter(Militia=2)}, certain=True)
+    told = fights.data(b, 60, {60: "Ulm"})
+    assert told["won"] and told["mine"] == "attacker" and told["lost"] == [0, 2] and told["start"] == [4, 2]
+    assert {u["name"]: (u["start"], u["died"], u["kills"]) for u in told["units"]} == {"Knight": (4, 0, 2), "Militia": (2, 2, 0)}
+    fights.keep(tmp_path, 9, [told])
+    fights.keep(tmp_path, 12, [told, told])
+    assert fights.read(tmp_path)["month"] == 12 and len(fights.read(tmp_path, 9)["battles"]) == 1 and fights.months(tmp_path) == [12, 9]
+    assert fights.read(tmp_path / "nowhere")["battles"] == []
 
 
 def test_the_page_answers_only_its_own_address(tmp_path):

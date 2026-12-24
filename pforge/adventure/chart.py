@@ -78,6 +78,8 @@ def known(view, folder: Path, aim: int = 0) -> dict:
         for key in ("throne", "fort"):
             if getattr(now, key):
                 row[key] = True
+        if now.building:
+            row["building"] = now.months or 1
         if n == view.home:
             row["home"] = True
         if row:

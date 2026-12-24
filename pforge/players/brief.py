@@ -50,6 +50,7 @@ FIELDS = {
     "path": {"enum": list(PATHS[:9]), "description": "a kind of gem; blood means slaves"},
     "monthly": BOOL | {"description": "repeat it every month while it can be paid"},
     "squad": INT | {"minimum": 0, "maximum": 4, "description": "which of the commander's five squads"},
+    "groups": {"type": "object", "description": "unit type id -> squad, 0 to 4", "additionalProperties": {"type": "integer"}},
     "order": {"enum": list(codes.BATTLE), "description": "what they do in battle"},
     "target": {"enum": list(codes.TARGETS), "description": "whom they go for"},
     "formation": {"enum": list(codes.FORMATIONS)},
@@ -309,6 +310,19 @@ def _dismiss(d, who):
     army = d.f.army(c)
     d.f.release(army)
     return f"{len(army)} troops leave {c.name}."
+
+
+@_action("arrange", "Sort a commander's troops into squads by type. Types not named stay where they are.", "who groups")
+def _arrange(d, who, groups):
+    c, by = d.who(who), {}
+    for kind, squad in groups.items():
+        if not str(kind).isdigit() or type(squad) is not int or not 0 <= squad < 5:
+            raise BadAction("Groups are unit type ids with a squad from 0 to 4.")
+        by.setdefault(squad, []).extend(u for u in d.f.army(c) if u.kind == int(kind))
+    for squad, units in by.items():
+        if units:
+            d.f.join(c, units, squad)
+    return f"{c.name}'s troops stand in {sum(map(bool, d.f.squads(c)))} squads."
 
 
 @_action("battle plan", "How one squad fights.", "who", "squad order target formation x y")

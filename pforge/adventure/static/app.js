@@ -19,6 +19,7 @@ function line(text, kind) {
 
 function status(s) {
   document.title = s ? `Month ${s.month}, ${s.nation}` : "Dominions, Text Adventure Edition";
+  $("tabs").hidden = !s;
   $("status").replaceChildren(...(s ? [["", s.nation], ["month", s.month], ["gold", s.gold], ["gems", s.gems], ["provinces", s.provinces], ["soldiers", s.soldiers]] : [["", "a terminal, flickering"]]).map(([name, value]) => {
     const span = document.createElement("span"), b = document.createElement("b");
     b.textContent = value;
@@ -73,6 +74,8 @@ async function run(path, data) {
     }
     choices(page.choices);
     status(page.status);
+    desk.clear();
+    if (!page.status) desk.show("story"); else desk.refresh();
     chart.show(page.map);
   } catch (problem) {
     line(problem instanceof TypeError ? "The storyteller is gone. Start it again and reload this page." : problem.message, "bad");
@@ -103,8 +106,6 @@ words.addEventListener("keydown", (e) => {
   at = Math.max(0, Math.min(typed.length, at + (e.key === "ArrowUp" ? -1 : 1)));
   words.value = typed[at] || "";
 });
-chart.onpick = (text) => { if (!busy) { words.value = text; words.focus(); } };
+chart.onpick = (text) => { if (!busy) { desk.show("story"); words.value = text; words.focus(); } };
 addEventListener("keydown", () => { if (busy) hurry = true; });
 addEventListener("pointerdown", () => { if (busy) hurry = true; });
-status(null);
-run("/api/begin", {});

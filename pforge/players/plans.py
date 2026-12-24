@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from . import brief, gamedata, steward
 from .gamedata import PATHS
+from .orders import FORT_GOLD
 
 # Spells worth working towards, and how much. The ones a computer player casts well by itself count most: straight damage,
 # raising soldiers, and blessings for a whole army.
@@ -71,7 +72,8 @@ def fort_sites(view) -> list[int]:
     """Own provinces where a fort would do most, best first.
 
     A fort frees the other half of its own province's resources and draws on the neighbours that have none themselves. Two
-    forts that share neighbours take from the same pot, and a fort next door takes the whole province out of it.
+    forts that share neighbours take from the same pot, and a fort next door takes the whole province out of it. So
+    a place next to a fort is only used when there is no other and the gold is there: its laboratory still trains mages.
     """
     have, me = forts(view), view.orders.nation
     circles = {n: set(view.links.get(n, [])) for n in have}
@@ -79,21 +81,29 @@ def fort_sites(view) -> list[int]:
     out = []
     for n in view.mine:
         now = view.reports[n]
-        if n in have or now.fort_holder != me or (now.unrest or 0) > 40 or any(n in c for c in circles.values()):
+        if n in have or now.fort_holder != me or (now.unrest or 0) > 40:
             continue
+        inside = sum(n in c for c in circles.values())
         ring = [m for m in view.links.get(n, []) if m not in have]
         shared = [m for m in ring if any(m in c for c in circles.values())]
         value = iron(n) + 0.3 * sum(iron(m) if m in view.mine else 40 for m in ring) - 0.6 * sum(max(iron(m), 60) for m in shared)
         value += (now.population or 0) / 150 + (60 if now.throne else 0) + (25 if now.lab else 0)
         value -= 60 * sum((view.holders.get(m) or 0) > 4 and m not in view.mine for m in ring)
-        out.append((value, n))
-    return [n for _, n in sorted(out, reverse=True)]
+        out.append((inside, value, n))
+    free = [x for x in out if not x[0]]
+    if not free and view.orders.turn >= 4 and view.orders.gold > 0.3 * FORT_GOLD:
+        free = [x for x in out if x[0] == 1]
+    return [n for _, _, n in sorted(free, reverse=True)]
 
 
-def forts_wanted(view, eager: int) -> int:
-    """How many forts the income can keep busy: each wants a mage and a company of soldiers every month."""
-    rich = view.orders.gold > 1500                          # more than can be spent in the forts there are
-    return 1 + min(eager + int(income(view) // 600) + rich, max(0, view.orders.turn // 4) + rich, len(view.mine) // 2)
+def forts_wanted(view, eager: int, mages: int = 0) -> int:
+    """How many forts to have by now. Each one with a laboratory trains a mage a month, so the more *mages* a player
+    wants, the more forts. One more every four months, as far as land and income carry them, and sooner with gold to spare."""
+    rich = view.orders.gold > 1200                          # more than can be spent in the forts there are
+    most = max(1, eager, mages // 2) + int(income(view) // 400)
+    turn, lands = view.orders.turn, len(view.mine)
+    early = 0 if turn < 3 or lands < 2 else 1          # the second as soon as there is land for it
+    return 1 + min(most + rich, early + max(0, (turn - 5) // 4) + rich, max(early, lands // 3))      # more once the realm can carry them
 
 
 def lab_sites(view) -> list[int]:

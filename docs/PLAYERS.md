@@ -34,6 +34,14 @@ of them, and quiet months pass by themselves. The game itself hosts every month.
 - `help` lists what else you can type. `attack`, `hire` and `study` give an order yourself, and the steward works around it. `orders` shows what was written.
 - The steward starts no war with another god unless you choose it, but it fights back.
 
+Beside the story there are three more views:
+
+- **Orders** shows everything the steward will send this month, with the odds of each attack and what the next fort is waiting for.
+  Cancel, change or add any order. The month ends with exactly what is shown.
+- **Armies** shows who is in each army. Drag squads on the field, and set their orders, targets, formations and the commander's first five rounds.
+  Your battle plan stays until you give it back to the steward.
+- **Battles** replays each fight round by round: who died to what, and how every sort of soldier did. The last 36 months with battles are kept.
+
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 
 It listens on this PC only. Peoples who live under the sea cannot be played, because armies are only sent over land.
@@ -91,14 +99,23 @@ The steward and the rivals share these habits. The numbers were measured by host
   by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
 - **Odds.** Scouts name the types they see. Each is weighed by its real health, armour, weapons, morale and abilities, and reports are
   averaged over months. One glance gets a safety margin. An army too small for a target gathers until it has enough.
-- **Forts.** One commander is the builder and leads no soldiers. Forts go where their circles do not share provinces. Each gets a laboratory.
+- **Forts.** The second starts as soon as there is land for it, and more follow with land, income and the number of mages wanted.
+  One commander, hired among conquered people where possible, builds and leads no soldiers. Forts go where their circles do not share
+  provinces, or next to each other when there is no better place. Each gets a laboratory.
+- **Gold.** What is not being saved for a fort is spent every month, on mages first, then soldiers and the border guard.
+  The capital calls up its sacred troops first.
 - **Mages.** One a month from each fort or laboratory unless something else is needed, local mages included. They stay in and study, except for up to two with a big army.
 - **Research goals.** One spell or item at a time, chosen for what our mages can cast. `study Falling Fires` in the adventure sets it yourself.
 - **Formations.** Infantry in front, archers behind, cavalry on the flanks.
+- **Lost battles.** A place that beat us is not attacked again with as few. That fear fades each month scouts look again, and ends when it changes hands.
 - **Defence.** Armies come back when a rival stands next to a fort.
 
 Compared with the version before, from 15 identical starts with 8 nations on one map with about 20 provinces a player: 8.7 provinces by month 12 instead
 of 6.4, and 6.9 mages instead of 4.1. Nations differ a lot: from 5 provinces to 12.
+
+A later version builds forts sooner. From 16 identical starts with the same 8 nations, against the one above: the second fort is seen around
+month 7 or 8 instead of 11, and by month 15 there are 2.8 forts instead of 1.8 and 7.9 mages instead of 7.3. Provinces at month 12 are the
+same, 7.8. Research is a little behind at that point, 8.8 levels instead of 10.1: the forts have to pay for themselves first.
 
 In six mixed games on the same map, after 13 months, the scripted rivals held 10.0 provinces on average and the game's normal AI 6.4. These are small tests. In an earlier one, one game was stopped by an error in one of Dominions' own random events. The same month passed
 when it was hosted again, so `Match` now restores the month and tries up to three times.

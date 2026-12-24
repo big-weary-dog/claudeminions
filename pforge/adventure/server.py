@@ -8,12 +8,15 @@ import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from ..players.brief import BadAction
 from ..players.match import MatchError
+from ..players.orders import OrderError
 from ..web.server import Handler, HttpError
 from . import chart
 from .tale import Tale
 
 ROUTES = [("POST", re.compile(r"/api/begin"), "begin"), ("POST", re.compile(r"/api/say"), "say"),
+          ("POST", re.compile(r"/api/desk"), "desk"), ("POST", re.compile(r"/api/options"), "options"), ("POST", re.compile(r"/api/battles"), "battles"),
           ("GET", re.compile(r"/map/([\w-]{1,80})/(\d)/(land|lands)"), "map")]
 
 
@@ -26,7 +29,7 @@ class Teller(Handler):
             raise HttpError(409, "The month is still passing. Wait for it.")
         try:
             self._json(act(self.server.tale))
-        except MatchError as exc:
+        except (MatchError, BadAction, OrderError) as exc:
             raise HttpError(409, str(exc)) from None
         finally:
             self.server.busy.release()
@@ -46,6 +49,24 @@ class Teller(Handler):
         if not isinstance(words, str):
             raise HttpError(400, "Say something.")
         self._turn(lambda tale: tale.say(words) if tale.scene else tale.begin())
+
+
+    def on_desk(self, data: dict) -> None:
+        op = data.get("op", "")
+        if not isinstance(op, str):
+            raise HttpError(400, "Say what to change.")
+        self._turn(lambda tale: tale.desk(op, data))
+
+    def on_options(self, data: dict) -> None:
+        if type(data.get("who")) is not int:
+            raise HttpError(400, "Say which commander.")
+        self._turn(lambda tale: tale.options(data["who"]))
+
+    def on_battles(self, data: dict) -> None:
+        month = data.get("month")
+        if month is not None and type(month) is not int:
+            raise HttpError(400, "A month is a number.")
+        self._turn(lambda tale: tale.fights(month))
 
 
 class AdventureServer(ThreadingHTTPServer):

@@ -323,6 +323,18 @@ class Actions:
         values = x & 255, y & 255, _code(codes.BATTLE, order, "battle order"), _code(codes.TARGETS, target, "target")
         self.body[who.at + STAND:who.at + STAND + 4] = bytes(values)
 
+    def battle_plan(self, who) -> dict:
+        """How a commander and their squads are told to fight, in the words `deploy`, `stand` and `script` take."""
+        word = lambda table, code: next((w for w, n in table.items() if n == code), "none")            # noqa: E731
+        signed = lambda at: struct.unpack_from("b", self.body, who.at + at)[0]                          # noqa: E731
+        return {"squads": [{"order": word(codes.BATTLE, signed(SQUAD_ORDER + i)), "target": word(codes.TARGETS, signed(SQUAD_TARGET + i)),
+                            "formation": word(codes.FORMATIONS, signed(FORMATION + i)), "x": signed(PLACE_X + i), "y": signed(PLACE_Y + i)}
+                           for i in range(5)],
+                "stand": {"order": word(codes.BATTLE, signed(OWN_ORDER)), "target": word(codes.TARGETS, signed(OWN_TARGET)),
+                          "x": signed(STAND), "y": signed(STAND + 1)},
+                "script": [next((w for w, n in codes.SCRIPT.items() if n == step), step)
+                           for step in struct.unpack_from("<5h", self.body, who.at + SCRIPT_AT)]}
+
     @staticmethod
     def _place(x: int, y: int) -> None:
         if abs(x) > codes.SQUAD_X or abs(y) > codes.SQUAD_Y:
