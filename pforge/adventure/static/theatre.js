@@ -104,14 +104,15 @@ const theatre = (() => {
     pause();
     if (!open_stage()) return false;
     film = null;
-    const poses = await sheet(data.types), old = data.feet ? await unpack(data.feet, data.men.length) : null, ways = data.walk ? steps_of(await numbers(data.walk), data.men.length) : null, hits = data.hits ? await numbers(data.hits) : [];
+    const poses = await sheet(data.types), old = data.feet ? await unpack(data.feet, data.men.length) : null, ways = data.walk ? steps_of(await numbers(data.walk), data.men.length) : null, hits = data.hits ? await numbers(data.hits) : [], arrows = data.arrows ? await numbers(data.arrows) : [];
     feet = old;
     said = tell; names = who; at = 0; heard = -1; last = data.moments.length - 1;
     const n = data.squads.length;
     squads = data.squads.map((q, i) => ({ ...q, side: SIDE[q.side], men: [], broke: Infinity, heat: new Float32Array(last + 1), foe: new Int16Array(last + 1).fill(-1), shoots: new Float32Array(last + 1) }));
-    men = data.men.map(([squad, type], i) => ({ squad, type, i, dead: Infinity, born: 0, way: ways?.[i], blows: [], slot: squads[squad].men.push(i) - 1, pose: poses[type], ...data.types[type] }));
+    men = data.men.map(([squad, type], i) => ({ squad, type, i, dead: Infinity, born: 0, way: ways?.[i], blows: [], fires: [], slot: squads[squad].men.push(i) - 1, pose: poses[type], ...data.types[type] }));
     if (ways) for (const m of men) { m.born = m.way[0].from; m.room = Math.max(1, Math.floor(10 / Math.min(10, m.size))); }
     for (let i = 0; i < hits.length; i += 3) men[hits[i + 1]].blows.push([hits[i] / 100, hits[i + 2]]);
+    for (let i = 0; i < arrows.length; i += 4) { const m = men[arrows[i + 1]], t = arrows[i] / 100; m.fires.push([t, arrows[i + 2], arrows[i + 3]]); squads[m.squad].shoots[clamp(Math.floor(t), 0, last)]++; }
     for (const [k, t] of data.falls || []) men[k].dead = t / 100;
     data.moments.forEach((m, t) => {
       for (const [a, b, k] of m.blows || []) { squads[a].heat[t] += k; squads[a].foe[t] = b; squads[b].heat[t] += .001; if (squads[b].foe[t] < 0) squads[b].foe[t] = a; }
@@ -142,7 +143,8 @@ const theatre = (() => {
     });
     const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
     const missed = Object.entries(c?.missed || {}).reduce((n, [k, v]) => n + (k.startsWith("blow") ? v : 0), 0);
-    about.textContent = data.walk ? `Every step here follows the game's rules: one square at a time, at each soldier's own speed, with ten points of size to a square and one blow a round. The armies line up and march by the game's own rules and targets. Who fought, fled and died, and when, is from the log. The game does not write down the squares, so in the melee this is one way it could have gone, not a record.${missed ? ` ${count_of(missed, "blow", "blows")} of ${c.blows.toLocaleString("en")} in the log could not be placed, so you do not see ${missed === 1 ? "it" : "them"}.` : ""}`
+    about.textContent = data.recorded ? `This is a recording. Every step, blow, shot and death was read from the game while it worked this battle out.${missed ? ` ${count_of(missed, "blow", "blows")} of ${c.blows.toLocaleString("en")} in the log could not be tied to a soldier, so you do not see ${missed === 1 ? "it" : "them"}.` : ""}`
+      : data.walk ? `This battle was not recorded, so its movement is a guess and partly wrong: soldiers who throw or shoot can walk into melee, for one. Who fought, fled and died, and when, is from the game's log.${missed ? ` ${count_of(missed, "blow", "blows")} of ${c.blows.toLocaleString("en")} in the log could not be placed, so you do not see ${missed === 1 ? "it" : "them"}.` : ""}`
       : "This is an older replay with estimated movement. Its units can slide or jump around.";
     slide.max = last;
     film = data;
@@ -239,9 +241,16 @@ const theatre = (() => {
       const q = squads[m.squad], dead = t >= m.dead, moment = dead ? m.dead : t, [x, y] = where(m, moment), on = m.way ? m.way[step(m, moment)] : null, gone = !dead && (on ? (on.x < 0 || on.x > 99) && moment >= on.to : moment > q.broke && (x < -1 || x > 101));
       if (gone) continue;
       if (!dead) standing[q.side]++;
+      for (const [from, ex, ey] of m.fires) {              // in the air for up to two moments, from the hand to where it came down
+        const life = (t - from) / 1.7;
+        if (life < 0 || life > 1) continue;
+        const [sx, sy] = where(m, from), high = 1.5 + Math.hypot(ex + .5 - sx, ey + .5 - sy) * .16, p = (v) => [mix(sx, ex + .5, v), 1 + high * 4 * v * (1 - v) - v * .9, mix(sy, ey + .5, v)];
+        lines.push(...p(Math.max(0, life - .035)), 1, .95, .8, .25, ...p(life), 1, .95, .8, 1);
+      }
       const forward = q.side ? -1 : 1, blow = on && !dead ? m.blows.find((b) => t >= b[0] - .15 && t < b[0] + .85) : null, foe = blow ? where(men[blow[1]], Math.min(blow[0], men[blow[1]].dead)) : null, aim = foe ? Math.hypot(foe[0] - x, foe[1] - y) || 1 : 1;
-      const ran = !dead && t > q.broke + (on ? 0 : 1) && (!on || on.dx * forward < 0), face = (ran ? -forward : foe && Math.abs(foe[0] - x) > .3 ? Math.sign(foe[0] - x) : forward) * c.r[0], alive = Math.max(1, q.men.length);
-      const strikes = on ? !!blow : !dead && q.heat[a] >= 1 && dice(m.i, a) < q.heat[a] / alive * 2.2, shoots = !dead && !strikes && q.shoots[a] > 0 && m.shoots && dice(m.i, a + 99) < q.shoots[a] / alive * 1.4, hit = blow ? Math.sin(Math.PI * clamp(t - blow[0] + .15, 0, 1)) : strikes || shoots ? Math.sin(Math.PI * part) : 0;
+      const fire = on && !dead && !blow ? m.fires.find((b) => t >= b[0] - .15 && t < b[0] + .85) : null;
+      const ran = !dead && t > q.broke + (on ? 0 : 1) && (!on || on.dx * forward < 0), face = (ran ? -forward : fire && Math.abs(fire[1] + .5 - x) > .3 ? Math.sign(fire[1] + .5 - x) : foe && Math.abs(foe[0] - x) > .3 ? Math.sign(foe[0] - x) : forward) * c.r[0], alive = Math.max(1, q.men.length);
+      const strikes = on ? !!blow : !dead && q.heat[a] >= 1 && dice(m.i, a) < q.heat[a] / alive * 2.2, shoots = film.recorded ? !!fire : !dead && !strikes && q.shoots[a] > 0 && m.shoots && dice(m.i, a + 99) < q.shoots[a] / alive * 1.4, hit = blow ? Math.sin(Math.PI * clamp(t - blow[0] + .15, 0, 1)) : strikes || shoots ? Math.sin(Math.PI * part) : 0;
       const pose = m.pose[strikes || shoots ? 1 : 0], fall = dead ? smooth((t - m.dead) / 1.6) : 0, moving = on ? !dead && t < on.to : !dead && (a < last) && (feet ? Math.hypot(...[0, 1].map((k) => feet[((a + 1) * men.length + m.i) * 2 + k] - feet[(a * men.length + m.i) * 2 + k])) > .25 : Math.abs(film.moments[a].at[m.squad][0] - film.moments[a + 1].at[m.squad][0]) > .12);
       const up = m.flies && !dead ? 1.1 + .25 * Math.sin(t * 2 + m.i) + (on && moving && on.far > 1 ? Math.sin(Math.PI * (t - on.from) / (on.to - on.from)) * Math.min(4, on.far / 6) : 0) : moving ? Math.abs(Math.sin(t * 2.4 + m.i * 1.7)) * .1 : 0, px = x + (foe ? (foe[0] - x) / aim * hit * .4 : strikes ? forward * hit * .45 : 0), py = y + (foe ? (foe[1] - y) / aim * hit * .4 : 0);
       if (m.born && t < m.born + 3) rings.push(x, .05, y, .4 + .5 * (t - m.born), .72, .5, 1, .8 * (1 - (t - m.born) / 3));

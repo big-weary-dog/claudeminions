@@ -80,6 +80,7 @@ class Battle:
     lines: list = field(default_factory=list, repr=False)           # its part of the log
     places: dict[int, tuple] = field(default_factory=dict)    # squad number -> how far forward and across to stand, order, formation
     stands: dict[int, tuple] = field(default_factory=dict)    # commander number -> how far forward and across
+    recorded: list | None = field(default=None, repr=False)         # what recorder.py saw of it
 
     @property
     def sides(self) -> tuple[int, int]:

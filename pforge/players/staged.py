@@ -191,8 +191,12 @@ class Stage:
                     if side == "left":
                         orders.order(c, MOVE, b)
             match.save(view)
-        log = match.host().log
+        hosted = match.host()
+        log = hosted.log
         battles = {b.province: b for b in read_battles(log, {}, match.turn_file(LEFT).read_bytes(), {})}
+        for b in hosted.everywhere:
+            if b.province in battles:
+                battles[b.province].recorded = b.recorded
         missing = [b for (_, b), _ in places if b not in battles]
         if missing:
             raise StageError(f"Nobody fought in {missing}.")

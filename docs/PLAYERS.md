@@ -43,12 +43,24 @@ Beside the story there are three more views:
   Scripted Orders. A script can be copied to the other mages. Your battle plan stays until you give it back to the steward.
 - **Battles** has a 3D replay, and how every type of unit did, with the province defence counted apart. The last 36 months with battles are kept.
 
+Battles are **recorded** while the game works them out. `pforge/players/recorder.py` opens the game that we started, with the rights to read and
+to ask about it and no others, and reads the record of every unit on the field over and over: its square, health, and how long it has to wait
+until it can act again. `replay.py` makes the film from that and the log. The recording of the last month is kept as `record.npz` in the game's folder.
+
+Checked on seven months played with a copy of a game: all 28 battles were recorded; all 394 squares that the log prints were the recorded ones; of
+282,000 moves, 89 were longer than one square, so a step was missed there or a spell moved someone; all 18,182 shots and 98 of 100 blows were tied to
+the soldier who made them. Deaths differ from the log by 2 a battle on average. Months take no longer. The places in memory are those of build 27060954. With any other build there is no recording, and the
+replay is worked out as described next. The players do not see recordings.
+
+### Battles that were not recorded
+
 A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can only do in its 3D window. So the replay
 here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that the game writes while it hosts, and so
 is the soldier that each squad goes for. Where both armies lined up is in the turn file. The squares after that are hardly ever told.
 
 So the battle is played through again by the game's rules ([BATTLE_RULES.md](BATTLE_RULES.md)), and the blows and deaths in the log are
-appointments to keep. Everything you see **could** happen in the game, but in a melee it is one way it could have gone, not a record:
+appointments to keep. This is a guess, and the page says so. It is wrong in places: soldiers who throw but are not known as shooters, like
+Cyclops Hurlers, walk into melee. The rules that it does keep:
 
 - A soldier only ever steps to one of the eight squares around, and takes as long for it as in the game. Only fliers leap.
 - A square holds ten points of size, of one side. Friends can change places.

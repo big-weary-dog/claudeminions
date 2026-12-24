@@ -26,8 +26,11 @@ from .bots import Bot
 from .captain import View
 from .codes import PREACH
 from .orders import OrderError, OrderFile
+from .recorder import watching
+from .replay import attach
 
 SAVE = "pforgeplayer"
+RECORD = "record.npz"                   # where everyone stood in the last month's battles
 CHEAT = re.compile(r"^(.+ had an unexplainable increase of wealth.*|.*(?:has cheated|casting too cheaply|that was not forged).*)$", re.M)
 BAD_GOD = re.compile(r"God that is too powerful|FG bad m")
 TRIES = 8                                   # forms to offer the game for one god
@@ -206,12 +209,16 @@ class Match:
         turn = next(iter(views.values())).orders.turn
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
         for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
-            run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout)
+            film: list = []
+            run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(film))
             if ENDED in run.log or run.code == 0 and self.turn_file().read_bytes() != before:
                 break
             for f, data in kept.items():
                 f.write_bytes(data)
         self.log = run.log
+        (self.folder / RECORD).unlink(missing_ok=True)          # of the month before
+        if film:
+            film[0].save(self.folder / RECORD)
         out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log)
         if run.code != 0 or self.turn_file().read_bytes() == before or ENDED in run.log:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
@@ -227,6 +234,7 @@ class Match:
                                                if c.name == name and gamedata.kind(c.unit.kind).name == kind)})
             seen += [b for b in read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)
                      if n in b.sides and b.province not in {s.province for s in seen}]
+        attach(seen, film[0] if film else None)
         out.everywhere = seen
         out.battles = [b for b in seen if set(b.sides) & set(self.seats)]
         for n, mind in self.minds.items():

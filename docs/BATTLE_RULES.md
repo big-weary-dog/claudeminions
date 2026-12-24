@@ -1,7 +1,7 @@
 # How a battle runs, from the game itself
 
-Notes for an exact replay. The replay in the browser walks by these rules, but does not
-know the dice, so it is a battle that could have been and not the exact one. Build 27060954. The rules were read from the
+Notes for an exact replay. Battles are now recorded from the running game (see PLAYERS.md), so the
+replay needs these rules only for battles that were not. Build 27060954. The rules were read from the
 installed program, which was not changed. "Checked" means compared with logs of real fights.
 
 ## What the log can show

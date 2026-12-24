@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -69,11 +70,11 @@ def make_profile(folder: Path) -> dict[str, str]:
 
 
 def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None,
-             tick: Callable[[], None] | None = None) -> RunResult:
+             tick: Callable[[], None] | None = None, watch: Callable[[int], AbstractContextManager] | None = None) -> RunResult:
     """Run the game headless with *profile* as its world, below normal priority.
 
     Stops only the process it started. *tick* is called twice a second while waiting; if it
-    raises, the process is stopped and the exception passes through.
+    raises, the process is stopped and the exception passes through. *watch* is given the process number and is open while it runs.
     """
     install = install or find_install()
     if install is None:
@@ -92,14 +93,15 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
     out, code = b"", None
     try:
-        while time.time() - began < timeout:
-            try:
-                out, _ = proc.communicate(timeout=0.5 if tick else timeout)
-                code = proc.returncode
-                break
-            except subprocess.TimeoutExpired:
-                if tick:
-                    tick()
+        with watch(proc.pid) if watch else nullcontext():
+            while time.time() - began < timeout:
+                try:
+                    out, _ = proc.communicate(timeout=0.5 if tick else timeout)
+                    code = proc.returncode
+                    break
+                except subprocess.TimeoutExpired:
+                    if tick:
+                        tick()
     finally:
         if proc.poll() is None:
             proc.kill()

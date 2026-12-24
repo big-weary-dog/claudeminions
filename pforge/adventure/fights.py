@@ -10,7 +10,7 @@ from ..players import gamedata
 from ..players.battle import LEFT, RIGHT, SCENERY, Battle
 
 KEEP = 36                   # months of battles
-VERSION = 6
+VERSION = 7
 
 
 def data(b: Battle, me: int, nations: dict[int, str]) -> dict:

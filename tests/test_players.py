@@ -16,12 +16,14 @@ from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
-from pforge.players.film import _packed, film
+from pforge.players.film import SQUARE, _packed, film
 from pforge.players.march import deploy, ruler
 from pforge.players.staged import Fight, Squad, Stage, picture
 from pforge.players.walk import Act, cost, walk
 from pforge.players.news import HEAD, read_news
 from pforge.players.orders import Unit
+from pforge.players.recorder import ASK, BUILD, READ, RECORD, Recording, watching
+from pforge.players.replay import _units, attach
 from pforge.players.sight import GRANTS, Report, look
 
 needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
@@ -604,6 +606,66 @@ def test_a_staged_fight_shows_every_square(tmp_path):
     rows = [y for _, y in ours]                                         # now and then a square has room for fewer than three
     assert rows == sorted(rows, key=[29, 30, 28, 31, 27, 32].index) and max(map(rows.count, rows)) == 3 and len({x for x, _ in ours}) == 1
     assert "3" in picture(result) and "A" in picture(result)
+
+
+@pytest.mark.skipif(not (find_install() and find_install().build == BUILD and Path("out/Forge_Test").is_dir()), reason="records the real game")
+def test_a_recording_has_every_square_that_the_game_prints(tmp_path):
+    result, = Stage(Path("out/Forge_Test"), tmp_path).fight([Fight([Squad(3790, 12, "line")], [Squad(65, 12, "box")], bless=1)])
+    b = result.battle
+    units = _units(b.recorded, {b.attacker: "attacker", b.defender: "defender"})
+    ticks, tick = [], 0                                         # the game prints its clock every moment, after what happened in it
+    for line in reversed(b.lines):
+        if m := re.match(r"Saving checksum .*ticks (\d+)", line):
+            tick = int(m[1])
+        ticks.append(tick)
+    printed = [(int(u), (int(x), int(y)), t) for line, t in zip(b.lines, reversed(ticks)) for u, x, y in SQUARE.findall(line) if int(u) in units]
+    assert len(printed) >= 12
+    for u, square, t in printed:
+        assert square in {units[u].at(t - 1000)} | {step[1:3] for step in units[u].steps if t - 1000 <= step[0] <= t}
+    steps = [max(abs(p[1] - q[1]), abs(p[2] - q[2])) for u in units.values() for p, q in zip(u.steps, u.steps[1:])]
+    assert steps.count(1) > 0.98 * len(steps) > 100
+    told = film(b)
+    assert told["recorded"] and abs(len(told["falls"]) - sum(b.fallen().values())) <= 1
+    assert told["clues"]["missed"].get("blow", 0) <= 0.1 * told["clues"]["blows"]
+
+
+def _notes(*looks):
+    """A recording by hand: for each look the tick and rows of (unit, x, y, health, owner, wait)."""
+    out = []
+    for tick, *rows in looks:
+        r = np.zeros(len(rows), RECORD)
+        for i, (_, x, y, health, owner, wait) in enumerate(rows):
+            r[i]["x"], r[i]["y"], r[i]["health"], r[i]["owner"], r[i]["wait"], r[i]["kind"], r[i]["province"], r[i]["squad"] = x, y, health, owner, wait, 30, 7, owner
+        out.append((tick, np.array([u for u, *_ in rows]), r))
+    return out
+
+
+@needs_game
+def test_a_recording_is_read_the_way_the_game_means_it(tmp_path):
+    notes = _notes((0, (1, 24, 25, 10, 50, 0), (2, 26, 25, 10, 51, 0), (3, 2, 2, 10, 50, 0), (9, 5, 5, 99, 135, 0)),
+                   (100, (1, -1, 25, 10, 50, 0)), (100, (1, 25, 25, 10, 50, 840)),                  # lifted for an instant, and put down
+                   (900, (3, -1, -1, 10, 50, 0)),                                                   # left the field
+                   (1000, (1, 25, 25, 10, 50, 7125)), (1010, (2, 26, 25, -2, 51, 0)),               # struck, and the other fell
+                   (5000, (1, -1, -1, 10, 50, 0)))                                                  # everyone is taken off at the end
+    units = _units(notes, {50: "attacker", 51: "defender"})
+    assert set(units) == {1, 2, 3}                              # a bush is nobody
+    assert units[1].steps == [(0, 24, 25, 0), (100, 25, 25, 840)] and units[1].left is None and [g[:2] for g in units[1].goes] == [(1000, 7125)]
+    assert units[2].fell == 1010 and units[3].left == 900
+    Recording([notes]).save(tmp_path / "r.npz")
+    again = Recording.load(tmp_path / "r.npz").battles
+    assert {k: vars(u) for k, u in _units(again[0], {50: "attacker", 51: "defender"}).items()} == {k: vars(u) for k, u in units.items()}
+    fights = [SimpleNamespace(province=8, recorded=None), SimpleNamespace(province=7, recorded=None)]
+    attach(fights, Recording([notes]))
+    assert fights[0].recorded is None and fights[1].recorded is notes
+
+
+def test_the_recorder_can_only_read(monkeypatch):
+    assert READ | ASK == 0x0410                                 # to read and to ask: no right to write, to stop it or to start anything in it
+    monkeypatch.setattr("pforge.players.recorder.find_install", lambda: SimpleNamespace(build="another"))
+    seen = []
+    with watching(seen)(0):                                     # another build of the game: no recording, and nothing breaks
+        pass
+    assert seen == []
 
 
 @needs_game

@@ -24,8 +24,10 @@ from ..players import brief, gamedata, plans, steward
 from ..players.battle import Battle, read_battles, report
 from ..players.film import film
 from ..players.bots import STEWARD, TEMPERS, Temper, cast
-from ..players.match import Ground, Match, MatchError
+from ..players.match import RECORD, Ground, Match, MatchError
 from ..players.orders import SCHOOLS, OrderError
+from ..players.recorder import Recording
+from ..players.replay import attach
 
 PEOPLES = {60: "smiths in black steel, slow and hard to kill",
            73: "a jungle empire that pays its gods in blood",
@@ -253,6 +255,8 @@ class Tale:
             if fights.fresh(folder, view.orders.turn - 1):
                 return
             found = read_battles((folder / "log.txt").read_text("utf-8", "replace"), self.match.ground.names, self.match.turn_file().read_bytes(), {})
+            if (folder / RECORD).exists():
+                attach(found, Recording.load(folder / RECORD))
             me = view.orders.nation
             self._keep_battles([b for b in found if me in b.sides], me, view.orders.turn - 1)
         except (OrderError, OSError):

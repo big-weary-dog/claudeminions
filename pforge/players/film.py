@@ -39,9 +39,13 @@ CARRY = 12                              # how many lines after a spell its place
 
 
 def film(b: Battle) -> dict | None:
-    """The whole battle, or nothing when it cannot be told who took part."""
+    """The whole battle, or nothing when it cannot be told who took part. A recorded one is played as it was."""
     if not b.certain or not b.lines:
         return None
+    if b.recorded:
+        from .replay import replay                              # which is made of parts of this module
+        if (told := replay(b, b.recorded)):
+            return told
     f = _Film(b)
     if {s["side"] for s in f.squads} != {LEFT, RIGHT}:          # an army that the turn file does not have
         return None
