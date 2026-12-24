@@ -132,7 +132,8 @@ def make_save(owners, *, queue=None, name=ARENA_GAME, version=VERSION):
     """A made-up file with the same skeleton as a save; not one the game would load."""
     out = bytearray(MAGIC + bytes(4) + struct.pack("<II", version, 7)).ljust(38, b"\0") + name + bytes(200)
     for n, row in LINKED.items():
-        body = struct.pack("<hhh", owners[n], owners[n], -1).ljust(OWNER, b"\0") + OWNED + b"\xff\xff"
+        site = struct.pack("<hhh", 0, 1, 0).ljust(OWNER, b"\0") + OWNED[:2] + b"\x34\0"     # a magic site that looks almost like it
+        body = struct.pack("<hhh", owners[n], owners[n], -1).ljust(OWNER, b"\0") + OWNED
         body += (queue or {}).get(n, b"") + bytes(12) + struct.pack("<i", 100 * n) + bytes(-POPULATION - 4)
         out += bytes(60) + body + bytes(LINKS) + struct.pack(f"<{len(row)}h", *row) + bytes(80)
     return bytes(out)

@@ -25,7 +25,7 @@ NAME_AT = 38
 MASK = 0x4F                                     # the header stores the name with every byte flipped by this
 LINKS = 20                                      # neighbour list, relative to the terrain field
 POPULATION = -12                                # the same, in tens of people
-OWNED = b"\x63\x01"                            # sits OWNER bytes after the owner in every record
+OWNED = b"\x63\x01\xff\xff"                    # sits OWNER bytes after the owner in every record. Without the ffff, some magic sites look the same
 OWNER = 20                                      # three nation numbers follow each other there: owner first
 LONGEST = 12000                                 # most bytes between records; about 350 is normal, 6,300 seen with many magic sites
 
