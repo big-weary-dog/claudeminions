@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.adventure import chart
+from pforge.adventure import chart, scenes
 from pforge.adventure.server import AdventureServer
 from pforge.adventure.tale import Tale, _clean
 from pforge.arena.play import ready
@@ -169,14 +169,22 @@ def test_a_tale_is_told_kept_and_taken_up_again(world, tmp_path):
     goal = next(n for n, row in known.items() if row["near"] and row.get("who") == 0)
     tale.say(f"take {known[goal]['name']}")
     assert tale.mind["aim"] == goal
-    page = tale.say("1")                                                                    # one choice, and the month passes
-    assert page["status"]["month"] == 2 and "Your steward" in str(page["lines"]) and len(page["choices"]) <= 5
-    assert not [line for line in page["lines"] if "objects" in line["text"]]
+    asked = []
+    for _ in range(6):
+        asked.append(tuple(page["choices"]))
+        for key, scene in scenes.find(tale).items():                                        # the game takes whatever could be answered
+            assert scene.lines and 2 <= len(scene.choices) <= 4, key
+            for choice in scene.choices:
+                assert all(r["ok"] for r in brief.apply(tale.match.view(), choice.orders)), (key, choice)
+        page = tale.say("1")
+        assert not [line for line in page["lines"] if "objects" in line["text"]]
+    month = page["status"]["month"]
+    assert month > 2 and len(set(asked)) >= 5 and page["choices"]                           # not the same question again and again
     plane = chart.planes(str(world))[0]
     assert plane.land[:2] == b"\xff\xd8" and set(known) & set(plane.middles)
     other = Tale(tmp_path / "tales", world)
-    assert "month 2" in other.begin()["choices"][0]
-    assert other.say("1")["status"]["month"] == 2
+    assert f"month {month}" in other.begin()["choices"][0]
+    assert other.say("1")["choices"] == page["choices"] or tale.memory["quiet"]
 
 
 def test_the_page_answers_only_its_own_address(tmp_path):

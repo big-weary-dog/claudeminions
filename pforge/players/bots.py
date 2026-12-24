@@ -218,6 +218,7 @@ class Bot:
         v, f, claimed = self.view, self.f, set()
         guard = self.memory.setdefault("guard", {})
         home = v.home if v.home in v.mine else 0
+        self._errand_of_the_player(guard, claimed)
         for team in steward.armies(v, 4):
             team = [c for c in team if c.number not in self.moved]
             if not team:
@@ -256,6 +257,27 @@ class Bot:
                 self._all(team, "move", to=step)
             elif f.facts(here)["unrest"] > 20 if here in v.mine else False:
                 self._all(team, "patrol")
+
+    def _errand_of_the_player(self, guard: dict, claimed: set[int]) -> None:
+        """A place the player picked knowing the odds comes before our own judgement: "bold" is that place."""
+        v, aim = self.view, self.memory.get("bold", 0)
+        teams = [t for t in ([c for c in team if c.number not in self.moved] for team in steward.armies(v, 4)) if t]
+        if not aim or aim in v.mine or not teams:
+            return
+
+        def odds(team):
+            return next((t.odds for t in steward.targets(v, team, guard) if t.land == aim), 0)
+        near = max(teams, key=odds)
+        if odds(near) >= 0.85:
+            near.sort(key=lambda c: -steward.strength(v, [c]))
+            party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
+            for c in party:
+                self._formation(c)
+            claimed.add(aim)
+            self._all(party, "move", to=aim)
+        elif aim not in v.near(teams[0][0].unit.province) and (step := steward.seek(v, teams[0][0].unit.province, lambda p: aim in v.near(p))):
+            self._all(teams[0], "move", to=step)            # the strongest army goes there
+            self.memory["road"] = self.f.turn
 
     def _to_the_others(self, team: list[Commander]) -> int:
         """The first step towards the strongest other army, or home if we are the strongest."""
@@ -381,7 +403,7 @@ class Bot:
             if v.reports[n].fort and v.reports[n].fort_holder == f.nation:
                 self._recruit(n)
         free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
-        if free and v.home in v.mine and self._chance(max(t.mercs, 0.9 if f.gold > 700 else 0)):
+        if free and v.home in v.mine and f.turn >= self.memory.get("no mercs", 0) and self._chance(max(t.mercs, 0.9 if f.gold > 700 else 0)):
             best = max(free, key=lambda c: c.troops * steward.worth(c.troop))
             price = int(best.troops * max(9, gamedata.gold(best.troop)) * self.dice.uniform(0.8, 1.3))
             if price < f.gold - 100:

@@ -21,10 +21,14 @@ forge.bat adventure
 This opens a terminal in your browser, with a map beside it. On a new PC, `forge.bat` first sets itself up (about 70 MB from pypi.org).
 The first start makes a world for four players; `--map` uses one of yours.
 
-A steward runs your realm: it recruits, builds, researches and leads the armies. Each month you say what matters most, from about five choices:
-carry on, take a certain place, make war or peace, hire a company, or put land, building, magic, safety or war first. A priority lasts until you
-change it. You can also let three months pass. The game itself hosts every month.
+A steward runs your realm: it recruits, builds, researches and leads the armies. People come to you when something needs a god: a captain who
+wants to attack too early, a neighbour's herald, a treasurer with too much gold, families from a town you lost. Some months bring two or three
+of them, and quiet months pass by themselves. The game itself hosts every month.
 
+- A matter comes up only when the turn file says it is so, and the same one rests for some months. They are in `pforge/adventure/scenes.py`,
+  one short function each, so new ones are easy to add.
+- An answer gives real orders, or changes for some months what the steward does. A place you pick is attacked at the odds you were told.
+- `first X` sets what comes first for good, `end` leaves the rest of the month to the steward, and `wait N` lets several months pass.
 - The map shows only what your nation knows. Click a neighbouring province to aim for it.
 - Only news that matters is told. `news` has every message, and `battles` the last battles blow by blow.
 - `help` lists what else you can type. `attack`, `hire` and `study` give an order yourself, and the steward works around it. `orders` shows what was written.
