@@ -43,10 +43,12 @@ Beside the story there are three more views:
   Scripted Orders. A script can be copied to the other mages. Your battle plan stays until you give it back to the steward.
 - **Battles** has a 3D replay, and how every type of unit did, with the province defence counted apart. The last 36 months with battles are kept.
 
-The replay is made from the log the game writes while it hosts, and from the turn file. Who fought, who struck whom, where volleys and spells
-came down, who broke and who died, and when, are the game's. The log says how far squads are from their targets ten times a round; the steps
-between, and where each soldier stands in the squad, are filled in. Unit pictures are read from the installed game and never copied into this
-project.
+Dominions keeps no positions of a battle. A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can
+only do in its 3D window. So the replay here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that
+the game writes while it hosts. Where both armies lined up is in the turn file. The log also measures: the distance from soldiers to the squad
+they go for, ten times a round, and the square of every volley and spell. Squads take the calmest way that fits all of those at once. When a
+fifth of the distances is held back, the way is off by about one square on them in the middle case. Small fights have few measurements, and
+where a soldier stands within a squad is made up. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 

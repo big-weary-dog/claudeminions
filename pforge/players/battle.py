@@ -9,6 +9,7 @@ is known too. Dice, hit places and armour rolls are not in the log.
 from __future__ import annotations
 
 import re
+import struct
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from math import log
@@ -77,6 +78,8 @@ class Battle:
     leaders: list = field(default_factory=list, repr=False)
     squads: list = field(default_factory=list, repr=False)          # (number, size) in the order they were set up
     lines: list = field(default_factory=list, repr=False)           # its part of the log
+    places: dict[int, tuple[int, int]] = field(default_factory=dict)     # squad number -> how far forward and across it was told to stand
+    stands: dict[int, tuple[int, int]] = field(default_factory=dict)     # the same for commanders
 
     @property
     def sides(self) -> tuple[int, int]:
@@ -193,6 +196,7 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
         b.guards = _guards(b, match[0] if len(match) == 1 else None)
         if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
             _from_turn(b, ids, match[0], kinds)
+            b.places, b.stands = _deployed(turn, b.leaders)
         else:
             _guess(b)
             b.start = {RIGHT: b.guards.copy(), LEFT: Counter()} if b.guards else {}
@@ -306,6 +310,18 @@ def _from_turn(b: Battle, ids: dict[int, str], muster: tuple, kinds: dict[int, s
     for side, other in ((LEFT, RIGHT), (RIGHT, LEFT)):
         for name in b.start[side]:
             b.side[name] = UNSURE if name in b.start[other] else side
+
+
+def _deployed(turn: bytes, leaders: list) -> tuple[dict, dict]:
+    """Where both armies were told to line up: squad number -> (forward, across), and the same by commander number."""
+    from .actions import PLACE_X, PLACE_Y, SQUADS, STAND
+    squads, stands = {}, {}
+    for c in leaders:
+        for i, number in enumerate(struct.unpack_from("<5i", turn, c.at + SQUADS)):
+            if number >= 0:
+                squads[number] = struct.unpack_from("b", turn, c.at + PLACE_X + i)[0], struct.unpack_from("b", turn, c.at + PLACE_Y + i)[0]
+        stands[c.number] = struct.unpack_from("2b", turn, c.at + STAND)
+    return squads, stands
 
 
 def _alike(a: list[float], b: list[float]) -> float:

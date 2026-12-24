@@ -418,9 +418,29 @@ def test_the_same_troops_on_both_sides_and_the_guard_are_told_apart(monkeypatch)
     assert len(told["men"]) == 22 and [s["side"] for s in told["squads"]] == ["attacker", "defender"] and told["squads"][1]["guard"]
     dead = [told["men"][i][0] for m in told["moments"] for i in m.get("dead", [])]
     assert sorted(dead) == [0, 1]
+    assert told["clues"]["distances"] == 1
     first, later = told["moments"][0]["at"], told["moments"][-1]["at"]
     assert first[0][0] < later[0][0] <= later[1][0] <= first[1][0]                         # they walk towards each other
     assert film(read_battles(LOG, {9: "Noram"})[0]) is None                                # without a turn file nobody knows who was there
+
+
+@needs_game
+def test_squads_walk_where_the_log_measured_them(monkeypatch):
+    """Twelve moments of coming closer, then the foe breaks: from then on the game counts 50 more."""
+    units = [Unit(n, 30, 10, 9, 40, 60, 0) for n in range(501, 509)]
+    monkeypatch.setattr(battle, "_muster", lambda turn: [(9, units, [])])
+    start, end = GUARDED.split("Closest enemy")[0].replace("(=2)", "(=8)"), GUARDED[GUARDED.index("Saving checksum 3"):]
+    gaps = [50, 48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28, 78, 79, 80, 81]
+    way = "".join(("morale: squad 9500001 (Militia) check:___ goodmrl 1+1 badmrl 9+9\nmorale: break\n" if d == 78 else "") +
+                  f"Closest enemy (for Militia, w 0) = Militia, dist {d}, evals 1\nputgrouporder 501 1 60 9500001\n"
+                  f"Saving checksum {n + 2} (6) (batround 1, ticks 2000)\n" for n, d in enumerate(gaps))
+    b, = read_battles(start + way + end, {9: "Noram"}, b"a turn")
+    told = film(b)
+    at = [m["at"] for m in told["moments"]]
+    apart = [((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5 for p, q in at]
+    assert abs((apart[1] - apart[11]) - 20) < 5 and apart[14] < apart[1]                   # as measured, and not 50 squares farther when they run
+    steps = [((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for one, two in zip(at, at[1:]) for p, q in zip(one, two)]
+    assert max(steps) < 2.6                                                                # nobody jumps
 
 
 @needs_game

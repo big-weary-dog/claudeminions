@@ -14,11 +14,12 @@ const theatre = (() => {
   pace.setAttribute("aria-label", "Speed");
   const named = h("input", { type: "checkbox", checked: true, onchange: () => { asked_names = named.checked; paint(); } });
   let asked_names = null;
+  const about = h("p", { className: "quiet" });
   const element = h("div", { className: "theatre" }, stage, h("div", { className: "scrub" }, playing, slide, when, pace),
     h("div", { className: "scrub views" }, button("Overview", "See the whole field", () => look("all")), button("Attacker", "Stand behind the attacker", () => look("attacker")), button("Defender", "Stand behind the defender", () => look("defender")),
-      button("Follow the fight", "Keep the fighting in the middle", () => look("fight")), h("label", { className: "check" }, named, "Names"), button("Full screen", "Fill the screen", () => (document.fullscreenElement ? document.exitFullscreen() : element.requestFullscreen()))));
+      button("Follow the fight", "Keep the fighting in the middle", () => look("fight")), h("label", { className: "check" }, named, "Names"), button("Full screen", "Fill the screen", () => (document.fullscreenElement ? document.exitFullscreen() : element.requestFullscreen()))), about);
 
-  const SIDE = { attacker: 0, defender: 1 }, PER_SECOND = 7, SCALE = .06;
+  const SIDE = { attacker: 0, defender: 1 }, PER_SECOND = 4, SCALE = .06;
   let gl = null, tools = null, film = null, men = [], squads = [], last = 0, at = 0, running = false, before = 0, frame = 0, heard = -1, said = null, colours = [[.89, .71, .33], [.37, .62, .94]], names = ["", ""];
   const cam = { yaw: 0, pitch: .62, far: 62, x: 50, y: 25, follow: false };
   const dice = (a, b = 0) => { let x = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); x = Math.imul(x ^ x >>> 13, 1274126177); return ((x ^ x >>> 16) >>> 0) / 4294967296; };
@@ -125,6 +126,19 @@ const theatre = (() => {
       q.men.sort((a, b) => men[a].shoots - men[b].shoots || men[b].size - men[a].size).forEach((i, k) => { const m = men[i], across = Math.ceil(q.men.length / deep); m.ox = -(Math.floor(k / across) - (deep - 1) / 2) * step * 1.25 + (dice(i, 8) - .5) * .25; m.oy = (k % across - (across - 1) / 2) * step + (dice(i, 9) - .5) * .25; });
       q.half = deep * step / 2;
     }
+    const soft = (row, far) => row.map((_, t) => { let sum = 0, n = 0; for (let k = Math.max(0, t - far); k <= Math.min(last, t + far); k++) { sum += row[k]; n++; } return sum / n; });
+    squads.forEach((q, i) => {                          // the ranks lean towards whom they fight, and turn to another foe bit by bit
+      q.lean = [new Float32Array(last + 1), new Float32Array(last + 1)];
+      for (let t = 0; t <= last; t++) if (q.close[t] > 0 && q.foe[t] >= 0) {
+        const p = data.moments[t].at[i], f = data.moments[t].at[q.foe[t]], dx = f[0] - p[0], dy = f[1] - p[1], k = q.close[t] * Math.min(1, 6 / Math.max(.1, Math.hypot(dx, dy)));
+        q.lean[0][t] = dx * k; q.lean[1][t] = dy * k;
+      }
+      q.lean = q.lean.map((row) => soft(row, 5));
+      q.close = soft(q.close, 4);
+    });
+    const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+    about.textContent = c ? `Dominions doesn't save where units stood. Squad movement here is worked out from ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} in the game's log. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
+      : "This is an older replay with rough movement. Its units can jump around.";
     slide.max = last;
     film = data;
     named.checked = asked_names ?? n <= 14;
@@ -141,11 +155,9 @@ const theatre = (() => {
     const loose = Math.max(close * .8, ran * 2.2);
     ox += (dice(m.i, 1) - .5) * loose * 1.6;
     oy += (dice(m.i, 2) - .5) * loose * 1.6;
-    if (close > 0 && q.foe[a] >= 0 && ran < 1) {        // the ranks press towards the foe and around it
-      const [fx, fy] = between(q.foe[a], t), k = close * (1 - ran) * .45;
-      ox += (fx - x) * k * (.5 + .5 * dice(m.i, 4));
-      oy = oy * (1 - .25 * k) + (fy - y) * k * .6;
-    }
+    const b = Math.min(last, a + 1), press = (1 - ran) * .45;      // the ranks press towards the foe and around it
+    ox += mix(q.lean[0][a], q.lean[0][b], t - a) * press * (.5 + .5 * dice(m.i, 4));
+    oy = oy * (1 - .25 * close * press) + mix(q.lean[1][a], q.lean[1][b], t - a) * press * .6;
     return [x + ox - forward * ran * dice(m.i, 5) * 2, y + oy];
   }
 
@@ -318,5 +330,6 @@ const theatre = (() => {
   }
   new ResizeObserver(paint).observe(stage);
   document.addEventListener("fullscreenchange", paint);
-  return { element, show, play, pause, round, paint };
+  const spots = (t) => men.map((m) => (t >= m.dead ? null : where(m, t)));      // for checking that nobody jumps
+  return { element, show, play, pause, round, paint, spots };
 })();
