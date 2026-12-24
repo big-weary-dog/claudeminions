@@ -44,6 +44,8 @@ forge.bat plugins
 questions, and the real game plays out your answers. Some rivals are the game's own AI and some are scripted, each with its own temperament. The same page explains how a script or a
 language model can play: [docs/PLAYERS.md](docs/PLAYERS.md).
 
+Several people can share one nation, as captains and nobles with quarrels of their own: [docs/COURT.md](docs/COURT.md).
+
 `forge.bat forge --help` lists every setting.
 
 ## Make it yours

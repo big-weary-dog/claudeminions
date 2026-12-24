@@ -89,8 +89,8 @@ class Bot:
 
     # a month
 
-    def turn(self, view, taken: set[int] = frozenset()) -> list[str]:
-        """A month of orders. Commanders in *taken* already have theirs."""
+    def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset()) -> list[str]:
+        """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us."""
         self.view, self.f = view, view.orders
         self.dice = random.Random(self.seed * 1000 + self.f.turn)
         self.notes: list[str] = []
@@ -102,7 +102,7 @@ class Bot:
         if self.temper.name != "steward":               # a person speaks for themselves
             self._talk()
         self._faith()
-        self._do(*steward.muster(view, self.fights, self._mason()), quiet=True)
+        self._do(*steward.muster(view, self.fights, self._mason(), apart), quiet=True)
         self._build()
         self._magic()
         self._war()
@@ -382,7 +382,7 @@ class Bot:
                 self._all(team, "storm" if steward.strength(v, team) > 1500 or self._chance(0.4) else "defend")
                 continue
             for c in team:
-                self._formation(c)
+                self.array(c)
             if self.temper.split and len(team) > 1:         # each to a place of their own, if they can take it alone
                 team.sort(key=lambda c: -steward.strength(v, [c]))
                 while team:                                 # only as many as each place needs
@@ -447,7 +447,7 @@ class Bot:
                 continue
             if here:
                 for c in here:
-                    self._formation(c)
+                    self.array(c)
                     self.moved.add(c.number)
                 teams.remove(here)
             if have < 0.8 * threat and teams:
@@ -470,7 +470,7 @@ class Bot:
             near.sort(key=lambda c: -steward.strength(v, [c]))
             party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
             for c in party:
-                self._formation(c)
+                self.array(c)
             claimed.add(aim)
             self._all(party, "move", to=aim)
         elif aim not in v.near(teams[0][0].unit.province) and (step := steward.seek(v, teams[0][0].unit.province, lambda p: aim in v.near(p))):
@@ -550,7 +550,7 @@ class Bot:
             if self._do({"do": do, "who": c.number, **more}):
                 self.moved.add(c.number)
 
-    def _formation(self, c: Commander) -> None:
+    def array(self, c: Commander) -> None:
         """Foot soldiers in front, those who shoot behind them, riders on the wing. Lines take a commander who can lead 80."""
         f, k = self.f, gamedata.kind(c.unit.kind)
         roles: dict[str, list] = {"line": [], "shoot": [], "ride": []}

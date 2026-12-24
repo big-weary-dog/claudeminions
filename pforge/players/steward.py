@@ -76,13 +76,13 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
     return sorted(out, key=lambda g: -strength(view, g))
 
 
-def muster(view, god: bool = False, spare: int = 0) -> list[dict]:
+def muster(view, god: bool = False, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
-    With *god*, that includes the god. *spare* is a commander with other work to do."""
+    With *god*, that includes the god. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
         idle = len(brief.idle_troops(view, n))
-        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage and c.number != spare
+        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage and c.number != spare and c.number not in apart
                  and (god or c.name != view.gods.get(view.orders.nation))]
         for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
             room = min(gamedata.kind(c.unit.kind).leads, FULL_SQUAD) - len(view.orders.army(c))

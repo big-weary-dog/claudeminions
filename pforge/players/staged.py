@@ -73,8 +73,10 @@ class Result:
 
 
 class Stage:
-    def __init__(self, world: Path, folder: Path | None = None):
-        self.world, self.folder = Path(world), folder
+    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None):
+        """With *exact*, a fight in which a soldier is missing is refused. Without, it goes on as long as most of a side came. *pairs* is
+        what an earlier stage on the same map found out, which saves it doing that again."""
+        self.world, self.folder, self.exact = Path(world), folder, exact
         self.ground = Ground.read(self.world)
         self.map = next(self.world.glob("*.map"))
         text = self.map.read_text("utf-8")
@@ -82,7 +84,7 @@ class Stage:
         self.wet = {int(p) for p, bits in re.findall(r"^#terrain (\d+) (\d+)", text, re.M) if int(bits) & 4}
         size = max(int(p) for p in re.findall(r"^#terrain (\d+)", text, re.M))
         self.land = [p for p in range(1, size + 1) if p not in self.wet and p not in self.starts]
-        self._pairs: list[tuple[int, int]] | None = None
+        self._pairs = pairs
 
     def fight(self, fights: list[Fight]) -> list[Result]:
         """Let the game fight all of them. The results are in the same order."""
@@ -172,18 +174,23 @@ class Stage:
                 here = a if side == "left" else b
                 chiefs = [c for c in orders.commanders if c.unit.province == here]
                 free = [u for u in orders.units.values() if u.province == here and u.owner == nation and u.number not in heads]
-                squads = getattr(f, side)
+                squads, came = getattr(f, side), 0
                 if len(chiefs) < -(-len(squads) // HEAD):
                     raise StageError(f"The commanders for province {here} did not appear.")
                 for i, s in enumerate(squads):
                     men = sorted((u for u in free if u.kind == s.kind), key=lambda u: u.number)[:s.count]
-                    if len(men) < s.count:
+                    came += len(men)
+                    if len(men) < s.count and self.exact:
                         raise StageError(f"Only {len(men)} of {s.count} troops of type {s.kind} appeared.")
+                    if not men:
+                        continue
                     free = [u for u in free if u not in men]
                     chief, n = chiefs[i // HEAD], i % HEAD
                     orders.join(chief, men, n)
                     orders.deploy(chief, n, s.order, s.target, s.formation, s.x, s.y)
                     who |= {u.number: (side, i, k) for k, u in enumerate(men)}
+                if 4 * came < 3 * sum(s.count for s in squads):
+                    raise StageError(f"Only {came} soldiers came to province {here}.")
                 for c in chiefs:
                     orders.stand(c, "stay behind troops", "none", -codes.SQUAD_X, -codes.SQUAD_Y)
                     if f.bless is not None:

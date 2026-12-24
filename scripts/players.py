@@ -14,6 +14,7 @@ play     hosts a new game against the computer: orders go straight into the orde
 battles  breaks down every battle in a kept turn or in any log the game wrote with -d.
 new, show, act and end play a kept game one step at a time, from any language or by a language model.
 adventure  opens Dominions as a text adventure in your browser.
+court      lets several people share one nation, each with a part in it. See docs/COURT.md.
 """
 from __future__ import annotations
 
@@ -115,6 +116,12 @@ def run_adventure(args) -> None:
     serve(args.port, args.map, args.games, not args.no_browser)
 
 
+def run_court(args) -> None:
+    from pforge.court.server import serve
+
+    serve(args.port, args.map, args.folder, args.nation, args.level, args.alone, not args.no_browser)
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -160,6 +167,15 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--no-browser", action="store_true")
     p.set_defaults(run=run_adventure)
+    p = sub.add_parser("court")
+    p.add_argument("--map", type=Path, help="a map folder; without one it makes a world")
+    p.add_argument("--folder", type=Path, default=Path("out/court"), help="where this court is kept; it goes on if there is one")
+    p.add_argument("--nation", type=int, default=60)
+    p.add_argument("--level", choices=AI_LEVELS, default="normal")
+    p.add_argument("--alone", type=int, default=3, help="months that the steward plays before anyone comes to court")
+    p.add_argument("--port", type=int, default=8780)
+    p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(run=run_court)
     args = parser.parse_args()
     try:
         args.run(args)

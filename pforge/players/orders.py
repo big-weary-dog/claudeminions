@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import struct
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -403,6 +404,16 @@ class OrderFile(Actions):
         self._pay(-back)
         self._queue(province, *left)
         return back
+
+    @contextmanager
+    def only(self, gold: int):
+        """While this is open, no more than *gold* can be spent. The rest of the treasury comes back afterwards."""
+        hidden = max(0, self.gold - max(0, gold))
+        self._pay(hidden)
+        try:
+            yield
+        finally:
+            self._pay(-hidden)
 
     def _pay(self, bill: int) -> None:
         if bill > self.gold:

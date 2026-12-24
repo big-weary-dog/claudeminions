@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Court</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="door" hidden>
+  <form id="oath" autocomplete="off">
+    <h1>The Court</h1>
+    <p>One nation, and many who serve it. You begin as a captain with one commander. Win renown and you may be given a fort, and with it land, gold and enemies.</p>
+    <label>Your name <input name="name" maxlength="24" required placeholder="Ysolde"></label>
+    <label>Your house, or where you are from <input name="house" maxlength="32" required placeholder="the Grey Fell"></label>
+    <label>The words you live by <input name="motto" maxlength="100" placeholder="We remember."></label>
+    <label>If you ever rule a fort, you will be called <select name="style"><option>Warden</option><option>Lord</option><option>Lady</option></select></label>
+    <button class="main">Swear the oath</button>
+    <p id="refusal" role="alert"></p>
+  </form>
+</section>
+<div id="court" hidden>
+  <header><div id="self"></div><div id="month"></div></header>
+  <p id="notice" role="status" hidden></p>
+  <div id="rooms">
+    <section id="own" aria-label="What is yours"></section>
+    <section id="hall" aria-label="The hall">
+      <div id="claims"></div>
+      <div id="talk" role="log" aria-live="polite" tabindex="0" aria-label="What was said and done"></div>
+      <form id="speech" autocomplete="off"><select name="to" aria-label="To whom"></select><input name="text" maxlength="600" aria-label="What you say" placeholder="Speak in the hall"><button>Say it</button></form>
+    </section>
+    <section id="world">
+      <section id="chart" aria-label="The map" hidden>
+        <div id="planes" role="group" aria-label="Realms"></div>
+        <div id="frame"><canvas id="canvas" aria-label="Map of the known world"></canvas><p id="tip" hidden></p></div>
+        <ul id="legend"></ul>
+      </section>
+      <div id="people"></div>
+    </section>
+  </div>
+</div>
+<script src="map.js"></script>
+<script src="page.js"></script>
+<script src="own.js"></script>
+<script src="hall.js"></script>
+<script src="people.js"></script>
+<script src="court.js"></script>
+</body>
+</html>
