@@ -43,17 +43,34 @@ Beside the story there are three more views:
   Scripted Orders. A script can be copied to the other mages. Your battle plan stays until you give it back to the steward.
 - **Battles** has a 3D replay, and how every type of unit did, with the province defence counted apart. The last 36 months with battles are kept.
 
-Dominions keeps no positions of a battle. A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can
-only do in its 3D window. So the replay here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that
-the game writes while it hosts. Where both armies lined up is in the turn file. The log also measures: the distance from soldiers to the squad
-they go for, ten times a round, and the square of every volley and spell.
+A saved battle is the two armies and a seed, and the game's own replay fights it again, which it can only do in its 3D window. So the replay
+here is worked out. Who fought, who struck whom, who broke and who died, and when, are in the log that the game writes while it hosts. Where
+both armies lined up is in the turn file. About eight times a round the log also has the distance from soldiers to the squad they go for, and
+now and then an exact square: of whoever a spell touches, and of every volley and spell.
 
-Every soldier walks by rules that were read off real logs: squads that hold stand for two rounds and then attack; those who fire walk until
-they are in range; those who attack go for the squad the log names; a square holds ten points of size and only one side, so whoever finds it full goes around or waits; a foe who runs away counts as
-50 squares farther. Squads told to stand on one spot fill the squares around it, and province defence starts in one box in the middle, five
-squares forward. Then all of them are pulled towards what was measured. When a fifth of the distances is held back, the two soldiers are off by
-about one and a half squares in the middle case and by about six in the worst twentieth. By the rules alone it is about five squares in the
-middle case. Small fights have few measurements. Unit pictures are read from the installed game and never copied into this project.
+How soldiers line up and walk was measured in the real game, with staged fights (see below):
+
+- The middle of the attacker's ground is square 24, 25 and of the defender's 76, 25. Commanders stand exactly where they are told, several to a
+  square if need be. Province defence starts in boxes two squares ahead of its commander.
+- A square holds ten points of size, of one side only. Each formation fills squares in a fixed order, soldier by soldier in the order of their
+  numbers: a box winds outward from its middle and is six squares deep at most; a line is one square deep, and fills left and right in turn;
+  a sparse line and skirmishers leave every other square free. A squad whose spot is taken starts from a free square beside it.
+- A squad marches as one block, about 0.08 squares in a moment for each point of speed, and only in eight directions. Those who hold set off
+  after two rounds. Lines that are told to attack walk straight ahead, past whoever is not in their way.
+- The distance that the game reckons with is the squares ahead plus half the squares sideways, plus 0, 1 or 2 by chance.
+
+By these rules, and later in the fight pulled towards what was measured, soldiers are this far from their real square. This was checked with 25
+staged fights that were not used to find the rules:
+
+| Moment (about 8 a round) | middle case | worst fifth, at least |
+|---|---|---|
+| up to 8 | 0.7 squares | 2.5 |
+| 8 to 20 | 1.3 | 3.8 |
+| 20 to 30 | 1.9 | 3.1 |
+| 30 to 40 | 3.4 | 5.4 |
+| after 40 | 2.9 | 6.6 |
+
+Once squads are mixed up in a melee it is an estimate. Unit pictures are read from the installed game and never copied into this project.
 
 The steward is a script. No language model is involved. Tales are kept in `out/adventures`.
 
@@ -191,3 +208,17 @@ the clues were not clear enough. Those are listed as unclear.
 - Hit rolls, damage rolls and hit places are **not** in this log. Only the game window's battle replay shows them.
 - Battles hosted without a kept log cannot be broken down afterwards. That includes the first 19 turns of `forgewar`.
 - A monster type shows as "monster 50" until one of them has been named in a log of the same game.
+
+## Staged fights
+
+To find out how the game behaves, let it fight. `scripts/staged.py` puts two armies of your choice next to each other on a bare copy of a map
+and hosts the month without a window. Your own games and the installed game are not touched.
+
+```
+python scripts/staged.py "40 Militia" "15 Heavy Infantry" --times 20          # who wins, and how often
+python scripts/staged.py "20 Warden of Avalon line, 8 Crosswielder skirmish -4 6" "8 Jotun Herse box 5 0" --bless 1
+```
+
+The second one prints where everyone stood after one round. That needs sacred troops: priests bless them, and the game then writes down the
+square of each. Twenty fights take about 15 seconds. From Python, `Stage.fight` in `pforge/players/staged.py` also gives the whole battle, every
+square and every distance. The map needs neighbouring provinces without guards of their own; `out/Forge_Test` has five pairs.

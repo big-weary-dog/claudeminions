@@ -17,7 +17,8 @@ from pforge.players.actions import masked as hidden
 from pforge.players.battle import read_battles, report
 from pforge.players.captain import Captain, View
 from pforge.players.film import film
-from pforge.players.march import deploy, march
+from pforge.players.march import deploy, march, ruler
+from pforge.players.staged import Fight, Squad, Stage, picture
 from pforge.players.news import HEAD, read_news
 from pforge.players.orders import Unit
 from pforge.players.sight import GRANTS, Report, look
@@ -447,14 +448,14 @@ def test_squads_walk_where_the_log_measured_them(monkeypatch):
 
 def _sides(told_left=1, told_right=1, count=9, **more):
     squads = [{"side": 1, "x": 26, "y": 25, "told": told_left}, {"side": -1, "x": 74, "y": 25, "told": told_right}]
-    squads = [{"broke": None, "chief": "", "range": 28, "size": 3, "formation": 0} | s | more for s in squads]
+    squads = [{"broke": None, "chief": "", "guard": False, "range": 28, "size": 3, "formation": 0} | s | more for s in squads]
     squad_of = np.repeat([0, 1], count)
     members = [np.flatnonzero(squad_of == i) for i in (0, 1)]
     return squads, squad_of, members, np.full(count * 2, 99), np.full(count * 2, 3.0)
 
 
 def _walk(squads, squad_of, members, dies, sizes, moments=40, orders=None):
-    start = deploy(squads, members, sizes, dies)
+    start = deploy(squads, members, sizes)
     return march(squads, squad_of, dies, orders or [{} for _ in range(moments)], None, np.full(len(squad_of), 12.0), sizes, start)
 
 
@@ -474,7 +475,7 @@ def test_soldiers_move_by_their_orders():
 def test_a_square_holds_ten_points_of_one_side():
     squads, squad_of, members, dies, sizes = _sides(count=60)
     ways = np.zeros((40, 2, 2)) + [[40, 25], [60, 25]]                                       # with something to pull at them, and smoothed
-    start = deploy(squads, members, sizes, dies)
+    start = deploy(squads, members, sizes)
     for w in (None, ways):
         feet = march(squads, squad_of, dies, [{} for _ in range(40)], w, np.full(120, 12.0), sizes, start, [[] for _ in range(40)])
         for now in feet:
@@ -487,10 +488,55 @@ def test_a_square_holds_ten_points_of_one_side():
 def test_a_box_fills_squares_and_two_squads_on_one_spot_share_it():
     squads, squad_of, members, dies, sizes = _sides(count=30)
     squads[1] = squads[0] | {}
-    here = deploy(squads, members, sizes, dies)
+    here = deploy(squads, members, sizes)
     assert max(Counter(map(tuple, np.floor(here).astype(int))).values()) <= 3                # three men to a square
     assert np.abs(here - (26, 25)).max() < 6                                                 # around the spot, and not side by side
     assert abs(here[:30].mean(0) - here[30:].mean(0)).max() < 4
+
+
+# Where the game itself put twelve men of size 3 (three to a square), told to stand in its square 24, 30: written down in staged fights
+LINED_UP = {
+    0: [(24, 30), (24, 29), (23, 29), (23, 30)],
+    1: [(24, 30), (24, 31), (24, 29), (24, 32)],
+    2: [(24, 30), (24, 32), (24, 28), (24, 34)],
+    4: [(24, 30), (23, 30), (24, 31), (23, 31)],
+}
+
+
+@pytest.mark.parametrize("formation", LINED_UP)
+def test_squads_line_up_as_in_the_game(formation):
+    squad = {"side": 1, "x": 24, "y": 30, "chief": "", "formation": formation}
+    here = np.floor(deploy([squad], [np.arange(12)], np.full(12, 3.0))).astype(int)
+    assert [tuple(p) for p in here.tolist()] == [p for p in LINED_UP[formation] for _ in range(3)]
+
+
+def test_skirmishers_leave_every_other_square_free():
+    squad = {"side": 1, "x": 24, "y": 30, "chief": "", "formation": 3}
+    here = np.floor(deploy([squad], [np.arange(10)], np.full(10, 3.0))).astype(int)
+    assert [tuple(p) for p in here.tolist()] == [(24, 30)] + [p for p in ((24, 29), (23, 30), (24, 31)) for _ in range(3)]
+
+
+def test_a_box_is_six_squares_deep_and_then_only_wider():
+    squad = {"side": 1, "x": 24, "y": 25, "chief": "", "formation": 0}
+    here = np.floor(deploy([squad], [np.arange(50)], np.full(50, 9.0)))
+    assert len(set(map(tuple, here))) == 50 and np.ptp(here[:, 0]) == 5 and np.ptp(here[:, 1]) > 6
+
+
+def test_the_game_reckons_half_of_what_lies_sideways():
+    assert ruler(np.array([[14, 24], [-24, 14], [0, 7]])).tolist() == [26, 31, 3.5]         # it read 26 to 28, and 31 to 33
+
+
+@pytest.mark.skipif(not (find_install() and Path("out/Forge_Test").is_dir()), reason="fights in the real game, on a map in out/")
+def test_a_staged_fight_shows_every_square(tmp_path):
+    wardens, giants = Squad(65, 12, "line", 3, 4, "hold and attack"), Squad(437, 5, "skirmish", order="hold and attack")
+    result, = Stage(Path("out/Forge_Test"), tmp_path).fight([Fight([wardens], [giants], bless=0)])
+    first = {}
+    for who, _, x, y in result.squares:
+        first.setdefault(who, (x, y))
+    assert len(first) == 17 and result.battle.winner in (61, 57) and result.distances
+    ours = [first["left", 0, k] for k in range(12)]
+    assert [y for _, y in ours] == [y for y in (29, 30, 28, 31) for _ in range(3)] and len({x for x, _ in ours}) == 1
+    assert "3" in picture(result) and "A" in picture(result)
 
 
 @needs_game

@@ -138,7 +138,7 @@ const theatre = (() => {
       q.close = soft(q.close, 4);
     });
     const c = data.clues, count_of = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-    about.textContent = c ? `Dominions doesn't save where units stood. Here every soldier follows the orders and targets in the game's log, and is held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
+    about.textContent = c ? `Every soldier starts in the square the game's rules give them, and follows the orders and targets in its log. Dominions rarely writes down where they are after that, so the rest is an estimate, held to ${count_of(c.distances, "distance", "distances")} and ${count_of(c.landings, "arrow or spell landing", "arrow and spell landings")} measured in it. Who fought, fled and died, and when, comes straight from the log.${c.distances < 10 ? " This battle has few measurements, so treat the movement as a sketch." : ""}`
       : "This is an older replay with rough movement. Its units can jump around.";
     slide.max = last;
     film = data;
@@ -175,7 +175,7 @@ const theatre = (() => {
 
   function look(how) {
     cam.follow = how === "fight";
-    Object.assign(cam, { all: { yaw: 0, pitch: .62, far: squads.length > 20 ? 72 : 58, x: 50, y: 27 }, attacker: { yaw: Math.PI / 2, pitch: .42, far: 36, x: 40, y: 25 }, defender: { yaw: -Math.PI / 2, pitch: .42, far: 36, x: 60, y: 25 }, fight: { yaw: .3, pitch: .42, far: 22 } }[how]);
+    Object.assign(cam, { all: { yaw: 0, pitch: .62, far: Math.max(squads.length > 20 ? 72 : 58, 112 / clamp(stage.clientWidth / (stage.clientHeight || 1), .8, 1.9)), x: 50, y: 27 }, attacker: { yaw: Math.PI / 2, pitch: .42, far: 36, x: 40, y: 25 }, defender: { yaw: -Math.PI / 2, pitch: .42, far: 36, x: 60, y: 25 }, fight: { yaw: .3, pitch: .42, far: 22 } }[how]);
     if (cam.follow) { const c = centre(); cam.x = c[0]; cam.y = c[1]; }
     paint();
   }
