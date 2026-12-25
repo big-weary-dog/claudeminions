@@ -151,7 +151,7 @@ The steward and the rivals share these habits. The numbers were measured by host
 - **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
-- **Odds.** Scouts name the types they see. Each is weighed by its real health, armour, weapons, morale and abilities, and reports are
+- **Odds.** Scouts name the types they see, and our army is judged against exactly those: see [Who beats whom](#who-beats-whom). Reports are
   averaged over months. One glance gets a safety margin. An army too small for a target gathers until it has enough.
 - **Forts.** The second starts as soon as there is land for it, and more follow with land, income and the number of mages wanted.
   One commander, hired among conquered people where possible, builds and leads no soldiers. Forts go where their circles do not share
@@ -160,7 +160,7 @@ The steward and the rivals share these habits. The numbers were measured by host
   The capital calls up its sacred troops first.
 - **Mages.** One a month from each fort or laboratory unless something else is needed, local mages included. They stay in and study, except for up to two with a big army.
 - **Research goals.** One spell or item at a time, chosen for what our mages can cast. `study Falling Fires` in the adventure sets it yourself.
-- **Formations.** Infantry in front, archers behind, cavalry on the flanks.
+- **Formations.** Infantry in front, archers behind, cavalry on the flanks with orders to charge the archers, or whoever stands at the back.
 - **Lost battles.** A place that beat us is not attacked again with as few. That fear fades each month scouts look again, and ends when it changes hands.
 - **Defence.** Armies come back when a rival stands next to a fort.
 
@@ -170,6 +170,45 @@ of 6.4, and 6.9 mages instead of 4.1. Nations differ a lot: from 5 provinces to 
 A later version builds forts sooner. From 16 identical starts with the same 8 nations, against the one above: the second fort is seen around
 month 7 or 8 instead of 11, and by month 15 there are 2.8 forts instead of 1.8 and 7.9 mages instead of 7.3. Provinces at month 12 are the
 same, 7.8. Research is a little behind at that point, 8.8 levels instead of 10.1: the forts have to pay for themselves first.
+
+### Who beats whom
+
+`pforge/players/matchup.py` works out how one army fares against another, and it decides both which provinces to attack and which soldiers to raise for them.
+It follows the rules of a blow ([to hit](https://illwiki.com/dom5/melee-roll), [damage](https://illwiki.com/dom5/damage-roll),
+[repelling](https://illwiki.com/dom5/repel), [arrows](https://illwiki.com/dom5/precision-roll)) with weapons and armour from the game's own tables:
+
+- **A shield is armour in the way, not a miss.** It stops most arrows. A great sword goes through it.
+- **Barbarians** swing great swords and mauls for 21 damage, but wear 8 armour and no shield. In a round a barbarian deals 5.8 damage to heavy infantry and
+  7.6 to militia, so armour hardly helps. An archer deals 5.3 to a barbarian, but only 1.0 to heavy infantry. So they are shot, with a line in front.
+- **Archers** have 5 armour, no shield and poor morale. Shields and mail make them harmless, and riders who reach them win.
+- **Javelins** are thrown twice, a **lance** counts once, and **bows** add a third of the strength.
+- **Poison and spells** are not worked out. Neither is being repelled by a longer weapon: it was tried, and it made predictions no better.
+
+The weights were fitted to 622 staged fights and 652 from recorded games. How well the higher number goes with the winner, where 0.5 is guessing and 1 is always:
+
+| | One number for each unit | Who meets whom |
+|---|---|---|
+| 1,514 fights in games recorded afterwards | 0.75 | 0.83 |
+
+Then 2,166 real fights showed where the equipment misleads. Each of these held in both halves of the games. Barbarians, Wolf Tribe and Deer Tribe count as 0.7, 0.75 and
+0.8 of what they look like, and Woodsman blowpipes as 1.6. A mage among them makes 1.12 times as much, not 1.6 as we had assumed.
+
+**Known miss:** in staged fights at even strength, heavy infantry alone lost to barbarians far more clearly than this expects.
+
+Orders were compared in 960 staged fights with the same soldiers. The result runs from -1, we are wiped out, to +1, they are, averaged over eight sorts of enemy, give or take 0.07:
+
+| Army | Orders | Result |
+|---|---|---|
+| Infantry and cavalry | cavalry charges the rearmost | +0.35 |
+| | cavalry charges archers | +0.18, but +0.67 where there are archers |
+| | cavalry waits, then takes the closest | -0.04 |
+| Infantry | in front, hold and attack | +0.16 |
+| | in front, attack at once | +0.19 |
+| | far back | -0.06 |
+| Militia and infantry | side by side | -0.02 |
+| | militia as a screen in front | -0.35 |
+
+Only the cavalry changed its orders. Attacking at once and aiming bows at archers made no clear difference, and the screen that guides suggest did harm.
 
 ### Expansion, measured against good players
 

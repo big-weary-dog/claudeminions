@@ -17,7 +17,7 @@ class Dials:
     crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
     glance: float = 0.35            # how much stronger a place may be than a single report says
     unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
-    mage_fear: float = 1.6          # what a spellcaster among them makes of the rest
+    mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
     ring: float = 1.5               # worth of the land around a fort, for each 100 resources
     people: float = 1.0             # worth of a big population
     gather: int = 4                 # months of marching within which small armies meet up

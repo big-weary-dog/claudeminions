@@ -1,0 +1,76 @@
+"""Who does well against whom. All of it from the game's own tables, so the game has to be there."""
+from types import SimpleNamespace
+
+import pytest
+
+from pforge.players import gamedata, matchup, steward
+
+try:
+    gamedata.kind(18)
+except Exception:                                                                                   # noqa: BLE001
+    pytest.skip("needs Dominions 6", allow_module_level=True)
+
+MILITIA, ARCHER, CROSSBOW, JAVELINS, HEAVY, KNIGHT, BARBARIAN, GIANT = 18, 17, 47, 29, 39, 21, 139, 278
+
+
+def test_an_even_fight_is_one_and_more_men_help_in_proportion():
+    assert matchup.margin({HEAVY: 20}, {HEAVY: 20}) == pytest.approx(1)
+    assert matchup.margin({HEAVY: 40}, {HEAVY: 20}) == pytest.approx(2)
+    assert matchup.margin({HEAVY: 30}, {MILITIA: 40}) * matchup.margin({MILITIA: 40}, {HEAVY: 30}) == pytest.approx(1)
+
+
+def test_shields_and_mail_are_worth_more_against_arrows_than_against_great_swords():
+    lead = lambda foe: matchup.merit(HEAVY, {foe: 30}) / matchup.merit(MILITIA, {foe: 30})          # noqa: E731
+    assert lead(ARCHER) > 1.15 * lead(BARBARIAN)
+    shot, cut = matchup.deals(ARCHER, HEAVY) / matchup.deals(ARCHER, BARBARIAN), matchup.deals(BARBARIAN, HEAVY) / matchup.deals(BARBARIAN, MILITIA)
+    assert shot < 0.3 and cut > 0.7
+
+
+def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shields():
+    def against(foe):
+        return matchup.merit(ARCHER, {foe: 1}) / matchup.merit(HEAVY, {foe: 1})
+    assert against(BARBARIAN) > 1.15 * against(HEAVY)
+
+
+def test_a_bow_is_drawn_with_a_third_of_the_strength():
+    k = gamedata.kind(ARCHER)
+    assert next(a for a in k.arsenal if a.name == "Short Bow").damage == 6 + k.strength // 3
+
+
+def test_the_dice_are_fair():
+    assert sum(matchup.GAP.values()) == pytest.approx(1, abs=1e-3)
+    assert matchup._beats(0) < 0.5 < matchup._beats(1)                      # a tie goes to the defender
+
+
+def test_a_few_giants_cannot_fight_everybody_at_once():
+    one = matchup.value(GIANT, {MILITIA: 1}) / matchup.value(MILITIA, {GIANT: 1})               # what he is worth man to man
+    assert matchup.odds({GIANT: 14}, {MILITIA: 280}) < 0.6 * 14 * one / 280
+
+
+def test_a_lance_is_used_once_and_a_javelin_twice():
+    lance = next(a for a in gamedata.kind(KNIGHT).arsenal if a.name == "Lance")
+    throw = next(a for a in gamedata.kind(JAVELINS).arsenal if a.name == "Javelin")
+    bolt = next(a for a in gamedata.kind(CROSSBOW).arsenal if a.name == "Crossbow")
+    assert lance.once and not lance.far
+    assert throw.far and throw.shots == 2 and throw.damage > 10             # thrown with the strength of the arm
+    assert bolt.pierces and bolt.pace == 0.5 and bolt.damage == 8           # which a crossbow does not ask for
+
+
+def test_the_horse_counts_too():
+    horse = gamedata.kind(KNIGHT).value(gamedata.MOUNT)
+    assert matchup.riders({KNIGHT: 5}) == {KNIGHT: 5, horse: 5}
+    assert matchup.merit(KNIGHT, {MILITIA: 10}) > matchup.value(KNIGHT, {MILITIA: 10})
+
+
+def test_gladiators_are_not_raised_for_a_year_of_fighting(monkeypatch):
+    gladiator = next(k for k in range(1, 3000) if gamedata.kind(k) and gamedata.kind(k).name == "Gladiator" and "singlebattle" in gamedata.kind(k).abilities)
+    monkeypatch.setattr(steward.brief, "hiring", lambda view, land: {"troops": {gladiator: 10, HEAVY: 10}})
+    monkeypatch.setattr(steward, "left", lambda view, land, have: steward.Means(200, 200, 0))
+    assert set(steward.levy(None, 1, 300, have=steward.Means(200, 200, 0), foes={ARCHER: 30})) == {HEAVY}
+
+
+def test_what_fights_have_taught_corrects_what_scouts_see():
+    def view(kind):
+        return SimpleNamespace(reports={7: SimpleNamespace(scouted=SimpleNamespace(kinds=[kind], units=30))}, averages={})
+    assert steward.garrison(view(BARBARIAN), 7) == {BARBARIAN: pytest.approx(21)}
+    assert steward.garrison(view(HEAVY), 7) == {HEAVY: 30}

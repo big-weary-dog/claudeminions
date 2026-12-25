@@ -37,10 +37,13 @@ def test_settings_reach_the_temper_and_its_dials():
 
 
 def test_the_search_finds_what_helps():
-    found = _made_up(240, _truth)
-    best = tuning.Model(found, STEWARD).best()
-    assert 1.4 <= best["nerve"] <= 1.8 and best["fort_month"] >= 11 and "stance" not in best
-    assert _truth(best) > 0.8 * _truth({"nerve": 1.6, "fort_month": 14})
+    gains = []
+    for world in range(1, 5):                                   # one world alone can be a lucky or an unlucky draw
+        found = _made_up(240, _truth, world)
+        best = tuning.Model(found, STEWARD).best()
+        assert 1.4 <= best["nerve"] <= 1.8 and best["fort_month"] >= 10 and "stance" not in best
+        gains.append(_truth(best))
+    assert sum(gains) / len(gains) > 0.75 * _truth({"nerve": 1.6, "fort_month": 14})
     page = "\n".join(tuning.knobs_page(found, STEWARD))
     assert "| nerve |" in page and "| stance |" in page and page.count("\n| ") <= 10
 

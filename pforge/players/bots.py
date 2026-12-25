@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 from dataclasses import asdict, dataclass
 
-from . import brief, codes, gamedata, plans, steward
+from . import brief, codes, gamedata, matchup, plans, steward
 from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
@@ -514,7 +514,7 @@ class Bot:
             near.sort(key=lambda c: -steward.strength(v, [c]))
             party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
             for c in party:
-                self.array(c)
+                self.array(c, aim)
             claimed.add(aim)
             self._all(party, "move", to=aim)
         elif aim not in v.near(teams[0][0].unit.province) and (step := steward.seek(v, teams[0][0].unit.province, lambda p: aim in v.near(p))):
@@ -563,6 +563,8 @@ class Bot:
 
     def _attack(self, team: list[Commander], goal, claimed: set[int]) -> None:
         claimed.add(goal.land)
+        for c in team:
+            self.array(c, goal.land)
         self._all(self._staffed(team), "move", to=goal.land)
 
     def _staffed(self, team: list[Commander]) -> list[Commander]:
@@ -584,28 +586,33 @@ class Bot:
             if self._do({"do": do, "who": c.number, **more}):
                 self.moved.add(c.number)
 
-    def array(self, c: Commander) -> None:
-        """Foot soldiers in front, those who shoot behind them, riders on the wing. Lines take a commander who can lead 80."""
+    def array(self, c: Commander, land: int = 0) -> None:
+        """Foot soldiers in front, those who shoot behind them, riders on the wing. Lines take a commander who can lead 80.
+
+        *land* is where they are going. Riders charge the archers there, or whoever stands at the back: a lance is wasted on a line
+        that our own infantry is already fighting. The staged fights behind this are in docs/PLAYERS.md.
+        """
         f, k = self.f, gamedata.kind(c.unit.kind)
         roles: dict[str, list] = {"line": [], "shoot": [], "ride": []}
         for u in f.army(c):
             kind = gamedata.kind(u.kind)
-            strikes, shot = kind.blows
-            roles["ride" if kind.value(gamedata.MOUNT) > 0 else "shoot" if shot > strikes / 3 else "line"].append(u)
+            roles["ride" if kind.value(gamedata.MOUNT) > 0 else "shoot" if matchup.shoots(u.kind) else "line"].append(u)
         for part in ("ride", "shoot"):
             if len(roles[part]) < 4 and roles["line"]:                          # too few to stand alone
                 roles["line"] += roles[part]
                 roles[part] = []
         wide = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, self.temper.dials.shape)
         cover = len(roles["shoot"]) >= 6
-        plan = {"line": ("hold and attack" if cover else self.temper.stance, wide, 5, 0),
-                "shoot": ("fire", "line", -3, 0), "ride": ("hold and attack", "box", 3, 9)}
+        archers = any(matchup.shoots(k) for k in steward.garrison(self.view, land)) if land else False
+        plan = {"line": ("hold and attack" if cover else self.temper.stance, "closest", wide, 5, 0),
+                "shoot": ("fire", "closest", "line", -3, 0),
+                "ride": ("attack", "archers" if archers else "rearmost", "box", 3, 9)}
         groups = {str(u.kind): squad for squad, units in enumerate(roles.values()) for u in units}
         self._do({"do": "arrange", "who": c.number, "groups": groups}, quiet=True)
         for squad, (part, units) in enumerate(roles.items()):
             if units:
-                order, shape, x, y = plan[part]
-                self._do({"do": "battle plan", "who": c.number, "squad": squad, "order": order, "target": "closest",
+                order, target, shape, x, y = plan[part]
+                self._do({"do": "battle plan", "who": c.number, "squad": squad, "order": order, "target": target,
                           "formation": shape if k.leads >= 80 and len(units) >= 12 else "box", "x": x, "y": y}, quiet=True)
         self._do({"do": "battle place", "who": c.number, "x": -10}, quiet=True)
 
@@ -661,7 +668,7 @@ class Bot:
             if f.gold < spare + self.saving:
                 break
             queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
-            lot = steward.levy(v, n, f.gold - self.saving - spare // 2, 0.3)
+            lot = steward.levy(v, n, f.gold - self.saving - spare // 2, 0.3, foes=self._prey(n))
             if sum(lot.values()) + idle + len(queue.troops) < 8:
                 continue
             here = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
@@ -711,13 +718,13 @@ class Bot:
             heads = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
             if waiting > 60 or not v.reports[n].fort and len(f.provinces[n].troops) > 30:
                 continue
-            lot = steward.levy(v, n, spare(), self.elite, self._means(n, False))
+            lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n))
             if sum(lot.values()) < 5:
                 continue
             if not heads and not f.provinces[n].commanders and not v.reports[n].fort:
                 if not (lead := steward.leader(v, n)) or lead[1] > spare() - 60 or not self._do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                     continue
-                lot = steward.levy(v, n, spare(), self.elite, self._means(n, False))
+                lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n))
             if lot:
                 self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})
         for step in (10, 15, 20, 25):                       # walls never march, so they come last
@@ -772,9 +779,12 @@ class Bot:
         massing = self.memory.get("massing") or [0, 0, 0]
         if self.saving:                                 # a fort is worth more than this month's soldiers, a fight nearly won is not
             purse = min(purse, max(f.gold - self.saving, int((t.dials.fort_share + (0.2 if massing[0] and massing[2] <= 25 or len(plans.forts(v)) > 1 else 0)) * plans.income(v))))
-        if troops := steward.levy(v, n, purse, self.elite, have):
+        if troops := steward.levy(v, n, purse, self.elite, have, self._prey(n)):
             self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
         self.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
+
+    def _prey(self, n: int) -> dict[int, float]:
+        return steward.prey(self.view, n, (self.memory.get("massing") or [0])[0])
 
     def _means(self, n: int, learn: bool = True) -> steward.Means:
         """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""

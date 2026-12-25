@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
 
-from . import brief, codes, gamedata
+from . import brief, codes, gamedata, matchup
 from .dials import Dials
 from .orders import Commander
 
@@ -72,6 +72,33 @@ def strength(view, team: list[Commander]) -> float:
     return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(c.unit.kind) for c in team)
 
 
+def bodies(view, team: list[Commander]) -> dict[int, float]:
+    """Everyone in this army by type, horses too."""
+    return matchup.riders(Counter([u.kind for c in team for u in view.orders.army(c)] + [c.unit.kind for c in team]))
+
+
+def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
+    """Who stands there, by type, as far as scouts can tell: they name the types and guess how many there are in all.
+
+    Those we know to be easier or harder than their equipment says count for less or more."""
+    now = view.reports.get(land)
+    kinds = [k for k in now.scouted.kinds if not gamedata.kind(k).mage] if now and now.scouted else []
+    units = view.averages.get(land, now.scouted.units) if kinds and units is None else units
+    return matchup.riders({k: units / len(kinds) * matchup.KNOWN.get(k, 1) for k in kinds})
+
+
+def prey(view, start: int, aim: int = 0) -> dict[int, float]:
+    """The sort of enemy that soldiers raised in *start* will meet: those around it, and as many again of those we gather for."""
+    near = {n for m in (start, *view.near(start)) for n in view.near(m)} - set(view.mine)
+    lands = [g for n in near if (view.holders.get(n) or 0) <= 4 and (g := garrison(view, n))] \
+        or [g for m in view.mine for n in view.near(m) if n not in view.mine and (g := garrison(view, n))]
+    out: Counter = Counter()
+    for g, weight in [(g, 1 / len(lands)) for g in lands] + ([(g, 1)] if aim and (g := garrison(view, aim)) else []):
+        whole = sum(g.values())
+        out.update({k: weight * n / whole for k, n in g.items()} if whole else {})
+    return dict(out)
+
+
 def armies(view, least: int = 5) -> list[list[Commander]]:
     """Commanders with troops, together with the others in the same province. Strongest first."""
     groups: dict[int, list[Commander]] = {}
@@ -100,7 +127,7 @@ def muster(view, god: bool = False, spare: int = 0, apart: set[int] = frozenset(
 
 def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0, dials: Dials = Dials()) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*. Best odds first."""
-    ours, out = strength(view, team), []
+    ours, us, out = strength(view, team), bodies(view, team), []
     men = sum(len(view.orders.army(c)) for c in team) + len(team)
     for n in view.near(start or team[0].unit.province):
         holder, now = view.holders.get(n), view.reports.get(n)
@@ -110,7 +137,7 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
         units = view.averages.get(n, seen.units) if seen else dials.unknown
         casts = [k for k in seen.kinds if gamedata.kind(k).mage] if seen else []
         sorts = [mounted(k) for k in seen.kinds if k not in casts] if seen else []
-        foes = units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
+        foes = plain = units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
         foes = max(foes, remembered.get(str(n), 0) * PER_HEALTH)             # who beat us once is no weaker than they look
         if seen and str(n) not in remembered:
             foes *= 1 + dials.glance / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
@@ -118,8 +145,12 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
             foes *= THRONE_GUARD
         if casts:
             foes *= dials.mage_fear
-        crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** dials.crowding            # a handful gets surrounded, however good they are
-        out.append(Target(n, round(units), crowd * ours / max(DUG_IN * foes, 1), holder, bool(seen or str(n) in remembered), bool(now and now.throne)))
+        if sorts and units:                                                     # we know who they are, so we ask how we fare against them
+            odds = matchup.margin(us, garrison(view, n, units * UNSEEN * foes / max(plain, 1)))
+        else:
+            crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** dials.crowding        # a handful gets surrounded, however good they are
+            odds = crowd * ours / max(DUG_IN * foes, 1)
+        out.append(Target(n, round(units), odds, holder, bool(seen or str(n) in remembered), bool(now and now.throne)))
     return sorted(out, key=lambda t: -t.odds)
 
 
@@ -240,25 +271,32 @@ def left(view, province: int, have: Means) -> Means:
     return Means(have.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue), have.holy - sum(k.sacred for k in queue))
 
 
-def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
+def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
+         foes: matchup.Army | None = None) -> dict[int, int]:
     """The strongest lot of troops this province can really raise this month: {type: number}.
 
     Gold, resources and recruitment points all limit it. So soldiers are picked one by one, each time whoever adds the most
-    strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
-    *taste*, from 0 to 1, shifts it towards few and good. Gold spent beyond this only waits in the queue.
+    strength for the share of what is left that they strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
+    Gold spent beyond this only waits in the queue.
+    *taste*, from 0 to 1, shifts it towards few and good. *foes* are who they will meet: against archers a shield is worth
+    its price, against giants a pike is. No more than half of them shoot, because somebody has to stand in front.
     """
     now = left(view, province, have or means(view, province))
-    can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items() if gamedata.kind(k).map_move]
+    can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items()
+           if gamedata.kind(k).map_move and "singlebattle" not in gamedata.kind(k).abilities]       # gladiators go home after one battle
     limit = {k.number: k.value(gamedata.LIMIT) for k, _ in can}
-    best = max((worth(k.number) for k, _ in can), default=0)
-    can = [x for x in can if worth(x[0].number) > 0.06 * best]          # who only gets in the way
+    good = {k.number: matchup.merit(k.number, foes) if foes else worth(k.number) for k, _ in can}
+    best = max(good.values(), default=0)
+    can = [x for x in can if good[x[0].number] > 0.06 * best]           # who only gets in the way
     out: dict[int, int] = {}
     while sum(out.values()) < MOST_A_MONTH:
         fit = [(k, price) for k, price in can if price <= purse and k.arms <= now.arms and k.points <= now.points
                and (not k.sacred or now.holy > 0) and not 0 < limit[k.number] <= out.get(k.number, 0)]
         if not fit:
             break
-        k, price = max(fit, key=lambda x: worth(x[0].number) ** (1 + 0.4 * taste)
+        if 2 * sum(n for k, n in out.items() if matchup.shoots(k)) >= sum(out.values()):
+            fit = [x for x in fit if not matchup.shoots(x[0].number)] or fit
+        k, price = max(fit, key=lambda x: good[x[0].number] ** (1 + 0.4 * taste)
                        / (x[1] / max(1, purse) + x[0].arms / max(1, now.arms) + x[0].points / max(1, now.points)))
         out[k.number] = out.get(k.number, 0) + 1
         purse, now.arms, now.points, now.holy = purse - price, now.arms - k.arms, now.points - k.points, now.holy - k.sacred

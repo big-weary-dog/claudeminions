@@ -59,6 +59,7 @@ class Fight:
     left: list[Squad]                                                   # they march in from the left
     right: list[Squad]
     guards: int = 0                                                     # province defence on the right
+    wild: bool = False                                                  # the right side are independents, who line up in their own way
     bless: int | None = None                                            # after how many rounds (0 to 4) the squares are written down
 
 
@@ -118,8 +119,8 @@ class Stage:
         return self._pairs
 
     @staticmethod
-    def _army(province: int, nation: int, squads: list[Squad], bless: int | None, guards: int = 0) -> list[str]:
-        out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
+    def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0) -> list[str]:
+        out = [f"#land {province}"] + ([f"#owner {nation}", f"#defence {guards}"] if nation else [])
         for i in range(0, max(1, len(squads)), HEAD):
             out.append('#commander "Commander"')
             if bless is not None:
@@ -163,7 +164,7 @@ class Stage:
     def _host(self, fights: list[Fight]) -> list[Result]:
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
-            lines += self._army(a, LEFT, f.left, f.bless) + self._army(b, RIGHT, f.right, f.bless, f.guards)
+            lines += self._army(a, LEFT, f.left, f.bless) + self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards)
         match = self._game(lines)
         who: dict[int, Who] = {}
         for nation, side in ((LEFT, "left"), (RIGHT, "right")):
@@ -171,6 +172,8 @@ class Stage:
             orders = view.orders
             heads = {c.unit.number for c in orders.commanders}
             for (a, b), f in places:
+                if f.wild and side == "right":
+                    continue
                 here = a if side == "left" else b
                 chiefs = [c for c in orders.commanders if c.unit.province == here]
                 free = [u for u in orders.units.values() if u.province == here and u.owner == nation and u.number not in heads]

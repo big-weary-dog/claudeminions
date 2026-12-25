@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import tempfile
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import brief, gamedata, steward
@@ -56,6 +56,11 @@ def _attacks(view, bot: Bot) -> dict[int, dict]:
     return out
 
 
+def _kinds(b, ours: bool) -> dict[str, int]:
+    """How many of each type an attacker brought, or met."""
+    return dict(Counter(str(u.kind) for u in b.units if (u.owner == b.attacker) == ours))
+
+
 def _idle(view, bot: Bot) -> str:
     """Why nobody attacked this month."""
     free = [n for m in view.mine for n in view.near(m) if n not in view.mine and (view.holders.get(n) or 0) <= 4]
@@ -100,7 +105,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
             for b in done.battles:
                 if told := going.get((b.attacker, b.province)):
                     fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
-                                   "month": done.turn - 1, **told})
+                                   "month": done.turn - 1, "ours": _kinds(b, True), "theirs": _kinds(b, False), **told})
         last = {n: len(match.view(n).mine) for n in who}
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
     return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,

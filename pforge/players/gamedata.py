@@ -13,7 +13,7 @@ import re
 import struct
 from collections import defaultdict
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cached_property, lru_cache
 
 PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood", "holy")
 SCHOOL_NAMES = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood", "Divine")
@@ -153,6 +153,29 @@ def _magic() -> dict[int, list[tuple[int, int]]]:
 
 
 @dataclass(frozen=True)
+class Arm:
+    """One weapon in the hands of one type of unit."""
+    name: str
+    damage: int                                 # with the strength of whoever swings it, where that counts
+    attack: int
+    defence: int
+    pace: float                                 # strikes in a round
+    length: int
+    shots: int                                  # 0 for what stays in the hand
+    once: bool                                  # a lance: only the first charge
+    pierces: bool                               # half of the armour counts
+    negates: bool                               # none of it does
+    stabs: float = 0                            # the shares of piercing, crushing and cutting: a weapon can be more than one
+    crushes: float = 0
+    cuts: float = 0
+    both: int = 0                               # the strength behind a weapon that takes both hands
+
+    @property
+    def far(self) -> bool:
+        return self.shots > 0
+
+
+@dataclass(frozen=True)
 class Kind:
     """A type of unit."""
     number: int
@@ -261,6 +284,13 @@ class Kind:
                     shield = max(shield, row[12])
         return self.protection + 0.85 * body + 0.15 * head, shield
 
+    @cached_property
+    def guard(self) -> int:
+        """The armour of its shield, which counts only for a blow that lands on the shield."""
+        table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
+        rows = [_read("2h", table + n * ARMOR + 36) for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT) if n > 0]
+        return max((solid for sort, solid in rows if sort == 5), default=0)
+
     @property
     def blows(self) -> tuple[int, int]:
         """Damage of all its strikes together, and of its best shot."""
@@ -273,6 +303,35 @@ class Kind:
                 else:
                     strikes += row[2] + self.strength
         return strikes, shot
+
+    @cached_property
+    def arsenal(self) -> tuple[Arm, ...]:
+        """Each weapon it carries, with what it does in these hands."""
+        table, out = _start(WEAPON, (1, "Spear"), (2, "Pike")), []
+        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+            if n > 0:
+                at = table + n * WEAPON
+                row = _read("15h", at + 36)
+                bits, = _read("Q", at + 64)
+                far, times, ammo = row[10] != 0, row[11] or 1, row[12]
+                sorts = [bits >> 38 & 1, bits >> 39 & 1, bits >> 40 & 1]
+                force = self.strength if bits & 1 else self.strength // 3 if bits >> 58 & 1 else 0      # bows and slings, no crossbow
+                out.append(Arm(_text(at), row[2] + force, row[6], row[7],
+                               times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
+                               not far and ammo == 1, bool(bits & 64), bool(bits & 128),
+                               *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0))
+        return tuple(out)
+
+    @cached_property
+    def nimble(self) -> int:
+        """Its defence with everything it wears and holds, but not what a shield stops."""
+        table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
+        worn = 0
+        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+            if n > 0:
+                row = _read("14h", table + n * ARMOR + 36)
+                worn += 0 if row[0] == 5 else row[13]
+        return self.defence + worn + sum(a.defence for a in self.arsenal if not a.far)
 
     @property
     def gear(self) -> list[str]:
