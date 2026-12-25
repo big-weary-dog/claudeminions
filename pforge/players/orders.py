@@ -347,13 +347,19 @@ class OrderFile(Actions):
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
         return [u for u in self.units.values() if u.squad in squads]
 
+    def new_squad(self) -> int:
+        """A squad number nobody has or ever had. Companies change their employer and take theirs along, and the game stops
+        when two commanders share one, so every nation has numbers of its own for every month."""
+        first = 1_000_000 * (self.nation + 1) + 1000 * self.turn
+        taken = {u.squad for u in self.units.values()} | {n for c in self.commanders for n in struct.unpack_from("<5i", self.body, c.at + SQUADS)}
+        return next(n for n in range(first, first + 1000) if n not in taken)
+
     def assign(self, who: Commander, troops: list[Unit]) -> None:
         """Put garrison troops standing in the same province under *who*, as one more squad or in the first one."""
         if any(u.province != who.unit.province or u.squad != -1 for u in troops):
             raise OrderError("Only garrison troops in the commander's own province can join.")
         squads = struct.unpack_from("<5i", self.body, who.at + SQUADS)
-        taken = [u.squad for u in self.units.values()]
-        squad = squads[0] if squads[0] >= 0 else max([1_000_000 + 10_000 * self.nation, *taken]) + 1
+        squad = squads[0] if squads[0] >= 0 else self.new_squad()
         struct.pack_into("<i", self.body, who.at + SQUADS, squad)
         for u in troops:
             u.squad = squad

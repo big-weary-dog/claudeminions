@@ -287,8 +287,7 @@ class Actions:
             raise _error("Only your own troops in the commander's province can join.")
         ids = list(struct.unpack_from("<5i", self.body, who.at + SQUADS))
         if ids[squad] < 0:
-            ids[squad] = max([1_000_000 + 10_000 * self.nation, *(u.squad for u in self.units.values()),
-                              *(n for c in self.commanders for n in struct.unpack_from("<5i", self.body, c.at + SQUADS))]) + 1
+            ids[squad] = self.new_squad()
             struct.pack_into("<5i", self.body, who.at + SQUADS, *ids)
         self._squad(troops, ids[squad])
 

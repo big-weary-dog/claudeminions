@@ -171,6 +171,40 @@ A later version builds forts sooner. From 16 identical starts with the same 8 na
 month 7 or 8 instead of 11, and by month 15 there are 2.8 forts instead of 1.8 and 7.9 mages instead of 7.3. Provinces at month 12 are the
 same, 7.8. Research is a little behind at that point, 8.8 levels instead of 10.1: the forts have to pay for themselves first.
 
+### Expansion, measured against good players
+
+Beating the game's own AI says little. The guides ask for [12 provinces by turn 12 and call 15 to 20 good](https://illwiki.com/dom5/expansion).
+`scripts/growth.py` plays our bot in every seat and holds it against that:
+
+    python scripts/growth.py play --maps out/mapnuke/nuke_? --seeds 3 4 --tag mine
+    python scripts/growth.py show before mine
+
+The base is always the same three [MapNuke](https://github.com/nuke-haus/mapnuke) maps (6 players, 16 provinces each, default settings) and 18 Middle Age nations. Each
+god has an ordinary build and stays at home: with an awake fighter expansion is too easy to tell us anything. The build is order 3, production 2 or 3,
+dominion 5 or 6, and growth or misfortune as far as the points go. `Match` asks the game what each god can afford.
+
+| Provinces at the start of month | 4 | 7 | 10 | 13 |
+|---|---|---|---|---|
+| Guides, at least | 3 | 6 | 9 | 12 |
+| Before | 2.2 | 4.3 | 6.8 | 9.6 |
+| Now | 2.4 | 4.9 | 8.0 | 10.9 |
+
+That is six games with six nations each, none of them used while tuning. The gain at the end is 1.3, give or take 1.3, and over the whole year 0.7, give or take 0.5.
+So it is better, but still short of the guides, and nations differ from 4 to 19. What helped:
+
+- **Prophet and second captain in month 1**, so that the first army marches in month 2.
+- **Troops by what is scarce.** A capital has about 190 resources a month, enough for some 12 infantry, while recruitment points are left over.
+- **The lands around the capital first**: a fort draws on their resources.
+- **Horses count.** Scouts report riders only. Light cavalry beat us in half the fights that looked safe.
+- **Always a captain at home.** Twelve to eighteen soldiers used to stand there each month with nobody to lead them.
+- **Parties meet up** beside a place that none of them can take alone.
+- **The second fort starts around month 8 or 9**, after the armies. By month 20 there are as many forts as before (1.9 and 2.1), with a quarter more gold (three games).
+
+More caution (odds of 1.6 instead of 1.2) made no difference. An army still walks one province a month: two through our own plains would work for most, but not an
+attack two provinces away.
+
+### Older comparisons
+
 In six mixed games on the same map, after 13 months, the scripted rivals held 10.0 provinces on average and the game's normal AI 6.4. These are small tests. In an earlier one, one game was stopped by an error in one of Dominions' own random events. The same month passed
 when it was hosted again, so `Match` now restores the month and tries up to three times.
 

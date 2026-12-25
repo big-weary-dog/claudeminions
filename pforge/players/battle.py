@@ -8,10 +8,12 @@ is known too. Dice, hit places and armour rolls are not in the log.
 """
 from __future__ import annotations
 
+import copy
 import re
 import struct
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from functools import lru_cache
 from math import log
 
 from . import gamedata
@@ -119,7 +121,33 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
     *kinds* dictionary for every turn of a game: it collects the names of monster types.
     """
     kinds = {} if kinds is None else kinds
-    names, out = names or {}, []
+    out, seen = copy.deepcopy(_follow(log))
+    for b in out:
+        b.place = (names or {}).get(b.province, f"province {b.province}")
+    lists = _muster(turn) if turn else []
+    for b, ids in zip(out, seen):
+        match = [units for units in lists if units[0] == b.province and {u.owner for u in units[1]} <= {*b.sides, 0}
+                 and {u.owner for u in units[1]} & set(b.sides)]
+        b.guards = _guards(b, match[0] if len(match) == 1 else None)
+        if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
+            _from_turn(b, ids, match[0], kinds)
+            b.places, b.stands = _deployed(turn, b.leaders)
+        else:
+            _guess(b)
+            b.start = {RIGHT: b.guards.copy(), LEFT: Counter()} if b.guards else {}
+        for name, told in b.told.items():
+            if len(told) == 1:
+                b.side[name] = next(iter(told))
+        ran, b.ran = b.ran, Counter()
+        for (name, number), n in ran.items():
+            b.ran[name, b.whose(name, number)] += n
+    return out
+
+
+@lru_cache(1)                                                   # a month is read once for each nation that is played
+def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
+    """What the log alone tells: the battles, and the unit numbers seen in each."""
+    out: list[Battle] = []
     battle, act, caster, squad, ids = None, ("", ""), "", "", {}
     seen: list[dict[int, str]] = []
     pair: tuple[int, int, int] | None = None
@@ -132,7 +160,7 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
             where = int(m[1])
             if battle is None or battle.province != where or battle.winner is not None or battle.rounds:
                 if pair and pair[2] == where:
-                    battle, ids = Battle(where, names.get(where, f"province {where}"), pair[0], pair[1]), {}
+                    battle, ids = Battle(where, "", pair[0], pair[1]), {}
                     now_for, ran, began = UNSURE, set(), max(0, at - 6)
                     out.append(battle)
                     seen.append(ids)
@@ -189,25 +217,8 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
             now.broke.append(squad)
         elif (m := ROUT.match(line)) and not any(m[1] in r.routed for r in battle.rounds):
             now.routed.append(m[1])
-    out, seen = zip(*[(b, i) for b, i in zip(out, seen) if b.rounds]) if any(b.rounds for b in out) else ((), ())
-    lists = _muster(turn) if turn else []
-    for b, ids in zip(out, seen):
-        match = [units for units in lists if units[0] == b.province and {u.owner for u in units[1]} <= {*b.sides, 0}
-                 and {u.owner for u in units[1]} & set(b.sides)]
-        b.guards = _guards(b, match[0] if len(match) == 1 else None)
-        if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
-            _from_turn(b, ids, match[0], kinds)
-            b.places, b.stands = _deployed(turn, b.leaders)
-        else:
-            _guess(b)
-            b.start = {RIGHT: b.guards.copy(), LEFT: Counter()} if b.guards else {}
-        for name, told in b.told.items():
-            if len(told) == 1:
-                b.side[name] = next(iter(told))
-        ran, b.ran = b.ran, Counter()
-        for (name, number), n in ran.items():
-            b.ran[name, b.whose(name, number)] += n
-    return list(out)
+    fought = [(b, i) for b, i in zip(out, seen) if b.rounds]
+    return [b for b, _ in fought], [i for _, i in fought]
 
 
 def called(kind: int, kinds: dict[int, str] | None = None) -> str:

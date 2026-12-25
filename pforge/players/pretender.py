@@ -5,9 +5,12 @@ with just that form's own magic. The game checks gods when it starts a game, and
 """
 from __future__ import annotations
 
+import json
 import re
 import struct
+from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 from . import gamedata
 from .gamedata import PATHS
@@ -15,9 +18,28 @@ from .orders import KIND, MASK, UNIT, checksum
 
 NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nation's keys for the gods it may have
 MOVES = 1
+FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {nation: [form, build]}
+DOMINION, MAGIC, SCALES = 153, 154, 207    # counted from the end of the god's name
 # for gods of scripted rivals
 NAMES = ("Oshka", "Veldrun", "Ismene", "Tharkadd", "Quill", "Umbrael", "Sorrowgate", "Pip", "Anwyth", "Morrigault", "Yezzek",
          "Lady Ash", "Hollow King", "Brannoc", "Ninefold", "Ettal")
+
+
+@dataclass(frozen=True)
+class Build:
+    """What a god gives its realm. Each scale runs from -3 to 3, and the good side is positive here."""
+
+    dominion: int = 5
+    order: int = 3
+    production: int = 3
+    growth: int = 0
+    luck: int = 0
+    magic: int = 0
+
+
+# What most nations do well with, best first: money and resources pay for the armies. The game says which one a god can afford.
+BUILDS = (Build(6, growth=2), Build(6, growth=1), Build(6), Build(5), Build(5, production=2), Build(5, luck=-1), Build(5, luck=-2),
+          Build(5, luck=-2, magic=-1), Build(4, production=1, luck=-2, magic=-1), Build(3, 2, 1, luck=-2, magic=-1))
 
 
 @lru_cache(None)
@@ -41,8 +63,60 @@ def forms(nation: int) -> list[gamedata.Kind]:
     return sorted(out, key=lambda u: (u.map_move < MOVES, u.number not in own, -sum(u.levels.values()), -u.health, u.number))
 
 
-def reseat(pretender: bytes, nation: int, form: gamedata.Kind, name: str = "") -> bytes:
-    """The same saved pretender, for another nation, in another form and perhaps with another name."""
+class Offer:
+    """Finds a nation the best build its god can afford, by asking the game: a few tries, each time halving what is left."""
+
+    def __init__(self, nation: int, own: bool = False):
+        self.nation = nation
+        self.forms = [None, *forms(nation)] if own else list(forms(nation))      # None is the saved god just as it is
+        self.best, self.fits = 0, len(BUILDS)                                    # the best build not ruled out, the best that fits
+        form, build = _found().get(str(nation), (0, 0))
+        if not own and build < len(BUILDS) and any(f.number == form for f in self.forms):
+            self.forms = [*(f for f in self.forms if f.number == form), *(f for f in self.forms if f.number != form)]
+            self.best = self.fits = build
+
+    @property
+    def settled(self) -> bool:
+        return self.best >= self.fits
+
+    @property
+    def _next(self) -> int:
+        return self.fits if self.settled else len(BUILDS) - 1 if self.fits == len(BUILDS) else (self.best + self.fits) // 2
+
+    def god(self, saved: bytes, name: str = "") -> bytes:
+        return reseat(saved, self.nation, self.forms[0], name, BUILDS[self._next]) if self.forms[0] else saved
+
+    def hear(self, accepted: bool) -> None:
+        """What the game said to the last god."""
+        at = self._next
+        if self.settled:                                                         # it was fine once, and is no more
+            self.best, self.fits = (0, len(BUILDS)) if not accepted else (self.best, self.fits)
+        elif accepted:
+            self.fits = at if self.forms[0] else 0
+        elif at < len(BUILDS) - 1:
+            self.best = at + 1
+        else:                                                                    # not even with the poorest build
+            self.forms, self.best, self.fits = self.forms[1:], 0, len(BUILDS)
+
+
+def _found() -> dict[str, list[int]]:
+    try:
+        return json.loads(FOUND.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(offers: list[Offer]) -> None:
+    """Keep what the game accepted, so that the next game with these nations starts at once."""
+    new = {str(o.nation): [o.forms[0].number, o.fits] for o in offers if o.settled and o.forms[0]}
+    old = _found()
+    if any(old.get(n) != x for n, x in new.items()):
+        FOUND.parent.mkdir(parents=True, exist_ok=True)
+        FOUND.write_text(json.dumps(old | new), "utf-8")
+
+
+def reseat(pretender: bytes, nation: int, form: gamedata.Kind, name: str = "", build: Build | None = None) -> bytes:
+    """The same saved pretender, for another nation, in another form and perhaps with another name and build."""
     b = bytearray(pretender[:-2])
     old, = struct.unpack_from("<I", b, NATION)
     unit = next(m.start() for m in re.finditer(rb"(?s)(?=\xff{4}..)", b) if m.start() > 60) - 28     # its unit record
@@ -54,7 +128,11 @@ def reseat(pretender: bytes, nation: int, form: gamedata.Kind, name: str = "") -
     again = b.index(struct.pack("<h", shape), owner)
     struct.pack_into("<h", b, again, form.number)
     name_end = b.index(b"\x4f", unit + UNIT) + 1
-    b[name_end + 154:name_end + 164] = bytes(form.levels.get(p, 0) for p in PATHS)
+    b[name_end + MAGIC:name_end + MAGIC + len(PATHS)] = bytes(form.levels.get(p, 0) for p in PATHS)
+    if build:
+        b[name_end + DOMINION] = build.dominion
+        struct.pack_into("<2b", b, name_end + SCALES, -build.order, -build.production)                       # the file counts the bad side
+        struct.pack_into("<3b", b, name_end + SCALES + 3, -build.growth, -build.luck, -build.magic)       # between them: heat and cold
     if name:                                    # it is there twice, for the god and for the commander
         old_name = bytes(b[unit + UNIT:name_end])
         b = bytearray(bytes(b).replace(old_name, bytes(c ^ MASK for c in name.encode("ascii")) + bytes([MASK])))

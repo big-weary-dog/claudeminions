@@ -102,7 +102,7 @@ def forts_wanted(view, eager: int, mages: int = 0) -> int:
     rich = view.orders.gold > 1200                          # more than can be spent in the forts there are
     most = max(1, eager, mages // 2) + int(income(view) // 400)
     turn, lands = view.orders.turn, len(view.mine)
-    early = 0 if turn < 3 or lands < 2 else 1          # the second as soon as there is land for it
+    early = 0 if turn < 7 and lands < 6 else 1          # the first months belong to the armies that win land
     return 1 + min(most + rich, early + max(0, (turn - 5) // 4) + rich, max(early, lands // 3))      # more once the realm can carry them
 
 

@@ -113,6 +113,33 @@ def test_moving_an_army():
         f.assign(chief, [f.units[60]])
 
 
+def test_no_two_nations_ever_use_the_same_squad_number():
+    ours, theirs = o.OrderFile(order_file()), o.OrderFile(order_file())
+    theirs.nation = 61
+    used = ours.new_squad()
+    assert used != theirs.new_squad()
+    ours.units[51].squad = used
+    assert ours.new_squad() != used
+
+
+@needs_game
+@pytest.mark.parametrize("affords", [0, 3, 9])
+def test_a_god_gets_the_best_build_the_game_accepts(affords, tmp_path, monkeypatch):
+    from pforge.players import pretender
+
+    monkeypatch.setattr(pretender, "FOUND", tmp_path / "gods.json")
+    offer, refused, tries = pretender.Offer(61), pretender.forms(61)[0], 0
+    while not offer.settled:
+        tries += 1
+        offer.hear(offer.forms[0] != refused and offer._next >= affords)        # the first form is not allowed at all
+    assert (offer.forms[0], offer.fits) == (pretender.forms(61)[1], affords) and tries <= 7
+    pretender.remember([offer])
+    again = pretender.Offer(61)
+    assert again.settled and (again.forms[0], again.fits) == (offer.forms[0], affords)
+    again.hear(False)                                                            # an update of the game changed its price
+    assert not again.settled
+
+
 @needs_game
 def test_hiring_is_always_paid_for():
     f = o.OrderFile(order_file(gold=130))

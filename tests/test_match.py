@@ -16,7 +16,7 @@ from pforge.arena.play import ready
 from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata, plans, steward
 from pforge.players.battle import Battle, Round
-from pforge.players.bots import TEMPERS, Bot, cast
+from pforge.players.bots import STEWARD, TEMPERS, Bot, cast
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
 
@@ -124,9 +124,35 @@ def _realm(turn: int, gold: int, lands: int, income: int = 600):
 
 def test_forts_follow_the_mages_we_want():
     assert plans.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
-    assert plans.forts_wanted(_realm(3, 500, 2), 1, 4) == 2                     # the second as soon as there is land for it
+    assert plans.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
+    assert plans.forts_wanted(_realm(5, 500, 6), 1, 4) == plans.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
     assert plans.forts_wanted(_realm(20, 500, 12), 0, 8) > plans.forts_wanted(_realm(20, 500, 12), 0, 1)
     assert plans.forts_wanted(_realm(8, 2000, 12), 1, 4) > plans.forts_wanted(_realm(8, 200, 12), 1, 4)
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_a_rider_counts_with_the_horse():
+    rider = next(k for k in gamedata.kinds() if k.name == "Light Cavalry")
+    foot = next(k for k in gamedata.kinds() if k.name == "Heavy Infantry")
+    assert steward.mounted(rider.number) == steward.worth(rider.number) + steward.worth(rider.value(gamedata.MOUNT))
+    assert steward.mounted(foot.number) == steward.worth(foot.number)
+
+
+def test_parties_too_weak_alone_meet_next_to_what_they_can_take_together(monkeypatch):
+    """Provinces 1-2-3 in a row are ours and 4 is free. It takes two parties, and there are three."""
+    links = {1: [2], 2: [1, 3], 3: [2, 4], 4: [3]}
+    who = [SimpleNamespace(number=n, unit=SimpleNamespace(province=at)) for n, at in ((10, 3), (11, 2), (12, 1))]
+
+    def paths(start):
+        return {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)}
+    bot = Bot(STEWARD, 1)
+    bot.view, bot.moved, sent = SimpleNamespace(mine={1, 2, 3}, near=links.get, paths=paths), set(), {}
+    monkeypatch.setattr(steward, "strength", lambda view, team: len(team))
+    monkeypatch.setattr(bot, "_fit", lambda team, guard, claimed, need, start: [SimpleNamespace(land=4, odds=len(team))] if start == 3 and len(team) > 1 and 4 not in claimed else [])
+    monkeypatch.setattr(bot, "_all", lambda team, do, to: sent.update({c.number: to for c in team}))
+    claimed = set()
+    bot._rally([[who[2]], [who[1]], [who[0]]], {}, claimed)
+    assert bot.moved == {10} and sent == {11: 3} and claimed == {4}               # one waits there, the nearest comes, the third is free
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")

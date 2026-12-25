@@ -25,6 +25,7 @@ DUG_IN = 1.34               # an attacker needs this much more for an even chanc
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 WITH_MAGES = 1.6            # a spellcaster among them makes the rest far more dangerous than their own arms do
 FULL_SQUAD = 80
+MOST_A_MONTH = 120          # soldiers from one province
 SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
 
 
@@ -60,6 +61,12 @@ def worth(kind: int) -> float:
     has = k.abilities
     extra = sum(more for name, more in SPECIAL.items() if has.get(name, 0) > 0) + sum(more for bit, more in NATURE.items() if bit in k.flags)
     return 10 * (lasts * deals) ** 0.425 * max(5, min(20, k.morale)) / 10 * math.exp(extra - 0.3 * ("undisciplined" in has))
+
+
+def mounted(kind: int) -> float:
+    """The worth of a rider together with the horse, which fights and dies on its own. Scouts report only the rider."""
+    mount = gamedata.kind(kind).value(gamedata.MOUNT)
+    return worth(kind) + (worth(mount) if mount > 0 else 0)
 
 
 def strength(view, team: list[Commander]) -> float:
@@ -103,8 +110,9 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
         seen = now.scouted if now else None
         units = view.averages.get(n, seen.units) if seen else UNKNOWN_FOES
         casts = [k for k in seen.kinds if gamedata.kind(k).mage] if seen else []
-        sorts = [worth(k) for k in seen.kinds if k not in casts] if seen else []
-        foes = remembered.get(str(n), 0) * PER_HEALTH or units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
+        sorts = [mounted(k) for k in seen.kinds if k not in casts] if seen else []
+        foes = units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
+        foes = max(foes, remembered.get(str(n), 0) * PER_HEALTH)             # who beat us once is no weaker than they look
         if seen and str(n) not in remembered:
             foes *= 1 + 0.35 / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
         if now and now.throne and holder == 0:
@@ -234,39 +242,27 @@ def left(view, province: int, have: Means) -> Means:
 
 
 def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """The best mixed lot of troops this province can really raise this month: {type: number}.
+    """The strongest lot of troops this province can really raise this month: {type: number}.
 
-    Gold, resources and recruitment points all limit it, and whichever runs out first decides: heavy infantry eats resources,
-    light troops eat points. Those who hold the line get two thirds of both and those who shoot get the rest. *taste*,
-    from 0 to 1, shifts it towards few and good. Gold spent beyond this only waits in the queue.
+    Gold, resources and recruitment points all limit it. So soldiers are picked one by one, each time whoever adds the most
+    strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
+    *taste*, from 0 to 1, shifts it towards few and good. Gold spent beyond this only waits in the queue.
     """
     now = left(view, province, have or means(view, province))
     can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items() if gamedata.kind(k).map_move]
+    limit = {k.number: k.value(gamedata.LIMIT) for k, _ in can}
+    best = max((worth(k.number) for k, _ in can), default=0)
+    can = [x for x in can if worth(x[0].number) > 0.06 * best]          # who only gets in the way
     out: dict[int, int] = {}
-
-    def take(kinds: list, share: float, most: int = 60) -> None:
-        nonlocal purse
-        best, count = None, 0.0
-        for k, price in kinds:
-            limit = k.value(gamedata.LIMIT)
-            n = int(min(share * now.arms // k.arms, share * now.points // k.points, purse // max(1, price), most, limit if limit > 0 else most))
-            if n > 0 and (value := n * worth(k.number) ** (1 + 0.4 * taste)) > count:
-                best, count = (k, price, n), value
-        if best:
-            k, price, n = best
-            out[k.number] = out.get(k.number, 0) + n
-            purse, now.arms, now.points = purse - n * price, now.arms - n * k.arms, now.points - n * k.points
-
-    plain = [x for x in can if not x[0].sacred]
-    fair = lambda k: worth(k.number) / max(k.arms / max(1, now.arms), k.points / max(1, now.points))      # noqa: E731
-    usual = max((fair(k) for k, _ in plain), default=0)
-    if now.holy > 0:                                                    # the capital always raises its sacred troops first
-        take([x for x in can if x[0].sacred and (province == view.home or fair(x[0]) >= 0.9 * usual)], 1, now.holy)
-    shooters = [x for x in plain if x[0].blows[1] > x[0].blows[0] / 3 and not x[0].value(gamedata.MOUNT)]
-    line = [x for x in plain if x not in shooters]
-    take(line, 0.66 if shooters else 1)
-    take(shooters or line, 1)
-    take(line or shooters, 1)                                           # and whoever still fits
+    while sum(out.values()) < MOST_A_MONTH:
+        fit = [(k, price) for k, price in can if price <= purse and k.arms <= now.arms and k.points <= now.points
+               and (not k.sacred or now.holy > 0) and not 0 < limit[k.number] <= out.get(k.number, 0)]
+        if not fit:
+            break
+        k, price = max(fit, key=lambda x: worth(x[0].number) ** (1 + 0.4 * taste)
+                       / (x[1] / max(1, purse) + x[0].arms / max(1, now.arms) + x[0].points / max(1, now.points)))
+        out[k.number] = out.get(k.number, 0) + 1
+        purse, now.arms, now.points, now.holy = purse - price, now.arms - k.arms, now.points - k.points, now.holy - k.sacred
     return out
 
 

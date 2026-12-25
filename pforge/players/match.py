@@ -33,7 +33,7 @@ SAVE = "pforgeplayer"
 RECORD = "record.npz"                   # where everyone stood in the last month's battles
 CHEAT = re.compile(r"^(.+ had an unexplainable increase of wealth.*|.*(?:has cheated|casting too cheaply|that was not forged).*)$", re.M)
 BAD_GOD = re.compile(r"God that is too powerful|FG bad m")
-TRIES = 8                                   # forms to offer the game for one god
+TRIES = 24                                  # times to offer the game other gods
 HOSTINGS = 3                                # how often to try a month that the game stops in
 ENDED = "Game Over!"
 
@@ -92,9 +92,10 @@ class Match:
     @classmethod
     def create(cls, folder: str | Path, map_dir: str | Path, seats: list[int] | None = None, level: str = "normal",
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
-               bots: list[str | None] | None = None, seed: int = 0) -> "Match":
+               bots: list[str | None] | None = None, seed: int = 0, own_god: bool = True) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
-        computer players take the other starts, except where *bots* names a temperament from bots.py. *goal* is "conquest" or "thrones". *folder* must be new or empty."""
+        computer players take the other starts, except where *bots* names a temperament from bots.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
+        The nation whose god you saved keeps that god, unless *own_god* is off. All others get one with a build that suits most nations."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
             raise MatchError(f"{folder} already has something in it. Choose a new folder.")
@@ -115,7 +116,7 @@ class Match:
         starts = Ground.read(source).starts
         if len(seats) > starts:
             raise MatchError(f"The map has room for {starts} players.")
-        mine, choice = file.read_bytes(), {n: [None, *pretender.forms(n)] if n == own else pretender.forms(n) for n in seats}
+        mine, offers = file.read_bytes(), {n: pretender.Offer(n, own_god and n == own) for n in seats}
         foes = [n for n, row in sorted(economy.nations().items())
                 if row.get("era") == era and row.get("home", "land") == "land" and n not in seats][:starts - len(seats)]
         minds = {}
@@ -126,16 +127,16 @@ class Match:
         people = list(seats)
         names = dict(zip(map(int, minds), random.Random(seed).sample(pretender.NAMES, len(minds))))
         seats += map(int, minds)
-        choice |= {int(n): pretender.forms(int(n)) for n in minds}
+        offers |= {int(n): pretender.Offer(int(n)) for n in minds}
+        folder.mkdir(parents=True, exist_ok=True)
+        game.make_profile(folder)
+        shutil.copytree(source, folder / "maps" / source.name)
         for _ in range(TRIES):
-            folder.mkdir(parents=True, exist_ok=True)
-            game.make_profile(folder)
-            shutil.copytree(source, folder / "maps" / source.name)
             save = folder / "savedgames" / SAVE
             save.mkdir()
+            asked = not all(o.settled for o in offers.values())
             for n in seats:
-                form = choice[n][0]
-                (save / pretender.file_name(n)).write_bytes(pretender.reseat(mine, n, form, names.get(n, "")) if form else mine)
+                (save / pretender.file_name(n)).write_bytes(offers[n].god(mine, names.get(n, "")))
             args = ["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{source.name}.map",
                     *[a for n in foes for a in (f"--{AI_LEVELS[level]}", str(n))], "--nonewai",
                     *(["--conqall"] if goal == "conquest" else []), *(["--scoregraphs"] if scores else [])]
@@ -143,10 +144,11 @@ class Match:
             stage, reason = game.diagnose(run.text, (save / "ftherlnd").exists())
             if stage != "created":
                 raise MatchError(f"The game could not start on this map: {reason}")
-            # the game names a nation whose god breaks its rules: offer it another form
+            # the game names a nation whose god breaks its rules: offer it another god
             bad = [n for n in seats if re.search(re.escape(gamedata.nation(n).name) + r" has a God that is too powerful", run.text)
                    or re.search(rf"FG bad m \d+ \(player {n},", run.text)]
-            if not bad:
+            if not bad and not asked:
+                pretender.remember(list(offers.values()))
                 match = cls(folder, {"map": source.name, "seats": people, "level": level, "goal": goal, "rivals": foes, "bots": minds})
                 match.log = run.log
                 missing = [gamedata.nation(n).name for n in seats if not match.turn_file(n).exists()]
@@ -156,11 +158,11 @@ class Match:
                 match.about["homes"] = {str(n): match.view(n).orders.commanders[0].unit.province for n in seats}
                 match._remember()
                 return match
-            for part in ("maps", "savedgames"):         # made by us a moment ago
-                shutil.rmtree(folder / part)
-            for n in bad:
-                choice[n] = choice[n][1:]
-                if not choice[n]:
+            shutil.rmtree(save)                              # made by us a moment ago
+            for n, offer in offers.items():
+                if n in bad or not offer.settled:
+                    offer.hear(n not in bad)
+                if not offer.forms:
                     raise MatchError(f"The game accepted no god for {gamedata.nation(n).name}.")
         raise MatchError("The game accepted none of the gods we offered.")
 
@@ -199,8 +201,9 @@ class Match:
     def _remember(self) -> None:
         (self.folder / "match.json").write_text(json.dumps(self.about, indent=1), "utf-8")
 
-    def host(self, timeout: float = 120) -> Hosted:
-        """End the month: the game checks every player's orders and carries them out."""
+    def host(self, timeout: float = 120, replays: bool = True) -> Hosted:
+        """End the month: the game checks every player's orders and carries them out. Without *replays* battles are not filmed,
+        which makes a month with many of them several times faster."""
         views = {n: self.view(n) for n in self.seats}
         views |= self._bots(next(iter(views.values())).orders.turn)
         for v in views.values():
@@ -209,16 +212,16 @@ class Match:
         turn = next(iter(views.values())).orders.turn
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
         for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
-            film: list = []
-            run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(film))
+            reel: list = []
+            run = game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel) if replays else None)
             if ENDED in run.log or run.code == 0 and self.turn_file().read_bytes() != before:
                 break
             for f, data in kept.items():
                 f.write_bytes(data)
         self.log = run.log
         (self.folder / RECORD).unlink(missing_ok=True)          # of the month before
-        if film:
-            film[0].save(self.folder / RECORD)
+        if reel:
+            reel[0].save(self.folder / RECORD)
         out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log)
         if run.code != 0 or self.turn_file().read_bytes() == before or ENDED in run.log:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
@@ -234,7 +237,8 @@ class Match:
                                                if c.name == name and gamedata.kind(c.unit.kind).name == kind)})
             seen += [b for b in read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)
                      if n in b.sides and b.province not in {s.province for s in seen}]
-        attach(seen, film[0] if film else None)
+        if replays:
+            attach(seen, reel[0] if reel else None)
         out.everywhere = seen
         out.battles = [b for b in seen if set(b.sides) & set(self.seats)]
         for n, mind in self.minds.items():
