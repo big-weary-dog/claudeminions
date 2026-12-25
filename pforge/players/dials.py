@@ -1,0 +1,97 @@
+"""The guessed numbers behind the bots' decisions, in one place, so that they can be tuned instead of argued about.
+
+A `Temper` says what somebody is like. `Dials` hold what is true for everybody, and are part of every temper. `KNOBS` lists what
+may be tuned and how far; scripts/tune.py tries thousands of combinations. A better default found there belongs here.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, fields, replace
+
+
+@dataclass(frozen=True)
+class Dials:
+    unseen_care: float = 1.25       # how much better the odds must be where no scout has looked
+    few_care: float = 1.3           # and for a small army fresh from the capital
+    split_care: float = 1.15        # and before an army splits up
+    crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
+    glance: float = 0.35            # how much stronger a place may be than a single report says
+    unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
+    mage_fear: float = 1.6          # what a spellcaster among them makes of the rest
+    ring: float = 1.5               # worth of the land around a fort, for each 100 resources
+    people: float = 1.0             # worth of a big population
+    gather: int = 4                 # months of marching within which small armies meet up
+    weak: float = 0.6               # an army below this share of the wanted size goes home for recruits
+    fort_month: int = 7             # the second fort is saved for from this month
+    fort_lands: int = 6             # or from this many lands
+    fort_pace: int = 4              # months between forts after that
+    fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
+    locals_lands: int = 2           # conquered lands that raise troops each month
+    locals_spare: int = 150         # gold that has to be left for that
+    captains: int = 2               # captains wanted in the first half-year
+    captain_for: int = 8            # leaderless soldiers that are worth another captain
+    mage_month: int = 1             # no mages before this month
+    shape: str = "line"             # how infantry lines up
+
+
+@dataclass(frozen=True)
+class Knob:
+    name: str
+    about: str
+    low: float = 0
+    high: float = 1
+    words: tuple = ()               # the choices, where it is not a number
+
+    def draw(self, dice: random.Random):
+        if self.words:
+            return dice.choice(self.words)
+        return self.fit(dice.uniform(self.low, self.high))
+
+    def fit(self, x: float):
+        x = min(self.high, max(self.low, x))
+        return round(x) if isinstance(self.low, int) and isinstance(self.high, int) else round(x, 3)
+
+
+KNOBS = (                           # the first ones belong to the temper
+    Knob("nerve", "odds needed before attacking", 0.8, 2.0),
+    Knob("army", "soldiers to wait for before leaving home", 4, 40),
+    Knob("elite", "few good soldiers rather than many", 0.0, 1.0),
+    Knob("mages", "mages wanted in the first year", 1, 8),
+    Knob("mercs", "eagerness to hire mercenaries", 0.0, 1.0),
+    Knob("scouts", "scouts to keep", 0, 5),
+    Knob("defence", "province defence on the border", 0, 15),
+    Knob("split", "armies split up when each is strong enough", words=(True, False)),
+    Knob("stance", "orders of the infantry", words=("hold and attack", "attack")),
+    Knob("unseen_care", "extra caution where nobody has looked", 1.0, 2.0),
+    Knob("few_care", "extra caution for small armies", 1.0, 2.0),
+    Knob("split_care", "extra caution before splitting up", 1.0, 2.0),
+    Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
+    Knob("glance", "distrust of a single scouting report", 0.0, 1.0),
+    Knob("unknown", "units expected where nobody has looked", 25.0, 80.0),
+    Knob("mage_fear", "respect for enemy spellcasters", 1.0, 2.6),
+    Knob("ring", "preference for land around forts", 0.0, 4.0),
+    Knob("people", "preference for big populations", 0.0, 6.0),
+    Knob("gather", "months of marching to meet up", 0, 7),
+    Knob("weak", "how small an army goes home for recruits", 0.1, 1.2),
+    Knob("fort_month", "month to start saving for the second fort", 3, 14),
+    Knob("fort_lands", "or lands to start saving at", 3, 14),
+    Knob("fort_pace", "months between later forts", 2, 8),
+    Knob("fort_share", "income still spent on soldiers while saving", 0.1, 0.9),
+    Knob("locals_lands", "conquered lands that raise troops", 0, 6),
+    Knob("locals_spare", "gold kept back from local troops", 0, 500),
+    Knob("captains", "captains in the first half-year", 1, 4),
+    Knob("captain_for", "leaderless soldiers worth a captain", 4, 24),
+    Knob("mage_month", "first month to hire mages", 1, 8),
+    Knob("shape", "how infantry lines up", words=("line", "double line", "skirmish", "box")),
+)
+OWN = {f.name for f in fields(Dials)}
+
+
+def tuned(temper, settings: dict):
+    """The same temper with some knobs set differently: {"nerve": 1.1, "fort_month": 9}."""
+    dials = replace(temper.dials, **{k: v for k, v in settings.items() if k in OWN})
+    return replace(temper, dials=dials, **{k: v for k, v in settings.items() if k not in OWN})
+
+
+def setting(temper, name: str):
+    return getattr(temper.dials if name in OWN else temper, name)

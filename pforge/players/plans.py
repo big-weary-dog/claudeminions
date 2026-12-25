@@ -9,6 +9,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from . import brief, gamedata, steward
+from .dials import Dials
 from .gamedata import PATHS
 from .orders import FORT_GOLD
 
@@ -96,14 +97,14 @@ def fort_sites(view) -> list[int]:
     return [n for _, _, n in sorted(free, reverse=True)]
 
 
-def forts_wanted(view, eager: int, mages: int = 0) -> int:
+def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> int:
     """How many forts to have by now. Each one with a laboratory trains a mage a month, so the more *mages* a player
-    wants, the more forts. One more every four months, as far as land and income carry them, and sooner with gold to spare."""
+    wants, the more forts. One more every few months, as far as land and income carry them, and sooner with gold to spare."""
     rich = view.orders.gold > 1200                          # more than can be spent in the forts there are
     most = max(1, eager, mages // 2) + int(income(view) // 400)
     turn, lands = view.orders.turn, len(view.mine)
-    early = 0 if turn < 7 and lands < 6 else 1          # the first months belong to the armies that win land
-    return 1 + min(most + rich, early + max(0, (turn - 5) // 4) + rich, max(early, lands // 3))      # more once the realm can carry them
+    early = 0 if turn < dials.fort_month and lands < dials.fort_lands else 1          # the first months belong to the armies that win land
+    return 1 + min(most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
 
 
 def lab_sites(view) -> list[int]:

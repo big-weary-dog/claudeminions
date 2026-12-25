@@ -12,9 +12,9 @@ from functools import lru_cache
 from typing import Callable
 
 from . import brief, codes, gamedata
+from .dials import Dials
 from .orders import Commander
 
-UNKNOWN_FOES = 48           # units to expect where nobody has looked: the average of 138 garrisons
 UNSEEN = 1.2                # scouts miss some: the real garrison for each unit they report
 FOE_WORTH = 36              # what one ordinary enemy unit counts for, on the scale of `worth`
 PER_HEALTH = 3.0            # the same for each point of health, which is what a lost battle tells us
@@ -23,7 +23,6 @@ SPECIAL = {"regeneration": 0.3, "fear": 0.4, "awe": 0.4, "heat": 0.3, "cold": 0.
 NATURE = {8: 0.1, 12: 0.3, 73: 0.4}     # flags: cold-blooded or otherworldly kinds, flyers, magic beings
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
-WITH_MAGES = 1.6            # a spellcaster among them makes the rest far more dangerous than their own arms do
 FULL_SQUAD = 80
 MOST_A_MONTH = 120          # soldiers from one province
 SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
@@ -99,7 +98,7 @@ def muster(view, god: bool = False, spare: int = 0, apart: set[int] = frozenset(
     return out
 
 
-def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0) -> list[Target]:
+def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0, dials: Dials = Dials()) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*. Best odds first."""
     ours, out = strength(view, team), []
     men = sum(len(view.orders.army(c)) for c in team) + len(team)
@@ -108,18 +107,18 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
         if n in view.mine or view.treaties.get(holder or 0, 0) < 0:
             continue
         seen = now.scouted if now else None
-        units = view.averages.get(n, seen.units) if seen else UNKNOWN_FOES
+        units = view.averages.get(n, seen.units) if seen else dials.unknown
         casts = [k for k in seen.kinds if gamedata.kind(k).mage] if seen else []
         sorts = [mounted(k) for k in seen.kinds if k not in casts] if seen else []
         foes = units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
         foes = max(foes, remembered.get(str(n), 0) * PER_HEALTH)             # who beat us once is no weaker than they look
         if seen and str(n) not in remembered:
-            foes *= 1 + 0.35 / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
+            foes *= 1 + dials.glance / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
         if now and now.throne and holder == 0:
             foes *= THRONE_GUARD
         if casts:
-            foes *= WITH_MAGES
-        crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** 0.5            # a handful gets surrounded, however good they are
+            foes *= dials.mage_fear
+        crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** dials.crowding            # a handful gets surrounded, however good they are
         out.append(Target(n, round(units), crowd * ours / max(DUG_IN * foes, 1), holder, bool(seen or str(n) in remembered), bool(now and now.throne)))
     return sorted(out, key=lambda t: -t.odds)
 

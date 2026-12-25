@@ -13,10 +13,10 @@ import random
 from dataclasses import asdict, dataclass
 
 from . import brief, codes, gamedata, plans, steward
+from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
 GOD_FIGHTS = 1e9                        # a god worth this much in battle leads armies: none does, they stay at home
-FAR = 4                                 # months of marching within which parties meet up
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,7 @@ class Temper:
     first: str                          # what they write when they meet someone
     boast: str                          # after beating someone
     grudge: str                         # after losing to someone
+    dials: Dials = Dials()              # what is the same for everybody, until somebody tunes it
 
 
 TEMPERS = {t.name: t for t in (
@@ -299,7 +300,7 @@ class Bot:
     def _mason(self) -> int:
         """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
         f, v = self.f, self.view
-        if len(plans.forts(v)) >= plans.forts_wanted(v, self.temper.forts, self.temper.mages):
+        if len(plans.forts(v)) >= plans.forts_wanted(v, self.temper.forts, self.temper.mages, self.temper.dials):
             return 0
         can = [c for c in f.commanders if c.order != codes.FORT and c.unit.province in v.mine         # who is at it stays there for months
                and not gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
@@ -346,7 +347,7 @@ class Bot:
             if here and f.gold >= BUILDING_GOLD:
                 self._do({"do": "build lab", "who": here.number})
             break
-        if len(plans.forts(v)) >= plans.forts_wanted(v, t.forts, t.mages):
+        if len(plans.forts(v)) >= plans.forts_wanted(v, t.forts, t.mages, t.dials):
             return
         sites = plans.fort_sites(v)[:3]
         hands = [c for c in free if c.number == self._mason()]
@@ -392,14 +393,14 @@ class Bot:
             self.array(c)
         if self.temper.split and len(team) > 1:             # each to a place of their own, if they can take it alone
             team.sort(key=lambda c: -steward.strength(v, [c]))
-            need = 1.15 * self.nerve
+            need = self.temper.dials.split_care * self.nerve
             while party := next((team[:n] for n in range(1, len(team) + 1) if self._goal(team[:n], guard, claimed, need)), None):
                 self._attack(party, self._goal(party, guard, claimed, need), claimed)      # only as many as each place needs
                 team = [c for c in team if c not in party]
                 if not team:
                     return []
         # a few will do if the odds are fine
-        if goal := self._goal(team, guard, claimed, self.nerve if self._ready(team) else 1.3 * self.nerve):
+        if goal := self._goal(team, guard, claimed, self.nerve if self._ready(team) else self.temper.dials.few_care * self.nerve):
             self._attack(team, goal, claimed)
             return []
         return team
@@ -416,7 +417,7 @@ class Bot:
             for meet in edge:
                 way = v.paths(meet)
                 steps = lambda c: way.get(c.unit.province, (99,))[0]                                    # noqa: E731
-                near = sorted((c for c in free if steps(c) <= FAR), key=lambda c: (steps(c), -steward.strength(v, [c])))
+                near = sorted((c for c in free if steps(c) <= self.temper.dials.gather), key=lambda c: (steps(c), -steward.strength(v, [c])))
                 for n in range(1, len(near) + 1):                   # as few and as close by as will do
                     if fit := self._fit(near[:n], guard, claimed, self.nerve, meet):
                         cost = steps(near[n - 1]) + 0.5 * n, -fit[0].odds, meet
@@ -447,7 +448,7 @@ class Bot:
             self._all(self._staffed(team), "move", to=step)         # towards the nearest place we can take
         elif here != home and self._stuck(here) and (step := self._to_the_others(team)):
             self._all(team, "move", to=step)
-        elif here != home and home and sum(len(f.army(c)) for c in team) < self.army * 0.6 and (way := v.paths(home).get(here)):
+        elif here != home and home and sum(len(f.army(c)) for c in team) < self.army * self.temper.dials.weak and (way := v.paths(home).get(here)):
             self._all(team, "move", to=way[1])              # too few, or no way forward: go and meet the recruits
         elif ready and (step := steward.front(v, here)) and not self._at_border(here):
             self._all(team, "move", to=step)
@@ -479,7 +480,7 @@ class Bot:
             threat = max(v.averages.get(m, v.reports[m].scouted.units) for m in close) * steward.UNSEEN * steward.FOE_WORTH
             here = next((t for t in teams if t[0].unit.province == fort), None)
             have = (steward.strength(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
-            if here and (goal := next((t for t in steward.targets(v, here, guard) if t.land in close and t.odds >= self.nerve
+            if here and (goal := next((t for t in steward.targets(v, here, guard, dials=self.temper.dials) if t.land in close and t.odds >= self.nerve
                                        and (self.temper.name != "steward" or t.holder in self.memory.get("foes", []))), None)):
                 self._attack(here, goal, claimed)
                 teams.remove(here)
@@ -507,7 +508,7 @@ class Bot:
             return
 
         def odds(team):
-            return next((t.odds for t in steward.targets(v, team, guard) if t.land == aim), 0)
+            return next((t.odds for t in steward.targets(v, team, guard, dials=self.temper.dials) if t.land == aim), 0)
         near = max(teams, key=odds)
         if odds(near) >= 0.85:
             near.sort(key=lambda c: -steward.strength(v, [c]))
@@ -543,8 +544,8 @@ class Bot:
     def _fit(self, team: list[Commander], guard: dict, claimed: set[int], need: float, start: int = 0) -> list[steward.Target]:
         """What this army dares to attack from where it stands, or from *start*."""
         aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
-        return [t for t in steward.targets(self.view, team, guard, start) if t.land not in claimed
-                and t.odds >= need * (1 if t.sure else 1.25) * (0.85 if t.land == aim else 1)
+        return [t for t in steward.targets(self.view, team, guard, start, self.temper.dials) if t.land not in claimed
+                and t.odds >= need * (1 if t.sure else self.temper.dials.unseen_care) * (0.85 if t.land == aim else 1)
                 and (self.temper.name != "steward" or (t.holder or 0) <= 4 or t.holder in foes)]    # no war that nobody asked for
 
     def _goal(self, team: list[Commander], guard: dict, claimed: set[int], need: float):
@@ -553,9 +554,9 @@ class Bot:
 
         def value(t):
             now = self.view.reports[t.land]
-            out = min(t.odds, 2.5) + (1.2 if t.throne else 0) + (now.population or 0) / 40000
+            out = min(t.odds, 2.5) + (1.2 if t.throne else 0) + self.temper.dials.people * (now.population or 0) / 40000
             if any(self.view.reports[n].fort for n in self.view.near(t.land) if n in self.view.mine):       # a fort draws on the lands around it
-                out += 1.5 * (now.resources or 100) / 100
+                out += self.temper.dials.ring * (now.resources or 100) / 100
             out *= 4 if t.land == aim else 2 if t.holder in foes else 1
             return out * (self.temper.spite if (t.holder or 0) > 4 else 1) * self.dice.uniform(0.8, 1.25)
         return max(fit, key=value, default=None)
@@ -595,7 +596,7 @@ class Bot:
             if len(roles[part]) < 4 and roles["line"]:                          # too few to stand alone
                 roles["line"] += roles[part]
                 roles[part] = []
-        wide = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, "line")
+        wide = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, self.temper.dials.shape)
         cover = len(roles["shoot"]) >= 6
         plan = {"line": ("hold and attack" if cover else self.temper.stance, wide, 5, 0),
                 "shoot": ("fire", "line", -3, 0), "ride": ("hold and attack", "box", 3, 9)}
@@ -655,8 +656,8 @@ class Bot:
         f, v = self.f, self.view
         lands = [n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation and (v.reports[n].unrest or 0) < 30
                  and (v.reports[n].resources or 0) >= 40]
-        spare = 150
-        for n in sorted(lands, key=lambda n: -v.reports[n].resources)[:2 + int(f.gold > 900) + int(f.gold > 1800) + int(f.gold > 3000)]:
+        spare, most = self.temper.dials.locals_spare, self.temper.dials.locals_lands
+        for n in sorted(lands, key=lambda n: -v.reports[n].resources)[:most and most + int(f.gold > 900) + int(f.gold > 1800) + int(f.gold > 3000)]:
             if f.gold < spare + self.saving:
                 break
             queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
@@ -745,7 +746,7 @@ class Bot:
                 wants.append(cheapest(lambda k: not k.stealthy and not k.mage))
                 self.builder = False
             elif fort and self.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 else 0) and (
-                    waiting >= 8 and room < waiting or f.turn < 6 and heads < 2):
+                    waiting >= t.dials.captain_for and room < waiting or f.turn < 6 and heads < t.dials.captains):
                 wants.append(steward.leader(v, n))              # not two months in a row: mages want the place too
             if fort and count(lambda k: k.stealthy and not k.leads) < t.scouts and f.turn > 1 and self._chance(0.5):
                 spies = [k for k in can if gamedata.kind(k).stealthy and (gamedata.kind(k).assassin or gamedata.kind(k).spy)]
@@ -754,7 +755,7 @@ class Bot:
                 wants.append(cheapest(lambda k: k.priest and not k.mage))
             # for the second fort a mage can wait a month, but not for the ones after it: mages are what forts are for
             near = len(plans.forts(v)) < 2 and self.saving and f.gold < self.saving <= f.gold + 0.9 * plans.income(v)
-            if not near and count(lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * len(plans.forts(v)):
+            if not near and f.turn >= t.dials.mage_month and count(lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * len(plans.forts(v)):
                 goal = self.memory.get("goal") or [""]
                 needs = next((s.needs for s in gamedata.spells() if s.name == goal[0]), {})
                 wants.append(plans.mage(v, n, f.gold, needs))
@@ -770,7 +771,7 @@ class Bot:
         purse = f.gold
         massing = self.memory.get("massing") or [0, 0, 0]
         if self.saving:                                 # a fort is worth more than this month's soldiers, a fight nearly won is not
-            purse = min(purse, max(f.gold - self.saving, int((0.5 if massing[0] and massing[2] <= 25 or len(plans.forts(v)) > 1 else 0.3) * plans.income(v))))
+            purse = min(purse, max(f.gold - self.saving, int((t.dials.fort_share + (0.2 if massing[0] and massing[2] <= 25 or len(plans.forts(v)) > 1 else 0)) * plans.income(v))))
         if troops := steward.levy(v, n, purse, self.elite, have):
             self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
         self.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]

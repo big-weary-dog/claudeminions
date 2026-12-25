@@ -1,0 +1,107 @@
+"""One measured game: our bot plays every nation, each with settings of its own, and everything that explains the result is noted.
+
+Used by scripts/growth.py, which compares two versions of the bot, and by scripts/tune.py, which searches for better settings.
+"""
+from __future__ import annotations
+
+import tempfile
+import time
+from collections import defaultdict
+from pathlib import Path
+
+from . import brief, gamedata, steward
+from .bots import STEWARD, Bot
+from .dials import tuned
+from .match import Ground, Match
+from .orders import BUILDING_GOLD, FORT_GOLD
+
+# Middle Age nations on land that recruit their armies, a third of them in each game
+NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 76, 81]]
+IDLE = ("no army", "no free land beside us", "army too weak", "strong enough, but stayed")
+
+
+def nations(world: Path, seed: int) -> list[int]:
+    """Who plays on this map with this seed. Each map sees all of them in turn."""
+    return NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)][:Ground.read(world).starts]
+
+
+def spent(given: list[dict]) -> dict[str, int]:
+    """Where a month's gold went. What was called off again counts as well, so it can be a little too much."""
+    out = dict.fromkeys(("soldiers", "captains", "mages", "mercenaries", "buildings"), 0)
+    for a in given:
+        if a["do"] == "hire":
+            out["soldiers"] += sum(gamedata.gold(int(k)) * n for k, n in a.get("troops", {}).items())
+            for k, n in a.get("commanders", {}).items():
+                out["mages" if gamedata.kind(int(k)).mage else "captains"] += gamedata.gold(int(k), True) * n
+        elif a["do"] == "bid":
+            out["mercenaries"] += a["gold"]
+        elif a["do"].startswith("build"):
+            out["buildings"] += FORT_GOLD if a["do"] == "build fort" else BUILDING_GOLD
+    return out
+
+
+def _attacks(view, bot: Bot) -> dict[int, dict]:
+    """The lands attacked this month, with the odds we believed in and what the scouts said about them."""
+    sent = defaultdict(set)
+    for a in bot.given:
+        if a["do"] == "move" and a["to"] not in view.mine:
+            sent[a["to"]].add(a["who"])
+    out = {}
+    for land, who in sent.items():
+        team = [c for c in view.orders.commanders if c.number in who]
+        t = next((t for t in steward.targets(view, team, bot.memory.get("guard", {}), dials=bot.temper.dials) if t.land == land), None) if team else None
+        seen = view.reports[land].scouted if land in view.reports else None
+        out[land] = {"odds": round(t.odds, 2) if t else 0, "seen": seen.units if seen else 0,
+                     "kinds": [gamedata.kind(k).name for k in seen.kinds] if seen else []}
+    return out
+
+
+def _idle(view, bot: Bot) -> str:
+    """Why nobody attacked this month."""
+    free = [n for m in view.mine for n in view.near(m) if n not in view.mine and (view.holders.get(n) or 0) <= 4]
+    teams = steward.armies(view, 4)
+    if not teams or not free:
+        return IDLE[0] if not teams else IDLE[1]
+    odds = [t.odds for team in teams for m in view.mine for t in steward.targets(view, team, bot.memory.get("guard", {}), m, bot.temper.dials)
+            if (t.holder or 0) <= 4]
+    return IDLE[2] if max(odds, default=0) < bot.nerve else IDLE[3]
+
+
+def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None) -> dict:
+    """*settings* gives the knobs of each nation that differ from the usual ones."""
+    began, rows, fights, stopped = time.time(), [], [], ""
+    who = nations(world, seed)
+    with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
+        match = Match.create(Path(place) / "game", world, who, seed=seed, own_god=False)
+        bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
+        for _ in range(months):
+            going = {}
+            for n, bot in bots.items():
+                view = match.view(n)
+                if not view.mine:
+                    continue
+                f, gold = view.orders, view.orders.gold
+                bot.turn(view)
+                sent = _attacks(view, bot)
+                going |= {(n, land): told for land, told in sent.items()}
+                armies = [len(f.army(c)) for c in f.commanders if f.army(c)]
+                rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
+                             "attacks": len(sent), **spent(bot.given), "gold": gold, "left": f.gold,
+                             "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
+                             "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
+                             "waiting": sum(len(brief.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
+                match.save(view)
+            done = match.host(replays=False)
+            if done.ended:
+                stopped = f"month {done.turn - 1}: {done.ended}"
+                break
+            for n, bot in bots.items():
+                bot.learn(n, done.battles)
+            for b in done.battles:
+                if told := going.get((b.attacker, b.province)):
+                    fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
+                                   "month": done.turn - 1, **told})
+        last = {n: len(match.view(n).mine) for n in who}
+    curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
+    return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,
+            "stopped": stopped, "seconds": round(time.time() - began)}

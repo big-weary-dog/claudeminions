@@ -203,6 +203,23 @@ So it is better, but still short of the guides, and nations differ from 4 to 19.
 More caution (odds of 1.6 instead of 1.2) made no difference. An army still walks one province a month: two through our own plains would work for most, but not an
 attack two provinces away.
 
+### Searching for better numbers
+
+`scripts/tune.py` plays for hours by itself and sums up what it learnt on one page:
+
+    python scripts/tune.py run --name first --hours 8
+    python scripts/tune.py report --name first
+    python scripts/tune.py stop --name first
+
+- **What it tunes.** The 30 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
+- **How.** Each nation in a game plays its own settings: one as we play now, two with random changes, three with what looks best so far.
+  A statistical model keeps apart what the nation, the map, each knob and luck did (`pforge/players/tuning.py`).
+- **What counts.** Lands in the second half of the year, plus 1 for each fort and 0.2 for each mage. Otherwise it would win land by never building a fort.
+- **The check.** The last 30% of the time goes to fresh games: everyone plays the winner, then the same games as we play now.
+- **The report.** What each knob does, and where the bot is weak whatever its numbers: nations, months without an attack, enemies who are harder than they look.
+
+It looks at each knob on its own, not at pairs that only work together. It starts a game only while enough memory is free, runs below normal priority, and goes on where it stopped.
+
 ### Older comparisons
 
 In six mixed games on the same map, after 13 months, the scripted rivals held 10.0 provinces on average and the game's normal AI 6.4. These are small tests. In an earlier one, one game was stopped by an error in one of Dominions' own random events. The same month passed
