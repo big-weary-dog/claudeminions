@@ -38,6 +38,7 @@ class Dials:
     first: bool = False             # trial switch: who can win alone or with neighbours right now does not march to a meeting instead
     crew: bool = False              # trial switch: leaders are hired along with the recruits, and the fort builder takes them if nobody else can
     fetch: bool = False             # trial switch: leaders without soldiers go to soldiers without a leader: see leading.py
+    early: int = 0                  # trial switch: up to this month only attacks that are likely to be won: see prudence.py
 
 
 @dataclass(frozen=True)

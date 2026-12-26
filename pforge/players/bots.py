@@ -13,7 +13,7 @@ import random
 from collections import Counter
 from dataclasses import asdict, dataclass
 
-from . import brief, campaign, codes, gamedata, garrisons, leading, lineup, matchup, plans, steward
+from . import brief, campaign, codes, gamedata, garrisons, leading, lineup, matchup, plans, prudence, steward
 from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
@@ -389,7 +389,8 @@ class Bot:
         if levy := self._next_levy():
             parties.append(campaign.Party((), v.home, levy))
         self.parties = parties
-        for p in campaign.best(campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve, self.tried)):
+        options = campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve, self.tried)
+        for p in campaign.best(prudence.careful(options, self.f.turn, self.temper.dials)):
             self._carry_out(p, [parties[i] for i in sorted(p.party)], claimed)
         for team in teams:
             if sum(len(self.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in self.moved]):

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import campaign, steward
+from pforge.players import campaign, prudence, steward
 from pforge.players.campaign import Party, Play
 from pforge.players.dials import Dials
 
@@ -91,3 +91,16 @@ def test_no_meeting_for_those_who_can_win_now(realm):
     pick = lambda **dials: {(p.land, p.months) for p in campaign.best(campaign.plays(view, parties, lands, {}, Dials(**dials)))}    # noqa: E731
     assert (5, 2) in pick() and (4, 0) not in pick()
     assert (4, 0) in pick(first=True) and (5, 2) not in pick(first=True)
+
+
+def test_no_wild_attacks_in_the_first_months(realm):
+    """A trial switch. 27 men have better than even chances here, which is not enough while they are all we have."""
+    view, _ = realm
+    options = campaign.plays(view, [party(1, 3, 27)], lambda t: 600, {}, Dials())
+    p, = options
+    assert not p.sure and not p.months
+    early = Dials(early=3)
+    assert prudence.careful(options, 1, Dials()) == options and prudence.careful(options, 4, early) == options
+    assert prudence.careful(options, 3, early) == []
+    likely = campaign.plays(view, [party(1, 3, 60)], lambda t: 600, {}, Dials())
+    assert likely[0].sure and prudence.careful(likely, 1, early) == likely
