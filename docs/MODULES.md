@@ -26,6 +26,8 @@ through `Month.do`.
 |---|---|
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
+| What can a land raise in a month, and what is still free of it? | `ask/means.py` |
+| Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
 
 ## How to work on it

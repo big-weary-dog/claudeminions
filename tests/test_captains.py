@@ -7,7 +7,7 @@ import pytest
 from pforge.dominions.install import find_install
 from pforge.players import codes, gamedata
 from pforge.players.ask import captains
-from pforge.players.brain import errands, leading, recruiting
+from pforge.players.brain import errands, leading
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 
@@ -45,12 +45,12 @@ def test_scouts_still_look_around(scout):
 def test_harpies_who_lead_a_handful_count_as_scouts():
     """Pangaea hired one harpy after another, since nobody who can lead was counted."""
     view = realm(someone(1, 430, 5), someone(2, 2118, 2), someone(3, 429, 3))
-    assert recruiting.spies(SimpleNamespace(f=view.orders)) == 2                                       # the harpy and the assassin
+    assert captains.spies(view) == 2                                       # the harpy and the assassin
 
 
 def test_captains_are_not_hired_as_scouts(monkeypatch):
-    monkeypatch.setattr(recruiting.brief, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
-    assert recruiting.scout(None, 1) == (430, 35)
+    monkeypatch.setattr(captains.brief, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
+    assert captains.scout(None, 1) == (430, 35)
 
 
 @pytest.fixture
@@ -115,5 +115,5 @@ def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
 
 
 def test_whoever_marches_off_leads_nobody_here():
-    m = SimpleNamespace(f=realm(someone(1, 34, 2, codes.MOVE), someone(2, 34, 3)).orders, on_site=set())
-    assert [len(recruiting.staying(m, n)) for n in (2, 3)] == [0, 1]
+    view = realm(someone(1, 34, 2, codes.MOVE), someone(2, 34, 3))
+    assert [len(captains.staying(view, n, set())) for n in (2, 3)] == [0, 1]
