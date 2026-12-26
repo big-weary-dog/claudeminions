@@ -25,6 +25,7 @@ NATURE = {8: 0.1, 12: 0.3, 73: 0.4}     # flags: cold-blooded or otherworldly ki
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 FULL_SQUAD = 80
+CAPTAIN = 40                # who leads this many is a captain
 MOST_A_MONTH = 120          # soldiers from one province
 SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
 
@@ -349,6 +350,11 @@ def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
     return min(can, key=lambda x: x[1], default=None)
 
 
+def scouting(kind: gamedata.Kind) -> bool:
+    """Whether somebody is there to look around. Many captains can hide as well: whoever leads a company belongs to the soldiers."""
+    return kind.stealthy and not kind.mage and not kind.assassin and kind.leads < CAPTAIN
+
+
 def household(view, wandered: dict[str, int]) -> list[dict]:
     """What everyone does without being asked: mages study, priests preach, scouts look around."""
     out, f = [], view.orders
@@ -358,7 +364,7 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
         kind, here = gamedata.kind(c.unit.kind), c.unit.province
         if not f.why_not(c, codes.RESEARCH):
             out.append({"do": "research", "who": c.number})
-        elif kind.stealthy and not kind.mage and not gamedata.kind(c.unit.kind).assassin and view.near(here):
+        elif scouting(kind) and view.near(here):
             fresh = [n for n in view.near(here) if n not in view.mine]
             if here in view.mine and not fresh:
                 fresh = view.near(here)
@@ -366,6 +372,8 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
                 out.append({"do": "sneak", "who": c.number, "to": min(fresh, key=lambda n: (wandered.get(str(n), 0), n))})
             elif here not in view.mine:
                 out.append({"do": "hide", "who": c.number})
+        elif kind.leads >= CAPTAIN and not kind.mage and here != view.home:
+            continue                                        # nobody to lead here: `Bot._errands` sends them to where soldiers are
         elif not f.why_not(c, codes.PREACH) and here in view.mine and c.unit.kind not in view.silent:
             out.append({"do": "preach", "who": c.number})
     return out
