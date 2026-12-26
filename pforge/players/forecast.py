@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple, Protocol
 
 from . import clash, lineup, matchup
+from .lessons import Lessons
 
 MEN = 30                        # the odds hold for this many soldiers
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
@@ -39,11 +40,11 @@ class Forecaster(Protocol):
 
 @dataclass(frozen=True)
 class Curve:
-    """From odds to the chance of winning. Fitted to recorded attacks on independents."""
-    even: float = 0.44          # odds at which half of our attacks are won
-    steep: float = 1.25         # how fast that changes
-    few: float = 0.42           # the same odds are worth less to fewer than `MEN` soldiers
-    nations: float = 0.3        # and this much less against a nation
+    """From odds to the chance of winning. Fitted to recorded attacks: scripts/lessons.py prints the numbers for `RAW`, and writes those for `TAUGHT`."""
+    even: float = 0.62          # odds at which half of our attacks are won
+    steep: float = 2.15         # how fast that changes
+    few: float = 0.26           # the same odds are worth less to fewer than `MEN` soldiers
+    nations: float = 0.33        # and this much less against a nation
 
     def chance(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         odds *= (self.nations if nation else 1) * (max(men, 1) / MEN) ** self.few
@@ -63,6 +64,7 @@ class Forecast:
     """The forecaster we have. *lessons* gives a logarithm to add to the odds, or is None."""
     lessons: Callable[[clash.Force, clash.Force], float] | None = None
     play: float = 1.0           # how far to trust a fight played through over adding up both sides
+    blend: clash.Blend = clash.BLEND
     curve: Curve = CURVE
     weights: matchup.Weights = matchup.WEIGHTS
     tuning: clash.Tuning = field(default=clash.TUNING)
@@ -73,12 +75,20 @@ class Forecast:
         return math.log(max(0.01, odds)), clash.outlook(ours, theirs, self.tuning).edge
 
     def odds(self, ours: clash.Force, theirs: clash.Force) -> float:
-        added, edge = self.parts(ours, theirs)
-        return clash.blended(math.exp(added), edge, self.play) * math.exp(self.lessons(ours, theirs) if self.lessons else 0)
+        return self.weigh(*self.parts(ours, theirs), ours, theirs)
+
+    def weigh(self, added: float, edge: float, ours: clash.Force, theirs: clash.Force) -> float:
+        """One number from the two parts and from what was learned about these soldiers."""
+        return clash.blended(math.exp(added), edge, self.play, self.blend) * math.exp(self.lessons(ours, theirs) if self.lessons else 0)
 
     def __call__(self, ours: clash.Force, theirs: clash.Force, ground: Ground = Ground()) -> Outcome:
         odds, men = self.odds(ours, theirs), sum(g.count for g in ours if not g.chief)
         return Outcome(self.curve.chance(odds, ground.nation, men), self.curve.losses(odds, ground.nation, men), odds)
+
+
+def taught(lessons: Lessons) -> Forecast:
+    """The forecaster with corrections from recorded fights, and with the blend and the curve that go with them."""
+    return Forecast(lessons, blend=clash.Blend(**lessons.about["blend"]), curve=Curve(**lessons.about["curve"]))
 
 
 def _bodies(side: clash.Force, times: Callable[[int], float]) -> dict[int, float]:
@@ -87,3 +97,8 @@ def _bodies(side: clash.Force, times: Callable[[int], float]) -> dict[int, float
     for g in side:
         out[g.kind] += g.count * (1 if g.chief else times(g.kind))
     return matchup.riders(out)
+
+
+RAW = Forecast()
+TAUGHT = taught(Lessons.read())
+FORECASTS: dict[str, Forecaster] = {"raw": RAW, "taught": TAUGHT}

@@ -39,7 +39,8 @@ the first arm. With `--fit` each arm gets the win curve that suits it, as a bot 
 | `campaign.chance` | 0.11 | 0.18 |
 | with `clash` mixed in | 0.14 | 0.25 |
 | both, weights fitted | 0.14 | 0.29 |
-| with the kinds of soldiers and leaders fitted too | | 0.36 |
+| the same after the rules were read again | 0.16 | 0.31 |
+| with the kinds of soldiers and leaders fitted too (`lessons.py`) | 0.24 | 0.37 |
 | everything known but luck | | about 0.48 (0.4 to 0.55) |
 
 The last line comes from fights that were almost the same in different games. They ended differently 0.7 times as often as the best forecast expects.
@@ -83,7 +84,7 @@ gap is more than two standard errors. About 280 kinds were looked at, so a few o
 
 ## What it says
 
-Against `today` (11.2 lands), 1,296 paired years, standard error 0.07 or less, with the curve .44/1.25/.42.
+Against `today` (11.2 lands), 1,296 paired years, standard error 0.07 or less, with the curve .44/1.25/.42. With the steeper curve of today `today` gets 11.1.
 
 | Change | Lands |
 |---|---|

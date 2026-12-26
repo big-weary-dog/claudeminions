@@ -182,14 +182,30 @@ It follows the rules of a blow ([to hit](https://illwiki.com/dom5/melee-roll), [
 - **Barbarians** swing great swords and mauls for 21 damage, but wear 8 armour and no shield. In a round a barbarian deals 5.8 damage to heavy infantry and
   7.6 to militia, so armour hardly helps. An archer deals 5.3 to a barbarian, but only 1.0 to heavy infantry. So they are shot, with a line in front.
 - **Archers** have 5 armour, no shield and poor morale. Shields and mail make them harmless, and riders who reach them win.
-- **Javelins** are thrown twice, a **lance** counts once, and **bows** add a third of the strength.
-- **Poison and spells** are not worked out. Neither is being repelled by a longer weapon: it was tried, and it made predictions no better.
+- **Javelins** are thrown twice, a **lance** counts once, **bows** and slings add half of the strength, crossbows a third.
+- **A longer weapon** can repel a blow. **Two weapons** get in each other's way. **Heat and cold** around a soldier tire and hurt whoever is next to them. Weapons without
+  magic mostly pass through the **ethereal**. **Berserkers** fight on.
+- **Poison and spells** are not worked out.
 
 The weights were fitted to 622 staged fights and 652 from recorded games. How well the higher number goes with the winner, where 0.5 is guessing and 1 is always:
 
 | | One number for each unit | Who meets whom |
 |---|---|---|
 | 1,514 fights in games recorded afterwards | 0.75 | 0.83 |
+
+**Asking for a forecast.** `forecast.py` is the one entry: both sides with their orders, and the ground, go in. The chance to win, the losses and the odds come out.
+`FORECASTS` lists those we can swap. `raw` is the rules alone. `taught` adds what recorded attacks have shown about each type of soldier (`lessons.py`, with its table in
+`lessons.json`). `python scripts/lessons.py ../*/out --write` makes the table again. Judged on 13,466 real attacks as they were scouted, each without its own start or nation:
+
+| | Skill, new start | Skill, new nation | One-sided calls | of these wrong |
+|---|---|---|---|---|
+| Before | 0.17 | 0.17 | 30% | 4.7% |
+| `raw` | 0.19 | 0.19 | 41% | 5.7% |
+| `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
+
+Below odds of 1, `taught` says 56% and 54% are won. Against nations there are only 64 fights with both armies noted, too few to trust.
+
+The bot still asks `steward.targets`, which has the new rules, blend and curve, but not the lessons. The hand-made list below is only used there.
 
 Then 2,166 real fights showed where the equipment misleads. Each of these held in both halves of the games. Barbarians, Wolf Tribe and Deer Tribe count as 0.7, 0.75 and
 0.8 of what they look like, and Woodsman blowpipes as 1.6. A mage among them makes 1.12 times as much, not 1.6 as we had assumed.
@@ -262,8 +278,8 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 `pforge/players/campaign.py` plans all armies at once. A move is a land, the armies that take it, the place next to it where they meet, and how many months that takes.
 
 - **What a move is worth**: the chance to win times what the land is worth, less the gold in soldiers it is expected to cost, divided by the months it keeps them busy.
-- **The chance** comes from the odds, by a curve fitted to 3,900 attacks on independents: half are won at odds of 0.8. Fewer than 30 soldiers win less often at the same odds, and against another
-  nation the same odds count half (480 attacks).
+- **The chance** comes from the odds, by a curve fitted to 13,466 attacks on independents: half are won at odds of 0.62. Fewer than 30 soldiers win less often at the same odds, and against another
+  nation the same odds count a third (64 attacks).
 - **The cost** is up to a quarter of the army for a won battle, and 62% for a lost one (636 staged fights). `blood` says how much a gold piece of soldiers counts against one of land.
 - **A land** is worth 400 gold and 8 months of its income, more for a throne or beside one of our forts. A rival's land counts by temperament.
 - **Meeting up**: armies up to 4 months of marching away can be part of a move. Next month's recruits count as an army that has not left yet.

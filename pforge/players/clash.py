@@ -337,9 +337,18 @@ def outlook(ours: Force, theirs: Force, t: Tuning = TUNING) -> Outlook:
     return _outlook(tuple(ours), tuple(theirs), t)
 
 
-def blended(odds: float, edge: float, share: float = 1.0) -> float:
+class Blend(NamedTuple):
+    """How adding up and playing through become one number, in logarithms. scripts/lessons.py fits it to recorded attacks."""
+    added: float = 0.72         # times the odds from adding up
+    edge: float = 0.182          # and times the edge from playing through
+    shift: float = -0.22
+
+
+BLEND = Blend()
+
+
+def blended(odds: float, edge: float, share: float = 1.0, by: Blend = BLEND) -> float:
     """Odds from adding up both armies' worth, corrected by how the fight plays out. *share* is how much of the correction to take.
 
-    The numbers were fitted to 8,829 recorded attacks on independents. There, and in staged fights, the two together foretold
-    a little better than either alone."""
-    return odds * (odds ** -0.28 * math.exp(0.39 * edge - 0.38)) ** share if odds > 0 else 0.0
+    In recorded attacks and in staged fights the two together foretold a little better than either alone."""
+    return odds * (odds ** (by.added - 1) * math.exp(by.edge * edge + by.shift)) ** share if odds > 0 else 0.0
