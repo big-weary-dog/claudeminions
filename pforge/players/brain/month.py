@@ -37,6 +37,7 @@ class Month:
         self.parties: list = []                                         # what the war plan had to work with,
         self.tried: list = []                                           # every `war.Play` it weighed,
         self.chosen: list = []                                          # and those that it carried out
+        self.promised: dict[str, float] = {}                            # part -> the gold that its choice should add to doing as usual
 
     @property
     def guard(self) -> dict[str, float]:
