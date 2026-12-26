@@ -4,7 +4,7 @@ from __future__ import annotations
 import random
 from typing import Callable
 
-from ..ask import hiring, means, strength
+from ..ask import hiring, means
 from ..party import Means
 from . import buying, forecast
 from .month import Month
@@ -12,6 +12,7 @@ from .parts import Part
 
 TAX = 0.01                              # gold a month from each inhabitant
 THRONE = 500                            # gold that a throne is worth to us
+UNPAID = 400                            # income before the first month has paid, as `means.income` guesses with no record
 UNCOUNTED = 100                         # resources of a land that no report has counted: the counted ones beside forts had a median of 112
 
 PRIZE = Part("prize", "what each land is worth to us in gold, 0 for one we must not touch: a function of a `forecast.Target`",
@@ -59,29 +60,27 @@ def shops(m: Month) -> list[tuple[int, dict[int, int], Means, float, dict[int, f
 
 
 def raised(m: Month, land: int = 0) -> tuple[float, float]:
-    """(strength, gold) of the soldiers all our forts raise in a month, with *land*'s resources too if one is named. They share the
-    gold that next month's recruits are expected to cost (`levy` of the income), so no land counts for gold we do not have.
-    A rider counts with the mount: an elephant's price would buy next to nothing without it."""
-    purse = budget = m.dials.levy * means.income(m.view)
-    strong = 0.0
-    for n, prices, have, better, foes in shops(m):
-        arms = have.arms + (means.drawn(m.view, n, land, UNCOUNTED) if land else 0)
-        lot = buying.raised(prices, purse, Means(arms * better, have.points * better, have.holy), m.elite, foes, m.dials.tailor)
-        purse -= sum(prices[k] * many for k, many in lot.items())
-        strong += sum(strength.mounted(k) * many for k, many in lot.items())
-    return strong, budget - purse
+    """(liking, gold) of the best soldiers all our forts could raise in a month, with *land*'s resources too if one is named. They share
+    the gold that next month's recruits are expected to cost (`levy` of the income), so no land counts for gold we do not have. The
+    best basket, not the one bought one by one: that one gains and loses by chance when resources change (`buying.fullest`)."""
+    ours = shops(m)
+    stalls = [(prices, Means((have.arms + (means.drawn(m.view, n, land, UNCOUNTED) if land else 0)) * better, have.points * better, have.holy), foes)
+              for n, prices, have, better, foes in ours]
+    purse = m.dials.levy * (means.income(m.view) or UNPAID)
+    lots, liking = buying.fullest(stalls, purse, m.elite, m.dials.tailor)
+    return liking, sum(ours[at][1][k] * many for at, lot in enumerate(lots) for k, many in lot.items())
 
 
 def levied_gold(m: Month, land: int) -> float:
-    """What the soldiers that a land's resources add are worth, over the `months` that a land counts for. They are reckoned at the
-    gold that today's soldiers cost for the same strength, gold for gold like the land's taxes, which would pay for them."""
+    """What the soldiers that a land's resources add are worth, over the `months` that a land counts for. They are reckoned at what
+    today's soldiers give for a gold piece, gold for gold like the land's taxes, which would pay for them."""
     known = m.__dict__.setdefault("levies", {})             # one month, asked many times
     if land not in known:
         if 0 not in known:
             known[0] = raised(m)
-        (strong, gold), (more, spent) = known[0], raised(m, land)
-        rate = (strong or more) / max(1.0, gold or spent)                   # strength for each piece of gold
-        known[land] = m.dials.months * max(0.0, more - strong) / rate if rate else 0.0
+        (liking, gold), (more, spent) = known[0], raised(m, land)
+        rate = (liking or more) / max(1.0, gold or spent)                   # liking for each piece of gold
+        known[land] = m.dials.months * max(0.0, more - liking) / rate if rate else 0.0
     return known[land]
 
 

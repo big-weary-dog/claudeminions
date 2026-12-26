@@ -24,7 +24,6 @@ def realm(monkeypatch):
         number=k, map_move=16, abilities={}, arms=10, points=1, holy=0, value=lambda x: 0))
     monkeypatch.setattr(matchup, "shoots", lambda k: False)
     monkeypatch.setattr(strength, "worth", lambda k: 10.0)
-    monkeypatch.setattr(strength, "mounted", lambda k: 10.0)
     monkeypatch.setattr(hiring, "hiring", lambda view, n: {"troops": {MAN: 10}, "commanders": {}})
     monkeypatch.setattr(buying, "prey", lambda m, n: {})
     monkeypatch.setattr(means, "income", lambda view: 1000)
@@ -40,12 +39,28 @@ def realm(monkeypatch):
 
 def test_resources_are_worth_the_soldiers_they_add(realm):
     m = realm()                                             # 100 resources buy 10 men, the land's 30 more buy 3 more, for 30 gold
-    assert prizes.levied_gold(m, 2) == m.dials.months * 30
+    assert prizes.levied_gold(m, 2) == pytest.approx(m.dials.months * 30)
 
 
 def test_nothing_where_something_else_runs_out(realm):
     assert prizes.levied_gold(realm(points=10), 2) == 0                     # recruitment points
     assert prizes.levied_gold(realm(arms=10000), 2) == 0                    # gold: 600 of it, and resources for far more
+
+
+def test_the_best_basket_beats_picking_one_by_one(monkeypatch):
+    monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(
+        number=k, map_move=16, abilities={}, arms={1: 60, 2: 50}[k], points=1, holy=0, value=lambda x: 0))
+    monkeypatch.setattr(matchup, "shoots", lambda k: False)
+    monkeypatch.setattr(strength, "worth", {1: 13.0, 2: 10.0}.get)
+    prices, have = {1: 1, 2: 1}, Means(100, 100, 0)                 # the better one leaves room for no second
+    assert buying.raised(prices, 100, have) == {1: 1}
+    assert buying.fullest([(prices, have, None)], 100) == ([{2: 2}], 20.0)
+
+
+def test_a_first_month_without_income_still_counts_resources(realm, monkeypatch):
+    m = realm()
+    monkeypatch.setattr(means, "income", lambda view: 0)
+    assert prizes.levied_gold(m, 2) > 0
 
 
 def test_a_land_nobody_has_counted_is_taken_to_have_some(realm):
@@ -55,8 +70,8 @@ def test_a_land_nobody_has_counted_is_taken_to_have_some(realm):
 
 def test_each_land_is_worked_out_once_a_month(realm, monkeypatch):
     m, asked = realm(), []
-    real = buying.raised
-    monkeypatch.setattr(buying, "raised", lambda *given: asked.append(1) or real(*given))
+    real = buying.fullest
+    monkeypatch.setattr(buying, "fullest", lambda *given: asked.append(1) or real(*given))
     for _ in range(3):
         prizes.levied_gold(m, 2), prizes.levied_gold(m, 3)
     assert len(asked) == 3                                  # today, and each land

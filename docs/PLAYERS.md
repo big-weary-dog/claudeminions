@@ -164,7 +164,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
-| `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` | `buying.py` |
+| `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers | `buying.py` |
 | `build` | forts, laboratories, who builds and what to save | `circles` | `building.py` |
 | `study` | which spell or item the research is for | `liked` | `study.py` |
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
