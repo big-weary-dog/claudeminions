@@ -3,7 +3,7 @@ import random
 from collections import Counter
 from types import SimpleNamespace
 
-from pforge.players import brief, dials, gamedata
+from pforge.players import brief, codes, dials, gamedata
 from pforge.players.bots import STEWARD
 from pforge.players.brain import buying, captains, recruiting
 from pforge.players.brain.temper import tuned
@@ -16,7 +16,7 @@ def country(seed):
                                      resources=dice.choice((None, *range(10, 160, 5))))
     reports = {n: report() for n in range(1, 13)}
     queue = lambda: SimpleNamespace(troops=[0] * dice.choice((0, 0, 0, 5, 45)), commanders=[0] * dice.choice((0, 0, 1)))                          # noqa: E731
-    leaders = [SimpleNamespace(unit=SimpleNamespace(province=n, kind=34)) for n in reports if dice.random() < .3]
+    leaders = [SimpleNamespace(number=n, order=codes.DEFEND, unit=SimpleNamespace(province=n, kind=34)) for n in reports if dice.random() < .3]
     orders = SimpleNamespace(nation=60, gold=dice.choice((100, 200, 500, 1000, 2000, 3500)), provinces={n: queue() for n in reports}, commanders=leaders)
     return SimpleNamespace(mine=sorted(reports), reports=reports, orders=orders, idle={n: dice.choice((0, 0, 3, 6)) for n in reports}, saving=dice.choice((0, 0, 400)))
 
@@ -34,7 +34,7 @@ def hired(monkeypatch, view, settings=None):
     monkeypatch.setattr(captains, "leader", lambda v, n: (34, 60))
     monkeypatch.setattr(brief, "idle_troops", lambda v, n: [0] * view.idle[n])
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(leads=40))
-    recruiting.villagers(SimpleNamespace(f=f, view=view, saving=view.saving, temper=temper, dials=temper.dials, do=do))
+    recruiting.villagers(SimpleNamespace(f=f, view=view, saving=view.saving, temper=temper, dials=temper.dials, on_site=set(), do=do))
     return given
 
 

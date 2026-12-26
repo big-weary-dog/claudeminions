@@ -359,7 +359,7 @@ Beating the game's own AI says little. The guides ask for [12 provinces by turn 
     python scripts/growth.py play --maps out/mapnuke/nuke_? --seeds 3 4 --tag mine
     python scripts/growth.py show before mine
 
-The base is always the same three [MapNuke](https://github.com/nuke-haus/mapnuke) maps (6 players, 16 provinces each, default settings) and 18 Middle Age nations. Each
+The base is always the same [MapNuke](https://github.com/nuke-haus/mapnuke) maps (6 players; three with 16 provinces each, three with 24) and 18 Middle Age nations. Each
 god has an ordinary build and stays at home: with an awake fighter expansion is too easy to tell us anything. The build is order 3, production 2 or 3,
 dominion 5 or 6, and growth or misfortune as far as the points go. `Match` asks the game what each god can afford.
 
@@ -394,6 +394,9 @@ Lands after twelve months:
 | Looking four months ahead (`plan=ahead`) | 24 | 15.0 | 15.0 | 0.0 ± 1.3 |
 
 Looking ahead took no more land, but it lost 104 armies instead of 165 for the same. That is why it is the default.
+
+All of it together, against the bot as it was before (commit cb3c3db), on the three big maps with three seeds each: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89 % of
+the attacks won instead of 83 %. These were separate games, in which all six players used the same bot.
 
 ### Searching for better numbers
 
