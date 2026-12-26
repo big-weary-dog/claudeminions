@@ -56,7 +56,7 @@ def fit(m: Month, team: list[Commander], need: float, start: int = 0) -> list[fo
     """What this army dares to attack from where it stands, or from *start*."""
     aim, foes = m.memory.get("aim", 0), m.memory.get("foes", [])
     return [t for t in forecast.targets(m, team, start) if t.land not in m.claimed
-            and t.odds >= need * (1 if t.sure else m.dials.unseen_care) * (0.85 if t.land == aim else 1)
+            and t.odds >= need * forecast.care(m, t) * (0.85 if t.land == aim else 1)
             and (not m.temper.only_provoked or (t.holder or 0) <= 4 or t.holder in foes)]     # no war that nobody asked for
 
 
