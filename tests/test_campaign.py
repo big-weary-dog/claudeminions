@@ -107,7 +107,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
 def test_every_plan_that_was_weighed_is_noted(realm):
     view, _ = realm
     m = Month(view, STEWARD)
-    good = war.PLAN(m, [party(1, 3, 22), party(2, 2, 15)], lambda t: 600 if t.land == 4 else 0)
+    good = war.plays(m, [party(1, 3, 22), party(2, 2, 15)], lambda t: 600 if t.land == 4 else 0)
     assert {p.land for p in good} == {4} and {p.land for p in m.tried} == {4, 5} and set(good) <= set(m.tried)
 
 

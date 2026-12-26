@@ -89,7 +89,7 @@ class Foe:
         return [clash.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [clash.chief(strength.LEADER, 2)]
 
 
-FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks")
+FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks", usual="taught")
 
 
 @FORECAST.version("played")

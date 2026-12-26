@@ -53,7 +53,7 @@ def price(view, party: Party) -> float:
 
 
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
-            scores="Choosing moves")
+            scores="Choosing moves", usual="careful")
 
 
 @PLAN.version("together")
