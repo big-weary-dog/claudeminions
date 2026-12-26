@@ -63,6 +63,7 @@ through `Month.do`.
 | What a land is worth to us | `brain/prizes.py` |
 | Which armies take which lands | `brain/war.py` |
 | The same, looking some months further | `brain/ahead.py` |
+| Whether the soldiers in a land are dealt out anew before that | `brain/dealing.py` |
 | Where armies march, and which stay to guard a fort | `brain/marches.py` |
 | How soldiers stand and fight | `brain/formations.py` |
 | What the mages research | `brain/study.py` |
