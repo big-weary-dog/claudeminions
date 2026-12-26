@@ -81,7 +81,9 @@ through `Month.do`.
 | How good is each part of the bot, from recorded games | `lab/scores.py` |
 | Which settings help, from many noisy games | `lab/tuning.py` |
 | Why each soldier did what it did this month | `lab/trace.py` |
-| Write a game down month by month for a reader | `lab/review.py` |
+| What a player knows and owns in a month, as data | `lab/sight.py` |
+| A page that shows a recorded game month by month: map, marches, battles | `lab/chronicle.py` |
+| Write a game down month by month for a language model | `lab/review.py` |
 | Find known blunders in such a game | `lab/blunders.py` |
 | Try armies in many small staged battles | `lab/drill.py` |
 | Learn from recorded attacks how good each soldier is | `lab/school.py` |

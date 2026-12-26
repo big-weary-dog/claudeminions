@@ -37,6 +37,10 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 - The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart, so pairs of games cancel out less luck than one would think.
 - What is not measured is listed below the table, with what would have to be recorded.
 
+**The same first turn.** The game draws homes, independents and sites anew each time it makes a game, whatever the map and seed. So the first turn of
+each map and seed is made once and kept in `out/starts/`, and every version plays on from a copy (`trial.begin`). Later luck, such as battles and events, still differs.
+Runs from before 26 December 2026 had a different draw for each version, which made their margins wider.
+
 **Two versions side by side.** `python scripts/growth.py ab --maps out/mapnuke/* --seeds 1 2 --tag nerve --b nerve=1.0 --win top=1.0 --keep
 mages=0.5 armies=0.2` plays every start twice and prints one table: lands at the end (all, top half), forts finished and under way, mages,
 research levels, commanders and soldiers lost in battle, armies lost whole (not one of 4 or more soldiers left) and gold unspent. Each is

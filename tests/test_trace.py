@@ -37,9 +37,11 @@ def test_another_army_for_somebody_changes_only_that():
 
 def test_how_an_attack_ended():
     months = [month(1, group(1, 20, "attack", to=4), group(2, 20, "attack", to=5), group(3, 20, "attack", to=6), group(4, 20, "attack", to=7), group(5, 9, "meet"))]
-    fight = lambda land, winner: SimpleNamespace(attacker=60, winner=winner, province=land)      # noqa: E731
-    trace.settle(months, [fight(4, 60), fight(5, 0)], {60: SimpleNamespace(mine={4, 6})})
+    fight = lambda land, winner: SimpleNamespace(attacker=60, defender=0, winner=winner, province=land)      # noqa: E731
+    raid = SimpleNamespace(attacker=70, defender=60, winner=70, province=1, lost=lambda side: {"defender": 5, "attacker": 2}[side])
+    trace.settle(months, [fight(4, 60), fight(5, 0), raid], {60: SimpleNamespace(mine={4, 6})})
     assert [p.get("end") for p in months[0]["parties"]] == ["won", "lost", "walked in", "never arrived", None]
+    assert months[0]["raids"] == [{"at": 1, "foe": 70, "held": False, "lost": 5, "slain": 2}]
 
 
 def test_soldier_months_by_quarter():

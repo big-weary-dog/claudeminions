@@ -19,6 +19,7 @@ from ..players import codes, gamedata
 from ..players.ask import captains, situation, strength
 from ..players.brain import forecast, marches, war
 from ..players.brain.month import Month
+from .sight import sight
 
 LIKELY = war.SURE               # a fight this likely to be won is one that somebody should have fought
 SIZES = (8, 12, 16, 22, 30, 40, 55, 75, 100, 140)
@@ -155,7 +156,7 @@ class Watch:
         self.waits, self.were_led = waits, self.were_led | led
         heads = [{"who": c.number, "at": c.unit.province, "leads": situation.leads(view, c), "to": c.target if c.order == codes.MOVE else 0,
                   "why": "mason" if c.number == m.memory.get("mason") else m.why.get(c.number, ""), "order": c.order} for c in idle]
-        out = {"nation": f.nation, "month": f.turn, "home": view.home, "lands": len(view.mine), "gold": f.gold,
+        out = {"nation": f.nation, "month": f.turn, "home": view.home, "lands": len(view.mine), "gold": f.gold, "sight": sight(view),
                "beside": sorted({n for x in view.mine for n in view.near(x) if n not in view.mine and (view.holders.get(n) or 0) <= 4}),
                "parties": parties, "loose": loose, "heads": heads,
                "hired": [[a["at"], a.get("commanders", {}), sum(a.get("troops", {}).values())] for a in m.given if a["do"] == "hire"]}
@@ -287,9 +288,10 @@ def _half(m: Month, c, land: int, play: war.Play | None) -> float:
 
 
 def settle(months: list[dict], battles: list, views: dict) -> None:
-    """Add how each attack ended, once the month was hosted."""
+    """Add how each attack ended, once the month was hosted, and who attacked us."""
     fights = {(b.attacker, b.province): b for b in battles}
     for m in months:
+        m["raids"] = [{"at": b.province, "foe": b.attacker, "held": b.winner == b.defender, "lost": b.lost("defender"), "slain": b.lost("attacker")} for b in battles if b.defender == m["nation"]]
         for p in m["parties"]:
             if p["why"] == "attack":
                 b = fights.get((m["nation"], p["to"]))
