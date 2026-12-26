@@ -60,7 +60,8 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
     mounts = {k.rides.number for k in heads + rest if k.rides}
     rest = [k for k in rest if k.number not in mounts]
     feet = [k.rides or k for k in heads + rest]
-    return Pace(min([*(k.march(True) for k in heads), *(k.march() for k in rest)]), SKILLS.intersection(*(k.flags for k in feet)), all(WET & set(k.flags) for k in feet))
+    points = min([k.march(True) for k in heads] + [k.march() for k in rest])
+    return Pace(points, SKILLS.intersection(*(k.flags for k in feet)), all(WET & set(k.flags) for k in feet))
 
 
 def chill(lands: Lands, land: int) -> int:
