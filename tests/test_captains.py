@@ -59,7 +59,8 @@ def nobody_to_hire(monkeypatch):
 
 
 def went(view, moved=frozenset(), mason=0):
-    trips, coming = leading.fetch(view, moved, mason)
+    go = SimpleNamespace(paths=lambda to, who: view.paths(to))              # everybody walks one land a month
+    trips, coming = leading.fetch(view, go, moved, mason)
     return {a["who"]: a["to"] for a in trips}, dict(coming)
 
 
