@@ -17,7 +17,8 @@ from pathlib import Path
 
 from . import brief, codes, gamedata, plans, steward, trial
 from .bots import STEWARD, Bot
-from .dials import tuned
+from .brain import captains, forecast, strength
+from .brain.temper import tuned
 from .match import Match
 
 STRAY = {"defend", "hide"}      # orders that ask nobody to do anything
@@ -37,7 +38,7 @@ def heads(view) -> list[dict]:
             "id": c.number, "name": c.name, "kind": c.unit.kind, "at": c.unit.province, "order": brief.order_words(c),
             "to": c.target if c.order in (codes.MOVE, codes.HIDE) else 0, "men": dict(Counter(str(u.kind) for u in army)),
             "health": c.unit.health, "wounds": f.afflictions(c.unit), "sick": sum("diseased" in f.afflictions(u) for u in army),
-            "worth": round(steward.strength(view, [c])), "leads": brief.leads(view, c), "magic": f.levels(c), "god": c.name == god,
+            "worth": round(strength.army(view, [c])), "leads": brief.leads(view, c), "magic": f.levels(c), "god": c.name == god,
             "squads": [{"men": dict(Counter(str(u.kind) for u in units)), **{k: plan["squads"][i][k] for k in ("order", "target", "x", "y")}}
                        for i, units in enumerate(f.squads(c)) if units] if army else []})
     return out
@@ -64,7 +65,7 @@ def lands(view) -> dict[str, dict]:
 def beside(view, bot) -> dict[str, dict]:
     """The provinces next to ours, how strong they look, and the best odds that all our soldiers next door have together."""
     teams: dict[int, list] = defaultdict(list)
-    for team in steward.armies(view, 1):
+    for team in captains.armies(view, 1):
         teams[team[0].unit.province] += team
     out: dict[str, dict] = {}
     for n in sorted({m for own in view.mine for m in view.near(own)} - set(view.mine)):
@@ -73,7 +74,7 @@ def beside(view, bot) -> dict[str, dict]:
         out[str(n)] = {"name": view.names.get(n, ""), "holder": view.holders.get(n), "seen": seen.units if seen else None, "likely": round(view.averages.get(n, 0)),
                        "kinds": [k for k in seen.kinds] if seen else [], "throne": now.throne, "fort": now.fort or 0, "odds": 0.0}
     for team in teams.values():
-        for t in steward.targets(view, team, bot.memory.get("guard", {}), dials=bot.temper.dials):
+        for t in forecast.targets(bot.month, team):
             if str(t.land) in out:
                 out[str(t.land)]["odds"] = max(out[str(t.land)]["odds"], round(t.odds, 2))
     return out
@@ -83,10 +84,10 @@ def snapshot(view, bot: Bot, gold: int, before: dict[str, int]) -> dict:
     """One nation in one month, after the bot gave its orders. *gold* and the gems *before* are from the start of the month."""
     f, goal = view.orders, bot.memory.get("goal")
     rows = view.scores.get(f.nation)
-    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.saving, "income": plans.income(view), "score": asdict(rows[-1]) if rows else {},
+    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": plans.income(view), "score": asdict(rows[-1]) if rows else {},
             "gems": dict(before), "gems left": dict(f.gems), "research": dict(f.research), "studying": f.studying, "goal": goal,
-            "spent": trial.spent(bot.given), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
-            "attacks": {str(k): v for k, v in trial._attacks(view, bot).items()}, "idle": trial._idle(view, bot), "notes": list(bot.notes),
+            "spent": trial.spent(bot.month.given), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
+            "attacks": {str(k): v for k, v in trial._attacks(view, bot).items()}, "idle": trial._idle(view, bot), "notes": list(bot.month.notes),
             "claimed": list(bot.memory.get("claimed", [])), "foes": list(bot.memory.get("foes", [])), "prophet": bot.memory.get("prophet", 0),
             "news": [[x.sort, x.province, x.text[:300]] for x in view.news if x.sort not in (5,)], "items": list(f.treasury), "battles": [], "refused": []}
 

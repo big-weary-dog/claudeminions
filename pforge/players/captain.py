@@ -45,7 +45,7 @@ class View:
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
         self.silent: set[int] = set()                       # sorts of priests the game has not let preach; from `Match`
-        self.averages: dict[int, float] = {}                # enemy units that all reports together make likely; from steward.remember
+        self.averages: dict[int, float] = {}                # enemy units that all reports together make likely; from brain/garrisons.py
         self.unsure: dict[int, float] = {}                  # how far off that may be, as a share of it
         self.counted: dict[int, dict[int, int]] = {}        # who stands there, by type, where a battle showed them all
         self.home = 0                                       # where we began; `Match` fills it in

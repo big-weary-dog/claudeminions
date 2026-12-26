@@ -18,16 +18,18 @@ from pathlib import Path
 from typing import Callable
 
 from . import chart, desk, fights, scenes
-from .scenes import URGENT, Choice, Scene
 from ..core import economy
-from ..players import brief, gamedata, plans, steward
+from ..players import brief, gamedata, plans
 from ..players.battle import Battle, read_battles, report
-from ..players.film import film
 from ..players.bots import STEWARD, TEMPERS, Temper, cast
+from ..players.brain import captains, garrisons
+from ..players.brain.month import Month
+from ..players.film import film
 from ..players.match import RECORD, Ground, Match, MatchError
 from ..players.orders import SCHOOLS, OrderError
 from ..players.recorder import Recording
 from ..players.replay import attach
+from .scenes import URGENT, Choice, Scene
 
 PEOPLES = {60: "smiths in black steel, slow and hard to kill",
            73: "a jungle empire that pays its gods in blood",
@@ -277,7 +279,7 @@ class Tale:
         """Start the month's orders afresh with those the player gave. What was refused first, or nothing."""
         self.match.about.pop("saved", None)
         self.view = self.match.view()
-        steward.remember(self.view, self.mind)
+        garrisons.GARRISONS(Month(self.view, memory=self.mind))
         results = brief.apply(self.view, self.given)
         self.given = [r["do"] for r in results if r["ok"]]
         if self.given:
@@ -308,7 +310,7 @@ class Tale:
         if "plan" not in self.memory:                   # a tale from before there were plans
             self.memory["plan"] = self.memory.pop("course", "balance")
         self.memory.setdefault("steward", {k: self.memory[k] for k in ("guard", "prophet") if k in self.memory})
-        steward.remember(self.view, self.mind)
+        garrisons.GARRISONS(Month(self.view, memory=self.mind))
         if self.mind.get("aim") in self.view.mine or f.turn - self.memory.get("aimed", f.turn) > 5:
             self.mind.pop("aim", None)                  # done, or there was no way to do it
             self.mind.pop("bold", None)
@@ -624,7 +626,7 @@ class Tale:
 
     def _attack(self, name: str) -> None:
         land = self._find(name)
-        team = next((t for t in steward.armies(self.view, 1) if land in self.view.near(t[0].unit.province)), None)
+        team = next((t for t in captains.armies(self.view, 1) if land in self.view.near(t[0].unit.province)), None)
         if not team:
             raise brief.BadAction(f"No army stands next to {self.place(land)} with an open road there.")
         self._order([{"do": "move", "who": c.number, "to": land} for c in team])

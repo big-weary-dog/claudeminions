@@ -12,13 +12,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import gamedata, steward
+from . import gamedata
+from .brain import forecast, strength
+from .brain.month import Month
 from .orders import Commander
 
-EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and how fast that changes: 8,829 attacks on independents
-MEN, FEW = 30, 0.42             # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
-AGAINST_NATIONS = 0.3           # the same odds are worth this much less against a nation: only 61 attacks, so a rough guess
-BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -44,28 +42,16 @@ class Play:
     worth: float                # gold for each month
 
 
-def chance(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """How often an attack at these odds is won."""
-    odds *= (AGAINST_NATIONS if nation else 1) * (max(men, 1) / MEN) ** FEW
-    return 1 / (1 + (EVEN / odds) ** STEEP) if odds > 0 else 0.0
-
-
-def losses(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """The share of the army that such an attack costs on average."""
-    p = chance(odds, nation, men)
-    return p * min(0.25, 0.2 / max(odds, 0.01)) + (1 - p) * BEATEN
-
-
 def price(view, party: Party) -> float:
     return sum(gamedata.gold(c.unit.kind, True) + sum(gamedata.gold(u.kind) for u in view.orders.army(c)) for c in party.team) + sum(gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
-def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], guard: dict, dials, caution: float = 1.0) -> list[Play]:
+def plays(m: Month, parties: list[Party], lands: Callable[[forecast.Target], float]) -> list[Play]:
     """Everything worth doing. *lands* says what a land is worth in gold, 0 for one we must not touch."""
-    out = {}
+    view, dials, out = m.view, m.dials, {}
     prices = [price(view, p) for p in parties]
-    might = [steward.strength(view, list(p.team)) for p in parties]
-    meets = {n for n in view.mine if any(m not in view.mine for m in view.near(n))} | {p.land for p in parties}
+    might = [strength.army(view, list(p.team)) for p in parties]
+    meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
     for meet in sorted(meets):
         way = view.paths(meet)
         steps = [way.get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
@@ -79,10 +65,11 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
             more = sum((parties[i].recruits for i in group), Counter())
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
-            for t in steward.targets(view, team, guard, meet, dials, more):
+            for t in forecast.targets(m, team, meet, more):
                 land, nation = lands(t), (t.holder or 0) > 4
-                odds = t.odds / caution / (1 if t.sure else dials.unseen_care)
-                worth = (chance(odds, nation, men) * land - losses(odds, nation, men) * cost * dials.blood) / (months + 1)
+                odds = t.odds / m.caution / (1 if t.sure else dials.unseen_care)
+                win, lost = forecast.OUTCOME(m, odds, nation, men)
+                worth = (win * land - lost * cost * dials.blood) / (months + 1)
                 key = t.land, frozenset(group)
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
                     out[key] = Play(t.land, meet, key[1], months, t.odds, worth)

@@ -1,6 +1,6 @@
 """How one army fares against another: arrows against shields, lances against a screen, great swords against bare skin.
 
-`steward.worth` gives every unit one number, whoever it meets. Here the number depends on who stands on the other side. Everything
+`strength.worth` gives every unit one number, whoever it meets. Here the number depends on who stands on the other side. Everything
 about the units is read from the game's own tables; the few weights in `Weights` were fitted to battles that the game fought (see
 docs/PLAYERS.md).
 

@@ -8,7 +8,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
-from ..players import brief, gamedata, plans, steward
+from ..players import brief, gamedata, plans
+from ..players.brain import captains, forecast, strength
+from ..players.brain.month import Month
 
 LORE = {"Conjuration": "call creatures and find what lies hidden", "Alteration": "harden skin and bend matter",
         "Evocation": "throw fire, ice and lightning", "Construction": "forge magic weapons and build things that walk",
@@ -57,18 +59,18 @@ def _captains(tale) -> list:
     return [c for c in tale.view.orders.commanders if c.name != god and c.unit.province in tale.view.mine]
 
 
-def _within_reach(tale) -> list[steward.Target]:
+def _within_reach(tale) -> list[forecast.Target]:
     """What the strongest army could take from any of our borders, the best place first."""
     v = tale.view
-    best, seen = next(iter(steward.armies(v, 1)), None), {}
+    best, seen = next(iter(captains.armies(v, 1)), None), {}
     for p in v.mine if best else ():
-        for t in steward.targets(v, best, tale.mind.get("guard", {}), p):
+        for t in forecast.targets(Month(v, memory=tale.mind), best, p):
             seen[t.land] = t
     return sorted(seen.values(), key=lambda t: -(4 * t.throne + (v.reports[t.land].population or 0) / 8000 + min(t.odds, 2)))
 
 
-def _about(t: steward.Target) -> str:
-    return steward.odds_words(t.odds, t.sure) + (("" if not t.sure else f", about {t.foes} defenders" if t.foes >= 5 else ", hardly any defenders"))
+def _about(t: forecast.Target) -> str:
+    return forecast.odds_words(t.odds, t.sure) + (("" if not t.sure else f", about {t.foes} defenders" if t.foes >= 5 else ", hardly any defenders"))
 
 
 def _neighbours(tale) -> list[int]:
@@ -255,18 +257,18 @@ def _throne(tale, dice) -> Iterator:
 @_maker
 def _daring(tale, dice) -> Iterator:
     v = tale.view
-    for team in steward.armies(v, 10):
+    for team in captains.armies(v, 10):
         here, busy = team[0].unit.province, {a.get("who") for a in tale.given}
         if here not in v.mine or busy & {c.number for c in team}:
             continue
-        t = next((t for t in steward.targets(v, team, tale.mind.get("guard", {})) if t.sure and (t.holder or 0) <= 4 and 0.85 <= t.odds < 1.2), None)
+        t = next((t for t in forecast.targets(Month(v, memory=tale.mind), team) if t.sure and (t.holder or 0) <= 4 and 0.85 <= t.odds < 1.2), None)
         if t:
             head = max(team, key=lambda c: len(v.orders.army(c)))
             men = sum(len(v.orders.army(c)) for c in team)
             yield "daring", Scene(
                 [f"{head.name} asks to speak. " + dice.choice([f"\"Give me the word and I take {tale.place(t.land)} this month.\"",
                                                                f"\"{tale.place(t.land)}, tonight, before they count us.\""]),
-                 f"That is {men} soldiers against about {t.foes}: {steward.odds_words(t.odds, True)}. Your steward would wait."],
+                 f"That is {men} soldiers against about {t.foes}: {forecast.odds_words(t.odds, True)}. Your steward would wait."],
                 [Choice("Go, and come back", [{"do": "move", "who": c.number, "to": t.land} for c in team], f"{head.name} is gone before the wine is poured.",
                         lambda: tale.memory.update(dared=[head.name, t.land])),
                  Choice("Wait for more soldiers", reply=f"{head.name} bows, not very deeply.")], 3, 5)
@@ -281,7 +283,7 @@ def _company(tale, dice) -> Iterator:
     free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
     if not free or v.home not in v.mine:
         return
-    band = max(free, key=lambda c: c.troops * steward.worth(c.troop))
+    band = max(free, key=lambda c: c.troops * strength.worth(c.troop))
     price = int(1.2 * band.troops * max(9, gamedata.gold(band.troop)))
     if price > f.gold:
         return
@@ -317,7 +319,7 @@ def _unrest(tale, dice) -> Iterator:
     if level < 25:
         return
     busy = {a.get("who") for a in tale.given}
-    team = next((t for t in steward.armies(v, 5) if t[0].unit.province == angry and not busy & {c.number for c in t}), None)
+    team = next((t for t in captains.armies(v, 5) if t[0].unit.province == angry and not busy & {c.number for c in t}), None)
     name, guard = tale.place(angry), min(20, (v.reports[angry].population or 0) // 10)
     choices = []
     if team:

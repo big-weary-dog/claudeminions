@@ -17,6 +17,8 @@ from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata, plans, steward
 from pforge.players.battle import Battle, Round
 from pforge.players.bots import STEWARD, TEMPERS, Bot, cast
+from pforge.players.brain import captains, forecast, garrisons, strength
+from pforge.players.brain.month import Month
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
 
@@ -74,7 +76,7 @@ def test_equipment_costs_and_local_peoples_come_from_the_game():
     # what the game itself accepted in provinces with these peoples
     assert gamedata.locals_of(49)[0] == (18, 28, 39) and gamedata.locals_of(28)[0] == (18, 33, 39) and 240 in gamedata.locals_of(28)[1]
     assert gamedata.locals_of(0) == gamedata.locals_of(999) == ((), ())
-    assert steward.worth(135) > steward.worth(133) > steward.worth(18)          # knight, man at arms, militia
+    assert strength.worth(135) > strength.worth(133) > strength.worth(18)          # knight, man at arms, militia
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -104,7 +106,7 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
 def test_the_long_view(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[57], seed=2)
     view = match.view()
-    steward.remember(view, {})
+    garrisons.GARRISONS(Month(view))
     best = plans.rank(view)
     assert len({g.school for g in best}) >= 3 and all(g.level > view.orders.research[g.school] for g in best)
     assert set(plans.study(view, best[0])) == {best[0].school}
@@ -112,9 +114,9 @@ def test_the_long_view(world, tmp_path):
     assert view.home not in plans.fort_sites(view) and not set(near) & set(plans.fort_sites(view))     # one circle each
     assert plans.forts_wanted(view, 2) == 1
     captain = next(c for c in view.orders.commanders if gamedata.kind(c.unit.kind).leads >= 40)
-    asked = {a["who"] for a in steward.muster(view)}
+    asked = {a["who"] for a in captains.muster(view)}
     assert not any(gamedata.kind(c.unit.kind).mage for c in view.orders.commanders if c.number in asked)
-    assert captain.number not in {a["who"] for a in steward.muster(view, spare=captain.number)}
+    assert captain.number not in {a["who"] for a in captains.muster(view, spare=captain.number)}
 
 
 def _realm(turn: int, gold: int, lands: int, income: int = 600):
@@ -134,8 +136,8 @@ def test_forts_follow_the_mages_we_want():
 def test_a_rider_counts_with_the_horse():
     rider = next(k for k in gamedata.kinds() if k.name == "Light Cavalry")
     foot = next(k for k in gamedata.kinds() if k.name == "Heavy Infantry")
-    assert steward.mounted(rider.number) == steward.worth(rider.number) + steward.worth(rider.value(gamedata.MOUNT))
-    assert steward.mounted(foot.number) == steward.worth(foot.number)
+    assert strength.mounted(rider.number) == strength.worth(rider.number) + strength.worth(rider.value(gamedata.MOUNT))
+    assert strength.mounted(foot.number) == strength.worth(foot.number)
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -144,7 +146,7 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
     bot.memory["sent"] = {"9": 3000}
     lost = SimpleNamespace(province=9, sides=(60, 0), attacker=60, defender=0, winner=0, rounds=[], certain=False)
     bot.learn(60, [lost])
-    assert bot.memory["guard"]["9"] * steward.PER_HEALTH >= 1.5 * 3000
+    assert bot.memory["guard"]["9"] * strength.PER_HEALTH >= 1.5 * 3000
 
 
 @hosted
@@ -160,12 +162,12 @@ def test_more_looks_and_more_soldiers_make_better_odds():
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(near=lambda n: [2], holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0)}, orders=SimpleNamespace(army=lambda c: army(c.men)))
-    once = steward.targets(view, [who], {})[0]
-    more = steward.wanted(view, [who], once, 2 * once.odds)
+    once = forecast.targets(Month(view), [who])[0]
+    more = forecast.wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
-    often = steward.targets(view, [who], {})[0]
-    assert often.odds > once.odds and not steward.wanted(view, [who], often, once.odds)
+    often = forecast.targets(Month(view), [who])[0]
+    assert often.odds > once.odds and not forecast.wanted(view, [who], often, once.odds)
 
 
 def _told(*news):

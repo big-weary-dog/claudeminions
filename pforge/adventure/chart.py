@@ -12,7 +12,8 @@ from PIL import Image
 from scipy import ndimage
 
 from ..arena.play import plane_files
-from ..players import brief, gamedata, steward
+from ..players import brief, gamedata
+from ..players.brain import captains
 
 WIDTH = 1000                # pixels of the picture sent to the browser
 
@@ -63,7 +64,7 @@ def known(view, folder: Path, aim: int = 0) -> dict:
     """What to draw for this player, and nothing they could not know."""
     f, me = view.orders, view.orders.nation
     men: dict[int, int] = {}
-    for team in steward.armies(view, 1):
+    for team in captains.armies(view, 1):
         men[team[0].unit.province] = sum(len(f.army(c)) for c in team)
     lands = {}
     for n, now in view.reports.items():

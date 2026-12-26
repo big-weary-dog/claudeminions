@@ -9,8 +9,9 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import brief, gamedata, steward
+from . import brief, gamedata
 from .bots import STEWARD, Bot
+from .brain import captains, forecast
 from .brain.temper import tuned
 from .match import Ground, Match
 from .orders import BUILDING_GOLD, FORT_GOLD
@@ -52,7 +53,7 @@ def _attacks(view, bot: Bot) -> dict[int, dict]:
     out = {}
     for land, who in sent.items():
         team = [c for c in view.orders.commanders if c.number in who]
-        t = next((t for t in steward.targets(view, team, bot.memory.get("guard", {}), dials=bot.temper.dials) if t.land == land), None) if team else None
+        t = forecast.target(bot.month, team, land) if team else None
         seen = view.reports[land].scouted if land in view.reports else None
         out[land] = {"odds": round(t.odds, 2) if t else 0, "seen": seen.units if seen else 0,
                      "likely": round(view.averages.get(land, 0), 1), "unsure": round(view.unsure.get(land, 0), 3), "counted": land in view.counted,
@@ -73,10 +74,10 @@ def _chiefs(b) -> list[int]:
 def _idle(view, bot: Bot) -> str:
     """Why nobody attacked this month."""
     free = [n for m in view.mine for n in view.near(m) if n not in view.mine and (view.holders.get(n) or 0) <= 4]
-    teams = steward.armies(view, 4)
+    teams = captains.armies(view, 4)
     if not teams or not free:
         return IDLE[0] if not teams else IDLE[1]
-    odds = [t.odds for team in teams for m in view.mine for t in steward.targets(view, team, bot.memory.get("guard", {}), m, bot.temper.dials)
+    odds = [t.odds for team in teams for m in view.mine for t in forecast.targets(bot.month, team, m)
             if (t.holder or 0) <= 4]
     return IDLE[2] if max(odds, default=0) < bot.nerve else IDLE[3]
 

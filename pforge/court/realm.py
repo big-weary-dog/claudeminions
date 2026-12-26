@@ -6,8 +6,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ..players import brief, gamedata, steward
+from ..players import brief, gamedata
 from ..players.bots import STEWARD, Bot
+from ..players.brain import captains, forecast, garrisons, strength
+from ..players.brain.month import Month
 from ..players.match import Match, MatchError
 from ..players.orders import OrderError
 from ..players.staged import Fight, Squad, Stage, StageError
@@ -78,9 +80,9 @@ class Realm:
 
     def odds(self, court: Court, who: str, view) -> dict[int, dict[int, str]]:
         """What the scouts think of every attack, for each of somebody's commanders alone, with the soldiers they have by now."""
-        steward.remember(view, court.steward)
-        guard = court.steward.get("guard", {})
-        return {c.number: {t.land: steward.odds_words(t.odds, t.sure) for t in steward.targets(view, [c], guard)}
+        m = Month(view, memory=court.steward)
+        garrisons.GARRISONS(m)
+        return {c.number: {t.land: forecast.odds_words(t.odds, t.sure) for t in forecast.targets(m, [c])}
                 for c in view.orders.commanders if court.officers.get(c.number) == who}
 
     def options(self) -> dict:
@@ -91,13 +93,13 @@ class Realm:
     def _host(self, court: Court, view, land: int) -> list:
         """The crown's soldiers who could be there this month."""
         god = view.gods.get(view.orders.nation)
-        return [c for team in steward.armies(view, 5) for c in team
+        return [c for team in captains.armies(view, 5) for c in team
                 if c.number not in court.officers and c.name != god and c.unit.province in view.mine and land in view.near(c.unit.province)]
 
     def _against(self, court: Court, view, land: int, team: list) -> float:
         """The odds of commanders together, wherever each of them stands."""
         start = next((c.unit.province for c in team if land in view.near(c.unit.province)), 0)
-        found = steward.targets(view, team, court.steward.get("guard", {}), start) if start else []
+        found = forecast.targets(Month(view, memory=court.steward), team, start) if start else []
         return next((t.odds for t in found if t.land == land), 0)
 
     def together(self, court: Court, view, land: int, marching: dict[int, str]) -> dict:
@@ -108,7 +110,7 @@ class Realm:
         report = view.reports.get(land)
         return {"soldiers": {c.number: len(view.orders.army(c)) for c in team}, "host": [c.number for c in host] if comes else [],
                 "ready": sum(len(view.orders.army(c)) for c in host), "seen": bool(report and report.scouted),
-                "odds": steward.odds_words(full if comes else alone, True) if team else "", "might": steward.odds_words(full, True) if host else ""}
+                "odds": forecast.odds_words(full if comes else alone, True) if team else "", "might": forecast.odds_words(full, True) if host else ""}
 
     # a month
 
@@ -121,7 +123,7 @@ class Realm:
         bot = Bot(STEWARD, self.match.about.get("seed", 1), court.steward)
         with view.orders.only(crown):
             self._hire_captains(view, wanted)
-            steward.remember(view, court.steward)
+            garrisons.GARRISONS(Month(view, memory=court.steward))
             hosts = {land: self.together(court, view, land, marching)["host"] for land, marching in (calls or {}).items()}
             for land, host in hosts.items():
                 host = [n for n in host if n not in taken]
@@ -168,7 +170,7 @@ class Realm:
     @staticmethod
     def _hire_captains(view, wanted: int) -> None:
         for n in sorted(view.mine, key=lambda n: (not view.reports[n].fort, n)):
-            if wanted > 0 and not view.orders.provinces[n].commanders and (kind := steward.leader(view, n)):
+            if wanted > 0 and not view.orders.provinces[n].commanders and (kind := captains.leader(view, n)):
                 wanted -= brief.apply(view, [{"do": "hire", "at": n, "commanders": {str(kind[0]): 1}}])[0]["ok"]
 
     def _men(self, number: int) -> list:
@@ -191,7 +193,7 @@ class Realm:
             return "by" if b.winner == b.attacker else "against" if b.winner == b.defender else ""
         except (StageError, MatchError, OSError) as exc:
             print(f"A trial by arms could not be staged: {exc}", flush=True)
-            a, b = (steward.strength(self.view, team) for team in teams)
+            a, b = (strength.army(self.view, team) for team in teams)
             return "by" if a > b else "against"
 
     def _retinue(self, team: list) -> list[Squad]:

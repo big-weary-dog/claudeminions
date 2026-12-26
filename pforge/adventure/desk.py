@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 from ..players import brief, codes, gamedata, plans, steward
 from ..players.bots import Bot
+from ..players.brain import forecast, strength
+from ..players.brain.month import Month
 from ..players.orders import FORT_GOLD
 
 FIGHT = ("arrange", "battle plan", "battle place", "battle script")     # how to fight, not what to do this month
@@ -236,9 +238,9 @@ def _page(tale) -> dict:
     for land, group in team.items():
         group = [c for c in group if c]
         if group and land:
-            t = next((t for t in steward.targets(v, group, tale.mind.get("guard", {})) if t.land == land), None)
+            t = forecast.target(Month(v, memory=tale.mind), group, land)
             if t:
-                chances[land] = {"odds": round(t.odds, 2), "words": steward.odds_words(t.odds, t.sure), "foes": t.foes}
+                chances[land] = {"odds": round(t.odds, 2), "words": forecast.odds_words(t.odds, t.sure), "foes": t.foes}
     for r in rows:
         a, who = r["do"], lead.get(r["do"].get("who"))
         r.update(sort=sort(a), text=words(v, a))
@@ -308,7 +310,7 @@ def _type(types: dict, number: int) -> int:
         k = gamedata.kind(number)
         strikes, shots = k.blows
         types[number] = {"name": k.name, "health": k.health, "protection": round(k.cover[0]), "attack": k.attack, "defence": k.defence,
-                         "morale": k.morale, "moves": k.map_move, "gear": k.gear, "worth": round(steward.worth(number)),
+                         "morale": k.morale, "moves": k.map_move, "gear": k.gear, "worth": round(strength.worth(number)),
                          "role": "rides" if k.value(gamedata.MOUNT) > 0 else "shoots" if shots > strikes / 3 else "fights",
                          "sacred": k.sacred, "flies": k.flies}
     return number
@@ -332,7 +334,7 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
             "wounds": f.afflictions(c.unit), "squads": squads, "stand": plan["stand"], "script": plan["script"],
             "spells": sorted(spells, key=lambda s: s["name"]), "yours": str(c.number) in tale.mind.get("tactics", {}),
             "with": _leaders(tale, v).get(c.number),
-            "strength": round(steward.strength(v, [c]))}
+            "strength": round(strength.army(v, [c]))}
 
 
 def _land(view, n: int, types: dict) -> dict:

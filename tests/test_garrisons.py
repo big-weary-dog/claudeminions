@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.dominions.install import find_install
-from pforge.players import gamedata, garrisons
+from pforge.players import gamedata
+from pforge.players.brain import garrisons
 
 
 def _knows(*said, holder=0, first=1):

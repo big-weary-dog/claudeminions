@@ -4,9 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import campaign, steward
+from pforge.players import campaign
+from pforge.players.brain import forecast, strength
+from pforge.players.brain.month import Month
+from pforge.players.brain.temper import STEWARD, tuned
 from pforge.players.campaign import Party, Play
-from pforge.players.dials import Dials
 
 LINKS = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3], 5: [1]}          # 1, 2 and 3 in a row are ours; 4 and 5 are free
 
@@ -16,13 +18,13 @@ def realm(monkeypatch):
     """Every soldier is worth one, costs 10 gold, and the odds are about what clash.py makes of plain infantry against *guards*."""
     guards = {4: 30, 5: 60}
 
-    def targets(view, team, guard, start, dials, more=Counter()):
+    def targets(m, team, start, more=Counter()):
         men = sum(c.men for c in team) + sum(more.values())
-        return [steward.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, 0, True, False) for n in LINKS[start] if n in guards]
-    monkeypatch.setattr(steward, "targets", targets)
-    monkeypatch.setattr(steward, "strength", lambda view, team: sum(c.men for c in team))
+        return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, 0, True, False) for n in LINKS[start] if n in guards]
+    monkeypatch.setattr(forecast, "targets", targets)
+    monkeypatch.setattr(strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(campaign.gamedata, "gold", lambda kind, commander=False: 10)
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, orders=SimpleNamespace(army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, orders=SimpleNamespace(turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 
@@ -32,7 +34,7 @@ def party(number, land, men):
 
 
 def choose(view, parties, land=600, **dials):
-    return campaign.best(campaign.plays(view, parties, lambda t: land, {}, Dials(**dials)))
+    return campaign.best(campaign.plays(Month(view, tuned(STEWARD, dials)), parties, lambda t: land))
 
 
 def test_a_small_party_goes_alone_where_it_is_strong_enough(realm):
@@ -77,6 +79,6 @@ def test_no_party_and_no_land_is_used_twice():
 
 def test_better_odds_win_more_and_cost_less():
     odds = (0.3, 0.7, 1, 1.5, 2.5, 5)
-    assert sorted(map(campaign.chance, odds)) == list(map(campaign.chance, odds))
-    assert sorted(map(campaign.losses, odds), reverse=True) == list(map(campaign.losses, odds))
-    assert campaign.chance(1.5, nation=True) < campaign.chance(1.5)
+    assert sorted(map(forecast.chance, odds)) == list(map(forecast.chance, odds))
+    assert sorted(map(forecast.losses, odds), reverse=True) == list(map(forecast.losses, odds))
+    assert forecast.chance(1.5, nation=True) < forecast.chance(1.5)

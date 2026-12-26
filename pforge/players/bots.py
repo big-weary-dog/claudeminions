@@ -13,7 +13,8 @@ import random
 from collections import Counter
 from dataclasses import asdict
 
-from . import brief, campaign, codes, gamedata, garrisons, lineup, matchup, plans, steward
+from . import brief, campaign, codes, gamedata, lineup, matchup, plans, steward
+from .brain import captains, forecast, garrisons, strength
 from .brain.month import Month
 from .brain.temper import STEWARD, TEMPERS, Temper                 # noqa: F401  (whoever uses bots needs all of them)
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
@@ -42,12 +43,12 @@ class Bot:
     def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset()) -> list[str]:
         """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us."""
         self.month = Month(view, self.temper, self.memory, self.seed, self.nerve, self.elite, taken, apart)
-        steward.remember(view, self.memory)
+        garrisons.GARRISONS(self.month)
         self._study()
         if self.temper.name != "steward":               # a person speaks for themselves
             self._talk()
         self._faith()
-        self.month.do(*steward.muster(view, self._mason(), apart), quiet=True)
+        self.month.do(*captains.muster(view, self._mason(), apart), quiet=True)
         self._build()
         self._magic()
         self._war()
@@ -96,10 +97,10 @@ class Bot:
 
     def _weak(self, nation: int) -> bool:
         """Whether an army of ours stands next to thinly held land of theirs."""
-        for team in steward.armies(self.month.view):
+        for team in captains.armies(self.month.view):
             for n in self.month.view.near(team[0].unit.province):
                 seen = self.month.view.reports[n].scouted
-                if self.month.view.holders.get(n) == nation and seen and steward.strength(self.month.view, team) > 2 * seen.units * steward.FOE_WORTH:
+                if self.month.view.holders.get(n) == nation and seen and strength.army(self.month.view, team) > 2 * seen.units * strength.FOE_WORTH:
                     return True
         return False
 
@@ -228,8 +229,8 @@ class Bot:
         old = self.memory.get("mason", 0)
         if not any(c.number == old and not f.army(c) for c in can):
             free = [c for c in can if not f.army(c)]
-            captains = sum(gamedata.kind(c.unit.kind).leads >= 40 for c in can)
-            free = [c for c in free if captains > 1 or gamedata.kind(c.unit.kind).leads < 40]       # the only captain leads the army
+            heads = sum(gamedata.kind(c.unit.kind).leads >= 40 for c in can)
+            free = [c for c in free if heads > 1 or gamedata.kind(c.unit.kind).leads < 40]       # the only captain leads the army
             old = self.memory["mason"] = min(free, key=lambda c: gamedata.kind(c.unit.kind).leads).number if free else 0
         return old
 
@@ -293,11 +294,11 @@ class Bot:
         self.memory["sent"] = {}
         self._errand_of_the_player(guard, claimed)
         self._watch_forts(guard, claimed)
-        teams = [t for team in steward.armies(v, 1) if (t := [c for c in team if c.number not in self.month.moved]) and not self._besiege(t)]
+        teams = [t for team in captains.armies(v, 1) if (t := [c for c in team if c.number not in self.month.moved]) and not self._besiege(t)]
         parties = [campaign.Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if self.temper.split else [team])]
         if levy := self._next_levy():
             parties.append(campaign.Party((), v.home, levy))
-        for p in campaign.best(campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve)):
+        for p in campaign.best(campaign.plays(self.month, parties, self._worth(claimed))):
             self._carry_out(p, [parties[i] for i in sorted(p.party)], claimed)
         for team in teams:
             if sum(len(self.month.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in self.month.moved]):
@@ -308,7 +309,7 @@ class Bot:
         for c in team:
             self.array(c)
         if storm := not self.month.f.why_not(team[0], codes.STORM):
-            self.month.all(team, "storm" if steward.strength(self.month.view, team) > 1500 or self.month.chance(0.4) else "defend")
+            self.month.all(team, "storm" if strength.army(self.month.view, team) > 1500 or self.month.chance(0.4) else "defend")
         return storm
 
     def _next_levy(self) -> Counter:
@@ -323,7 +324,7 @@ class Bot:
         v, d, luck = self.month.view, self.temper.dials, {}
         aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
 
-        def worth(t: steward.Target) -> float:
+        def worth(t: forecast.Target) -> float:
             rival = (t.holder or 0) > 4
             if t.land in claimed or rival and self.temper.name == "steward" and t.holder not in foes and t.land != aim:     # no war that nobody asked for
                 return 0.0
@@ -375,8 +376,8 @@ class Bot:
             return
         aim = self.memory.get("aim", 0)
         home = self.month.view.near(self.month.view.home) if self.month.view.home else ()
-        t = min(fit, key=lambda t: (t.land != aim, steward.wanted(self.month.view, team, t, self.nerve) - 6 * (t.land in home)))
-        more, here = steward.wanted(self.month.view, team, t, self.nerve), team[0].unit.province
+        t = min(fit, key=lambda t: (t.land != aim, forecast.wanted(self.month.view, team, t, self.nerve) - 6 * (t.land in home)))
+        more, here = forecast.wanted(self.month.view, team, t, self.nerve), team[0].unit.province
         old = self.memory.get("massing")
         if more and (not old or old[3] != self.month.f.turn or more < old[2]):
             self.memory["massing"] = [t.land, here, more, self.month.f.turn]
@@ -385,22 +386,22 @@ class Bot:
         """When a rival's army stands next to the capital or a fort, ours beats it, stays, or comes back."""
         v, f = self.month.view, self.month.f
         rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine and v.treaties.get(v.holders[n], 0) >= 0      # noqa: E731
-        teams = [t for t in ([c for c in team if c.number not in self.month.moved] for team in steward.armies(v, 4)) if t]
+        teams = [t for t in ([c for c in team if c.number not in self.month.moved] for team in captains.armies(v, 4)) if t]
         for fort in sorted((n for n in v.mine if v.reports[n].fort), key=lambda n: (n != v.home, n)):
             close = [m for m in v.near(fort) if rival(m) and v.reports[m].scouted and v.reports[m].scouted.units >= 15]
             if not close:
                 continue
-            threat = max(v.averages.get(m, v.reports[m].scouted.units) for m in close) * steward.UNSEEN * steward.FOE_WORTH
+            threat = max(v.averages.get(m, v.reports[m].scouted.units) for m in close) * forecast.UNSEEN * strength.FOE_WORTH
             here = next((t for t in teams if t[0].unit.province == fort), None)
-            have = (steward.strength(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
-            if here and (goal := next((t for t in steward.targets(v, here, guard, dials=self.temper.dials) if t.land in close and t.odds >= self.nerve
+            have = (strength.army(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
+            if here and (goal := next((t for t in forecast.targets(self.month, here) if t.land in close and t.odds >= self.nerve
                                        and (self.temper.name != "steward" or t.holder in self.memory.get("foes", []))), None)):
                 self._attack(here, goal.land, claimed)
                 teams.remove(here)
                 continue
             if here:
-                here.sort(key=lambda c: steward.strength(v, [c]))
-                stay = next((here[:k] for k in range(len(here) + 1) if steward.strength(v, here[:k]) + 8 * f.facts(fort)["defence"] >= threat), here)
+                here.sort(key=lambda c: strength.army(v, [c]))
+                stay = next((here[:k] for k in range(len(here) + 1) if strength.army(v, here[:k]) + 8 * f.facts(fort)["defence"] >= threat), here)
                 if len(stay) == len(here) and have > 2 * threat and self._fit(here, guard, claimed, self.nerve):
                     stay = []                                       # one strong army: it takes the place next door and is back in time
                 for c in stay:                                      # no more than it takes: the others have land to win
@@ -416,15 +417,15 @@ class Bot:
     def _errand_of_the_player(self, guard: dict, claimed: set[int]) -> None:
         """A place the player picked knowing the odds comes before our own judgement: "bold" is that place."""
         v, aim = self.month.view, self.memory.get("bold", 0)
-        teams = [t for t in ([c for c in team if c.number not in self.month.moved] for team in steward.armies(v, 4)) if t]
+        teams = [t for t in ([c for c in team if c.number not in self.month.moved] for team in captains.armies(v, 4)) if t]
         if not aim or aim in v.mine or not teams:
             return
 
         def odds(team):
-            return next((t.odds for t in steward.targets(v, team, guard, dials=self.temper.dials) if t.land == aim), 0)
+            return t.odds if (t := forecast.target(self.month, team, aim)) else 0
         near = max(teams, key=odds)
         if odds(near) >= 0.85:
-            near.sort(key=lambda c: -steward.strength(v, [c]))
+            near.sort(key=lambda c: -strength.army(v, [c]))
             party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
             for c in party:
                 self.array(c, aim)
@@ -437,9 +438,9 @@ class Bot:
     def _to_the_others(self, team: list[Commander]) -> int:
         """The first step towards the strongest other army, or home if we are the strongest."""
         v, here = self.month.view, team[0].unit.province
-        others = [a[0].unit.province for a in steward.armies(v, 4) if a[0].unit.province not in (here, *([v.home] if v.home else []))]
-        mine = steward.strength(v, team)
-        for goal in [n for n in others if sum(steward.strength(v, a) for a in steward.armies(v, 4) if a[0].unit.province == n) > mine] + [v.home]:
+        others = [a[0].unit.province for a in captains.armies(v, 4) if a[0].unit.province not in (here, *([v.home] if v.home else []))]
+        mine = strength.army(v, team)
+        for goal in [n for n in others if sum(strength.army(v, a) for a in captains.armies(v, 4) if a[0].unit.province == n) > mine] + [v.home]:
             if goal in v.mine and (way := v.paths(goal).get(here)) and way[0]:
                 return way[1]
         return 0
@@ -454,10 +455,10 @@ class Bot:
     def _at_border(self, here: int) -> bool:
         return any(n not in self.month.view.mine for n in self.month.view.near(here)) and not self.month.chance(0.4)
 
-    def _fit(self, team: list[Commander], guard: dict, claimed: set[int], need: float, start: int = 0) -> list[steward.Target]:
+    def _fit(self, team: list[Commander], guard: dict, claimed: set[int], need: float, start: int = 0) -> list[forecast.Target]:
         """What this army dares to attack from where it stands, or from *start*."""
         aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
-        return [t for t in steward.targets(self.month.view, team, guard, start, self.temper.dials) if t.land not in claimed
+        return [t for t in forecast.targets(self.month, team, start) if t.land not in claimed
                 and t.odds >= need * (1 if t.sure else self.temper.dials.unseen_care) * (0.85 if t.land == aim else 1)
                 and (self.temper.name != "steward" or (t.holder or 0) <= 4 or t.holder in foes)]    # no war that nobody asked for
 
@@ -489,7 +490,7 @@ class Bot:
         """
         f, leads = self.month.f, gamedata.kind(c.unit.kind).leads
         parts = lineup.squads(f.army(c))
-        archers = any(matchup.shoots(k) for k in steward.garrison(self.month.view, land)) if land else False
+        archers = any(matchup.shoots(k) for k in garrisons.garrison(self.month.view, land)) if land else False
         plan = dict(lineup.ORDERS)
         shape = {"raider": "skirmish", "turtle": "double line", "reveller": self.month.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, self.temper.dials.shape)
         plan["line"] = plan["line"]._replace(formation=shape)
@@ -580,7 +581,7 @@ class Bot:
                 continue
             here = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
             if not here and not queue.commanders:
-                if not (lead := steward.leader(v, n)) or not self.month.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
+                if not (lead := captains.leader(v, n)) or not self.month.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                     continue
             if lot and idle + len(queue.troops) < 40:
                 self.month.do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})
@@ -593,7 +594,7 @@ class Bot:
                 self._recruit(n)
         free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
         if free and v.home in v.mine and f.turn >= self.memory.get("no mercs", 0) and self.month.chance(max(t.mercs, 0.95 if f.gold - self.month.saving > 400 or f.turn < 5 and f.gold > 400 else 0)):
-            best = max(free, key=lambda c: c.troops * steward.worth(c.troop))
+            best = max(free, key=lambda c: c.troops * strength.worth(c.troop))
             price = int(best.troops * max(9, gamedata.gold(best.troop)) * self.month.dice.uniform(0.8, 1.3))
             if price < f.gold - 100 - self.month.saving:
                 self.month.do({"do": "bid", "company": best.number, "gold": price, "at": v.home})
@@ -630,7 +631,7 @@ class Bot:
             if sum(lot.values()) < 5:
                 continue
             if not heads and not f.provinces[n].commanders and not v.reports[n].fort:
-                if not (lead := steward.leader(v, n)) or lead[1] > spare() - 60 or not self.month.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
+                if not (lead := captains.leader(v, n)) or lead[1] > spare() - 60 or not self.month.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                     continue
                 lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n), self.temper.dials.tailor)
             if lot:
@@ -652,7 +653,7 @@ class Bot:
         year = min(1.0, 0.3 + f.turn / 12)
         cheapest = lambda test: min(((k, price) for k, price in can.items() if test(gamedata.kind(k))), key=lambda x: x[1], default=None)    # noqa: E731
         if not queue.commanders and f.gold > 40:
-            room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, steward.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
+            room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
                        if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)      # those who march off lead nobody here
             waiting = len(brief.idle_troops(v, n)) + len(queue.troops)
             wants = []
@@ -662,7 +663,7 @@ class Bot:
                 self.month.builder = False
             elif fort and self.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 else 0) and (
                     waiting >= t.dials.captain_for and room < waiting or f.turn < 6 and heads < t.dials.captains):
-                wants.append(steward.leader(v, n))              # not two months in a row: mages want the place too
+                wants.append(captains.leader(v, n))              # not two months in a row: mages want the place too
             # reports come from next door anyway, so one scout is worth a mage's place, and more only to those who love spying
             if fort and not self.month.local_scouts and self._spies() < (t.scouts if t.scouts > 2 else min(1, t.scouts)) and f.turn > 1 and self.month.chance(0.5):
                 spies = [k for k in can if gamedata.kind(k).stealthy and (gamedata.kind(k).assassin or gamedata.kind(k).spy)]
@@ -693,7 +694,7 @@ class Bot:
         self.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
 
     def _prey(self, n: int) -> dict[int, float]:
-        return steward.prey(self.month.view, n, (self.memory.get("massing") or [0])[0])
+        return garrisons.prey(self.month.view, n, (self.memory.get("massing") or [0])[0])
 
     def _means(self, n: int, learn: bool = True) -> steward.Means:
         """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
@@ -726,7 +727,7 @@ class Bot:
                 left = [r.health[theirs] for r in b.rounds if theirs in r.health]
                 guard[str(b.province)] = max(150, left[-1] if left else 0) * 1.15
                 if b.attacker == me and (sent := self.memory.get("sent", {}).get(str(b.province))):
-                    guard[str(b.province)] = max(guard[str(b.province)], 1.5 * sent / steward.PER_HEALTH)     # never again with so few
+                    guard[str(b.province)] = max(guard[str(b.province)], 1.5 * sent / strength.PER_HEALTH)     # never again with so few
             if foe > 4:
                 fought.append([foe, b.winner == me])
 

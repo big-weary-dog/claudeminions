@@ -20,7 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import campaign, clash, drill, gamedata, lineup, matchup, steward, trial
+from . import clash, drill, gamedata, lineup, matchup, trial
+from .brain import forecast, strength
 from .dials import Dials
 
 BANDS = (0, 0.1, 0.3, 0.7, 0.9, 1)
@@ -221,7 +222,7 @@ def squads(text: str) -> list[drill.Squad]:
 def sides(d: dict) -> tuple[list[clash.Group], list[clash.Group]]:
     """Both armies of a staged fight."""
     ours = [clash.Group(s.kind, s.count, s.x, s.order, s.target) for s in squads(d["army"])]
-    ours.append(clash.chief(steward.LEADER, 1 + (len(ours) - 1) // 5))
+    ours.append(clash.chief(strength.LEADER, 1 + (len(ours) - 1) // 5))
     head, troops = d["foe"].split(": ")
     theirs = [clash.wild(*map(int, t.split("x"))) for t in troops.split()]
     return ours, theirs + [clash.chief(k, n) for k, n in Counter(map(int, head.split("+"))).items()]
@@ -282,12 +283,12 @@ def attack(f: dict) -> dict:
     men = _dismounted(f["ours"])
     heads = _heads(men)
     men -= heads
-    ours = clash.drawn(dict(men), dict(heads or {steward.LEADER: 1}))
+    ours = clash.drawn(dict(men), dict(heads or {strength.LEADER: 1}))
     there = _dismounted(f["theirs"])
     chiefs = Counter(f["chiefs"]) if "chiefs" in f else _heads(there)       # older games did not note them
     there -= chiefs
     out = {"men": sum(men.values()), "there": sum(there.values()), "seen": f.get("seen", 0), "won": f["won"], "named": None, "guess": None, "truth": None}
-    out["likely"] = f.get("likely") or f.get("seen", 0) * steward.UNSEEN     # older games noted only the last report
+    out["likely"] = f.get("likely") or f.get("seen", 0) * forecast.UNSEEN     # older games noted only the last report
     if there:
         theirs = [clash.wild(k, n) for k, n in there.items()] + [clash.chief(k, n) for k, n in chiefs.items()]
         out["truth"] = _reckon(ours, theirs)
@@ -298,9 +299,9 @@ def attack(f: dict) -> dict:
         out["named"] = sum(n for k, n in there.items() if gamedata.kind(k).name in f["kinds"])
     if plain and f["seen"]:
         fear = Dials().mage_fear if len(plain) < len(kinds) else 1.0
-        theirs = [clash.wild(k, round((f.get("likely") or f["seen"]) * steward.UNSEEN * fear / len(plain), 1)) for k in plain]
-        # as in `steward.targets`: what is added up has no leaders, what is played through has two
-        out["guess"] = _reckon(ours, theirs)[0], clash.outlook(ours, [*theirs, clash.chief(steward.LEADER, 2)]).edge
+        theirs = [clash.wild(k, round((f.get("likely") or f["seen"]) * forecast.UNSEEN * fear / len(plain), 1)) for k in plain]
+        # as in `forecast.played`: what is added up has no leaders, what is played through has two
+        out["guess"] = _reckon(ours, theirs)[0], clash.outlook(ours, [*theirs, clash.chief(strength.LEADER, 2)]).edge
     return out
 
 
@@ -364,7 +365,7 @@ def staged(drills: list[dict]) -> tuple[list[Row | None], dict]:
         mean[fold == k] = lost[fold != k].mean() if (fold != k).any() else lost.mean()
     foretold = np.array([o.lost for o in looks])
     odds = [clash.blended(math.exp(a), b, Dials().play) for a, b in x]
-    rule = np.array([campaign.losses(o, men=round(sum(g.count for g in a[0] if not g.chief))) for o, a in zip(odds, armies)])
+    rule = np.array([forecast.losses(o, men=round(sum(g.count for g in a[0] if not g.chief))) for o, a in zip(odds, armies)])
     for name, q in (("played through", foretold), ("the bot's rule", rule)):
         rows.append(c.row("Losses, staged", f"miss in share of gold lost, {name}", average(abs(q - lost)), average(abs(mean - lost)), 0.15, up=False,
                           fitted=True, form="{:.3f}", note="baseline: always the average"))
@@ -392,7 +393,7 @@ def start(g: dict) -> str:
 def stated(a: dict, nation: bool = False) -> float:
     """The chance of winning that the bot of today acts on, given what the scouts said."""
     up, edge = a["guess"]
-    return campaign.chance(clash.blended(math.exp(up), edge, Dials().play), nation, a["men"])
+    return forecast.chance(clash.blended(math.exp(up), edge, Dials().play), nation, a["men"])
 
 
 def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
@@ -404,7 +405,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     rows, more = [], {"unlisted": [len(unlisted), float(np.mean(unlisted)) if unlisted else 0.0]}
     if some:
         c, y = Cases(start(g) for g, *_ in some), np.array([f["won"] for _, f, _ in some], float)
-        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / campaign.MEN for *_, a in some])
+        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / forecast.MEN for *_, a in some])
         rows, p = calling(part, c, y, x, [men], (0.15, -0.35), "whole starts held out")
         base, fold = held_out([], y, c.folds()), c.folds()
         said = np.array([stated(a) for *_, a in some])
@@ -413,7 +414,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
                      note="baseline says 50% to all")]
         mine = np.array([g["tag"] == tag and bool(f.get("odds")) for g, f, _ in some])
         if mine.any():                                          # the odds noted then: averaged scouting, but the code of that day
-            then = np.array([campaign.chance(f.get("odds") or 1, men=a["men"]) for _, f, a in some])
+            then = np.array([forecast.chance(f.get("odds") or 1, men=a["men"]) for _, f, a in some])
             now.append(c.row(part, f"campaign.chance on odds noted in {tag}", skill(then, y, base), 0.0, 0.15, among=mine, fitted=True, form="{:.2f}",
                              note="knows averaged scouting"))
         known = np.array([a["truth"] is not None for *_, a in some])

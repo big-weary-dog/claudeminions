@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import gamedata, matchup, steward
+from pforge.players.brain import garrisons
 
 try:
     gamedata.kind(18)
@@ -73,8 +74,8 @@ def test_nobody_raises_beasts_that_poison_their_own_side(monkeypatch):
 def test_what_fights_have_taught_corrects_what_scouts_see():
     def view(kind):
         return SimpleNamespace(reports={7: SimpleNamespace(scouted=SimpleNamespace(kinds=[kind], units=30))}, averages={}, counted={})
-    assert steward.garrison(view(BARBARIAN), 7) == {BARBARIAN: pytest.approx(21)}
-    assert steward.garrison(view(HEAVY), 7) == {HEAVY: 30}
+    assert garrisons.garrison(view(BARBARIAN), 7) == {BARBARIAN: pytest.approx(21)}
+    assert garrisons.garrison(view(HEAVY), 7) == {HEAVY: 30}
 
 
 def test_practice_leaves_out_nations_that_live_on_sacrifice():

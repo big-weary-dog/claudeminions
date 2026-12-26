@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import random
 
-from .. import brief, steward
+from .. import brief
+from . import strength
 from .temper import STEWARD, Temper
 
 
@@ -27,6 +28,16 @@ class Month:
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
 
+    @property
+    def guard(self) -> dict[str, float]:
+        """The health of whoever has beaten us, by land: see `Bot.learn`."""
+        return self.memory.get("guard", {})
+
+    @property
+    def caution(self) -> float:
+        """How much better than usual the odds must be for us."""
+        return self.nerve / STEWARD.nerve
+
     def chance(self, p: float) -> bool:
         return self.dice.random() < p
 
@@ -38,7 +49,7 @@ class Month:
         for r in results:
             if r["ok"] and r["do"]["do"] == "move" and r["do"]["to"] not in self.view.mine:
                 who = [c for c in self.f.commanders if c.number == r["do"]["who"]]
-                sent[str(r["do"]["to"])] = sent.get(str(r["do"]["to"]), 0) + steward.strength(self.view, who)
+                sent[str(r["do"]["to"])] = sent.get(str(r["do"]["to"]), 0) + strength.army(self.view, who)
         if not quiet:
             self.notes += [r["said"] for r in results if r["ok"]]
         return bool(results) and results[0]["ok"]
