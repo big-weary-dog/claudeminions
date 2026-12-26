@@ -14,8 +14,8 @@ from statistics import mean
 
 import numpy as np
 
-from .brain.temper import setting
-from .dials import KNOBS, Knob
+from ..players.brain.temper import setting
+from ..players.dials import KNOBS, Knob
 from .trial import IDLE
 
 WORTH = {"forts": 1.0, "scholars": 0.2}         # in lands: land won by never building forts or hiring mages is no bargain

@@ -5,8 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import drill, gamedata, staged, trial
-from pforge.players.drill import Army, Bout, Garrison
+from pforge.lab import drill, trial
+from pforge.lab.drill import Army, Bout, Garrison
+from pforge.players import gamedata, staged
 
 try:
     gamedata.kind(18)

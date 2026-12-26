@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.players import scores                                            # noqa: E402
+from pforge.lab import scores                                                # noqa: E402
 
 OUT = ROOT / "out" / "scores"
 

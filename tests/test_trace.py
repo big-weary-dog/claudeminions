@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.arena.play import ready
-from pforge.players import trace
+from pforge.lab import trace
 from pforge.players.bots import STEWARD, Bot
 from pforge.players.brain.war import Play
 

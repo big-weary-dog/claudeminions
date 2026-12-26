@@ -30,12 +30,16 @@ sys.path.insert(0, CODE)
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
 from pforge.players.bots import STEWARD, TEMPERS, Bot                        # noqa: E402
-from pforge.players.captain import View                                       # noqa: E402
 
 try:
     from pforge.players.brain.temper import tuned
 except ImportError:                                           # the bot from before it had parts
     from pforge.players.dials import tuned
+
+try:
+    from pforge.players.view import View
+except ImportError:                                           # the bot from before the view had its own module
+    from pforge.players.captain import View
 
 KEPT = ROOT / "out" / "same"
 SET = json.loads(os.environ.get("BOT_SET", "{}"))              # settings on top of all others
@@ -48,8 +52,11 @@ def temper(name: str):
 
 
 def record(args) -> None:
-    from pforge.players import trial
     from pforge.players.match import Match
+    try:
+        from pforge.lab import trial
+    except ImportError:                                       # the bot from before the lab
+        from pforge.players import trial
     KEPT.mkdir(parents=True, exist_ok=True)
     for at, world in enumerate(map(Path, args.maps)):
         who, months = trial.nations(world, args.seed), []

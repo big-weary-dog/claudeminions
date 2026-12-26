@@ -21,13 +21,14 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import clash, drill, gamedata, lineup, matchup, trial
-from .ask import strength
-from .brain.forecast import PLAYED, UNSEEN
-from .brain.parts import PARTS
-from .brain.temper import STEWARD
-from .dials import Dials
-from .forecast import MEN, RAW
+from ..players import clash, gamedata, lineup, matchup
+from ..players.ask import strength
+from ..players.brain.forecast import PLAYED, UNSEEN
+from ..players.brain.parts import PARTS
+from ..players.brain.temper import STEWARD
+from ..players.dials import Dials
+from ..players.forecast import MEN, RAW
+from . import drill, trial
 
 BANDS = (0, 0.1, 0.3, 0.7, 0.9, 1)
 TWO_THIRDS = 0.6, 0.72          # what "about two in three" means

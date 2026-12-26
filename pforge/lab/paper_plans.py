@@ -10,10 +10,10 @@ import math
 import random
 from dataclasses import dataclass, field, fields, replace
 
-from .brain import war
-from .brain.forecast import UNSEEN
-from .dials import OWN, Dials
-from .forecast import CURVE, Curve
+from ..players.brain import war
+from ..players.brain.forecast import UNSEEN
+from ..players.dials import OWN, Dials
+from ..players.forecast import CURVE, Curve
 from .paper import FULL, Party, State
 
 UNKNOWN = 34                    # soldiers of an average nation to match a garrison that nobody has seen, care included

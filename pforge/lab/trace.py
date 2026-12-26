@@ -15,10 +15,10 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import replace
 
-from . import brief, codes, gamedata
-from .ask import captains, strength
-from .brain import forecast, marches, war
-from .brain.month import Month
+from ..players import brief, codes, gamedata
+from ..players.ask import captains, strength
+from ..players.brain import forecast, marches, war
+from ..players.brain.month import Month
 
 LIKELY = war.SURE               # a fight this likely to be won is one that somebody should have fought
 SIZES = (8, 12, 16, 22, 30, 40, 55, 75, 100, 140)

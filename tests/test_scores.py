@@ -8,8 +8,9 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
-from pforge.players import gamedata, scores
-from pforge.players.scores import Cases, Row, average, bands, compare, gap, held_out, skill
+from pforge.lab import scores
+from pforge.lab.scores import Cases, Row, average, bands, compare, gap, held_out, skill
+from pforge.players import gamedata
 
 
 def _report(*rows: Row) -> dict:
@@ -92,7 +93,7 @@ def test_same_soldiers_under_other_orders_show_what_could_go_either_way(monkeypa
 
 
 def test_groups_of_nations_are_fixed_and_apart():
-    from pforge.players import trial
+    from pforge.lab import trial
     everyone = {n for game in trial.NATIONS for n in game}
     assert not set(trial.LEADERS) & set(trial.HARD) and set(trial.LEADERS) | set(trial.HARD) <= everyone
     assert [scores.group(n) for n in (trial.LEADERS[0], trial.HARD[0], 68)] == ["top half", "hard to play", "middle"]

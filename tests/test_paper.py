@@ -2,10 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import paper
+from pforge.lab import paper
+from pforge.lab.paper import Facts, Party, World, begin, close, fight, play
+from pforge.lab.paper_plans import RECRUITS, Rules
 from pforge.players.brain import war
-from pforge.players.paper import Facts, Party, World, begin, close, fight, play
-from pforge.players.paper_plans import RECRUITS, Rules
 
 
 @pytest.fixture
