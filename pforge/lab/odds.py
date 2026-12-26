@@ -66,7 +66,7 @@ def knew(f: dict) -> scouting.Known | None:
     """What the bot knew. The record has only the middle and the doubt that came of it, but hardly two sets of reports give the same two numbers."""
     names = tuple(f["kinds"])
     if f.get("counted"):
-        return scouting.Known(1, 1, 1, names, counted=tuple(sorted(scores._dismounted(f["theirs"]).items())))
+        return scouting.Known(1, 1, 1, names, counted=tuple(sorted(there(f).items()))) if there(f) else None
     if not f["unsure"]:
         return scouting.Known(f["likely"], f["likely"], 1, names, 0)
     fits = [x for x in _sums_up().get((f["likely"], f["unsure"]), ()) if x[3] <= f["seen"] <= x[4]]
@@ -74,6 +74,14 @@ def knew(f: dict) -> scouting.Known | None:
         return None
     low, high, looks, _, _, margin = min(fits, key=lambda x: (-x[5], x[2], x[0]))
     return scouting.Known(low, high, looks, names, margin)
+
+
+def there(f: dict) -> Counter:
+    """Who really stood there, leaders included, horses not."""
+    out = Counter()
+    for g in scores.met(f).truth:
+        out[g.kind] += g.count
+    return out
 
 
 @lru_cache(None)
@@ -104,7 +112,8 @@ def garrisons_met(fights: Iterable[dict]) -> list[dict]:
             lots[tuple(f["kinds"])][g] = math.log(g.units)
     size = {names: list(lot.values()) for names, lot in lots.items()}
     middle = mean(x for lot in size.values() for x in lot)
-    return [{"names": list(names), "size": round(garrisons.USUAL * math.exp(sum(x - middle for x in size[names]) / (len(lot) + PULL)), 1), "met": len(lot),
+    return [{"names": list(names), "met": len(lot),
+             "size": round(garrisons.USUAL * math.exp(sum(x - middle for x in size[names]) / (len(lot) + PULL)), 1),
              "garrisons": [g._asdict() for g in typical(list(lot))]} for names, lot in sorted(lots.items())]
 
 
@@ -132,7 +141,8 @@ def learn(lot: list[school.Case], x: np.ndarray) -> Lessons:
     w = school._ridge(rows, school._won(lot), pull / 2)         # `_ridge` counts each fight for half
     blend, curve = school.shape(w[:school.BASE])
     curve = replace(curve, dead=DEAD, ease=EASE)
-    return Lessons({t: Lesson(float(w[school.BASE + i]) / curve.steep, fights[t]) for t, i in at.items()}, {"blend": blend._asdict(), "curve": curve.__dict__})
+    return Lessons({t: Lesson(float(w[school.BASE + i]) / curve.steep, fights[t]) for t, i in at.items()},
+                   {"blend": blend._asdict(), "curve": curve.__dict__})
 
 
 def judged(lot: list[school.Case], x: school.Sums, told: list[Told], pool, most: int = 4000) -> list[Judged]:
@@ -163,7 +173,7 @@ def held(told: Iterable[Told]) -> list[tuple[int, float, bool, bool, bool]]:
     range, and above the middle. Lands that were counted or are known exactly say nothing."""
     out = []
     for t in told:
-        truth = sum(scores._dismounted(t.fight["theirs"]).values())
+        truth = sum(there(t.fight).values())
         if t.known.counted or t.known.high - t.known.low < 0.5 or truth < LEAST:
             continue
         below = sum(w for n, w in scouting.sizes(t.known) if n < truth)

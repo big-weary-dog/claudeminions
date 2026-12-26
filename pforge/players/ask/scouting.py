@@ -177,4 +177,5 @@ def use(rows: list[dict]) -> None:
 def book(rows: list[dict]) -> dict[tuple[str, ...], dict]:
     def pairs(x):
         return tuple((k, n) for k, n in x)
-    return {tuple(r["names"]): {"size": r["size"], "garrisons": tuple(Garrison(pairs(g["chiefs"]), pairs(g["troops"])) for g in r["garrisons"])} for r in rows}
+    return {tuple(r["names"]): {"size": r["size"], "garrisons": tuple(Garrison(pairs(g["chiefs"]), pairs(g["troops"])) for g in r["garrisons"])}
+            for r in rows}

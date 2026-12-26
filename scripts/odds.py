@@ -53,7 +53,8 @@ def main() -> None:
         then = calculator.look(x.ours, x.foe)
         after = f"who is there {points(then.scouting)}, chance moves by {then.swing:.0%}" if then else ""
         led = sum(g.count for g in x.ours.line if g.chief)
-        print(f"{x.ours.men:4.0f} {led:6.0f}  {x.chance.win:4.0%} {x.chance.lost:5.0%}  {points(x.chance.scouting):>12} {points(x.chance.battle):>8}  {after}")
+        who, dice = points(x.chance.scouting), points(x.chance.battle)
+        print(f"{x.ours.men:4.0f} {led:6.0f}  {x.chance.win:4.0%} {x.chance.lost:5.0%}  {who:>12} {dice:>8}  {after}")
 
 
 if __name__ == "__main__":

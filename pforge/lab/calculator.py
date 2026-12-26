@@ -65,7 +65,7 @@ class Line(NamedTuple):
 def army(text: str, nation: int = 0) -> Ours:
     """Whoever only leads is a leader, and an army without one gets one. With no order written, each squad gets the one that our bot would give it."""
     lot = drill.squads(text, drill.troops_of(nation) if nation else ())
-    heads = Counter({s.kind: s.count for s in lot if leads(s.kind, s.count)})
+    heads, _ = apart(lot)
     men = [s for s in lot if s.kind not in heads]
     if not men:
         raise drill.DrillError(f'"{text}" has no soldiers.')
@@ -88,15 +88,21 @@ def enemy(text: str) -> Enemy:
         k = scouting.told([(int(x), margin) for x in re.findall(r"\d+", m[1])], names)
         return Enemy(text, scouting.possible(k), k)
     lot = drill.squads(text)
-    chiefs = tuple((s.kind, s.count) for s in lot if leads(s.kind, s.count)) or ((strength.LEADER, 2),)
-    return Enemy(text, (scouting.Garrison(chiefs, tuple((s.kind, s.count) for s in lot if not leads(s.kind, s.count))),))
+    heads, men = apart(lot)
+    return Enemy(text, (scouting.Garrison(tuple(heads.items()) or ((strength.LEADER, 2),), tuple(men.items())),))
 
 
-def leads(kind: int, many: int) -> bool:
-    return kind in scores._leaders() and many <= scores.FEW
+def apart(lot: Iterable[drill.Squad]) -> tuple[Counter, Counter]:
+    """Leaders and soldiers by type, told apart as in recorded fights."""
+    all_of_them = Counter()
+    for s in lot:
+        all_of_them[s.kind] += s.count
+    heads = Counter({g.kind: g.count for g in scores.met({"ours": {}, "theirs": all_of_them, "seen": 0}).truth if g.chief})
+    return heads, all_of_them - heads
 
 
-def grid(armies: Iterable[Ours], foes: Sequence[Enemy], sizes: Sequence[int] = (), leaders: Sequence[int] = (), orders: Sequence[str] = ()) -> list[Line]:
+def grid(armies: Iterable[Ours], foes: Sequence[Enemy], sizes: Sequence[int] = (), leaders: Sequence[int] = (),
+         orders: Sequence[str] = ()) -> list[Line]:
     """Every army in every size, with every number of leaders and every order, against every enemy. Nothing given: as it is written."""
     lot = [b for a in armies for b in ([a.of(n) for n in sizes] or [a])]
     lot = [b for a in lot for b in ([a.led(n) for n in leaders] or [a])]

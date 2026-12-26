@@ -298,8 +298,9 @@ tables again and judges them. What reports tell, from 10,883 monthly looks in ni
 Errors of two months have nothing to do with each other. The two names given never change unless the garrison does, so looking again says nothing about the make-up, and
 make-up is the larger doubt: garrisons reported as "Militia, Archer" mostly have some ten Heavy Infantry that nobody mentions. Lands where others have fought since are off by more.
 
-On 3,392 attacks, each judged without its start, `parted` is about as good as `taught`: skill 0.25 and 0.24. Knowing the garrison to a man would give 0.32. The rest is the dice of
-the battle, or what the forecast does not know: terrain, the shape of a formation and scripts are not in it. The doubt it puts down to scouting is about 70% of what it really is.
+On 16,974 attacks, each judged without its start, `parted` is a little better than `taught`: skill 0.245 and 0.236, log-likelihood of a fight +0.0039 ± 0.0013. Knowing the garrison to
+a man would give 0.32. The rest is the dice of the battle, or what the forecast does not know: terrain, the shape of a formation and scripts are not in it. The doubt it puts down
+to scouting is about three quarters of what it really is. A month takes the bot 0.47 seconds with `parted` and 0.08 with `taught`. No game has been played with it yet.
 
 **Known miss:** in staged fights at even strength, heavy infantry alone lost to barbarians far more clearly than this expects.
 

@@ -68,7 +68,7 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
 
 @FORECAST.version("parted")
 def parted(m: Month, us: Army, foe: Foe) -> Guess:
-    """Scouting and battle apart: the chance against every garrison that the reports allow, each as if we knew it to a man, averaged. No dial for doubt."""
+    """Scouting and battle apart: the average chance against all garrisons that the reports allow, each as if known to a man. No dial for doubt."""
     now, row = m.view.reports.get(foe.land), m.memory.get("seen", {}).get(str(foe.land))
     if not (now and now.scouted):                           # `spread` asks again about each garrison that could be there
         return Guess(KNOWN.odds(us.line, foe.line()), KNOWN.curve) if foe.share else spread(m, us, foe)

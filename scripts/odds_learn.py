@@ -30,13 +30,13 @@ BANDS = (0, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1.01)
 
 
 def scouted(told: list[odds.Told]) -> None:
-    print("SCOUTING alone, against who really stood there. (Only lands that the bot chose to attack.)")
+    print("SCOUTING alone, against who really stood there, and how often they were above the middle. (Only lands the bot attacked.)")
     lot = np.array(odds.held(told), float)
     for a, b in LOOKS:
         x = lot[(lot[:, 0] >= a) & (lot[:, 0] <= b)]
         if len(x):
-            print(f"  looks {a}-{b}: {len(x):5}   off by {x[:, 1].mean():.0%}   in the 50% range {x[:, 2].mean():.0%}, in the 90% range {x[:, 3].mean():.0%},"
-                  f" above the middle {x[:, 4].mean():.0%}")
+            miss, half, most, above = x[:, 1:].mean(axis=0)
+            print(f"  looks {a}-{b}: {len(x):5}   off by {miss:.0%}   in the 50% range {half:.0%}, in the 90% range {most:.0%}, above {above:.0%}")
 
 
 def fought(lot: list[odds.Judged]) -> None:
@@ -46,12 +46,21 @@ def fought(lot: list[odds.Judged]) -> None:
     print(f"BATTLE, and both together: {len(lot)} fights from {len(lots.names)} starts, {y.mean():.0%} won")
     said = {"taught, today": [j.taught for j in lot], "both": [j.both.win for j in lot], "battle, truth known": [j.battle for j in lot],
             "battle, one guess": [j.glimpse for j in lot]}
+    like = {}
     for name, p in said.items():
         p = np.clip(p, 0.01, 0.99)
-        like = np.where(y > 0, np.log(p), np.log(1 - p)).mean()
-        print(f"  {name:20} skill {1 - ((p - y) ** 2).sum() / ((base - y) ** 2).sum():.3f}   log-likelihood {like:.4f}")
-        print("      said/won by band  " + "  ".join(f"{p[i].mean():.2f}/{y[i].mean():.2f}" for a, b in zip(BANDS, BANDS[1:]) if (i := (p >= a) & (p < b)).any()))
-        print("      by our soldiers   " + "  ".join(f"{a}+: {p[i].mean():.2f}/{y[i].mean():.2f}" for a, b in PARTIES if (i := (men >= a) & (men <= b)).any()))
+        like[name] = np.where(y > 0, np.log(p), np.log(1 - p))
+        print(f"  {name:20} skill {1 - ((p - y) ** 2).sum() / ((base - y) ** 2).sum():.3f}   log-likelihood {like[name].mean():.4f}")
+        by_band, by_men = ((p >= a) & (p < b) for a, b in zip(BANDS, BANDS[1:])), ((men >= a) & (men <= b) for a, b in PARTIES)
+        print("      said/won by band  " + "  ".join(f"{p[i].mean():.2f}/{y[i].mean():.2f}" for i in by_band if i.any()))
+        print("      by our soldiers   " + "  ".join(f"{men[i].min()}+: {p[i].mean():.2f}/{y[i].mean():.2f}" for i in by_men if i.any()))
+    gain, starts = like["both"] - like["taught, today"], np.array([j.fight.start for j in lot])
+    drawn = np.random.default_rng(1).choice(lots.names, (500, len(lots.names)))
+    whole = {s: (gain[starts == s].sum(), (starts == s).sum()) for s in lots.names}
+    means = [sum(whole[s][0] for s in d) / sum(whole[s][1] for s in d) for d in drawn]
+    print(f"  both against taught, log-likelihood of a fight: {gain.mean():+.4f} ± {np.std(means):.4f} (one standard error, starts drawn again)")
+    real = np.mean([(j.battle - j.both.win) ** 2 for j in lot])
+    print(f"  knowing the truth moves the chance by {real:.4f} squared; scouting was said to leave a doubt of that size:")
     for name, part in (("who is there", [j.both.scouting for j in lot]), ("the dice", [j.both.battle for j in lot])):
         print(f"  doubt from {name}: {np.mean(part):.4f}")
 
