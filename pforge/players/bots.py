@@ -97,14 +97,15 @@ class Bot:
         self.dice = random.Random(self.seed * 1000 + self.f.turn)
         self.notes: list[str] = []
         self.saving, self.builder = 0, False
-        self.moved, self.given = set(taken), []
+        self.on_site = {c.number for c in self.f.commanders if c.order == codes.FORT}       # a fort takes months, and its builder has to stay
+        self.moved, self.given = set(taken) | self.on_site, []
         steward.remember(view, self.memory)
         self.fights = self._god_fights()
         self._study()
         if self.temper.name != "steward":               # a person speaks for themselves
             self._talk()
         self._faith()
-        self._do(*steward.muster(view, self.fights, self._mason(), apart), quiet=True)
+        self._do(*steward.muster(view, self.fights, self._mason(), {*apart, *self.on_site}), quiet=True)
         self._build()
         self._magic()
         self._war()
@@ -298,12 +299,18 @@ class Bot:
                 return True
         return False
 
+    def _unfinished(self) -> list[int]:
+        """Forts begun and paid for that nobody works on, because the builder died or was called away."""
+        v = self.view
+        busy = {c.unit.province for c in self.f.commanders if c.order == codes.FORT}
+        return [n for n in v.mine if v.reports[n].building and n not in busy]
+
     def _mason(self) -> int:
         """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
         f, v = self.f, self.view
-        if len(plans.forts(v)) >= plans.forts_wanted(v, self.temper.forts, self.temper.mages, self.temper.dials):
+        if not self._unfinished() and len(plans.forts(v)) >= plans.forts_wanted(v, self.temper.forts, self.temper.mages, self.temper.dials):
             return 0
-        can = [c for c in f.commanders if c.order != codes.FORT and c.unit.province in v.mine         # who is at it stays there for months
+        can = [c for c in f.commanders if c.number not in self.on_site and c.unit.province in v.mine
                and not gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
                and c.number != self.memory.get("prophet") and not gamedata.kind(c.unit.kind).stealthy]
         old = self.memory.get("mason", 0)
@@ -318,8 +325,7 @@ class Bot:
         """Forts whose circles do not overlap, a laboratory in each, and laboratories where mages live. Sets what to save for."""
         f, v, t = self.f, self.view, self.temper
         self.saving, god = 0, v.gods.get(f.nation)
-        free = [c for c in f.commanders if c.number not in self.moved and not f.army(c) and c.unit.province in v.mine and c.name != god
-                and c.order != codes.FORT]
+        free = [c for c in f.commanders if c.number not in self.moved and not f.army(c) and c.unit.province in v.mine and c.name != god]
 
         def send(people: list, site: int) -> Commander | None:
             """Whoever is nearest goes there. Returns them once they have arrived."""
@@ -348,10 +354,19 @@ class Bot:
             if here and f.gold >= BUILDING_GOLD:
                 self._do({"do": "build lab", "who": here.number})
             break
+        hands = [c for c in free if c.number == self._mason()]
+        if begun := self._unfinished():                     # paid for already: finish it before anything new
+            self.builder = not hands and not self._local_builder(begun)
+            sites = [n for n in begun if any(c.unit.province in v.paths(n) for c in hands)]
+            if sites:
+                site = min(sites, key=lambda n: min(v.paths(n)[c.unit.province][0] for c in hands if c.unit.province in v.paths(n)))
+                if here := send(hands, site):
+                    self._do({"do": "build fort", "who": here.number})
+            if sites or not hands:                          # not if it lies out of reach
+                return
         if len(plans.forts(v)) >= plans.forts_wanted(v, t.forts, t.mages, t.dials):
             return
         sites = plans.fort_sites(v)[:3]
-        hands = [c for c in free if c.number == self._mason()]
         self.saving = max(self.saving, FORT_GOLD if sites else FORT_GOLD // 2)
         self.builder = not hands and not self._local_builder(sites)       # nobody free: hire someone
         if hands and sites:
@@ -602,9 +617,6 @@ class Bot:
         for c in priests:                                   # those who love temples build them away from home
             here = v.reports[c.unit.province]
             if self.temper.priests > 2 and not here.temple and f.gold > 900 and self._do({"do": "build temple", "who": c.number}):
-                self.moved.add(c.number)
-        for c in f.commanders:                              # forts take months, and the builder has to stay
-            if c.order == codes.FORT:
                 self.moved.add(c.number)
         for a in steward.household(v, wandered):
             if a["who"] in self.moved:
