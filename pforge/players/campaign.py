@@ -15,9 +15,9 @@ from typing import Callable
 from . import gamedata, steward
 from .orders import Commander
 
-EVEN, STEEP = 0.8, 2.3          # odds at which half of our attacks are won, and how fast that changes: 3,900 attacks on independents
-MEN, FEW = 30, 0.2              # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
-AGAINST_NATIONS = 0.5           # the same odds are worth half against a nation: 480 attacks
+EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and how fast that changes: 8,829 attacks on independents
+MEN, FEW = 30, 0.42             # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
+AGAINST_NATIONS = 0.3           # the same odds are worth this much less against a nation: only 61 attacks, so a rough guess
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 

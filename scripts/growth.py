@@ -68,6 +68,15 @@ def show(tags: list[str]) -> None:
     line("strong", STRONG[:months])
     for t, r in runs.items():
         line(t, [mean(c[i] for k in same for c in r[k]["curves"].values()) for i in range(months)])
+    ours = lambda r, k, who: [c[-1] for n, c in r[k]["curves"].items() if int(n) in who]                            # noqa: E731
+    everyone = {n for group in trial.NATIONS for n in group}
+    print("\nLands at the end, by how hard the nations are to play. The first group is our score:")
+    for name, who in (("top half", set(trial.LEADERS)), ("middle", everyone - {*trial.LEADERS, *trial.HARD}), ("hard to play", set(trial.HARD))):
+        print(f"  {name:14}" + "; ".join(f"{t} {mean(ends):.1f}" for t, r in runs.items() if (ends := [x for k in same for x in ours(r, k, who)])))
+        for t in tags[1:]:                                      # nations in one game share their luck, so each game counts once
+            gap = [mean(a) - mean(ours(runs[tags[0]], k, who)) for k in same if (a := ours(runs[t], k, who))]
+            if len(gap) > 1:
+                print(f"    {t} against {tags[0]}: {mean(gap):+.1f} lands, give or take {2 * stdev(gap) / len(gap) ** 0.5:.1f}, {len(gap)} games")
     first = runs[tags[0]]
     for t in tags[1:]:                                          # the same nation in the same place, so that luck with the map cancels out
         for name, count in (("at the end", lambda c: c[-1]), ("on average", mean)):

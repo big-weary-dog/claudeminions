@@ -13,12 +13,12 @@ LINKS = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3], 5: [1]}          # 1, 2 and 3 
 
 @pytest.fixture
 def realm(monkeypatch):
-    """Every soldier is worth one, costs 10 gold, and the odds are ours against *guards*."""
+    """Every soldier is worth one, costs 10 gold, and the odds are about what clash.py makes of plain infantry against *guards*."""
     guards = {4: 30, 5: 60}
 
     def targets(view, team, guard, start, dials, more=Counter()):
         men = sum(c.men for c in team) + sum(more.values())
-        return [steward.Target(n, guards[n], men / guards[n], 0, True, False) for n in LINKS[start] if n in guards]
+        return [steward.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, 0, True, False) for n in LINKS[start] if n in guards]
     monkeypatch.setattr(steward, "targets", targets)
     monkeypatch.setattr(steward, "strength", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(campaign.gamedata, "gold", lambda kind, commander=False: 10)
