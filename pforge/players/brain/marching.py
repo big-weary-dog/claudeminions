@@ -33,6 +33,10 @@ class Step:
         """Where *team*, with *more* soldiers by type, can be next month."""
         return self.view.near(start or next(iter(team)).unit.province)
 
+    def span(self, start: int, leader: int, troops: Iterable[int]) -> int:
+        """In how many lands an army of these unit types, standing in *start*, can be next month."""
+        return len(self.view.near(start))
+
     def paths(self, goal: int, team: Team, more: Counter = Counter()) -> Paths:
         """Own lands from which *goal* can be reached through own land: land -> (months, where to go this month)."""
         known = self.m.reaches
@@ -79,6 +83,9 @@ class Full(Step):
         team = list(team)
         here = team[0].unit.province if team else 0
         return self.reach(start or here, self.pace(team, more), start not in (0, here))
+
+    def span(self, start: int, leader: int, troops: Iterable[int]) -> int:
+        return len(self.reach(start, travel.pace([leader], troops)))
 
     def paths(self, goal: int, team: Team, more: Counter = Counter()) -> Paths:
         who, known = self.pace(team, more), self.m.reaches

@@ -35,6 +35,7 @@ class Dials:
     fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
     fort_trust: float = 0.5         # share of the income counted on to pay for a fort while its builder is on the way
     band: float = 450               # gold in soldiers that make a party of their own, to the leading "bands"
+    pace: float = 0.33              # what speed adds to an army, to the leading "paced": worth x lands within a month ^ this
     locals_lands: int = 2           # conquered lands that raise troops each month
     locals_spare: int = 150         # gold that has to be left for that
     locals_lot: int = 8             # and soldiers that have to come together there, or it is not worth a leader

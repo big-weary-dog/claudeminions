@@ -19,19 +19,24 @@ from .parts import Part
 FEW = 8                         # so many soldiers are worth a captain's walk, or a captain's price
 CROWD = 12                      # so many take the builder of our forts along, if nobody else leads them
 
+def leaders(view, n: int, spare: int = 0, apart: set[int] = frozenset()) -> list[Commander]:
+    """Who could take soldiers in this land, the biggest armies first."""
+    heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage
+             and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
+    return sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads))
+
+
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
     The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
         idle = len(situation.idle_troops(view, n))
-        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage
-                 and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
-        for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
-            room = min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD) - len(view.orders.army(c))
-            if idle > 0 and room > 0:
+        for c in leaders(view, n, spare, apart):
+            left = room(c) - len(view.orders.army(c))
+            if idle > 0 and left > 0:
                 out.append({"do": "gather", "who": c.number})
-                idle -= room
+                idle -= left
     return out
 
 
@@ -48,7 +53,11 @@ class Muster:
 
     def fill(self) -> None:
         """Before anybody marches: soldiers get the leaders who are there."""
-        self.m.do(*muster(self.m.view, building.mason(self.m), {*self.m.apart, *self.m.on_site}), quiet=True)
+        self.m.do(*self.deal(building.mason(self.m)), quiet=True)
+
+    def deal(self, spare: int) -> list[dict]:
+        """Who takes which soldiers, except for *spare*."""
+        return muster(self.m.view, spare, {*self.m.apart, *self.m.on_site})
 
     def walk(self) -> None:
         """After the war plan: leaders without soldiers set out for some. The errands send the others home."""

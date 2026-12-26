@@ -61,6 +61,7 @@ through `Month.do`.
 | Local guards | `brain/defences.py` |
 | Forts and laboratories: where, when and who builds | `brain/building.py` |
 | Who leads whom, and when a captain is hired | `brain/leading.py` |
+| Which soldiers should march together, by how fast they are | `brain/paced.py` |
 | How many we take to stand in a land, from month to month | `brain/garrisons.py` |
 | Which forecast we go by, and the odds for lands in reach | `brain/forecast.py` |
 | What a land is worth to us | `brain/prizes.py` |
