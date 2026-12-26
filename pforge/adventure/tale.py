@@ -19,10 +19,10 @@ from typing import Callable
 
 from . import chart, desk, fights, scenes
 from ..core import economy
-from ..players import brief, gamedata, plans
+from ..players import brief, gamedata
 from ..players.battle import Battle, read_battles, report
 from ..players.bots import STEWARD, TEMPERS, Temper, cast
-from ..players.brain import captains, garrisons
+from ..players.brain import captains, garrisons, study
 from ..players.brain.month import Month
 from ..players.film import film
 from ..players.match import RECORD, Ground, Match, MatchError
@@ -606,9 +606,9 @@ class Tale:
         elif verb == "hire" and (m := re.fullmatch(r"(\d{1,3})\s+(.+)", rest)):
             self._hire(int(m[1]), m[2])
         elif verb == "study" and rest:
-            goal = next((g for g in plans.goals(self.view) if g.name.lower().startswith(rest.lower())), None)
+            goal = next((g for g in study.goals(self.view) if g.name.lower().startswith(rest.lower())), None)
             school = goal.school if goal else next((s for s in SCHOOLS if s.lower().startswith(rest.lower())), rest)
-            if self._order([{"do": "study", "schools": plans.study(self.view, goal) if goal else [school]}]):
+            if self._order([{"do": "study", "schools": study.queue(self.view, goal.school, goal.level) if goal else [school]}]):
                 level = goal.level if goal else self.view.orders.research[school] + 1
                 self.mind["goal"] = [goal.name if goal else "", school, level]          # the steward works towards the same
         else:

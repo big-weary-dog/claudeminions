@@ -39,8 +39,8 @@ NOT_MEASURED = (
     ("True toss-ups", "no staged fight was fought twice alike. Fight some 100 pairs ten times each, with the same orders and places"),
     ("Losses in real attacks", "only who won is noted. Note the gold of the attacker's dead in trial.play, from battle.fallen()"),
     ("Soldiers' gold lost per land taken", "needs the same"),
-    ("Moves not made", "the plays that were passed over are not noted. Note the best few of campaign.plays each month, with their odds"),
-    ("Recruits chosen", "what was on offer is not noted. Note the purse, the means and the offers of steward.levy with what it picked"),
+    ("Moves not made", "the plays that were passed over are not noted. Note the best few of `PLAN` each month, with their odds"),
+    ("Recruits chosen", "what was on offer is not noted. Note the purse, the means and the offers of `BUYER` with what it picked"),
     ("Formations by themselves", "each was only tried together with its own orders. Stage the same orders in several formations"),
 )
 
@@ -409,13 +409,13 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
         rows, p = calling(part, c, y, x, [men], (0.15, -0.35), "whole starts held out")
         base, fold = held_out([], y, c.folds()), c.folds()
         said = np.array([stated(a) for *_, a in some])
-        now = [c.row(part, "skill of campaign.chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="nothing held out"),
-               c.row(part, "campaign.chance: said against won, gap", gap(said, y), gap(np.full(len(y), 0.5), y), 0.03, up=False, fitted=True, form="{:.1%}",
+        now = [c.row(part, "skill of forecast.chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="nothing held out"),
+               c.row(part, "forecast.chance: said against won, gap", gap(said, y), gap(np.full(len(y), 0.5), y), 0.03, up=False, fitted=True, form="{:.1%}",
                      note="baseline says 50% to all")]
         mine = np.array([g["tag"] == tag and bool(f.get("odds")) for g, f, _ in some])
         if mine.any():                                          # the odds noted then: averaged scouting, but the code of that day
             then = np.array([forecast.chance(f.get("odds") or 1, men=a["men"]) for _, f, a in some])
-            now.append(c.row(part, f"campaign.chance on odds noted in {tag}", skill(then, y, base), 0.0, 0.15, among=mine, fitted=True, form="{:.2f}",
+            now.append(c.row(part, f"forecast.chance on odds noted in {tag}", skill(then, y, base), 0.0, 0.15, among=mine, fitted=True, form="{:.2f}",
                              note="knows averaged scouting"))
         known = np.array([a["truth"] is not None for *_, a in some])
         if known.any():
@@ -430,7 +430,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     if rivals:
         c, y = Cases(start(g) for g, *_ in rivals), np.array([f["won"] for _, f, _ in rivals], float)
         said, few = np.array([stated(a, True) for *_, a in rivals]), "too few to judge" if len(rivals) < ENOUGH else ""
-        rows += [c.row("Odds, against nations", "skill of campaign.chance", skill(said, y, np.full(len(y), y.mean())), 0.0, None, fitted=True, form="{:.2f}", note=few),
+        rows += [c.row("Odds, against nations", "skill of forecast.chance", skill(said, y, np.full(len(y), y.mean())), 0.0, None, fitted=True, form="{:.2f}", note=few),
                  c.row("Odds, against nations", "wins foretold for each one won", ratio(said, y), None, None, fitted=True, form="{:.2f}", note=few or "1 is right")]
         more["rivals"] = bands(said, y)
     met = [(g, a) for g, _, a in listed if a["there"]]
@@ -651,7 +651,7 @@ def page(report: dict) -> str:
     out = _table(["part", "measure", "score", "unsure", "baseline", "target", "cases", "note"], lines)
     out += ["", "* something in it was fitted to these cases, so it is flattered.  ? our own proposal.  ! clearly short of the target."]
     for name, key in (("Staged fights, odds from both, enemies held out", "staged"), ("Real attacks, odds from both, whole starts held out", "real"),
-                      ("Real attacks, campaign.chance as the bot acts on it, nothing held out", "stated"), ("Attacks on nations, campaign.chance", "rivals")):
+                      ("Real attacks, forecast.chance as the bot acts on it, nothing held out", "stated"), ("Attacks on nations, forecast.chance", "rivals")):
         if report[key]:
             out += ["", name, *(f"  {b['from']:4.0%} to {b['to']:4.0%}: {b['fights']:5} fights, said {b['said']:4.0%}, won {b['won']:4.0%}"
                                  + "  (about two in three)" * ((b["from"], b["to"]) == TWO_THIRDS) for b in report[key])]

@@ -24,6 +24,7 @@ class Month:
         self.moved = set(taken)                                         # commanders who have their orders
         self.given: list[dict] = []                                     # the orders, as they were given
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
+        self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
         self.saving = 0                                                 # gold that is kept back for a building
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts

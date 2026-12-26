@@ -14,10 +14,10 @@ from pforge.adventure.server import AdventureServer
 from pforge.adventure.tale import COURSES, Tale, _clean
 from pforge.arena.play import ready
 from pforge.dominions.install import find_install
-from pforge.players import brief, codes, gamedata, plans, steward
+from pforge.players import brief, codes, gamedata
 from pforge.players.battle import Battle, Round
 from pforge.players.bots import STEWARD, TEMPERS, Bot, cast
-from pforge.players.brain import captains, forecast, garrisons, strength
+from pforge.players.brain import building, buying, captains, forecast, garrisons, strength, study
 from pforge.players.brain.month import Month
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
@@ -91,10 +91,10 @@ def test_size_and_kind_decide_what_a_soldier_costs():
 def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
-    month, home = steward.means(view, view.home), view.home
-    lot = steward.levy(view, home, view.orders.gold, have=month)
+    month, home = buying.means(view, view.home), view.home
+    lot = buying.greedy(view, home, view.orders.gold, have=month)
     view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
-    spare = steward.left(view, home, month)
+    spare = buying.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
     assert sum(lot.values()) >= 5 or spare.arms < 15                            # a few dear ones can use up all the resources
     match.save(view)
@@ -107,12 +107,12 @@ def test_the_long_view(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[57], seed=2)
     view = match.view()
     garrisons.GARRISONS(Month(view))
-    best = plans.rank(view)
+    best = study.rank(view)
     assert len({g.school for g in best}) >= 3 and all(g.level > view.orders.research[g.school] for g in best)
-    assert set(plans.study(view, best[0])) == {best[0].school}
+    assert set(study.queue(view, best[0].school, best[0].level)) == {best[0].school}
     near = view.near(view.home)
-    assert view.home not in plans.fort_sites(view) and not set(near) & set(plans.fort_sites(view))     # one circle each
-    assert plans.forts_wanted(view, 2) == 1
+    assert view.home not in building.fort_sites(view) and not set(near) & set(building.fort_sites(view))     # one circle each
+    assert building.forts_wanted(view, 2) == 1
     captain = next(c for c in view.orders.commanders if gamedata.kind(c.unit.kind).leads >= 40)
     asked = {a["who"] for a in captains.muster(view)}
     assert not any(gamedata.kind(c.unit.kind).mage for c in view.orders.commanders if c.number in asked)
@@ -125,11 +125,11 @@ def _realm(turn: int, gold: int, lands: int, income: int = 600):
 
 
 def test_forts_follow_the_mages_we_want():
-    assert plans.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
-    assert plans.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
-    assert plans.forts_wanted(_realm(5, 500, 6), 1, 4) == plans.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
-    assert plans.forts_wanted(_realm(20, 500, 12), 0, 8) > plans.forts_wanted(_realm(20, 500, 12), 0, 1)
-    assert plans.forts_wanted(_realm(8, 2000, 12), 1, 4) > plans.forts_wanted(_realm(8, 200, 12), 1, 4)
+    assert building.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
+    assert building.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
+    assert building.forts_wanted(_realm(5, 500, 6), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
+    assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
+    assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) > building.forts_wanted(_realm(8, 200, 12), 1, 4)
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -152,7 +152,7 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
 @hosted
 def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
     view = Match.create(tmp_path / "game", world, seats=[61], seed=2).view()
-    lot = steward.levy(view, view.home, view.orders.gold)
+    lot = buying.greedy(view, view.home, view.orders.gold)
     assert sum(n for k, n in lot.items() if gamedata.kind(k).sacred) >= 1
 
 
@@ -267,7 +267,7 @@ def test_a_tale_is_told_kept_and_taken_up_again(world, tmp_path):
     goal = next(n for n, row in known.items() if row["near"] and row.get("who") == 0)
     tale.say(f"take {known[goal]['name']}")
     assert tale.mind["aim"] == goal
-    dream = next(g for g in plans.rank(tale.view) if g.school != tale.view.orders.studying)
+    dream = next(g for g in study.rank(tale.view) if g.school != tale.view.orders.studying)
     tale.say(f"study {dream.name}")
     assert tale.mind["goal"] == [dream.name, dream.school, dream.level] and tale.view.orders.studying == dream.school
     asked = []

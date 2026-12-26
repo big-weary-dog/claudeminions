@@ -24,7 +24,8 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean, stdev
 
-from . import brief, codes, gamedata, lineup, matchup, steward
+from . import brief, codes, gamedata, lineup
+from .brain import buying
 from .match import Match
 from .staged import LEFT, Fight, Squad, Stage, StageError
 
@@ -255,14 +256,14 @@ class Budget:
     """What a nation's capital can spend in its first month."""
     nation: int
     gold: int
-    means: steward.Means
+    means: buying.Means
     prices: dict[int, int]
 
 
 def budget(nation: int, world: Path) -> Budget:
     with tempfile.TemporaryDirectory(prefix="budget_", ignore_cleanup_errors=True) as folder:
         view = Match.create(Path(folder) / "game", world, seats=[nation], seed=1).view()
-        return Budget(nation, view.orders.gold, steward.means(view, view.home), dict(brief.hiring(view, view.home)["troops"]))
+        return Budget(nation, view.orders.gold, buying.means(view, view.home), dict(brief.hiring(view, view.home)["troops"]))
 
 
 def afford(b: Budget, kind: int, share: float = 1.0, months: int = 2) -> int:

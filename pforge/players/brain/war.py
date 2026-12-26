@@ -1,6 +1,6 @@
 """What every army does next, chosen for what it gains the realm altogether.
 
-    best(plays(view, parties, worth, ...))      # who goes where, with whom, and when
+    best(PLAN(m, parties, worth))           # who goes where, with whom, and when
 
 A `Play` is a land, the parties that take it together, the place next to it where they meet, and how many months that takes. Its worth is
 in gold: the land if we win, less the soldiers we expect to lose, for each month it keeps them busy. There is no smallest army. A party too
@@ -12,10 +12,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import gamedata
-from .brain import forecast, strength
-from .brain.month import Month
-from .orders import Commander
+from .. import codes, gamedata
+from ..orders import Commander
+from . import buying, captains, forecast, marches, prizes, strength
+from .month import Month
+from .parts import Part
 
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
@@ -43,11 +44,18 @@ class Play:
 
 
 def price(view, party: Party) -> float:
-    return sum(gamedata.gold(c.unit.kind, True) + sum(gamedata.gold(u.kind) for u in view.orders.army(c)) for c in party.team) + sum(gamedata.gold(k) * n for k, n in party.recruits.items())
+    """What they cost in gold, which is what we stand to lose."""
+    return sum(gamedata.gold(c.unit.kind, True) + sum(gamedata.gold(u.kind) for u in view.orders.army(c)) for c in party.team) + sum(
+        gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
-def plays(m: Month, parties: list[Party], lands: Callable[[forecast.Target], float]) -> list[Play]:
-    """Everything worth doing. *lands* says what a land is worth in gold, 0 for one we must not touch."""
+PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
+            scores="Choosing moves")
+
+
+@PLAN.version("together")
+def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
+    """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch."""
     view, dials, out = m.view, m.dials, {}
     prices = [price(view, p) for p in parties]
     might = [strength.army(view, list(p.team)) for p in parties]
@@ -66,7 +74,7 @@ def plays(m: Month, parties: list[Party], lands: Callable[[forecast.Target], flo
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
             for t in forecast.targets(m, team, meet, more):
-                land, nation = lands(t), (t.holder or 0) > 4
+                land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = t.odds / m.caution / (1 if t.sure else dials.unseen_care)
                 win, lost = forecast.OUTCOME(m, odds, nation, men)
                 worth = (win * land - lost * cost * dials.blood) / (months + 1)
@@ -74,6 +82,12 @@ def plays(m: Month, parties: list[Party], lands: Callable[[forecast.Target], flo
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
                     out[key] = Play(t.land, meet, key[1], months, t.odds, worth)
     return sorted(out.values(), key=lambda p: (-p.worth, p.land, sorted(p.party)))
+
+
+@PLAN.version("alone")
+def alone(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
+    """Only what one party can do by itself this month."""
+    return [p for p in plays(m, parties, worth_of) if not p.months and len(p.party) == 1]
 
 
 def best(options: list[Play]) -> list[Play]:
@@ -87,3 +101,55 @@ def best(options: list[Play]) -> list[Play]:
             kept.setdefault((plan[2], plan[3]), plan)
         plans = list(kept.values())[:WIDTH]
     return list(max(plans, key=lambda x: x[0])[1])
+
+
+def besiege(m: Month, team: list[Commander]) -> bool:
+    """Whoever stands before the walls of an enemy fort goes on with that."""
+    for c in team:
+        marches.arrange(m, c)
+    if storm := not m.f.why_not(team[0], codes.STORM):
+        m.all(team, "storm" if strength.army(m.view, team) > 1500 or m.chance(0.4) else "defend")
+    return storm
+
+
+def next_levy(m: Month) -> Counter:
+    """The soldiers that the capital is likely to have ready next month."""
+    v = m.view
+    if v.home not in v.mine:
+        return Counter()
+    return Counter(buying.BUYER(m, v.home, int(m.dials.levy * buying.income(v)), m.elite))
+
+
+def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
+    """Attack, or go to where the others will be. Who is there already waits for them."""
+    m.claimed.add(p.land)
+    team = [c for x in parties for c in x.team]
+    if not p.months:
+        return marches.attack(m, team, p.land)
+    way, fetch = m.view.paths(p.meet), any(x.late for x in parties)
+    for c in team:
+        if c.unit.province == p.meet or fetch and c.unit.province == m.view.home:        # home waits for the recruits
+            m.moved.add(c.number)
+        else:
+            m.all([c], "move", to=way[c.unit.province][1])
+    if fetch:
+        m.memory["massing"] = [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn]
+
+
+def war(m: Month) -> None:
+    """Orders for every army: the place the player picked, the watch, sieges, the plan, and then whoever is left."""
+    v = m.view
+    m.memory.setdefault("guard", {})
+    m.memory.pop("massing", None)
+    m.memory["sent"] = {}
+    marches.errand(m)
+    marches.WATCH(m)
+    teams = [t for team in captains.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
+    parties = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
+    if levy := next_levy(m):
+        parties.append(Party((), v.home, levy))
+    for p in best(PLAN(m, parties, prizes.PRIZE(m))):
+        carry_out(m, p, [parties[i] for i in sorted(p.party)])
+    for team in teams:
+        if sum(len(m.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
+            marches.ONWARD(m, team)

@@ -1,51 +1,15 @@
-"""The judgement behind the adventure and the scripted rivals: who leads, whom to hire, and which fights look good. Works for any nation.
-
-It only picks what to offer. Everything it proposes is a list of ordinary actions for `brief.apply`,
-and it knows only what `View` shows, so it can be wrong.
-"""
+"""What a land can raise in a month, and which soldiers to buy with it."""
 from __future__ import annotations
 
-from collections import Counter, deque
+from collections import Counter
 from dataclasses import dataclass
-from typing import Callable
 
-from . import brief, codes, gamedata, lineup, matchup
-from .brain import strength
+from .. import brief, gamedata, lineup, matchup
+from . import garrisons, strength
+from .month import Month
+from .parts import Part
 
 MOST_A_MONTH = 120          # soldiers from one province
-SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
-
-
-def front(view, start: int) -> int:
-    """The first step from *start* through own land towards the nearest border, or 0."""
-    first, queue = {start: 0}, deque([start])
-    while queue:
-        p = queue.popleft()
-        if p != start and any(n not in view.mine for n in view.near(p)):
-            return first[p]
-        for n in view.near(p):
-            if n in view.mine and n not in first:
-                first[n] = first[p] or n
-                queue.append(n)
-    return 0
-
-
-def seek(view, start: int, good: Callable[[int], bool]) -> int:
-    """The first step from *start* through own land to the nearest place that is *good*, or 0."""
-    first, queue = {start: 0}, deque([start])
-    while queue:
-        p = queue.popleft()
-        if p != start and good(p):
-            return first[p]
-        for n in view.near(p):
-            if n in view.mine and n not in first:
-                first[n] = first[p] or n
-                queue.append(n)
-    return 0
-
-
-# whom to hire
-
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
 HOME_FORT, BUILT_FORT = 2.0, 1.5        # what a fort makes of the points: 1.75 to 2.25 in the capitals we measured, 1.5 for palisades
 DRAWN = 0.3                             # the share of a neighbour's resources that a fort draws in
@@ -88,15 +52,33 @@ def left(view, province: int, have: Means) -> Means:
     return Means(have.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue), have.holy - sum(k.sacred for k in queue))
 
 
-def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
-         foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
+def income(view) -> int:
+    rows = view.scores.get(view.orders.nation)
+    return rows[-1].income if rows else 400
+
+
+def late(view, province: int, have: Means | None = None) -> Counter:
+    """Troops in the queue who would wait for more than another month."""
+    f, have = view.orders, have or means(view, province)
+    arms = points = 0
+    out: Counter = Counter()
+    for k, _ in f.provinces[province].troops:
+        arms, points = arms + gamedata.kind(k).arms, points + gamedata.kind(k).points
+        if arms > 2 * have.arms or points > 2 * have.points:
+            out[k] += 1
+    return out
+
+
+def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
+           foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
     """The strongest lot of troops this province can really raise this month: {type: number}.
 
     Gold, resources and recruitment points all limit it. So soldiers are picked one by one, each time whoever adds the most
     strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
     Gold spent beyond this only waits in the queue.
     *taste*, from 0 to 1, shifts it towards few and good. *foes* are who they will meet: against archers a shield is worth
-    its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1. No more than half of them shoot, because somebody has to stand in front.
+    its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1.
+    No more than half of them shoot, because somebody has to stand in front.
     """
     now = left(view, province, have or means(view, province))
     can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items()
@@ -121,42 +103,25 @@ def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None
     return out
 
 
-def late(view, province: int, have: Means | None = None) -> Counter:
-    """Troops in the queue who would wait for more than another month."""
-    f, have = view.orders, have or means(view, province)
-    arms = points = 0
-    out: Counter = Counter()
-    for k, _ in f.provinces[province].troops:
-        arms, points = arms + gamedata.kind(k).arms, points + gamedata.kind(k).points
-        if arms > 2 * have.arms or points > 2 * have.points:
-            out[k] += 1
-    return out
+def prey(m: Month, n: int) -> dict[int, float]:
+    """Who soldiers from here are likely to meet."""
+    return garrisons.prey(m.view, n, (m.memory.get("massing") or [0])[0])
 
 
-def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
-    """The cheapest who can hide. *plain* asks for real scouts, who lead nobody and cast nothing."""
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
-           if gamedata.kind(k).stealthy and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
-    return min(can, key=lambda x: x[1], default=None)
+BUYER = Part("buyer", "which soldiers to buy in a land for so much gold: {type: number}", scores="Recruiting")
 
 
-def household(view, wandered: dict[str, int]) -> list[dict]:
-    """What everyone does without being asked: mages study, priests preach, scouts look around."""
-    out, f = [], view.orders
-    for c in f.commanders:
-        if f.army(c) or c.order != codes.DEFEND:
-            continue
-        kind, here = gamedata.kind(c.unit.kind), c.unit.province
-        if not f.why_not(c, codes.RESEARCH):
-            out.append({"do": "research", "who": c.number})
-        elif kind.stealthy and not kind.mage and not gamedata.kind(c.unit.kind).assassin and view.near(here):
-            fresh = [n for n in view.near(here) if n not in view.mine]
-            if here in view.mine and not fresh:
-                fresh = view.near(here)
-            if fresh and (here in view.mine or wandered.get(str(here), 0) < f.turn - 1):
-                out.append({"do": "sneak", "who": c.number, "to": min(fresh, key=lambda n: (wandered.get(str(n), 0), n))})
-            elif here not in view.mine:
-                out.append({"do": "hide", "who": c.number})
-        elif not f.why_not(c, codes.PREACH) and here in view.mine and c.unit.kind not in view.silent:
-            out.append({"do": "preach", "who": c.number})
-    return out
+@BUYER.version("greedy")
+def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
+    return greedy(m.view, province, purse, taste, have, prey(m, province), m.dials.tailor)
+
+
+def measured(m: Month, n: int, learn: bool = True) -> Means:
+    """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
+    have, better = means(m.view, n), m.memory.setdefault("better", {})
+    last, now = m.memory.get("queued", {}).get(str(n)), better.get(str(n), 1.05)
+    if learn and last and last[2]:
+        still = len(m.f.provinces[n].troops)
+        now = min(1.5, now * 1.08) if not still else max(0.8, now * 0.93) if still > 0.25 * last[2] else now
+    better[str(n)] = round(now, 3)
+    return Means(have.arms * now, have.points * now, have.holy)

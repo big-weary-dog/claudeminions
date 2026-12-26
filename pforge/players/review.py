@@ -15,9 +15,9 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import brief, codes, gamedata, plans, steward, trial
+from . import brief, codes, gamedata, trial
 from .bots import STEWARD, Bot
-from .brain import captains, forecast, strength
+from .brain import buying, captains, forecast, strength
 from .brain.temper import tuned
 from .match import Match
 
@@ -49,8 +49,8 @@ def lands(view) -> dict[str, dict]:
     f, out = view.orders, {}
     for n in sorted(view.mine):
         now, queue = view.reports[n], f.provinces[n]
-        have = steward.means(view, n)
-        rest, can = steward.left(view, n, have), brief.hiring(view, n)
+        have = buying.means(view, n)
+        rest, can = buying.left(view, n, have), brief.hiring(view, n)
         out[str(n)] = {
             "name": view.names.get(n, ""), "fort": now.fort or 0, "holder": now.fort_holder, "building": now.building or 0, "months": now.months or 0,
             "lab": bool(now.lab), "temple": bool(now.temple), "throne": now.throne, "defence": f.facts(n)["defence"], "unrest": now.unrest or 0,
@@ -84,7 +84,7 @@ def snapshot(view, bot: Bot, gold: int, before: dict[str, int]) -> dict:
     """One nation in one month, after the bot gave its orders. *gold* and the gems *before* are from the start of the month."""
     f, goal = view.orders, bot.memory.get("goal")
     rows = view.scores.get(f.nation)
-    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": plans.income(view), "score": asdict(rows[-1]) if rows else {},
+    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": buying.income(view), "score": asdict(rows[-1]) if rows else {},
             "gems": dict(before), "gems left": dict(f.gems), "research": dict(f.research), "studying": f.studying, "goal": goal,
             "spent": trial.spent(bot.month.given), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
             "attacks": {str(k): v for k, v in trial._attacks(view, bot).items()}, "idle": trial._idle(view, bot), "notes": list(bot.month.notes),

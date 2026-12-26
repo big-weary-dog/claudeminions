@@ -730,7 +730,7 @@ def _recruit(k: int, price: int) -> dict:
 
 def options(view) -> dict:
     """Everything that can be done right now. Orders already given are taken into account."""
-    from . import steward                                               # it uses this module too
+    from .brain import buying                                               # it uses this module too
     f = view.orders
     lands = []
     for n in sorted(view.mine):
@@ -739,7 +739,7 @@ def options(view) -> dict:
         row["hire"] = {part: [_recruit(k, price) for k, price in kinds.items()]
                        for part, kinds in hire.items() if kinds}
         if hire["troops"]:
-            month = steward.left(view, n, steward.means(view, n))       # what soldiers can still use: gold is only one of three limits
+            month = buying.left(view, n, buying.means(view, n))         # what soldiers can still use: gold is only one of three limits
             row["left this month"] = {"resources": max(0, round(month.arms)), "recruitment points": max(0, round(month.points)),
                                       "sacred": max(0, month.holy)}
         level, most = f.facts(n)["defence"], min(100, (now.population or 0) // 10)

@@ -133,7 +133,7 @@ class Realm:
             lines = {o["do"]["who"] for rows in court.orders.values() for o in rows if o["do"]["do"] in ("arrange", "battle plan", "battle place")}
             for c in view.orders.commanders:                # nobody marches in a heap, unless they drew up their own lines
                 if c.number in taken - lines and view.orders.army(c):
-                    bot.array(c)
+                    marches.arrange(bot.month, c)
         for who, gold in spent.items():
             court.people[who].gold -= gold
         going: dict[int, list[int]] = {}

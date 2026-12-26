@@ -10,9 +10,9 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from ..players import brief, codes, gamedata, plans, steward
+from ..players import brief, codes, gamedata
 from ..players.bots import Bot
-from ..players.brain import forecast, strength
+from ..players.brain import building, buying, forecast, strength
 from ..players.brain.month import Month
 from ..players.orders import FORT_GOLD
 
@@ -255,7 +255,7 @@ def _page(tale) -> dict:
     types: dict[int, dict] = {}
     heads = [_commander(tale, now, c, types) for c in f.commanders]
     lands = [_land(v, n, types) for n in sorted(v.mine, key=lambda n: (n != v.home, not v.reports[n].fort, n))]
-    return {"month": f.turn, "gold": (start or tale.match.view()).orders.gold, "left": f.gold, "income": plans.income(v),
+    return {"month": f.turn, "gold": (start or tale.match.view()).orders.gold, "left": f.gold, "income": buying.income(v),
             "forts": _forts(now), "orders": rows, "commanders": heads, "lands": lands, "types": types, "names": v.names,
             "study": f.study_plan, "goal": (tale.mind.get("goal") or [""])[0], "yours": len(tale.given) + len(tale.vetoed),
             "words": {"order": list(codes.BATTLE), "target": list(codes.TARGETS), "formation": list(codes.FORMATIONS),
@@ -340,7 +340,7 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
 def _land(view, n: int, types: dict) -> dict:
     now, f = view.reports[n], view.orders
     can = brief.hiring(view, n)
-    month = steward.left(view, n, steward.means(view, n)) if can["troops"] else None
+    month = buying.left(view, n, buying.means(view, n)) if can["troops"] else None
     queue = f.provinces[n]
     return {"id": n, "name": view.names.get(n) or f"Province {n}", "home": n == view.home,
             "fort": (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else "",
@@ -356,15 +356,15 @@ def _land(view, n: int, types: dict) -> dict:
 def _forts(now: Draft) -> dict:
     """What there is, what the steward wants, and what is in the way."""
     v, bot = now.view, now.bot
-    have = plans.forts(v)
-    want = plans.forts_wanted(v, bot.temper.forts, bot.temper.mages)
+    have = building.forts(v)
+    want = building.forts_wanted(v, bot.temper.forts, bot.temper.mages)
     begun = [r for r in now.rows if r["do"]["do"] == "build fort" and r["ok"] and not r["off"]]
     site = bot.memory.get("site")
     if len(have) >= want:
         why = "enough for now"
     elif any(not v.reports[c.unit.province].building for r in begun for c in v.orders.commanders if c.number == r["do"]["who"]):
         why = "the next one is begun this month"
-    elif not (sites := plans.fort_sites(v)):
+    elif not (sites := building.fort_sites(v)):
         why = "no good place for the next one yet"
     elif v.orders.gold < FORT_GOLD:
         why = f"saving for the next one: {v.orders.gold} of {FORT_GOLD} gold"

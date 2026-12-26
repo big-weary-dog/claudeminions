@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
 from ..players import brief, gamedata, plans
-from ..players.brain import captains, forecast, strength
+from ..players.brain import captains, forecast, strength, study
 from ..players.brain.month import Month
 
 LORE = {"Conjuration": "call creatures and find what lies hidden", "Alteration": "harden skin and bend matter",
@@ -343,7 +343,7 @@ def _books(tale, dice) -> Iterator:
     if levels == tale.memory.get("levels", levels) and f.turn > 3:
         return
     now, best = tale.mind.get("goal") or ["", "", 0], {}
-    for g in plans.rank(tale.view)[:14]:                    # the best of each school, so the choice is a real one
+    for g in study.rank(tale.view)[:14]:                    # the best of each school, so the choice is a real one
         best.setdefault(g.school, g)
     picks = [g for g in best.values() if g.name != now[0]]
     if len(picks) < 2:
@@ -353,7 +353,7 @@ def _books(tale, dice) -> Iterator:
     def work(g):
         done = "we can forge" if g.name in {i.name for i in gamedata.items()} else "we can cast"
         return Choice(f"{g.name}: {g.school} until {done} it, {_steps(g.level - levels[g.school])}",
-                      [{"do": "study", "schools": plans.study(tale.view, g)}], "Old books are closed and others opened.",
+                      [{"do": "study", "schools": study.queue(tale.view, g.school, g.level)}], "Old books are closed and others opened.",
                       lambda: tale.mind.update(goal=[g.name, g.school, g.level]))
     who = next((c.name for c in _captains(tale) if gamedata.kind(c.unit.kind).mage), "The eldest mage")
     choices = [work(g) for g in picks]

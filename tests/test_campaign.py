@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import campaign
-from pforge.players.brain import forecast, strength
+from pforge.players import gamedata
+from pforge.players.brain import forecast, strength, war
 from pforge.players.brain.month import Month
 from pforge.players.brain.temper import STEWARD, tuned
-from pforge.players.campaign import Party, Play
+from pforge.players.brain.war import Party, Play
 
 LINKS = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3], 5: [1]}          # 1, 2 and 3 in a row are ours; 4 and 5 are free
 
@@ -23,7 +23,7 @@ def realm(monkeypatch):
         return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, 0, True, False) for n in LINKS[start] if n in guards]
     monkeypatch.setattr(forecast, "targets", targets)
     monkeypatch.setattr(strength, "army", lambda view, team: sum(c.men for c in team))
-    monkeypatch.setattr(campaign.gamedata, "gold", lambda kind, commander=False: 10)
+    monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
     view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, orders=SimpleNamespace(turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
@@ -34,7 +34,7 @@ def party(number, land, men):
 
 
 def choose(view, parties, land=600, **dials):
-    return campaign.best(campaign.plays(Month(view, tuned(STEWARD, dials)), parties, lambda t: land))
+    return war.best(war.plays(Month(view, tuned(STEWARD, dials)), parties, lambda t: land))
 
 
 def test_a_small_party_goes_alone_where_it_is_strong_enough(realm):
@@ -73,7 +73,7 @@ def test_nobody_dies_for_nothing(realm):
 
 def test_no_party_and_no_land_is_used_twice():
     play = lambda land, who, worth: Play(land, 1, frozenset(who), 0, 2, worth)       # noqa: E731
-    got = campaign.best([play(4, {0, 1}, 100), play(4, {0}, 80), play(5, {1}, 70), play(5, {0}, 60)])
+    got = war.best([play(4, {0, 1}, 100), play(4, {0}, 80), play(5, {1}, 70), play(5, {0}, 60)])
     assert {(p.land, *p.party) for p in got} == {(4, 0), (5, 1)}
 
 
