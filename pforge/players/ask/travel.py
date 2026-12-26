@@ -1,10 +1,11 @@
 """How far an army gets in a month: what a step costs it, over which lands it goes, and whether it may attack at the end.
 
-An army goes as far as its worst member: the commander and everyone under them, riders at the pace of their mount. Each step costs points,
-half for leaving a land and half for entering the next, and a month has as many points as the slowest member's map move. The numbers
-come from the players' wiki and were then checked in the real game with scripts/travel.py. The game showed two things more: the first step
-is always allowed, however dear, and an order for a land beyond reach leaves the army where it is. Snow makes a march dearer, but the turn
-file does not say where it lies, so marches on foot of two steps and more keep some points spare for it: see `spare`.
+An army goes as far as its worst member: the commander and everyone under them, riders at the pace of their mount, all slowed by what armour
+they wear (`Kind.march`). Each step costs points, half for leaving a land and half for entering the next, and a month has as many points as
+the slowest member can march. What the ground costs comes from the players' wiki and was checked in the real game with scripts/travel.py,
+which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
+passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the dominion's
+cold in our own lands only and take others for mild.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from dataclasses import dataclass, field
 
 from ...dominions.constants import CAVE, FOREST, HIGHLAND, SWAMP, WASTE
 from .. import gamedata
-from ..view import FROZEN, PASS, RIVER, WALL, passable
+from ..view import PASS, RIVER, WALL
 
 ROAD = 8                                                    # a kind of border in a map file, as a bit, like those of view.py
 # which mark of a unit type in the game's table means what
@@ -22,6 +23,8 @@ WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN = 4, 12, 17, 19, 22
 SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
 FOREIGN, HELPED, LEAST = 4, 2, 2                            # more in a land of others; less by road or with the right skill; never below
+SNOW = 1                                                    # more where it is cold
+WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the months, counted within a year of twelve, that are a degree warmer or colder
 
 
 @dataclass(frozen=True)
@@ -39,14 +42,32 @@ class Lands:
     terrain: dict[int, int]
     borders: dict[frozenset, int]
     mine: set[int]
-    turn: int = 0                                           # rivers and passes open by the month
+    turn: int = 0
     blocked: set[int] = field(default_factory=set)
+    cold: dict[int, int] = field(default_factory=dict)      # of the dominion, below 0 where it is warm
 
 
-def pace(kinds: Iterable[int]) -> Pace:
-    """The pace of an army of these unit types, its commander among them."""
-    feet = [k.rides or k for k in map(gamedata.kind, set(kinds))]
-    return Pace(min(k.map_move for k in feet), SKILLS.intersection(*(k.flags for k in feet)), all(WET & set(k.flags) for k in feet))
+def around(view, mine: set[int] | None = None) -> Lands:
+    """The lands as *view* shows them, or as if we held *mine*."""
+    cold = {n: r.scales["cold"] for n, r in view.reports.items() if r.scales}
+    return Lands(view.links, view.terrain, view.borders, view.mine if mine is None else mine, view.orders.turn, view.blocked, cold)
+
+
+def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
+    """The pace of an army: the unit types of its commanders, and those of the soldiers. The game lists a mount as a soldier of its own; it
+    goes with its rider."""
+    heads, rest = [gamedata.kind(k) for k in set(leaders)], [gamedata.kind(k) for k in set(troops)]
+    mounts = {k.rides.number for k in heads + rest if k.rides}
+    rest = [k for k in rest if k.number not in mounts]
+    feet = [k.rides or k for k in heads + rest]
+    return Pace(min([*(k.march(True) for k in heads), *(k.march() for k in rest)]), SKILLS.intersection(*(k.flags for k in feet)), all(WET & set(k.flags) for k in feet))
+
+
+def chill(lands: Lands, land: int) -> int:
+    """How cold *land* is this month: from 1 up there is snow and its rivers are frozen, below 0 its passes are open. Caves have no seasons."""
+    month = lands.turn % 12
+    season = 0 if lands.terrain.get(land, 0) & CAVE else (month in COLD) - (month in WARM)
+    return lands.cold.get(land, 0) + season
 
 
 def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
@@ -56,7 +77,8 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
     if FLIES in who.skills:
         return (5 if ground & CAVE else 3) + foreign
     if ground & CAVE:
-        cost, skill = (7, SWAMPS) if ground & SWAMP else (6, FORESTS) if ground & FOREST else (6, WASTES) if ground & WASTE else (4, None)
+        cost, skill = (7, SWAMPS) if ground & SWAMP else (6, FORESTS) if ground & FOREST else (6, WASTES) if ground & WASTE \
+            else (6, MOUNTAIN) if ground & HIGHLAND else (4, None)
     else:
         cost, skill = next((c, s) for bit, c, s in ((SWAMP, 7, SWAMPS), (HIGHLAND, 6, MOUNTAIN), (FOREST, 5, FORESTS),
                                                              (WASTE, 5, WASTES), (0, 3, None))
@@ -65,23 +87,18 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
         cost = max(LEAST, cost - HELPED)
     if road:
         cost = max(LEAST, cost - HELPED)
-    return cost + FOREIGN * foreign
+    return cost + FOREIGN * foreign + SNOW * (chill(lands, land) >= 1)
 
 
 def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
-    """Whether the border lets this army through. By month, like `view.passable`, but some need not wait for it."""
+    """Whether the border lets this army through. Closer than `view.passable`, which goes by the month alone."""
     border = lands.borders.get(frozenset((one, other)), 0)
     if border & WALL:
         return False
     if FLIES in who.skills:
         return True
-    return passable(border & ~(PASS * (MOUNTAIN in who.skills) | RIVER * who.wades), lands.turn)
-
-
-def spare(lands: Lands, who: Pace) -> int:
-    """Points to keep for snow on each step of a long march: a point for every half step in the cold months, for every other one in the rest
-    of the year. That is where the recorded marches begin to arrive, those of Jotuns too: see docs/PLAYERS.md."""
-    return 0 if FLIES in who.skills else 2 if lands.turn % 12 in FROZEN else 1
+    ends = chill(lands, one), chill(lands, other)
+    return (not border & PASS or MOUNTAIN in who.skills or max(ends) < 0) and (not border & RIVER or who.wades or min(ends) > 0)
 
 
 def step(lands: Lands, one: int, other: int, who: Pace) -> int:
@@ -91,15 +108,15 @@ def step(lands: Lands, one: int, other: int, who: Pace) -> int:
 
 
 def reach(lands: Lands, start: int, who: Pace) -> dict[int, tuple[int, int]]:
-    """Every land this army can count on being in next month: land -> (points, the land before it), what is kept for snow among the points.
-    It crosses its own land only, but may attack at the end."""
-    out, seen, queue, snow = {}, {start: 0}, [(0, start)], spare(lands, who)
+    """Every land this army can be in next month: land -> (points, the land before it). It crosses its own land only, but may
+    attack at the end."""
+    out, seen, queue = {}, {start: 0}, [(0, start)]
     while queue:
         cost, at = heapq.heappop(queue)
         if cost > seen[at] or at != start and at not in lands.mine:
             continue
         for n in lands.links.get(at, ()):
-            now = cost + step(lands, at, n, who) + snow
+            now = cost + step(lands, at, n, who)
             if n in lands.blocked or not crossable(lands, at, n, who) or now >= seen.get(n, 1 << 30) or now > who.points and at != start:
                 continue
             seen[n], out[n] = now, (now, at)

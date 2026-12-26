@@ -364,18 +364,22 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 
 ### How far armies march
 
-`ask/travel.py` says how far an army gets in a month. The costs come from the players' wiki. `scripts/travel.py play` gives random marching
-orders in real games and `check` compares: of 5902 marches in five games 94% went as forecast.
+`ask/travel.py` says how far an army gets in a month. What the ground costs comes from the players' wiki, how far each type marches from the
+game's own program (`Kind.march`). `scripts/travel.py play` gives random marching orders in real games and `check` compares: of 5902 marches
+in five games 98% went as forecast.
 
 - The slowest of commander and soldiers decides. One order for the far land is enough. An army crosses its own land only, and may attack at the end.
 - The first step is always allowed, even if it costs more than a whole month has.
-- Fliers forecast to go two steps or more arrived 49 times out of 49, on foot 208 of 259 (80%).
-- Snow is probably what stops the rest. It makes each half step a point dearer, and the turn file does not say where it lies. So a march on
-  foot keeps a point spare for each step, and two in the cold months. With nothing spare beyond that 75% arrive, with three points or more
-  all of them (37). Jotuns keep spare points as well: sent off without, 3 of 25 of their marches arrived in the warm months.
-- Only five of these marches on foot were attacks, and two of them arrived. That is too few to judge.
-- In two games of the bot with `marching=full` 148 of 188 far marches arrived: lone or in armies, on foot 73%, flying 19 of 23.
-- Passes and rivers open by the weather, too. The calendar in `view.passable` is a fair guess: when it said open, about 80% got across.
+- **Armour slows an army on the map**: up to 6 points for mail, nothing for shields and helmets. A commander goes 2 points farther than a
+  soldier of the same type, and riders go as their mounts do. The map move in the unit's table leaves all of that out.
+- Snow makes each half step a point dearer. It lies where the cold of the dominion and the season add up to 1 or more: a degree colder in
+  months 9 to 11 of each twelve, warmer in 3 to 5, never in caves. Rivers can be crossed under the same condition, passes at -1 or less.
+  The turn file tells the dominion's cold in our own lands only; others are taken for mild.
+- Marches on foot of two steps or more: in the two games not used to find the rule for armour, 119 of the 121 it promises arrived, and 43
+  that it does not promise arrived as well. Fliers: 54 of 55 in all five games.
+- In two games of the bot with `marching=full`, played before armour was counted, 104 of 199 far marches arrived, and some armies tried the
+  same one for months. The troops of 125 are roughly known: this rule would have ordered 42 of them, of which 41 arrived.
+- Not known: how old a commander is (the old are slower) and whether stealthy troops pay less in the lands of others, as the wiki says.
 
 ### Expansion, measured against good players
 

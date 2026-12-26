@@ -64,15 +64,15 @@ class Full(Step):
         m.view.far = True
 
     def pace(self, team: Team, more: Counter = Counter()) -> travel.Pace:
-        return travel.pace([*(k for c in team for k in (c.unit.kind, *(u.kind for u in self.m.f.army(c)))), *more])
+        team = list(team)
+        heads = {c.number for c in team}                    # each is in a squad of their own army as well
+        return travel.pace([c.unit.kind for c in team], [*(u.kind for c in team for u in self.m.f.army(c) if u.number not in heads), *more])
 
     def reach(self, start: int, who: travel.Pace, won: bool = False) -> list[int]:
         """The nearest first. *won*: suppose that *start* is ours by then."""
         v, known = self.view, self.m.reaches
         if (start, who, won) not in known:
-            mine = v.mine | {start} if won else v.mine
-            lands = travel.Lands(v.links, v.terrain, v.borders, mine, v.orders.turn, v.blocked)
-            known[start, who, won] = list(travel.reach(lands, start, who))
+            known[start, who, won] = list(travel.reach(travel.around(v, v.mine | {start} if won else v.mine), start, who))
         return known[start, who, won]
 
     def near(self, team: Team, start: int = 0, more: Counter = Counter()) -> list[int]:

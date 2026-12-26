@@ -110,7 +110,8 @@ def play(args) -> None:
                     c |= {"month": done.turn - 1, "stands": after[c["nation"]].get(c["who"]),
                           "fights": [p for p, s in fought.items() if c["nation"] in s]}
                 cases.append({"seed": seed, "turn": done.turn - 1, "marches": sent, "refused": done.refused,
-                              "mine": {n: sorted(v.mine) for n, v in views.items()}})
+                              "mine": {n: sorted(v.mine) for n, v in views.items()},
+                              "cold": {n: r.scales["cold"] for v in views.values() for n, r in v.reports.items() if r.scales}})
                 print(f"seed {seed} month {done.turn - 1}: {len(sent)} marches, {sum(c['stands'] == c['to'] for c in sent)} arrived, "
                       f"{sum(map(len, done.refused.values()))} refused {done.ended}", flush=True)
                 if done.ended:
@@ -131,7 +132,7 @@ def read(done, match) -> list:
 def march(view, rng: random.Random) -> list[dict]:
     """Give every commander some troops and send them off. What was ordered, for later."""
     orders, sent, goals = view.orders, [], set()
-    lands = travel.Lands(view.links, view.terrain, view.borders, view.mine, view.orders.turn, view.blocked)
+    lands = travel.around(view)
     heads = {c.number for c in orders.commanders}
     for c in orders.commanders:
         here = c.unit.province
@@ -141,8 +142,8 @@ def march(view, rng: random.Random) -> list[dict]:
         if idle and rng.random() < 0.6:
             sort = rng.choice(idle).kind
             orders.assign(c, [u for u in idle if u.kind == sort][:2])
-        kinds = [c.unit.kind, *{u.kind for u in orders.army(c)}]
-        who = travel.pace(kinds)
+        kinds = [c.unit.kind, *{u.kind for u in orders.army(c) if u.number != c.number}]
+        who = travel.pace(kinds[:1], kinds[1:])
         free = replace(lands, mine=set(view.links)) if rng.random() < 0.15 else lands       # also try to walk through lands of others
         ways = travel.reach(free, here, replace(who, points=who.points + FAR))
         close = [p for p, (cost, _) in ways.items() if p not in goals and abs(cost - who.points) < FAR]
@@ -161,7 +162,8 @@ def games() -> list[tuple[travel.Lands, dict]]:
         g = json.loads(file.read_text())
         whole = travel.Lands({int(k): v for k, v in g["links"].items()}, {int(k): v for k, v in g["terrain"].items()},
                              {frozenset((a, b)): v for a, b, v in g["borders"]}, set(), 0, set(g["blocked"]))
-        out += [(replace(whole, mine=set(m["mine"][str(c["nation"])]), turn=c["month"]), c)
+        out += [(replace(whole, mine=set(m["mine"][str(c["nation"])]), turn=c["month"],
+                         cold={int(n): much for n, much in m.get("cold", {}).items()}), c)
                 for m in g["months"] for c in m["marches"]]
     return out
 
@@ -173,10 +175,15 @@ def came(c: dict) -> bool | None:
     return False if c["stands"] == c["from"] else None
 
 
+def pace(c: dict) -> travel.Pace:
+    """Of the army in a record. The records of seeds 1 to 5 count the commander among the soldiers as well, so their type is left out there."""
+    return travel.pace(c["kinds"][:1], [k for k in c["kinds"][1:] if k != c["kinds"][0]])
+
+
 def check(args) -> None:
     table, wrong = Counter(), []
     for lands, c in games():
-        ways, there = travel.reach(lands, c["from"], travel.pace(c["kinds"])), came(c)
+        ways, there = travel.reach(lands, c["from"], pace(c)), came(c)
         if there is None:
             table["open"] += 1
             continue
@@ -186,7 +193,7 @@ def check(args) -> None:
     total = sum(n for k, n in table.items() if k != "open")
     print(f"{total - len(wrong)} of {total} marches went as forecast.", dict(table))
     for lands, c, there in wrong[:args.show]:
-        who = travel.pace(c["kinds"])
+        who = pace(c)
         ways = travel.reach(lands, c["from"], replace(who, points=99))
         path, at = [], c["to"]
         while at != c["from"] and at in ways:

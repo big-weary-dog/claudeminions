@@ -22,8 +22,8 @@ def reach(view, who: o.Commander) -> list[int]:
     here, near = who.unit.province, view.near(who.unit.province)
     if not view.far:
         return near
-    lands = travel.Lands(view.links, view.terrain, view.borders, view.mine, view.orders.turn, view.blocked)
-    more = travel.reach(lands, here, travel.pace([who.unit.kind, *(u.kind for u in view.orders.army(who))]))
+    troops = [u.kind for u in view.orders.army(who) if u.number != who.number]
+    more = travel.reach(travel.around(view), here, travel.pace([who.unit.kind], troops))
     return near + [n for n in more if n not in near]
 
 

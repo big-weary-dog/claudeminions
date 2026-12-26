@@ -95,6 +95,12 @@ def choosy(m: Month, near: list[int]) -> set[tuple[int, ...]]:
         tuple(x for x in crowd if x != i) for crowd in crowds if 3 < len(crowd) <= CLOSE for i in crowd}
 
 
+def led(go, team: list[Commander], more: Counter, meet: int, fetch: int) -> int:
+    """Months until the recruits of next month in *fetch* are at *meet*: they go no faster than the leaders who wait for them there."""
+    heads = [c for c in team if c.unit.province == fetch]
+    return go.paths(meet, heads, more).get(fetch, (99,))[0] + 1
+
+
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
             scores="Choosing moves", usual="ahead")
 
@@ -118,6 +124,8 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             more = sum((parties[i].recruits for i in group), Counter())
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
+            if fetch and (months := max(months, led(go, team, more, meet, fetch))) > dials.gather:
+                continue
             for t in recalled(m, team, more, meet, lambda: forecast.targets(m, team, meet, more)):              # noqa: B023
                 land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = dared(m, t)

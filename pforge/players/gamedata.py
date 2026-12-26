@@ -36,6 +36,8 @@ COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 1
 PEOPLE = 168                                 # the size of a row in the table of local peoples
 LIMIT = 381                                 # how many can be recruited in a month
 ARMOR_BURDEN = 64                           # how much each piece of armour slows whoever wears it
+UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
+MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
@@ -241,6 +243,39 @@ class Kind:
         if mount := self.rides:
             return mount.pace
         return max(2, self.speed - self.burden)
+
+    @property
+    def hampered(self) -> int:
+        """What its body armour, or barding, takes from its map move. The game says 2 for each point of encumbrance and 6 at most, or a number
+        of the armour's own; magic makes it a point lighter. Shields and helmets do not count, and what never tires feels only half."""
+        if self.value(UNHAMPERED):
+            return 0
+        table, at, total = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), _units() + self.number * UNIT, 0
+        for row in (table + n * ARMOR for n in _read("5h", at + ARMOR_AT) if n > 0):
+            weight, sort = _read("2h", row + ARMOR_BURDEN)
+            special = dict(zip(_read("4i", row + 72), _read("4i", row + 88)))
+            if sort in (5, 9):                                              # as in SLOTS
+                light = weight > 0 and special.get(MAGIC_ARMOR, 0) > 0
+                total += special.get(MARCH_LOSS, min(6, 2 * (weight - light)))
+        return int(total / 2) if total > 0 and _read("h", at + 52)[0] == 0 else total
+
+    @lru_cache(None)
+    def march(self, leads: bool = False) -> int:
+        """Its map move as the game counts it when armies march, which is not the number in the table: a commander (*leads*) goes 2 farther,
+        armour slows, and riders go as far as their mount. Read out of the game's program and borne out by scripts/travel.py. It leaves out
+        what a type does not show: age, wounds, items and spells."""
+        if self.rides:
+            return self.rides.march(leads)
+        move = self.map_move
+        if move <= 0 or move >= 100:                                        # stays where it is, or goes wherever it likes
+            return max(0, move)
+        if move <= 5:                                                       # still in lands a month, as in older versions of the game
+            move = 6 * move + (8 if self.flies else 2)
+        move += 2 * leads
+        if move > 40:
+            move = (move + 2) // 5 * 5
+        move = max(2, move - self.hampered) + self.value(MAP_SPEED)
+        return max(move, 2, (self.value(FLIGHT) or 20) - self.hampered) if self.flies else move
 
     @property
     def arms(self) -> int:
