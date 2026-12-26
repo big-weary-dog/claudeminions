@@ -87,4 +87,4 @@ def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
 
 def test_others_plan_as_before(realm):
     view, _ = realm
-    assert all(not p.then and p.total == p.worth for p in war.PLAN(Month(view, STEWARD), [party(1, 60)], lambda t: 600))
+    assert all(not p.then and p.total == p.worth for p in war.PLAN(Month(view, tuned(STEWARD, {"plan": "careful"})), [party(1, 60)], lambda t: 600))

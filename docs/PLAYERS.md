@@ -344,8 +344,8 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
   13,466: half are won at 0.62. Fewer than 30 soldiers win less often at the same odds, and against another nation the same odds count about a third (64 attacks).
 - **The cost** is 24% of the army for a battle won at even odds, 10% at odds of 2 and 6% at 3 (1,437 won attacks, `growth.py losses`), and 62% for a lost one (281 attacks, and 636 staged fights). `blood` says how much a gold piece of soldiers counts against one of land.
 - **A land** is worth 400 gold and 8 months of its income, more for a throne or beside one of our forts. A rival's land counts by temperament.
-- **No gambles early**: with `careful`, the default, only attacks won with a chance of 80% are made in the first three months.
-- **Looking further**: with `plan=ahead`, a move also counts for the lands its armies could take afterwards, with fewer soldiers after each fight (`ahead.py`).
+- **No gambles early**: with `careful` and `ahead`, only attacks won with a chance of 80% are made in the first three months.
+- **Looking further**: with `ahead`, the default, a move also counts for the lands its armies could take afterwards, with fewer soldiers after each fight (`ahead.py`).
 - **Meeting up**: armies up to 4 months of marching away can be part of a move. Next month's recruits count as an army that has not left yet.
 - There is no smallest army. Nerve divides the odds, so a careful bot sees a worse chance.
 - The best set of moves is searched for with no army used twice and no land taken twice. It keeps the best 40 half-made plans at each step, so it can miss the very best.
@@ -391,6 +391,9 @@ Lands after twelve months:
 | Odds that learned from recorded fights (`forecast=taught`) | 16 lands for each nation | 11.2 | 12.4 | +1.2 ± 0.5 |
 | Only safe attacks in the first three months (`plan=careful`) | 16 | 11.6 | 12.1 | +0.6 ± 0.5 |
 | Leaders walk to soldiers who have none (`leading=fetch`) | 24 | 13.2 | 15.0 | +1.8 ± 1.1 |
+| Looking four months ahead (`plan=ahead`) | 24 | 15.0 | 15.0 | 0.0 ± 1.3 |
+
+Looking ahead took no more land, but it lost 104 armies instead of 165 for the same. That is why it is the default.
 
 ### Searching for better numbers
 
