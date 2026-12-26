@@ -123,3 +123,9 @@ def test_most_blows_go_through_the_ethereal():
     assert "ethereal" not in ghost.abilities
     solid = sum(matchup._blows(HEAVY, ghost.number, 0.25, 1.0))
     assert 0 < solid < 0.3 * gamedata.kind(HEAVY).arsenal[0].damage
+
+
+def test_the_heat_of_a_body_counts_though_no_word_names_it():
+    hot = next(k for k in map(gamedata.kind, range(1, 3000)) if matchup.HEAT in k.flags and "heat" not in k.abilities)
+    assert matchup._spirit(hot.number, 0.0) >= 1.3 * 0.74                   # even if they are undisciplined
+    assert any(matchup.HEAT in gamedata.kind(n).flags for n in (82, 90))    # Abysians

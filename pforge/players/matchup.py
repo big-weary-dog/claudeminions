@@ -134,6 +134,7 @@ def _spirit(number: int, power: float) -> float:
     k = gamedata.kind(number)
     has = k.abilities
     extra = sum(more for name, more in SPECIAL.items() if has.get(name, 0) > 0) - 0.3 * ("undisciplined" in has)
+    extra += SPECIAL["heat"] * (HEAT in k.flags or CHILL in k.flags)
     return (max(5, min(20, k.morale)) / 10) ** power * math.exp(extra)
 
 

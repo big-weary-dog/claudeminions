@@ -20,6 +20,7 @@ from . import gamedata, lineup, matchup
 
 HARD = 14                       # what courage has to beat, dice on both sides
 CHEER = 5                       # what a whole squad adds to its courage, less as it shrinks
+FURY = 4                        # what berserkers have on top: the wounded among them do not run
 SHAKEN = 0.2                    # a squad is tested once this share of it is gone
 LEAST = 0.25                    # an army with less than this of its health runs, and so does one that has probably lost its last leader
 ROUNDS = 40
@@ -170,7 +171,7 @@ def _facts(kind: int) -> Facts:
     halves = [gamedata.kind(n) for n in _halves(kind)]
     many = len(halves)
     return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
-                 courage=k.morale, burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
+                 courage=k.morale + FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
                  volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), rough="undisciplined" in k.abilities, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
 
