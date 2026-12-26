@@ -101,9 +101,7 @@ def chapters(game: dict, nation: int, names: dict[int, str]) -> list[dict]:
             a = by_land.get(f.get("land")) or min((a for a in spare if (a["end"] == "won") == f["won"]), key=lambda a: abs(a["men"] + len(a["who"]) - men), default=None)
             if a in spare:
                 spare.remove(a)
-            if a:
-                a["chance"] = f.get("odds") or a["chance"]
-            told.append(battle(f, a["chance"] if a else f.get("odds"), len(a["who"]) if a else 1) | {"land": a["to"] if a else f.get("land")})
+            told.append(battle(f, a["chance"] if a else None, len(a["who"]) if a else 1) | {"land": a["to"] if a else f.get("land")})
         chance = {n: c for n, c in (t.get("more") or {}).get("as is", [])}
         near = []
         for n in ([int(x) for x in sight["near"]] if sight else t["beside"]):
