@@ -116,3 +116,10 @@ def test_a_longer_weapon_holds_blows_off_unless_they_know_no_fear():
     assert matchup._repelled(ARCHER, long, dagger, 4) < matchup._repelled(ARCHER, long, dagger, 0)      # whoever faces many cannot hold them all off
     undead = next(k.number for k in map(gamedata.kind, range(1, 400)) if k.morale >= 30 and k.arsenal)
     assert not matchup._repelled(undead, long, arm, 0)
+
+
+def test_most_blows_go_through_the_ethereal():
+    ghost = next(k for k in map(gamedata.kind, range(1, 3000)) if matchup.ETHEREAL in k.flags and k.health > 8 and not k.cover[0])
+    assert "ethereal" not in ghost.abilities
+    solid = sum(matchup._blows(HEAVY, ghost.number, 0.25, 1.0))
+    assert 0 < solid < 0.3 * gamedata.kind(HEAVY).arsenal[0].damage

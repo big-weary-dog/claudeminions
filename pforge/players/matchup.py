@@ -119,7 +119,8 @@ def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float
         else:
             shot += hurt * min(1, arm.shots / SHAFTS)
     trod = _hurt(round(TRODDEN + a.size - b.size - armour / 2, 1), 1, b.health) if a.tramples and a.size > b.size else 0.0
-    return melee, lance, thrown, shot, trod
+    thin = 0.25 if ETHEREAL in b.flags else 1.0                         # three in four go through an ethereal body, unless there is magic in the weapon
+    return melee * thin, lance * thin, thrown * thin, shot * thin, trod * thin
 
 
 def deals(who: int, whom: int, w: Weights = WEIGHTS) -> float:
