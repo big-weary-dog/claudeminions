@@ -178,7 +178,7 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
         elif m := SQUAD.match(line):
             battle.squads.append((int(m[1]), int(m[2])))
         if m := UNIT.search(line):
-            ids[int(m[2])] = m[1].replace("expirebattleenches ", "").replace("defender: landowner ", "").strip()
+            ids[int(m[2])] = m[1].replace("expirebattleenches ", "").replace("defender: landowner ", "").split(" -> ")[-1].strip()
         if m := HEALTH.match(line):
             side, number = LEFT if m[1] == "left" else RIGHT, int(m[4])
             if not battle.rounds or battle.rounds[-1].number != number:
