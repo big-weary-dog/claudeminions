@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import brief, codes, gamedata
-from . import building, buying, captains, scholars, strength
+from . import building, buying, captains, leading, scholars, strength
 from .month import Month
 from .parts import Part
 
@@ -46,13 +46,14 @@ def recruit(m: Month, n: int) -> None:
     if not queue.commanders and f.gold > 40:
         room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
                    if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)      # those who march off lead nobody here
-        waiting = len(brief.idle_troops(v, n)) + len(queue.troops)
+        lead = leading.LEAD(m)
+        waiting = lead.waiting(n)
         wants = []
         heads = count(lambda k: k.leads >= 40 and not k.mage)
         if fort and m.builder and f.turn > 2:
             wants.append(cheapest(lambda k: not k.stealthy and not k.mage))
             m.builder = False
-        elif fort and m.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 else 0) and (
+        elif fort and m.memory.get("led", {}).get(str(n), -9) < f.turn - lead.pause(waiting) and (
                 waiting >= m.dials.captain_for and room < waiting or f.turn < 6 and heads < m.dials.captains):
             wants.append(captains.leader(v, n))              # not two months in a row: mages want the place too
         # reports come from next door anyway, so one scout is worth a mage's place, and more only to those who love spying
@@ -145,6 +146,7 @@ RECRUIT = Part("recruiting", "everything the month's gold is spent on, except bu
 def purse(m: Month) -> None:
     """Scouts, commanders and soldiers where there is a fort or a laboratory, mercenaries, villagers, local guards. In this order."""
     f, v, t = m.f, m.view, m.temper
+    leading.LEAD(m).hire()
     scouts(m)
     for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
         if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == f.nation:

@@ -14,7 +14,7 @@ from __future__ import annotations
 import random
 from dataclasses import asdict
 
-from .brain import building, captains, errands, faith, garrisons, magic, recruiting, strength, study, talk, war
+from .brain import building, errands, faith, garrisons, leading, magic, recruiting, strength, study, talk, war
 from .brain.month import Month
 from .brain.temper import STEWARD, TEMPERS, Temper                 # noqa: F401  (whoever uses bots needs all of them)
 
@@ -42,7 +42,8 @@ class Bot:
         if self.temper.name != "steward":               # a person speaks for themselves
             talk.TALK(m)
         faith.FAITH(m)
-        m.do(*captains.LEAD(m), quiet=True)
+        m.mark("faith")
+        leading.LEAD(m).fill()
         building.BUILD(m)
         magic.MAGIC(m)
         war.war(m)

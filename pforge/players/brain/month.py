@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from collections import Counter
 
 from .. import brief, codes
 from . import strength
@@ -22,6 +23,7 @@ class Month:
         self.apart = apart                                              # commanders who get no soldiers from us
         self.on_site = {c.number for c in self.f.commanders if c.order == codes.FORT}       # a fort takes months, and its builder has to stay
         # as it goes
+        self.coming: Counter = Counter()                                # room for soldiers that comes marching: {land: how many}
         self.moved = set(taken) | self.on_site                                    # commanders who have their orders
         self.given: list[dict] = []                                     # the orders, as they were given
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
@@ -29,6 +31,11 @@ class Month:
         self.saving = 0                                                 # gold that is kept back for a building
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
+        # for whoever wants to know why: see trace.py
+        self.why = dict.fromkeys(taken, "asked") | dict.fromkeys(self.on_site, "site")      # commander -> the stage that moved them
+        self.parties: list = []                                         # what the war plan had to work with,
+        self.tried: list = []                                           # every `war.Play` it weighed,
+        self.chosen: list = []                                          # and those that it carried out
 
     @property
     def guard(self) -> dict[str, float]:
@@ -39,6 +46,10 @@ class Month:
     def caution(self) -> float:
         """How much better than usual the odds must be for us."""
         return self.nerve / STEWARD.nerve
+
+    def mark(self, stage: str) -> None:
+        """Note that everybody who has got orders since the last mark has them from this *stage*."""
+        self.why |= dict.fromkeys(self.moved - self.why.keys(), stage)
 
     def chance(self, p: float) -> bool:
         return self.dice.random() < p

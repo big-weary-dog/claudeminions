@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import brief, codes, gamedata
-from . import captains, magic
+from . import captains, leading, magic
 from .month import Month
 from .parts import Part
 
@@ -53,6 +53,7 @@ def errands(m: Month) -> None:
     for c in f.commanders:
         if c.unit.province not in v.mine and gamedata.kind(c.unit.kind).assassin and not f.why_not(c, codes.ASSASSINATE) and m.chance(0.5):
             m.do({"do": "assassinate", "who": c.number})
+    leading.LEAD(m).walk()
     lost = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and gamedata.kind(c.unit.kind).leads
             and not gamedata.kind(c.unit.kind).mage and c.unit.province in v.mine and c.unit.province != v.home
             and c.order == codes.DEFEND and not brief.idle_troops(v, c.unit.province)]

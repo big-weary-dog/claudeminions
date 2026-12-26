@@ -24,6 +24,7 @@ class Dials:
     play: float = 1.0               # how far to trust a fight played through over adding up both sides
     ring: float = 1.5               # gold for each resource of a land beside a fort
     people: float = 1.0             # eagerness for big populations
+    early: int = 3                  # until this month the plan "careful" wants likely wins
     gather: int = 4                 # months of marching within which small armies meet up
     fort_month: int = 7             # the second fort is saved for from this month
     fort_lands: int = 6             # or from this many lands

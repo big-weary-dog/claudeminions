@@ -3,14 +3,10 @@ from __future__ import annotations
 
 from .. import brief, gamedata
 from ..orders import Commander
-from . import building, strength
-from .month import Month
-from .parts import Part
+from . import strength
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
-
-LEAD = Part("leading", "which commander takes the soldiers without a leader, as actions", scores="Recruiting")
 
 
 def armies(view, least: int = 5) -> list[list[Commander]]:
@@ -21,11 +17,6 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
             groups.setdefault(c.unit.province, []).append(c)
     out = [g for g in groups.values() if sum(len(view.orders.army(c)) for c in g) >= least]
     return sorted(out, key=lambda g: -strength.army(view, g))
-
-
-@LEAD.version("muster")
-def on_the_spot(m: Month) -> list[dict]:
-    return muster(m.view, building.mason(m), {*m.apart, *m.on_site})
 
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:

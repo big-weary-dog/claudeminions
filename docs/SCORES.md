@@ -34,4 +34,10 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 - The bot puts several scout reports together. Older games noted only the last one, so there the bot's chance is scored on a poorer guess than the bot had.
   The row on noted odds has the real guess, but few fights.
 - Three games cannot tell two bots apart. Look at the unsure column before believing a change in lands.
+- The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart, so pairs of games cancel out less luck than one would think.
 - What is not measured is listed below the table, with what would have to be recorded.
+
+**What the soldiers did all year.** `python scripts/growth.py play --maps ... --tag before --trace`, then `python scripts/growth.py idle before`: soldiers by cause (attacking, marching to meet
+others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
+commander with the plans he passed over. The code is `pforge/players/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings
+captains and soldiers together, and `plan=careful` forbids unlikely attacks up to the month that `early` gives.

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import brief, codes, gamedata
-from pforge.players.brain import building, captains
+from pforge.players.brain import building, captains, leading
 from pforge.players.brain.month import Month
 
 LINKS = {1: [2], 2: [1, 3], 3: [2]}
@@ -54,5 +54,6 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(mage=False, leads=40))
     now = month(commander(7, 3, codes.FORT))
     monkeypatch.setattr(building, "mason", lambda m: 0)
-    assert captains.LEAD(now) == []
+    leading.LEAD(now).fill()
+    assert now.given == []
     assert [a["who"] for a in captains.muster(now.view)] == [7]

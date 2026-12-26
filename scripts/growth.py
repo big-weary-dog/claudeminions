@@ -3,6 +3,9 @@
     python scripts/growth.py play --maps out/mapnuke/* --tag before
     python scripts/growth.py play --maps out/mapnuke/* --tag nerve --set nerve=1.0
     python scripts/growth.py show before nerve
+    python scripts/growth.py play --maps out/mapnuke/* --tag before --trace
+    python scripts/growth.py idle before                       what the soldiers did all year, and why not something better
+    python scripts/growth.py idle before --nation 60           the same as a diary; add --who 154 to follow one commander
 
 Gods have an ordinary build and stay at home. scripts/tune.py searches for better numbers by itself.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.
@@ -21,7 +24,7 @@ from statistics import mean, stdev
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.players import gamedata, trial                                    # noqa: E402
+from pforge.players import gamedata, trace, trial                                    # noqa: E402
 
 OUT = Path("out/growth")
 # lands at the start of month 1, 2, ...: the least that guides ask for (12 in a year), and a strong opening (20 and more)
@@ -30,8 +33,8 @@ STRONG = [1, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 18, 20]
 
 
 def play(job: tuple) -> dict:
-    world, seed, months, dials = job
-    return trial.play(Path(world), seed, months, dict.fromkeys(trial.nations(Path(world), seed), dials))
+    world, seed, months, dials, traced = job
+    return trial.play(Path(world), seed, months, dict.fromkeys(trial.nations(Path(world), seed), dials), traced=traced)
 
 
 def number(text: str):
@@ -40,7 +43,7 @@ def number(text: str):
 
 def run(args) -> None:
     dials = {k: number(v) for k, v in (x.split("=") for x in args.set)}
-    jobs = [(str(m), s, args.months, dials) for s in args.seeds for m in args.maps if Path(m).is_dir()]
+    jobs = [(str(m), s, args.months, dials, args.trace) for s in args.seeds for m in args.maps if Path(m).is_dir()]
     games, file = [], OUT / f"{args.tag}.json"
     OUT.mkdir(parents=True, exist_ok=True)
     with Pool(min(args.workers, len(jobs))) as pool:
@@ -111,6 +114,14 @@ def show(tags: list[str]) -> None:
                     print("      gold for " + ", ".join(f"{key} {avg(key):.0f}" for key in trial.spent([])))
 
 
+def idle(args) -> None:
+    games = [g for g in json.loads((OUT / f"{args.tag}.json").read_text("utf-8"))["games"]
+             if (not args.map or g["map"] == args.map) and (not args.seed or g["seed"] == args.seed)]
+    everyone = {n for group in trial.NATIONS for n in group}
+    groups = {"top": set(trial.LEADERS), "middle": everyone - {*trial.LEADERS, *trial.HARD}, "hard": set(trial.HARD)}
+    print(trace.diary(games, args.nation, args.who) if args.nation else trace.report(games, groups))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(required=True)
@@ -121,7 +132,15 @@ def main() -> None:
     p.add_argument("--tag", required=True, help="the name to keep the result under")
     p.add_argument("--set", nargs="*", default=[], metavar="DIAL=NUMBER", help="change a knob from pforge/players/dials.py")
     p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--trace", action="store_true", help="note what every party did and why, for `idle`")
     p.set_defaults(run=run)
+    p = sub.add_parser("idle")
+    p.add_argument("tag")
+    p.add_argument("--nation", type=int, default=0)
+    p.add_argument("--who", type=int, default=0, help="the number of a commander, as the diary shows it")
+    p.add_argument("--map", default="", help="only games on this map")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(run=idle)
     p = sub.add_parser("show")
     p.add_argument("tags", nargs="+")
     p.set_defaults(run=lambda a: show(a.tags))

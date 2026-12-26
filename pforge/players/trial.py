@@ -9,7 +9,7 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import brief, forts, gamedata
+from . import brief, forts, gamedata, trace
 from .bots import STEWARD, Bot
 from .brain import captains, forecast
 from .brain.temper import tuned
@@ -82,13 +82,14 @@ def _idle(view, bot: Bot) -> str:
     return IDLE[2] if max(odds, default=0) < bot.nerve else IDLE[3]
 
 
-def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None) -> dict:
-    """*settings* gives the knobs of each nation that differ from the usual ones."""
-    began, rows, fights, stopped = time.time(), [], [], ""
+def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False) -> dict:
+    """*settings* gives the knobs and parts of each nation that differ from the usual ones. With *traced*, "trace" says what every party did and why."""
+    began, rows, fights, stopped, tracks = time.time(), [], [], "", []
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
         match = Match.create(Path(place) / "game", world, who, seed=seed, own_god=False)
         bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
+        watches = {n: trace.Watch() for n in who if traced}
         for _ in range(months):
             going = {}
             for n, bot in bots.items():
@@ -106,6 +107,8 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                              "silent forts": len(brief.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
                              "waiting": sum(len(brief.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
+                if traced:
+                    tracks.append(watches[n].month(bot.month))
                 match.save(view)
             done = match.host(replays=False)
             if done.ended:
@@ -117,7 +120,9 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 if told := going.get((b.attacker, b.province)):
                     fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
                                    "month": done.turn - 1, "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b), **told})
+            if traced:
+                trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.view(n) for n in who})
         last = {n: len(match.view(n).mine) for n in who}
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
     return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,
-            "stopped": stopped, "seconds": round(time.time() - began)}
+            "stopped": stopped, **({"trace": tracks} if traced else {}), "seconds": round(time.time() - began)}

@@ -18,6 +18,7 @@ from . import buying, captains, forecast, marches, prizes, strength
 from .month import Month
 from .parts import Part
 
+SURE = 0.7                      # chance to win of an attack that we call likely
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -41,6 +42,12 @@ class Play:
     months: int                 # until they can attack, 0 is now
     odds: float
     worth: float                # gold for each month
+    win: float = 0              # the chance to win
+    prize: float = 0            # gold for the land itself, 0 if we must not touch it
+
+    @property
+    def sure(self) -> bool:
+        return self.win >= SURE
 
 
 def price(view, party: Party) -> float:
@@ -78,8 +85,9 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
                 odds = t.odds / m.caution / (1 if t.sure else dials.unseen_care)
                 worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
                 key = t.land, frozenset(group)
+                m.tried.append(play := Play(t.land, meet, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
-                    out[key] = Play(t.land, meet, key[1], months, t.odds, worth)
+                    out[key] = play
     return sorted(out.values(), key=lambda p: (-p.worth, p.land, sorted(p.party)))
 
 
@@ -87,6 +95,13 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
 def alone(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
     """Only what one party can do by itself this month."""
     return [p for p in plays(m, parties, worth_of) if not p.months and len(p.party) == 1]
+
+
+@PLAN.version("careful")
+def careful(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
+    """Up to month `early` only attacks that are likely to be won. Of 236 others in the first three months, two in five were won, and
+    hardly any had a better land next door: these soldiers wait for the next recruits."""
+    return [p for p in plays(m, parties, worth_of) if p.sure or m.f.turn + p.months > m.dials.early]
 
 
 def best(options: list[Play]) -> list[Play]:
@@ -141,14 +156,21 @@ def war(m: Month) -> None:
     m.memory.setdefault("guard", {})
     m.memory.pop("massing", None)
     m.memory["sent"] = {}
+    m.mark("other")
     marches.errand(m)
+    m.mark("asked")
     marches.WATCH(m)
+    m.mark("guard")
     teams = [t for team in captains.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
-    parties = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
+    m.mark("siege")
+    m.parties = parties = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
     if levy := next_levy(m):
         parties.append(Party((), v.home, levy))
-    for p in best(PLAN(m, parties, prizes.PRIZE(m))):
+    m.chosen = best(PLAN(m, parties, prizes.PRIZE(m)))
+    for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
+    m.mark("plan")
     for team in teams:
         if sum(len(m.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
             marches.ONWARD(m, team)
+    m.mark("onward")

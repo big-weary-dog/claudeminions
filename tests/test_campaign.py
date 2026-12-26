@@ -71,6 +71,25 @@ def test_nobody_dies_for_nothing(realm):
     assert not choose(view, [party(1, 3, 10)])
 
 
+def test_no_wild_attacks_in_the_first_months(realm):
+    """27 men have better than even chances here, which is not enough while they are all we have."""
+    view, _ = realm
+    options = lambda men, plan, month=1: (setattr(view.orders, "turn", month), war.PLAN(                                       # noqa: E731
+        Month(view, tuned(STEWARD, {"plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
+    p, = options(27, "together")
+    assert not p.sure and not p.months
+    assert options(27, "careful") == options(27, "careful", 3) == [] and options(27, "careful", 4) == [p]
+    likely = options(60, "careful")
+    assert likely and all(p.sure for p in likely)
+
+
+def test_every_plan_that_was_weighed_is_noted(realm):
+    view, _ = realm
+    m = Month(view, STEWARD)
+    good = war.PLAN(m, [party(1, 3, 22), party(2, 2, 15)], lambda t: 600 if t.land == 4 else 0)
+    assert {p.land for p in good} == {4} and {p.land for p in m.tried} == {4, 5} and set(good) <= set(m.tried)
+
+
 def test_no_party_and_no_land_is_used_twice():
     play = lambda land, who, worth: Play(land, 1, frozenset(who), 0, 2, worth)       # noqa: E731
     got = war.best([play(4, {0, 1}, 100), play(4, {0}, 80), play(5, {1}, 70), play(5, {0}, 60)])
