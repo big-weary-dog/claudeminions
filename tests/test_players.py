@@ -141,6 +141,20 @@ def test_a_god_gets_the_best_build_the_game_accepts(affords, tmp_path, monkeypat
 
 
 @needs_game
+def test_only_those_who_need_the_cold_ask_for_it():
+    from pforge.players import brief
+
+    def can(nation, cold):
+        here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1, scales={"cold": cold})
+        out = brief.hiring(SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=3, mine={3}, capital=3), 3)
+        return out["commanders"].keys() | out["troops"].keys()
+
+    assert can(63, -4) == can(63, 0) == can(63, 3) and {81, 119} <= can(63, -4)         # Abysia, whose own land is hot
+    picky = {k for k in can(80, 3) if gamedata.kind(k).value(gamedata.COLD_ONLY)}
+    assert can(80, 3) - can(80, -4) == picky
+
+
+@needs_game
 def test_hiring_is_always_paid_for():
     f = o.OrderFile(order_file(gold=130))
     f.hire(3, [114], [67, 67])
