@@ -659,7 +659,7 @@ class Bot:
             return
 
     def _spies(self) -> int:
-        return sum(k.stealthy and not k.leads for c in self.f.commanders for k in [gamedata.kind(c.unit.kind)])
+        return sum(steward.scouting(gamedata.kind(c.unit.kind)) or gamedata.kind(c.unit.kind).assassin for c in self.f.commanders)
 
     def _locals(self) -> None:
         """Raise the people of conquered provinces, with a leader of their own where nobody can lead them."""

@@ -346,7 +346,7 @@ def mage(view, province: int, purse: int) -> tuple[int, int] | None:
 def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
     """The cheapest who can hide. *plain* asks for real scouts, who lead nobody and cast nothing."""
     can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
-           if gamedata.kind(k).stealthy and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
+           if gamedata.kind(k).stealthy and gamedata.kind(k).leads < CAPTAIN and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
     return min(can, key=lambda x: x[1], default=None)
 
 
@@ -372,7 +372,7 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
                 out.append({"do": "sneak", "who": c.number, "to": min(fresh, key=lambda n: (wandered.get(str(n), 0), n))})
             elif here not in view.mine:
                 out.append({"do": "hide", "who": c.number})
-        elif kind.leads >= CAPTAIN and not kind.mage and here != view.home:
+        elif kind.stealthy and kind.leads >= CAPTAIN and not kind.mage and here != view.home and f.levels(c).get("holy", 0) < 3:
             continue                                        # nobody to lead here: `Bot._errands` sends them to where soldiers are
         elif not f.why_not(c, codes.PREACH) and here in view.mine and c.unit.kind not in view.silent:
             out.append({"do": "preach", "who": c.number})

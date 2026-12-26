@@ -5,6 +5,7 @@ import pytest
 
 from pforge.dominions.install import find_install
 from pforge.players import codes, gamedata, steward
+from pforge.players.bots import Bot
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 
@@ -36,3 +37,14 @@ def test_a_captain_who_can_hide_is_no_scout(nation, captain):
 def test_scouts_still_look_around(scout):
     order, = steward.household(realm(someone(1, scout, 5)), {})
     assert (order["do"], order["to"]) == ("sneak", 6)
+
+
+def test_harpies_who_lead_a_handful_count_as_scouts():
+    """Pangaea hired one harpy after another, since nobody who can lead was counted."""
+    view = realm(someone(1, 430, 5), someone(2, 2118, 2), someone(3, 429, 3))
+    assert Bot._spies(SimpleNamespace(f=view.orders)) == 2                                       # the harpy and the assassin
+
+
+def test_captains_are_not_hired_as_scouts(monkeypatch):
+    monkeypatch.setattr(steward.brief, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
+    assert steward.scout(None, 1) == (430, 35)
