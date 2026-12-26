@@ -316,7 +316,7 @@ class Kind:
                 bits, = _read("Q", at + 64)
                 far, times, ammo = row[10] != 0, row[11] or 1, row[12]
                 sorts = [bits >> 38 & 1, bits >> 39 & 1, bits >> 40 & 1]
-                force = self.strength if bits & 1 else self.strength // 3 if bits >> 58 & 1 else 0      # bows and slings, no crossbow
+                force = self.strength if bits & 1 else self.strength // 2 if bits >> 58 & 1 else self.strength // 3 if bits >> 62 & 1 else 0   # bows a half, crossbows a third
                 out.append(Arm(_text(at), row[2] + force, row[6], row[7],
                                times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
                                not far and ammo == 1, bool(bits & 64), bool(bits & 128),

@@ -32,9 +32,10 @@ def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shiel
     assert against(BARBARIAN) > 1.15 * against(HEAVY)
 
 
-def test_a_bow_is_drawn_with_a_third_of_the_strength():
-    k = gamedata.kind(ARCHER)
-    assert next(a for a in k.arsenal if a.name == "Short Bow").damage == 6 + k.strength // 3
+def test_a_bow_is_drawn_with_half_of_the_strength_and_a_crossbow_with_a_third():
+    k, c = gamedata.kind(ARCHER), gamedata.kind(CROSSBOW)
+    assert next(a for a in k.arsenal if a.name == "Short Bow").damage == 6 + k.strength // 2
+    assert next(a for a in c.arsenal if a.name == "Crossbow").damage == 8 + c.strength // 3
 
 
 def test_the_dice_are_fair():
@@ -53,7 +54,7 @@ def test_a_lance_is_used_once_and_a_javelin_twice():
     bolt = next(a for a in gamedata.kind(CROSSBOW).arsenal if a.name == "Crossbow")
     assert lance.once and not lance.far
     assert throw.far and throw.shots == 2 and throw.damage > 10             # thrown with the strength of the arm
-    assert bolt.pierces and bolt.pace == 0.5 and bolt.damage == 8           # which a crossbow does not ask for
+    assert bolt.pierces and bolt.pace == 0.5
 
 
 def test_the_horse_counts_too():
