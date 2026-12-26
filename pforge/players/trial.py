@@ -98,6 +98,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
                              "attacks": len(sent), **spent(bot.given), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
+                             "silent forts": len(brief.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
                              "waiting": sum(len(brief.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
                 match.save(view)
