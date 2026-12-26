@@ -80,6 +80,19 @@ through `Month.do`.
 | Play one measured game with the bot in every seat | `lab/trial.py` |
 | What one decision really brought, from a game played on twice from the same month | `lab/fork.py` |
 | How good is each part of the bot, from recorded games | `lab/scores.py` |
+| How sure is a score, when cases share their luck? | `lab/scores_stats.py` |
+| Which armies met in a recorded fight? | `lab/scores_fights.py` |
+| How good are the odds, the losses and the scouting? | `lab/scores_odds.py` |
+| What do staged fights say of orders and purchases? | `lab/scores_drills.py` |
+| How did whole games go, in the table of parts? | `lab/scores_games.py` |
+| Which of two versions is better, and what changed? | `lab/scores_pairs.py` |
+| How well does the bot play, in ten lines and the tables under them? | `lab/scores_board.py` |
+| What are the ten lines, their targets and their modules? | `lab/scores_board_lines.py` |
+| What does the scoreboard count in a game? | `lab/scores_board_obs.py` |
+| What explains a line: by nation, month, size, enemy, cause? | `lab/scores_board_deep.py` |
+| How sure is a line of the scoreboard, and how did it change? | `lab/scores_board_stats.py` |
+| The scoreboard in a terminal | `lab/scores_board_text.py` |
+| The scoreboard as a page | `lab/scores_board_page.py` |
 | Which settings help, from many noisy games | `lab/tuning.py` |
 | Why each soldier did what it did this month | `lab/trace.py` |
 | What a player knows and owns in a month, as data | `lab/sight.py` |

@@ -58,3 +58,35 @@ that the record does not say (runs from before it was noted).
 others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
 commander with the plans he passed over. The code is `pforge/lab/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings
 captains and soldiers together, and `plan=careful` forbids unlikely attacks up to the month that `early` gives.
+
+## The scoreboard: how well does the bot play?
+
+    python scripts/scores.py --board --bot dealing_a --before dealing_b        ten topics; add --deep for the tables under them
+    python scripts/scores.py --page out/board.html --bot dealing_a             both depths on one page, for a phone too
+
+It reads runs of `scripts/growth.py` that were played with `--trace` (`ab --trace` too) and plays nothing. **A case is a start** (a map and
+its seed): margins are two standard errors with each start as one case, "?" under five starts, and the change against `--before` is paired
+start by start on the starts both runs played. "no clear difference" means the change is within its margin. `!` marks a line clearly short of
+its target; `?` a target of our own. The code is `pforge/lab/scores_board*.py`.
+
+| Line | Better | Target | Counted as |
+|---|---|---|---|
+| Lands after 6 and 12 months, top half and all | higher | 12 least, 20 strong (guides); at 6 months 6 and 9 `?` | a wiped-out nation has 0 |
+| Nations with 20+ lands after 12 months | higher | | the user's yardstick: a good Jotunheim 20+, up to 30 undisturbed |
+| Lands won a month, months 2 to 6 | higher | 1.0 `?` | net gain from the end of month 1 to the end of month 6 |
+| Month of the first and second attack | lower | | 13 for never; two lands in one month count as two |
+| Attacks won, all year and first six months | higher | 90% | on independents |
+| Gold of soldiers lost per land won | lower | | dead of attacks only, mounts and commanders left out |
+| Commanders lost per nation in the year | lower | | in attack and defence |
+| Idle army-months | lower | | armies of 4 or more that neither attacked, besieged nor guarded; marching to meet counts |
+| Forts finished, mages, research | higher | | as month 12 begins |
+| Gold unspent, capital's resources and recruitment points unused | lower | gold 10% `?` | share of what the month had |
+| The capital's circle owned after 6 and 12 months | higher | | neighbours of the capital that armies can walk to |
+
+Under each line: by nation, month, size of party and kind of enemy, the causes of idle armies and soldiers, where the gold went, and said
+against won by size of party. Every table names the module that answers for it, so a bad line leads to the code.
+
+**Dashes.** Records made before this was added do not hold the capital's resources and points; the rows now do (`home arms`, `arms free`,
+`home points`, `points free`, `circle`, `circle owned`, `end circle owned`). For older ones the circle comes from the trace and the map
+(`--maps`); after 12 months it was off by one land for 5 of 54 nations in `dealing_a`. Not noted at all: the types of soldiers who fell
+defending, and lands taken without a battle.

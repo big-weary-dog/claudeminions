@@ -6,6 +6,11 @@
     python scripts/scores.py --against out/scores/2026-12-25_120000_fd61230.json
 
 Every run is kept in out/scores. docs/SCORES.md says what each measure means.
+
+The scoreboard of how well the bot plays, from recorded games with a trace:
+
+    python scripts/scores.py --board --bot dealing_a --before dealing_b          ten topics; --deep adds the tables under each
+    python scripts/scores.py --page out/board.html --bot dealing_a               the same as one page
 """
 from __future__ import annotations
 
@@ -21,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.lab import scores                                                # noqa: E402
+from pforge.lab import scores, scores_board, scores_board_page, scores_board_text  # noqa: E402
 
 OUT = ROOT / "out" / "scores"
 
@@ -36,12 +41,31 @@ def commit() -> str:
         return "unknown"
 
 
+def show_board(found: scores.Records, args) -> None:
+    """The scoreboard on the terminal, as a page, or both."""
+    tag = args.bot or scores.current(found.games)
+    maps = args.maps or next((m for m in (args.data / "mapnuke", ROOT / "out" / "mapnuke") if m.is_dir()), None)
+    report = scores_board.board(found.games, tag, args.before, maps)
+    if not report["games"]:
+        sys.exit(f"The run \"{tag}\" has no whole game of a year.")
+    if args.board:
+        print(scores_board_text.text(report, args.deep))
+    if args.page:
+        args.page.parent.mkdir(parents=True, exist_ok=True)
+        args.page.write_text(scores_board_page.html(report), "utf-8", newline="\n")
+        print(f"Page written to {args.page.resolve()}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, default=ROOT / "out", help="the folder with drills and growth in it")
     ap.add_argument("--bot", default="", help="the run in growth that shows today's bot; otherwise the newest with today's settings")
     ap.add_argument("--before", default="", help="an older run from the same starts, as the baseline for whole games")
     ap.add_argument("--against", help='an earlier report to compare with, or "last"')
+    ap.add_argument("--board", action="store_true", help="the scoreboard of how well the bot plays, instead of the table of its parts")
+    ap.add_argument("--deep", action="store_true", help="with --board: also the tables under each line")
+    ap.add_argument("--page", type=Path, help="write the scoreboard, both depths, to this file as one page of HTML")
+    ap.add_argument("--maps", type=Path, help="the folder of maps, for records that do not hold the capital's circle (default: mapnuke in --data)")
     args = ap.parse_args()
     began, found = time.time(), scores.read(args.data)
     if not found.drills and not found.games:
@@ -49,6 +73,8 @@ def main() -> None:
     tags = {g["tag"] for g in found.games}
     if wrong := [t for t in (args.bot, args.before) if t and t not in tags]:
         sys.exit(f"There is no run called {', '.join(wrong)}. There are: {', '.join(sorted(tags))}.")
+    if args.board or args.page:
+        return show_board(found, args)
     earlier = sorted(OUT.glob("*.json"))
     old = None
     if args.against:

@@ -17,7 +17,7 @@ from ..dominions import game
 from ..players import forts, gamedata, pretender
 from ..players.battle import SCENERY, Battle
 from ..players.bots import Bot
-from ..players.ask import captains, hiring, situation
+from ..players.ask import captains, hiring, means, situation
 from ..players.brain import forecast
 from ..players.brain.temper import STEWARD, tuned
 from ..players.match import Ground, Match
@@ -113,6 +113,23 @@ def _idle(view, bot: Bot) -> str:
     return IDLE[2] if max(odds, default=0) < bot.nerve else IDLE[3]
 
 
+def _ring(view) -> set[int]:
+    """The lands next to the capital that an army could ever walk to."""
+    return set(view.links.get(view.home, [])) - view.blocked
+
+
+def _home(view) -> dict[str, int]:
+    """For the scoreboard: how much of the capital's circle is ours, and what the capital could raise this month and did not."""
+    ring = _ring(view)
+    out = {"circle": len(ring), "circle owned": len(ring & view.mine)}
+    if view.home in view.mine:
+        have = means.means(view, view.home)
+        free = means.left(view, view.home, have)
+        out |= {"home arms": round(have.arms), "arms free": max(0, round(free.arms)),
+                "home points": round(have.points), "points free": max(0, round(free.points))}
+    return out
+
+
 def sides(who: list[int], a: dict, b: dict, swapped: bool = False) -> dict[int, dict]:
     """Settings for a game in which every other nation plays *a* and the rest *b*. In the *swapped* one each has the other."""
     return {n: a if (i % 2 == 0) != swapped else b for i, n in enumerate(who)}
@@ -187,7 +204,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                              "forts done": sum(bool(view.reports[x].fort) for x in view.mine),
                              "forts building": sum(bool(view.reports[x].building and not view.reports[x].fort) for x in view.mine),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders), "research": sum(f.research.values()),
-                             "waiting": sum(len(situation.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
+                             "waiting": sum(len(situation.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot), **_home(view)})
                 if traced:
                     tracks.append(watches[n].month(bot.month))
                 match.save(view)
@@ -212,6 +229,9 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
         ends = {n: match.look(n, 0 if gaps or stopped else month) for n in who}
         gaps += [{"nation": n, "month": month, "why": why} for n, (_, why) in ends.items() if why]
         last = {n: len(view.mine) if view else 0 for n, (view, _) in ends.items()}
+        for r in rows:
+            if r["month"] == months and (view := ends[r["nation"]][0]):
+                r["end circle owned"] = len(_ring(view) & view.mine)
     if gaps and not stopped:
         stopped = f"month {gaps[0]['month']}: a turn could not be read"
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
