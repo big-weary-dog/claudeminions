@@ -529,11 +529,7 @@ def current(games: list[dict]) -> str:
 
 
 def _name(nation: int) -> str:
-    name = gamedata.nation(nation).name
-    try:
-        return name.encode("latin-1").decode("utf-8")           # gamedata reads the e with an accent in Pyrene as two letters
-    except UnicodeError:
-        return name
+    return gamedata.nation(nation).name
 
 
 def group(nation: int) -> str:

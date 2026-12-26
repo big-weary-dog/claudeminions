@@ -71,7 +71,11 @@ def _start(size: int, *names: tuple[int, str]) -> int:
 
 
 def _text(at: int, most: int = 36) -> str:
-    return _exe()[at:at + most].split(b"\0")[0].decode("latin-1")
+    raw = _exe()[at:at + most].split(b"\0")[0]
+    try:
+        return raw.decode("utf-8")              # the accent in Pyrène
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
 
 
 def _read(fmt: str, at: int) -> tuple:
