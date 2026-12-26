@@ -167,7 +167,10 @@ version can be put in its place. `python scripts/growth.py parts` prints them. T
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
 | `errands` | scouts, priests, and leaders left behind | `household` | `errands.py` |
 | `faith` | the prophet, and thrones | `nearest`; `free` but nobody with an army, and not the builder of forts | `faith.py` |
-| `talk` | letters, peace and war | `moody` | `talk.py` |
+| `talk` | letters, peace and war | `moody`; `silent` writes nothing, offers and answers no peace and declares no war | `talk.py` |
+
+A plain bot has its extras set aside by settings, not by name: `talk=silent` leaves out diplomacy, `only_provoked` starts no war, and `steady`
+takes away what makes two bots of one temperament differ. The steward has all three.
 
 Every version gets the `Month` (`month.py`): the view, the temper with its numbers, the memory, and what was decided so far this month. Orders go
 through `Month.do`, nowhere else. `Part.keeps` names what a part writes into the memory between months.

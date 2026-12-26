@@ -57,7 +57,7 @@ def fit(m: Month, team: list[Commander], need: float, start: int = 0) -> list[fo
     aim, foes = m.memory.get("aim", 0), m.memory.get("foes", [])
     return [t for t in forecast.targets(m, team, start) if t.land not in m.claimed
             and t.odds >= need * (1 if t.sure else m.dials.unseen_care) * (0.85 if t.land == aim else 1)
-            and (m.temper.name != "steward" or (t.holder or 0) <= 4 or t.holder in foes)]    # no war that nobody asked for
+            and (not m.temper.only_provoked or (t.holder or 0) <= 4 or t.holder in foes)]     # no war that nobody asked for
 
 
 def to_the_others(m: Month, team: list[Commander]) -> int:
@@ -136,7 +136,7 @@ def watch(m: Month) -> None:
         here = next((t for t in teams if t[0].unit.province == fort), None)
         have = (strength.army(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
         if here and (goal := next((t for t in forecast.targets(m, here) if t.land in close and t.odds >= m.nerve
-                                   and (m.temper.name != "steward" or t.holder in m.memory.get("foes", []))), None)):
+                                   and (not m.temper.only_provoked or t.holder in m.memory.get("foes", []))), None)):
             attack(m, here, goal.land)
             teams.remove(here)
             continue

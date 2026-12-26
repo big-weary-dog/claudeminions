@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pickle
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from pforge.players.bots import Bot
 from pforge.players.brain import parts, shopping
 from pforge.players.brain.month import Month
 from pforge.players.brain.parts import PARTS
-from pforge.players.brain.temper import STEWARD, setting, tuned
+from pforge.players.brain.temper import STEWARD, TEMPERS, setting, tuned
 from pforge.players.captain import View
 
 MONTHS = sorted((Path(__file__).parent.parent / "out" / "same").glob("*.pickle"))           # from scripts/same.py record
@@ -57,7 +58,8 @@ def test_the_docs_list_every_part_and_version():
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
         "faith": "free",
-        "forecast": "taught", "groups": "nearest", "leading": "fetch", "plan": "ahead", "recruiting": "rules"}
+        "forecast": "taught", "groups": "nearest", "leading": "fetch", "plan": "ahead", "recruiting": "rules",
+        "talk": "moody"}
 
 
 @pytest.fixture(scope="module")
@@ -99,6 +101,24 @@ def test_the_part_that_plans_the_shopping_gives_no_orders(months):
     assert offers[0].land == m.view.home and offers[0].fort and offers[0].troops
     assert all(not s.fort for s in offers[1:]) and len({s.land for s in offers}) == len(offers)
     assert len(shopping.needs(m, offers, 100).foes) <= shopping.FOES and m.given == []
+
+
+def test_the_steward_gives_no_letters_or_peace_offers(months):
+    diplomacy, spoke = {"letter", "offer peace", "answer peace", "declare war"}, Counter()
+    for look, memory, seed in months:
+        for talk in ("silent", "moody"):
+            bot = Bot(STEWARD if talk == "silent" else tuned(STEWARD, {"talk": talk}), seed, json.loads(json.dumps(memory)))
+            bot.turn(look())
+            spoke[talk] += sum(a["do"] in diplomacy for a in bot.month.given)
+    assert not spoke["silent"] and spoke["moody"]                       # there was somebody to talk to
+
+
+def test_no_behaviour_hangs_on_the_name_of_a_temper():
+    names = "|".join([*TEMPERS, STEWARD.name])
+    by_name = re.compile(rf"""temper\.name\s*(==|!=|(not\s+)?in\b)|(==|!=)\s*([\w.]*temper\.name\b|["']({names})["'])""")
+    players = Path(__file__).parent.parent / "pforge" / "players"
+    found = [f"{f.name}: {line.strip()}" for f in players.rglob("*.py") for line in f.read_text("utf-8").splitlines() if by_name.search(line)]
+    assert not found
 
 
 def test_two_set_ups_share_a_game_and_change_sides():
