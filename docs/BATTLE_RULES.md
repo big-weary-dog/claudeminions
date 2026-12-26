@@ -38,6 +38,31 @@ value in the log of 63 battles out of 63. Not found yet: where the starting dela
 A soldier strikes once in 7,500 ticks, with every weapon at once; claws and the like strike twice. Checked on soldiers who were the only one
 of their type: of 159 gaps between their blows, 2 were shorter than 7 moments.
 
+## Morale and rout
+
+Measured in 360 staged fights, whose logs hold 1,879 checks of squads.
+
+- A squad's check: its morale, plus 5 x the share of its men still there (rounded, halves up), plus dice, against 14 plus dice. It breaks only if it
+  is lower. The dice are two open-ended sixes. (Checked: all 1,879 came out this way.)
+- The squad's morale is on average 0.8 under that of its unit type, and about 2 under for undisciplined independents.
+- Checks begin once at least 20% of the squad's starting men are gone, and nearly always come in rounds when someone died. Groups of four or fewer check whenever they are hit.
+- An army with less than half its health left: everyone checks every round, commanders too. With less than a quarter, the whole army runs.
+- When the last leader is dead or has run, the army runs as well. Of the independents who lost, 113 ran after losing their leaders and 87 after falling below a quarter.
+
+## Arrows
+
+From 14,595 logged shots, at about 25 foes.
+
+| Squares to the target | Shots that land on a square with a foe |
+|---|---|
+| up to 6 | 0.47 at precision 8, 0.56 at 10 and 12, 0.67 at 13 |
+| 6 to 12 | about 0.20 to 0.34 |
+| 12 to 36 | about 0.15 to 0.30 |
+| 36 and more | 0.05 |
+
+- An arrow that lands does about the damage that weapon and protection say on paper.
+- Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
+
 ## How far this is
 
 Followed action by action, 981 of 1,037 actions were predicted exactly over the first four rounds of three simple fights. In 25 mixed

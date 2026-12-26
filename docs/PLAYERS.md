@@ -136,13 +136,13 @@ own AI. The adventure always mixes both. They get the same view and the same ord
 | | |
 |---|---|
 | raider | attacks early, spreads out, breaks treaties |
-| turtle | walls, forts and peace; leaves home late with a big army |
+| turtle | walls, forts and peace; attacks only at good odds, and does not split an army |
 | sage | many mages, summons creatures, does not mind the neighbours |
 | schemer | spies, mercenaries, peace with everyone until you look weak |
 | zealot | priests and temples, sends unfriendly letters |
 | reveller | a bit of everything, by chance |
 
-Each also gets its own courage, army size and taste in soldiers from a seed, so two raiders are not the same.
+Each also gets its own courage and taste in soldiers from a seed, so two raiders are not the same.
 
 ### What the scripts know about playing well
 
@@ -152,7 +152,8 @@ The steward and the rivals share these habits. The numbers were measured by host
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
 - **Odds.** Scouts name the types they see, and our army is judged against exactly those: see [Who beats whom](#who-beats-whom). Reports are
-  averaged over months. One glance gets a safety margin. An army too small for a target gathers until it has enough.
+  averaged over months. One glance gets a safety margin. Then the fight is [played through](#playing-a-fight-through) to correct the odds.
+- **Moves.** All armies are planned together, for what each move is expected to gain: see [Choosing moves](#choosing-moves).
 - **Forts.** The second starts as soon as there is land for it, and more follow with land, income and the number of mages wanted.
   One commander, hired among conquered people where possible, builds and leads no soldiers. Forts go where their circles do not share
   provinces, or next to each other when there is no better place. Each gets a laboratory.
@@ -160,7 +161,7 @@ The steward and the rivals share these habits. The numbers were measured by host
   The capital calls up its sacred troops first.
 - **Mages.** One a month from each fort or laboratory unless something else is needed, local mages included. They stay in and study, except for up to two with a big army.
 - **Research goals.** One spell or item at a time, chosen for what our mages can cast. `study Falling Fires` in the adventure sets it yourself.
-- **Formations.** Infantry in front, archers behind, cavalry on the flanks with orders to charge the archers, or whoever stands at the back.
+- **Formations.** Each sort of soldier has its own squad, place and orders: see [Formations](#formations).
 - **Lost battles.** A place that beat us is not attacked again with as few. That fear fades each month scouts look again, and ends when it changes hands.
 - **Defence.** Armies come back when a rival stands next to a fort.
 
@@ -208,7 +209,67 @@ Orders were compared in 960 staged fights with the same soldiers. The result run
 | Militia and infantry | side by side | -0.02 |
 | | militia as a screen in front | -0.35 |
 
-Only the cavalry changed its orders. Attacking at once and aiming bows at archers made no clear difference, and the screen that guides suggest did harm.
+After these fights only the cavalry changed its orders. Attacking at once and aiming bows at archers made no clear difference, and the screen that guides suggest did harm.
+
+A later test at equal gold agrees. A small militia wall in front, paid for with fewer infantry, mostly did not pay:
+
+| Against | Infantry only | Infantry behind a militia wall |
+|---|---|---|
+| 14 Heavy Cavalry | 32 infantry won 12 of 12 | 24 infantry behind 11 militia won 3 of 12 |
+| 9 Knights | won 1 of 12 | won 3 of 12 |
+
+Only one arrangement was tried, and the militia replaced infantry. Adding militia to an army that stays the same was not tested.
+
+### Formations
+
+`pforge/players/lineup.py` gives every soldier one of five parts, read from the game's unit tables. The bots, the odds and the army tester all use the same list.
+
+| Part | Who | Where | Orders | Fewest |
+|---|---|---|---|---|
+| line | everyone else on foot | 5 squares ahead | hold and attack the closest | |
+| shoot | bows, slings and the like on foot, flying or not | 3 back | fire at the closest | 4 |
+| ride | anyone mounted, with or without a bow | 3 ahead, on one flank | attack the rearmost, or the archers where scouts have seen some | 4 |
+| fly | flyers who do not shoot | 5 ahead, on the other flank | fly and attack the commanders | 8 |
+| trample | whoever tramples, or rides something that does | 14 ahead, since they walk over friends as well | attack the closest | 2 |
+
+- A squad smaller than the last column joins the line, if there is one.
+- **Flyers** with these orders count 1.9 times in the odds and when choosing recruits. An army without its leaders runs.
+- **Tramplers** get extra damage in the odds against anyone smaller than they are, and none against others.
+- The shape of the line depends on the temperament. Raiders use skirmishers and turtles a double line. With fewer than 6 archers to wait for, the
+  line follows the temperament's stance, which for some is to attack at once.
+- Squads of fewer than 12, and those of commanders who cannot lead 80, stand in a box instead. Commanders stand 10 squares back.
+
+### Playing a fight through
+
+Adding up both armies says nothing about distance, time or panic. `pforge/players/clash.py` plays the fight round by round, with averages instead of dice: soldiers walk up, shoot,
+use their lances once, tire, lose heart and run, by the rules in [BATTLE_RULES.md](BATTLE_RULES.md). What is left of both armies corrects the odds from `matchup.py`. The knob `play` says how
+much: 0 is not at all, 1 is the correction as it was fitted. It is only used where scouts have named the troops.
+
+| | Old odds | Fight played through | Both |
+|---|---|---|---|
+| 3,773 staged fights, right about the winner | 67.4% | 70.5% | 70.8% |
+| 8,829 recorded attacks on independents, right about the winner | 83.7% | | 84.1% |
+| the same attacks, log-likelihood (nearer 0 is better) | -0.424 | | -0.408 |
+
+The staged fights were held out: the model was fitted eight times, each time without some of the enemies, and judged on those. The recorded attacks were not: the last two rows
+are measured on the same attacks that the mix was fitted to. 84% of those were won, so calling every one a win would be right as often. The gain there is in how sure to be, not in who wins.
+
+- Mages, spells and poison are left out, and so is everything sideways: flanks are only a share of men who get past the line.
+- A fight takes about 0.3 to 0.5 milliseconds. Answers are kept, so the same fight is not played twice. In a made-up realm with 8 armies, a month's plan took 0.1 seconds.
+
+### Choosing moves
+
+`pforge/players/campaign.py` plans all armies at once. A move is a land, the armies that take it, the place next to it where they meet, and how many months that takes.
+
+- **What a move is worth**: the chance to win times what the land is worth, less the gold in soldiers it is expected to cost, divided by the months it keeps them busy.
+- **The chance** comes from the odds, by a curve fitted to 3,900 attacks on independents: half are won at odds of 0.8. Fewer than 30 soldiers win less often at the same odds, and against another
+  nation the same odds count half (480 attacks).
+- **The cost** is up to a quarter of the army for a won battle, and 62% for a lost one (636 staged fights). `blood` says how much a gold piece of soldiers counts against one of land.
+- **A land** is worth 400 gold and 8 months of its income, more for a throne or beside one of our forts. A rival's land counts by temperament.
+- **Meeting up**: armies up to 4 months of marching away can be part of a move. Next month's recruits count as an army that has not left yet.
+- There is no smallest army. Nerve divides the odds, so a careful bot sees a worse chance.
+- The best set of moves is searched for with no army used twice and no land taken twice. It keeps the best 40 half-made plans at each step, so it can miss the very best.
+- Whoever has no move worth making goes towards a place they can take, to a stronger army, or to the border.
 
 ### Expansion, measured against good players
 
@@ -242,6 +303,8 @@ So it is better, but still short of the guides, and nations differ from 4 to 19.
 More caution (odds of 1.6 instead of 1.2) made no difference. An army still walks one province a month: two through our own plains would work for most, but not an
 attack two provinces away.
 
+**RESULT PENDING: expansion with formations, fights played through and planned moves is being measured separately. The table above is from before them.**
+
 ### Searching for better numbers
 
 `scripts/tune.py` plays for hours by itself and sums up what it learnt on one page:
@@ -250,7 +313,7 @@ attack two provinces away.
     python scripts/tune.py report --name first
     python scripts/tune.py stop --name first
 
-- **What it tunes.** The 30 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
+- **What it tunes.** The 32 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
 - **How.** Each nation in a game plays its own settings: one as we play now, two with random changes, three with what looks best so far.
   A statistical model keeps apart what the nation, the map, each knob and luck did (`pforge/players/tuning.py`).
 - **What counts.** Lands in the second half of the year, plus 1 for each fort and 0.2 for each mage. Otherwise it would win land by never building a fort.
@@ -336,3 +399,20 @@ python scripts/staged.py "20 Warden of Avalon line, 8 Crosswielder skirmish -4 6
 The second one prints where everyone stood after one round. That needs sacred troops: priests bless them, and the game then writes down the
 square of each. Twenty fights take about 15 seconds. From Python, `Stage.fight` in `pforge/players/staged.py` also gives the whole battle, every
 square and every distance. The map needs neighbouring provinces without guards of their own; `out/Forge_Test` has five pairs.
+
+### The army tester
+
+`scripts/drill.py` tries whole armies against the same 191 garrisons that our bots met in recorded games, led by the commanders they really had.
+
+```
+python scripts/drill.py rank 71                  # a nation's troops, alone and in twos, for two months of what its capital brings in
+python scripts/drill.py tactics 71 "25 Spire Horn Warrior, 20 Spire Horn Archer line -5 0 fire/closest"
+python scripts/drill.py versus 71 "25 Spire Horn Warrior line 5 0 hold and attack/closest" "25 Spire Horn Warrior box 5 9 fly and attack/commanders"
+python scripts/drill.py garrisons out/growth/some.json          # take the foes from other recorded games
+```
+
+- The first figure of each line is the share of its own gold that an army brought through, counting a lost battle as nothing.
+- `rank` lets everyone fight a few times, and only the better half goes on to more. `tactics` tries every way to use the first squad.
+- `versus` and `tactics` compare armies foe by foe, with two standard errors. A smaller difference is called no clear difference.
+- Fights are kept in `out/drills/fights.jsonl`. Asking again costs nothing, and asking for more only fights the new ones. Each game side by side takes about 1.4 GB (`--workers`).
+- **Commanders and troops** can be of the same type. So recorded games keep the types of the commanders, whom the turn file lists by themselves, and the tester sets them up as commanders.
