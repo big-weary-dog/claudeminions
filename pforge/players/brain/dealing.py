@@ -113,12 +113,15 @@ def weighed(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
         people = [c for c in m.f.commanders if c.number in able and armies.get(c.number)]
         return war.altogether(tuple(war.best(war.PLAN(now, war.gathered(now, _by_land(people), levy), worth_of))))
     able = free | {c.number for heads in lands.values() for c in heads}
-    top, chosen = value(armies), {}
+    top = value(armies)
+    as_is, chosen = top, {}
     for n, heads in lands.items():
         for lots in deals(armies, heads):
             if (gold := value(armies | lots)) > top + A_COIN:
                 top, chosen[n] = gold, lots
         armies = armies | chosen.get(n, {})
+    if chosen:
+        m.promised["dealing"] = top - as_is
     for n, lots in chosen.items():
         hand_over(m, lands[n], lots)
     return [t for team in captains.armies(m.view, 1) if (t := [c for c in team if c.number in able])] if chosen else teams

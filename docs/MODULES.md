@@ -78,6 +78,7 @@ through `Month.do`.
 | What it is for | Module |
 |---|---|
 | Play one measured game with the bot in every seat | `lab/trial.py` |
+| What one decision really brought, from a game played on twice from the same month | `lab/fork.py` |
 | How good is each part of the bot, from recorded games | `lab/scores.py` |
 | Which settings help, from many noisy games | `lab/tuning.py` |
 | Why each soldier did what it did this month | `lab/trace.py` |
