@@ -11,7 +11,7 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
     """What everyone does without being asked: mages study, priests preach, scouts look around."""
     out, f = [], view.orders
     for c in f.commanders:
-        if f.army(c) or c.order != codes.DEFEND:
+        if f.army(c) or c.order not in (codes.DEFEND, codes.HIDE):          # who hid last month still has that order, and moves on
             continue
         kind, here = gamedata.kind(c.unit.kind), c.unit.province
         if not f.why_not(c, codes.RESEARCH):
@@ -42,9 +42,6 @@ def errands(m: Month) -> None:
     for c in priests:                                   # those who love temples build them away from home
         here = v.reports[c.unit.province]
         if m.temper.priests > 2 and not here.temple and f.gold > 900 and m.do({"do": "build temple", "who": c.number}):
-            m.moved.add(c.number)
-    for c in f.commanders:                              # forts take months, and the builder has to stay
-        if c.order == codes.FORT:
             m.moved.add(c.number)
     for a in household(v, wandered):
         if a["who"] in m.moved:

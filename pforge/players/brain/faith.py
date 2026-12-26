@@ -14,8 +14,9 @@ def faith(m: Month) -> None:
     f, v = m.f, m.view
     god = v.gods.get(f.nation)
     if m.memory.get("prophet") not in {c.number for c in f.commanders}:
-        fit = [c for c in f.commanders if c.number not in m.moved and c.unit.province in v.mine and c.name != god and not gamedata.kind(c.unit.kind).mage]
-        # a priest gains little by it, and an army should not wait for the ceremony
+        fit = [c for c in f.commanders if c.number not in m.moved and c.unit.province in v.mine and c.name != god and not gamedata.kind(c.unit.kind).mage
+               and not gamedata.kind(c.unit.kind).stealthy and (f.turn > 5 or gamedata.kind(c.unit.kind).leads < 40)]
+        # A spy would only hide, and in the first months captains have land to win. A priest gains little by it, and an army should not wait for the ceremony.
         fit.sort(key=lambda c: (len(f.army(c)), bool(f.levels(c).get("holy")), c.number))
         if fit and m.do({"do": "become prophet", "who": fit[0].number}):
             m.memory["prophet"] = fit[0].number

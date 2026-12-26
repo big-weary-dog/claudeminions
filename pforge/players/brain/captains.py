@@ -24,7 +24,7 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
 
 @LEAD.version("muster")
 def on_the_spot(m: Month) -> list[dict]:
-    return muster(m.view, building.mason(m), m.apart)
+    return muster(m.view, building.mason(m), {*m.apart, *m.on_site})
 
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:

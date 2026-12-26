@@ -81,12 +81,19 @@ def local_builder(m: Month, sites: list[int]) -> bool:
     return False
 
 
+def unfinished(m: Month) -> list[int]:
+    """Forts begun and paid for that nobody works on, because the builder died or was called away."""
+    v = m.view
+    busy = {c.unit.province for c in m.f.commanders if c.order == codes.FORT}
+    return [n for n in v.mine if v.reports[n].building and n not in busy]
+
+
 def mason(m: Month) -> int:
     """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
     f, v = m.f, m.view
-    if len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials):
+    if not unfinished(m) and len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials):
         return 0
-    can = [c for c in f.commanders if c.order != codes.FORT and c.unit.province in v.mine         # who is at it stays there for months
+    can = [c for c in f.commanders if c.number not in m.on_site and c.unit.province in v.mine
            and not gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
            and c.number != m.memory.get("prophet") and not gamedata.kind(c.unit.kind).stealthy]
     old = m.memory.get("mason", 0)
@@ -106,8 +113,7 @@ def build(m: Month) -> None:
     """Forts whose circles do not overlap, a laboratory in each, and laboratories where mages live. Sets what to save for."""
     f, v, t = m.f, m.view, m.temper
     m.saving, god = 0, v.gods.get(f.nation)
-    free = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and c.unit.province in v.mine and c.name != god
-            and c.order != codes.FORT]
+    free = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and c.unit.province in v.mine and c.name != god]
 
     def send(people: list, site: int) -> Commander | None:
         """Whoever is nearest goes there. Returns them once they have arrived."""
@@ -136,10 +142,19 @@ def build(m: Month) -> None:
         if here and f.gold >= BUILDING_GOLD:
             m.do({"do": "build lab", "who": here.number})
         break
+    hands = [c for c in free if c.number == mason(m)]
+    if begun := unfinished(m):                      # paid for already: finish it before anything new
+        m.builder = not hands and not local_builder(m, begun)
+        sites = [n for n in begun if any(c.unit.province in v.paths(n) for c in hands)]
+        if sites:
+            site = min(sites, key=lambda n: min(v.paths(n)[c.unit.province][0] for c in hands if c.unit.province in v.paths(n)))
+            if here := send(hands, site):
+                m.do({"do": "build fort", "who": here.number})
+        if sites or not hands:                      # not if it lies out of reach
+            return
     if len(forts(v)) >= forts_wanted(v, t.forts, t.mages, m.dials):
         return
     sites = fort_sites(v)[:3]
-    hands = [c for c in free if c.number == mason(m)]
     m.saving = max(m.saving, FORT_GOLD if sites else FORT_GOLD // 2)
     m.builder = not hands and not local_builder(m, sites)       # nobody free: hire someone
     if hands and sites:

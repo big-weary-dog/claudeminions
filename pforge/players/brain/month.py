@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 
-from .. import brief
+from .. import brief, codes
 from . import strength
 from .temper import STEWARD, Temper
 
@@ -20,8 +20,9 @@ class Month:
         self.memory = {} if memory is None else memory                  # kept between months, so everything in it has to fit into JSON
         self.dice = random.Random(seed * 1000 + self.f.turn)
         self.apart = apart                                              # commanders who get no soldiers from us
+        self.on_site = {c.number for c in self.f.commanders if c.order == codes.FORT}       # a fort takes months, and its builder has to stay
         # as it goes
-        self.moved = set(taken)                                         # commanders who have their orders
+        self.moved = set(taken) | self.on_site                                    # commanders who have their orders
         self.given: list[dict] = []                                     # the orders, as they were given
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
