@@ -45,10 +45,6 @@ class Play:
     win: float = 0              # the chance to win
     prize: float = 0            # gold for the land itself, 0 if we must not touch it
 
-    @property
-    def sure(self) -> bool:
-        return self.win >= SURE
-
 
 def price(view, party: Party) -> float:
     """What they cost in gold, which is what we stand to lose."""
@@ -99,9 +95,9 @@ def alone(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
 
 @PLAN.version("careful")
 def careful(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
-    """Up to month `early` only attacks that are likely to be won. Of 236 others in the first three months, two in five were won, and
-    hardly any had a better land next door: these soldiers wait for the next recruits."""
-    return [p for p in plays(m, parties, worth_of) if p.sure or m.f.turn + p.months > m.dials.early]
+    """Up to month `early` only attacks won with a chance of at least `sure`, as FORECAST sees it. Of 236 with a chance below 0.7 in the first
+    three months, two in five were won, and hardly any had a better land next door: these soldiers wait for the next recruits."""
+    return [p for p in plays(m, parties, worth_of) if p.win >= m.dials.sure or m.f.turn + p.months > m.dials.early]
 
 
 def best(options: list[Play]) -> list[Play]:
