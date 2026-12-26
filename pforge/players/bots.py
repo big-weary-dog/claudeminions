@@ -13,7 +13,7 @@ import random
 from collections import Counter
 from dataclasses import asdict, dataclass
 
-from . import brief, campaign, codes, gamedata, lineup, matchup, plans, steward
+from . import brief, campaign, codes, gamedata, garrisons, lineup, matchup, plans, steward
 from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
@@ -634,6 +634,23 @@ class Bot:
 
     # gold
 
+    def _scouts(self) -> None:
+        """Hire scouts away from the forts, whose one commander a month is better spent on a mage or a captain."""
+        f, v = self.f, self.view
+        self.local_scouts = False
+        front = lambda n: -sum(m not in v.mine for m in v.near(n))                                      # noqa: E731
+        for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (front(n), n)):
+            pick = steward.scout(v, n, plain=True)
+            if not pick or (v.reports[n].unrest or 0) >= 30:
+                continue
+            self.local_scouts = True
+            if self._spies() < self.temper.scouts and f.turn > 1 and pick[1] <= f.gold - 40 and not f.provinces[n].commanders:
+                self._do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
+            return
+
+    def _spies(self) -> int:
+        return sum(k.stealthy and not k.leads for c in self.f.commanders for k in [gamedata.kind(c.unit.kind)])
+
     def _locals(self) -> None:
         """Raise the people of conquered provinces, with a leader of their own where nobody can lead them."""
         f, v = self.f, self.view
@@ -656,6 +673,7 @@ class Bot:
 
     def _purse(self) -> None:
         f, v, t = self.f, self.view, self.temper
+        self._scouts()
         for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
             if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == f.nation:
                 self._recruit(n)
@@ -731,7 +749,8 @@ class Bot:
             elif fort and self.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 else 0) and (
                     waiting >= t.dials.captain_for and room < waiting or f.turn < 6 and heads < t.dials.captains):
                 wants.append(steward.leader(v, n))              # not two months in a row: mages want the place too
-            if fort and count(lambda k: k.stealthy and not k.leads) < t.scouts and f.turn > 1 and self._chance(0.5):
+            # reports come from next door anyway, so one scout is worth a mage's place, and more only to those who love spying
+            if fort and not self.local_scouts and self._spies() < (t.scouts if t.scouts > 2 else min(1, t.scouts)) and f.turn > 1 and self._chance(0.5):
                 spies = [k for k in can if gamedata.kind(k).stealthy and (gamedata.kind(k).assassin or gamedata.kind(k).spy)]
                 wants.append((spies[0], can[spies[0]]) if spies and t.scouts > 2 and self._chance(0.6) else steward.scout(v, n))
             if fort and count(lambda k: k.priest and not k.mage) < t.priests * year and self._chance(0.4):
@@ -780,7 +799,10 @@ class Bot:
         for b in battles:
             if me not in b.sides:
                 continue
-            self.memory.get("seen", {}).pop(str(b.province), None)          # what stood there before no longer counts
+            seen = self.memory.setdefault("seen", {})
+            seen.pop(str(b.province), None)                 # what stood there before no longer counts
+            if left := garrisons.met(b):
+                seen[str(b.province)] = left                # whom we met, less the dead
             foe, theirs = (b.defender, "defender") if b.attacker == me else (b.attacker, "attacker")
             if b.winner == me:
                 guard.pop(str(b.province), None)

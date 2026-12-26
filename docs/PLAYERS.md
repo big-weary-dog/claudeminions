@@ -151,8 +151,8 @@ The steward and the rivals share these habits. The numbers were measured by host
 - **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
-- **Odds.** Scouts name the types they see, and our army is judged against exactly those: see [Who beats whom](#who-beats-whom). Reports are
-  averaged over months. One glance gets a safety margin. Then the fight is [played through](#playing-a-fight-through) to correct the odds.
+- **Odds.** Scouts name the types they see, and our army is judged against exactly those: see [Who beats whom](#who-beats-whom). What
+  reports say about numbers is put together over the months: see [What scouts are worth](#what-scouts-are-worth). Then the fight is [played through](#playing-a-fight-through) to correct the odds.
 - **Moves.** All armies are planned together, for what each move is expected to gain: see [Choosing moves](#choosing-moves).
 - **Forts.** The second starts as soon as there is land for it, and more follow with land, income and the number of mages wanted.
   One commander, hired among conquered people where possible, builds and leads no soldiers. Forts go where their circles do not share
@@ -163,6 +163,7 @@ The steward and the rivals share these habits. The numbers were measured by host
 - **Research goals.** One spell or item at a time, chosen for what our mages can cast. `study Falling Fires` in the adventure sets it yourself.
 - **Formations.** Each sort of soldier has its own squad, place and orders: see [Formations](#formations).
 - **Lost battles.** A place that beat us is not attacked again with as few. That fear fades each month scouts look again, and ends when it changes hands.
+  Who is left there is known to a man, from the battle itself: independents who ran away do not come back.
 - **Defence.** Armies come back when a rival stands next to a fort.
 
 Compared with the version before, from 15 identical starts with 8 nations on one map with about 20 provinces a player: 8.7 provinces by month 12 instead
@@ -171,6 +172,23 @@ of 6.4, and 6.9 mages instead of 4.1. Nations differ a lot: from 5 provinces to 
 A later version builds forts sooner. From 16 identical starts with the same 8 nations, against the one above: the second fort is seen around
 month 7 or 8 instead of 11, and by month 15 there are 2.8 forts instead of 1.8 and 7.9 mages instead of 7.3. Provinces at month 12 are the
 same, 7.8. Research is a little behind at that point, 8.8 levels instead of 10.1: the forts have to pay for themselves first.
+
+### What scouts are worth
+
+`garrisons.py` holds what is known about each land. Measured in two games against the truth in the host's own file, on all 1,281 inexact reports:
+
+- The percentage in a report is a margin, not an accuracy: 50 from next door, 30 with a scout inside, 10 with a spy. The truth was always
+  within it, anywhere in it, and one month's error says nothing about the next. There is no steady bias.
+- Independents change in 3 of 100 months, mostly because somebody fought them. A report that contradicts the older ones starts afresh.
+- So reports narrow the number down: 12 soldiers off on average after one report instead of 17, and 5 instead of 9 after six and more.
+- A land beside ours is reported every month without any scout. For an army that is about to attack, a scout inside is worth a few gold.
+  So scouts are hired where no fort is, if the people there offer any, and a fort hires one only when there is none at all.
+- A battle shows everyone who took part. After 28 attacks that independents beat off, 25 counts were exact, and three were one to three men too high.
+- A lone scout or commander can attack with orders to retreat from the rear, and learns the same: 98 of 98 were exact, and 33 of 35 lived.
+  It pays only where the decision hangs on it, up to about 40 gold. In two games that came up three times, so the bot does not do it.
+
+In six pairs of games, the guess at a garrison before an attack was off by 7.8 soldiers on average, against 18.1 for the last report alone.
+That won no land that these games could show: -0.1 lands, give or take 1.5.
 
 ### Who beats whom
 
