@@ -8,8 +8,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
-from ..players import brief, gamedata
-from ..players.ask import captains, strength
+from ..players import gamedata
+from ..players.ask import captains, fights, situation, strength
 from ..players.brain import forecast, study
 from ..players.brain.month import Month
 
@@ -71,13 +71,13 @@ def _within_reach(tale) -> list[forecast.Target]:
 
 
 def _about(t: forecast.Target) -> str:
-    return forecast.odds_words(t.odds, t.sure) + (("" if not t.sure else f", about {t.foes} defenders" if t.foes >= 5 else ", hardly any defenders"))
+    return fights.odds_words(t.odds, t.sure) + (("" if not t.sure else f", about {t.foes} defenders" if t.foes >= 5 else ", hardly any defenders"))
 
 
 def _neighbours(tale) -> list[int]:
     v = tale.view
     near = {v.holders.get(m) for n in v.mine for m in v.near(n)}
-    return sorted(h for h in near if h and h > 4 and h in brief.others(v))
+    return sorted(h for h in near if h and h > 4 and h in situation.others(v))
 
 
 # matters that cannot wait
@@ -85,7 +85,7 @@ def _neighbours(tale) -> list[int]:
 @_maker
 def _herald(tale, dice) -> Iterator:
     answered = {a["nation"] for a in tale.given if a["do"] == "answer peace"}
-    for n in brief.offers(tale.view):
+    for n in situation.offers(tale.view):
         if n in answered:
             continue
         name, god = tale.folk(n), tale.view.gods.get(n, "Their god")
@@ -103,7 +103,7 @@ def _loss(tale, dice) -> Iterator:
         who = tale.view.holders.get(land) or 0
         if land in tale.view.mine:
             continue
-        name, rival = tale.place(land), who > 4 and who in brief.others(tale.view)
+        name, rival = tale.place(land), who > 4 and who in situation.others(tale.view)
         choices = [Choice(f"Take {name} back", reply="Every map in the camp has the same place circled.", then=lambda: tale.aim(land, war=True)),
                    Choice("Pull in and guard what is left", reply="The gates are doubled, and the watch too.", then=lambda: tale.lean("guard", 5))]
         if rival:
@@ -199,7 +199,7 @@ def _temptation(tale, dice) -> Iterator:
         n = t.holder or 0
         if tale.view.orders.turn - tale.memory.get(f"friend {n}", -99) < 6:
             continue                                    # not in the months after we made or offered peace
-        if n > 4 and n not in foes and t.sure and t.odds >= 1.5 and n in brief.others(tale.view):
+        if n > 4 and n not in foes and t.sure and t.odds >= 1.5 and n in situation.others(tale.view):
             yield f"temptation {n}", Scene(
                 [dice.choice([f"A shepherd swears that {tale.folk(n)} left {tale.place(t.land)} nearly empty.",
                               f"Your spies keep coming back to one place: {tale.place(t.land)}, held for {tale.folk(n)} by very few."]) + f" ({_about(t)})"],
@@ -213,7 +213,7 @@ def _weary(tale, dice) -> Iterator:
     for n in tale.mind.get("foes", []):
         since = tale.memory.setdefault("wars", {}).setdefault(str(n), tale.view.orders.turn)
         months = tale.view.orders.turn - since
-        if months < 4 or n not in brief.others(tale.view):
+        if months < 4 or n not in situation.others(tale.view):
             continue
         name = tale.folk(n)
         yield f"weary {n}", Scene(
@@ -269,7 +269,7 @@ def _daring(tale, dice) -> Iterator:
             yield "daring", Scene(
                 [f"{head.name} asks to speak. " + dice.choice([f"\"Give me the word and I take {tale.place(t.land)} this month.\"",
                                                                f"\"{tale.place(t.land)}, tonight, before they count us.\""]),
-                 f"That is {men} soldiers against about {t.foes}: {forecast.odds_words(t.odds, True)}. Your steward would wait."],
+                 f"That is {men} soldiers against about {t.foes}: {fights.odds_words(t.odds, True)}. Your steward would wait."],
                 [Choice("Go, and come back", [{"do": "move", "who": c.number, "to": t.land} for c in team], f"{head.name} is gone before the wine is poured.",
                         lambda: tale.memory.update(dared=[head.name, t.land])),
                  Choice("Wait for more soldiers", reply=f"{head.name} bows, not very deeply.")], 3, 5)

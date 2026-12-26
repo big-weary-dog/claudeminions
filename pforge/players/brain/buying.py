@@ -3,11 +3,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .. import brief, gamedata, lineup, matchup
+from .. import gamedata, lineup, matchup
 from ..party import Means
-from ..ask import strength
-from ..ask.means import income, late, left, means      # noqa: F401  moved
-from . import garrisons
+from ..ask import garrisons, hiring, means, strength
 from .month import Month
 from .parts import Part
 
@@ -17,7 +15,8 @@ MOST_A_MONTH = 120          # soldiers from one province
 def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
            foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
     """The strongest lot of troops this province can really raise this month, beside those in its queue: {type: number}."""
-    return raised(brief.hiring(view, province)["troops"], purse, left(view, province, have or means(view, province)), taste, foes, tailor)
+    free = means.left(view, province, have or means.means(view, province))
+    return raised(hiring.hiring(view, province)["troops"], purse, free, taste, foes, tailor)
 
 
 def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0, foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
@@ -68,7 +67,7 @@ def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | 
 
 def measured(m: Month, n: int, learn: bool = True) -> Means:
     """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
-    have, better = means(m.view, n), m.memory.setdefault("better", {})
+    have, better = means.means(m.view, n), m.memory.setdefault("better", {})
     last, now = m.memory.get("queued", {}).get(str(n)), better.get(str(n), 1.05)
     if learn and last and last[2]:
         still = len(m.f.provinces[n].troops)

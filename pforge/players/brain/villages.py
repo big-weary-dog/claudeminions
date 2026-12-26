@@ -1,8 +1,7 @@
 """Raising the people of conquered provinces."""
 from __future__ import annotations
 
-from .. import brief
-from ..ask import captains
+from ..ask import captains, situation
 from . import buying
 from .month import Month
 
@@ -16,7 +15,7 @@ def villagers(m: Month) -> None:
     for n in sorted(lands, key=lambda n: -v.reports[n].resources)[:most and most + int(f.gold > 900) + int(f.gold > 1800) + int(f.gold > 3000)]:
         if f.gold < spare + m.saving:
             break
-        queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
+        queue, idle = f.provinces[n], len(situation.idle_troops(v, n))
         lot = buying.BUYER(m, n, f.gold - m.saving - spare // 2, 0.3)
         if sum(lot.values()) + idle + len(queue.troops) < m.dials.locals_lot:
             continue

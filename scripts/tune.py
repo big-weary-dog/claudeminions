@@ -30,7 +30,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 
 from pforge.lab import trial, tuning                                          # noqa: E402
 from pforge.players import gamedata                                           # noqa: E402
-from pforge.players.bots import STEWARD                                       # noqa: E402
+from pforge.players.brain.temper import STEWARD                                # noqa: E402
 
 OUT = ROOT / "out" / "tune"
 CHECKING = 0.3                  # share of the time for checking the winner in fresh games

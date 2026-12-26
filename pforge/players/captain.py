@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from collections import deque
 
-from . import forts, gamedata
+from . import codes, forts, gamedata
 from . import orders as o
 from .gamedata import gold
 from .news import PEACE_OFFER
-from .view import View, _shown, passable, ways  # noqa: F401  moved
+from .view import View, ways
 
 COMMANDER, SMITH, INFANTRY, PLATE = 114, 325, 67, 69        # Middle Age Ulm
 SOLDIERS, CLOCKWORK, LED = 1085, 2321, 30                   # a ritual, what it makes, and how many of those a smith leads
@@ -82,15 +82,15 @@ class Captain:
                     groups.setdefault(c.unit.province, []).append(c)
                     notes.append(f"{c.name} takes command of {LED} clockwork soldiers.")
                     continue
-                if here.lab and any(r.number == SOLDIERS for r in f.rituals) and not f.why_not(c, o.CAST) \
+                if here.lab and any(r.number == SOLDIERS for r in f.rituals) and not f.why_not(c, codes.CAST) \
                         and f.levels(c).get("earth", 0) >= 2 and f.gems["earth"] >= gamedata.spell(SOLDIERS).gems:
                     paid = f.cast(c, SOLDIERS)
                     notes.append(f"{c.name} builds clockwork soldiers for {paid} earth gems.")
                 elif here.lab:
-                    f.order(c, o.RESEARCH)
+                    f.order(c, codes.RESEARCH)
                 elif here.fort_holder == f.nation and f.gold >= o.BUILDING_GOLD:    # it can burn down
                     here.lab = True
-                    f.build(c, o.LAB)
+                    f.build(c, codes.LAB)
                     notes.append(f"{c.name} builds a laboratory in {view.names.get(c.unit.province)}.")
             elif (c.number not in (self.builder, self.busy) and c.unit.province > 0 and c.unit.province in view.mine
                   and (c.unit.kind in LEADERS or f.army(c))):
@@ -138,7 +138,7 @@ class Captain:
             if not who or f.turn < 2:
                 return []
             self.prophet = self.busy = who.number
-            f.order(who, o.PROPHET)
+            f.order(who, codes.PROPHET)
             return [f"{who.name} becomes our prophet."]
         thrones = [p for p in view.mine if view.reports[p].throne and p not in self.claimed]
         here = who.unit.province
@@ -147,7 +147,7 @@ class Captain:
         if here in thrones:
             self.busy = who.number
             self.claimed.add(here)
-            f.do(who, o.CLAIM_THRONE)
+            f.do(who, codes.CLAIM_THRONE)
             return [f"{who.name} claims the throne in {view.names.get(here, here)}."]
         ways = [(view.paths(p)[here], p) for p in thrones if here in view.paths(p)]
         if not ways:
@@ -208,12 +208,12 @@ class Captain:
         here, place = who.unit.province, view.names.get(self.site, self.site)
         if here != self.site:
             way = view.paths(self.site).get(here)
-            f.order(who, o.MOVE, way[1]) if way else f.order(who, o.DEFEND)
+            f.order(who, codes.MOVE, way[1]) if way else f.order(who, codes.DEFEND)
             return [f"{who.name} is on the way to build a fort in {place}."] if way else []
         if not view.reports[here].building and f.gold < forts.price(f.nation):
-            f.order(who, o.DEFEND)
+            f.order(who, codes.DEFEND)
             return []
-        paid = f.build(who, o.FORT)
+        paid = f.build(who, codes.FORT)
         return [f"{who.name} starts a fort in {place} for {paid} gold."] if paid else []
 
     def _lead(self, view: View, here: int, team: list[o.Commander], claimed: set[int], back: dict) -> list[str]:
@@ -271,5 +271,5 @@ class Captain:
         return 0
 
     def _go(self, view: View, c: o.Commander, target: int) -> None:
-        view.orders.order(c, o.MOVE, target)
+        view.orders.order(c, codes.MOVE, target)
         self.sent[c.number] = c.unit.province, target

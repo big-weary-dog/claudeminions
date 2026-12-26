@@ -16,13 +16,9 @@ from typing import Callable
 
 from . import codes, gamedata
 from . import orders as o
-from .ask.hiring import capital, hiring, silent_forts                                                      # noqa: F401  moved
-from .ask.options import commander_options, options, reach, strong as _strong                              # noqa: F401  moved
-from .ask.report import text                                                                               # noqa: F401  moved
-from .ask.situation import (FORTS, bill as _bill, commander_state, count_words, idle_troops, kind_name,     # noqa: F401  moved
-                            leads, nation_name, offers, order_words, others, state)                        # noqa: F401  moved
 from .commander_orders import BUILDING, COMMANDS, PLAIN
 from .gamedata import DataError, PATHS
+from .ask import hiring, options, situation
 
 
 class BadAction(ValueError):
@@ -112,7 +108,7 @@ class Desk:
         return int(value)
 
     def nation(self, value) -> int:
-        for n in others(self.view):
+        for n in situation.others(self.view):
             if str(value).strip().lower() in (str(n), gamedata.nation(n).name.lower()):
                 return n
         raise BadAction(f"There is no other player {value!r} in this game.")
@@ -145,7 +141,7 @@ def _command(name: str, needs: str, may: str = ""):
 @_command("move", "who to")
 def _move(d, who, to):
     c, n = d.who(who), d.land(to)
-    if n not in reach(d.view, c):
+    if n not in options.reach(d.view, c):
         way = "the border is closed this month" if n in d.view.links.get(c.unit.province, []) else "it is not next door"
         raise BadAction(f"{c.name} cannot go from {d.place(c.unit.province)} to {d.place(n)}: {way}.")
     d.f.order(c, codes.MOVE, n)
@@ -159,7 +155,7 @@ def _move(d, who, to):
 @_command("sneak", "who to")
 def _sneak(d, who, to):
     c, n = d.who(who), d.land(to)
-    if n not in reach(d.view, c):
+    if n not in options.reach(d.view, c):
         raise BadAction(f"{d.place(n)} cannot be reached from {d.place(c.unit.province)} this month.")
     if loud := next((u for u in d.f.army(c) if not gamedata.kind(u.kind).stealthy), None):
         raise BadAction(f"{c.name} leads troops who cannot hide, such as {gamedata.kind(loud.kind).name}.")
@@ -207,7 +203,7 @@ def _cast(d, who, spell, to=0, gems=0, monthly=False):
 def _forge(d, who, item, monthly=False):
     c = d.who(who)
     bill = d.f.forge(c, item, monthly)
-    return f"{c.name} forges {gamedata.item(item).name} for {_bill(bill)}."
+    return f"{c.name} forges {gamedata.item(item).name} for {situation.bill(bill)}."
 
 
 @_command("empower", "who path")
@@ -222,12 +218,12 @@ def _empower(d, who, path):
          "who", "troops squad")
 def _gather(d, who, troops=None, squad=0):
     c = d.who(who)
-    idle = idle_troops(d.view, c.unit.province)
-    room = leads(d.view, c) - len(d.f.army(c))
+    idle = situation.idle_troops(d.view, c.unit.province)
+    room = situation.leads(d.view, c) - len(d.f.army(c))
     if troops:
         chosen = []
         for kind, count in Counter(_units(troops, "troops")).items():
-            some = [u for u in idle + idle_troops(d.view, c.unit.province, True) if u.kind == kind][:count]
+            some = [u for u in idle + situation.idle_troops(d.view, c.unit.province, True) if u.kind == kind][:count]
             if len(some) < count:
                 raise BadAction(f"Only {len(some)} {gamedata.kind(kind).name} stand idle in {d.place(c.unit.province)}.")
             chosen += some
@@ -314,14 +310,14 @@ def _hire(d, at, commanders=None, troops=None):
         raise BadAction("Say whom to hire, in commanders or troops.")
     if n not in d.view.mine:
         raise BadAction(f"{d.place(n)} is not yours.")
-    can = hiring(d.view, n)
+    can = hiring.hiring(d.view, n)
     for kinds, known in ((heads, can["commanders"]), (bodies, can["troops"])):
         for k in dict.fromkeys(kinds):
             if k not in known:
                 raise BadAction(f"{gamedata.kind(k).name} cannot be hired in {d.place(n)}.")
     before = d.f.gold
     d.f.hire(n, heads, bodies)
-    return f"Hired in {d.place(n)}: {count_words(heads + bodies)}, for {before - d.f.gold} gold."
+    return f"Hired in {d.place(n)}: {situation.count_words(heads + bodies)}, for {before - d.f.gold} gold."
 
 
 @_action("unhire", "Take units out of a province's queue again and get the gold back.", "at", "commanders troops")
@@ -375,30 +371,30 @@ def _letter(d, nation, words, gold=0, gems=0, path="", item=0):
     if gold or gems or item:            # the words that go with a present never arrive, so they get a message of their own
         d.f.message(n, "", gold, item, (path, gems) if gems else None)
     d.f.message(n, words)
-    return f"Letter to {nation_name(n)}."
+    return f"Letter to {situation.nation_name(n)}."
 
 
 @_action("offer peace", "Propose a treaty.", "nation")
 def _peace(d, nation):
     n = d.nation(nation)
     d.f.offer_peace(n)
-    return f"Peace offered to {nation_name(n)}."
+    return f"Peace offered to {situation.nation_name(n)}."
 
 
 @_action("answer peace", "Accept or decline an offer you received.", "nation yes")
 def _answer(d, nation, yes):
     n = d.nation(nation)
-    if n not in offers(d.view):
-        raise BadAction(f"{nation_name(n)} has not offered peace.")
+    if n not in situation.offers(d.view):
+        raise BadAction(f"{situation.nation_name(n)} has not offered peace.")
     d.f.answer_peace(n, yes)
-    return f"Peace with {nation_name(n)} {'accepted' if yes else 'declined'}."
+    return f"Peace with {situation.nation_name(n)} {'accepted' if yes else 'declined'}."
 
 
 @_action("declare war", "End a treaty, or say what you mean to do.", "nation")
 def _war(d, nation):
     n = d.nation(nation)
     d.f.declare_war(n)
-    return f"War declared on {nation_name(n)}."
+    return f"War declared on {situation.nation_name(n)}."
 
 
 # carrying out

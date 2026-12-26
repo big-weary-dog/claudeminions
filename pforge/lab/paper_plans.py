@@ -11,10 +11,10 @@ import random
 from dataclasses import dataclass, field, fields, replace
 
 from ..players.brain import war
-from ..players.brain.forecast import UNSEEN
 from ..players.dials import OWN, Dials
 from ..players.forecast import CURVE, Curve
 from .paper import FULL, Party, State
+from ..players.ask.fights import UNSEEN
 
 UNKNOWN = 34                    # soldiers of an average nation to match a garrison that nobody has seen, care included
 FORT, MAGE, LOCAL = 1400, 180, 50          # a fort with its temple and laboratory

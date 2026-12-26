@@ -32,6 +32,7 @@ from pforge.players.battle import read_battles, report                        # 
 from pforge.players import brief                                              # noqa: E402
 from pforge.players.headless import play                                      # noqa: E402
 from pforge.players.match import Match, MatchError                            # noqa: E402
+from pforge.players.ask import options, report, situation                      # noqa: E402
 
 
 def run_play(args) -> None:
@@ -74,9 +75,9 @@ def run_new(args) -> None:
 def run_show(args) -> None:
     view = Match.open(args.game).view(args.nation)
     if args.json:
-        _print({"state": brief.state(view), "options": brief.options(view)})
+        _print({"state": situation.state(view), "options": options.options(view)})
     else:
-        print(brief.text(view))
+        print(report.text(view))
 
 
 def run_act(args) -> None:

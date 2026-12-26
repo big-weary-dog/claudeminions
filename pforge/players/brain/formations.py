@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .. import codes, gamedata, lineup, matchup
 from ..orders import Commander
-from . import garrisons
+from ..ask import garrisons
 from .month import Month
 from .parts import Part
 
@@ -21,7 +21,8 @@ def array(m: Month, c: Commander, land: int = 0) -> list[dict]:
     parts = lineup.squads(f.army(c))
     archers = any(matchup.shoots(k) for k in garrisons.garrison(m.view, land)) if land else False
     plan = dict(lineup.ORDERS)
-    shape = {"raider": "skirmish", "turtle": "double line", "reveller": m.dice.choice(list(codes.FORMATIONS))}.get(m.temper.name, m.dials.shape)
+    any_shape = m.dice.choice(list(codes.FORMATIONS))             # drawn for everybody, so that the dice fall the same whoever plays
+    shape = any_shape if m.temper.line_shape == "any" else m.temper.line_shape or m.dials.shape
     plan["line"] = plan["line"]._replace(formation=shape)
     if len(parts["shoot"]) < 6:                                     # nobody to wait for
         plan["line"] = plan["line"]._replace(order=m.temper.stance)

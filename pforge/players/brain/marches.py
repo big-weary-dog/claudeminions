@@ -6,7 +6,7 @@ from typing import Callable
 
 from .. import gamedata
 from ..orders import Commander
-from ..ask import captains, strength
+from ..ask import captains, fights, strength
 from . import forecast, formations, study
 from .month import Month
 from .parts import Part
@@ -90,8 +90,8 @@ def mass(m: Month, team: list[Commander]) -> None:
         return
     aim = m.memory.get("aim", 0)
     home = m.view.near(m.view.home) if m.view.home else ()
-    t = min(can, key=lambda t: (t.land != aim, forecast.wanted(m.view, team, t, m.nerve) - 6 * (t.land in home)))
-    more, here = forecast.wanted(m.view, team, t, m.nerve), team[0].unit.province
+    t = min(can, key=lambda t: (t.land != aim, fights.wanted(m.view, team, t, m.nerve) - 6 * (t.land in home)))
+    more, here = fights.wanted(m.view, team, t, m.nerve), team[0].unit.province
     old = m.memory.get("massing")
     if more and (not old or old[3] != m.f.turn or more < old[2]):
         m.memory["massing"] = [t.land, here, more, m.f.turn]
@@ -132,7 +132,7 @@ def watch(m: Month) -> None:
         close = [n for n in v.near(fort) if rival(n) and v.reports[n].scouted and v.reports[n].scouted.units >= 15]
         if not close:
             continue
-        threat = max(v.averages.get(n, v.reports[n].scouted.units) for n in close) * forecast.UNSEEN * strength.FOE_WORTH
+        threat = max(v.averages.get(n, v.reports[n].scouted.units) for n in close) * fights.UNSEEN * strength.FOE_WORTH
         here = next((t for t in teams if t[0].unit.province == fort), None)
         have = (strength.army(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
         if here and (goal := next((t for t in forecast.targets(m, here) if t.land in close and t.odds >= m.nerve

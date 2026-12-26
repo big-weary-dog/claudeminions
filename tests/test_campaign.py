@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import gamedata
-from pforge.players.ask import strength
+from pforge.players.ask import fights, strength
 from pforge.players.brain import forecast, war
 from pforge.players.brain.month import Month
 from pforge.players.brain.temper import STEWARD, tuned
@@ -21,7 +21,7 @@ def realm(monkeypatch):
 
     def targets(m, team, start, more=Counter()):
         men = sum(c.men for c in team) + sum(more.values())
-        return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, forecast.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
+        return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fights.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
     monkeypatch.setattr(forecast, "targets", targets)
     monkeypatch.setattr(strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
@@ -96,7 +96,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.undo()                                                       # the real targets, with the ground around them made up
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(strength, "army", lambda view, team: 1)
-    monkeypatch.setattr(forecast.Army, "of", lambda *a: None)
+    monkeypatch.setattr(fights.Army, "of", lambda *a: None)
     monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
     view.holders, view.reports, view.treaties, view.near = {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):
@@ -120,9 +120,9 @@ def test_no_party_and_no_land_is_used_twice():
 
 def test_better_odds_win_more_and_cost_less():
     odds = (0.3, 0.7, 1, 1.5, 2.5, 5)
-    assert sorted(map(forecast.PLAYED.curve.chance, odds)) == list(map(forecast.PLAYED.curve.chance, odds))
-    assert sorted(map(forecast.PLAYED.curve.losses, odds), reverse=True) == list(map(forecast.PLAYED.curve.losses, odds))
-    assert forecast.PLAYED.curve.chance(1.5, nation=True) < forecast.PLAYED.curve.chance(1.5)
+    assert sorted(map(fights.PLAYED.curve.chance, odds)) == list(map(fights.PLAYED.curve.chance, odds))
+    assert sorted(map(fights.PLAYED.curve.losses, odds), reverse=True) == list(map(fights.PLAYED.curve.losses, odds))
+    assert fights.PLAYED.curve.chance(1.5, nation=True) < fights.PLAYED.curve.chance(1.5)
 
 
 def test_a_crowd_can_spare_one_of_its_parties():

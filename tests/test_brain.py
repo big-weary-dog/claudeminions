@@ -15,7 +15,7 @@ from pforge.players.brain import parts, shopping
 from pforge.players.brain.month import Month
 from pforge.players.brain.parts import PARTS
 from pforge.players.brain.temper import STEWARD, TEMPERS, setting, tuned
-from pforge.players.captain import View
+from pforge.players.view import View
 
 MONTHS = sorted((Path(__file__).parent.parent / "out" / "same").glob("*.pickle"))           # from scripts/same.py record
 SHARED = {"sent", "aim", "bold", "foes"}                                                    # written by Month and by whoever gives us errands
@@ -115,7 +115,10 @@ def test_the_steward_gives_no_letters_or_peace_offers(months):
 
 def test_no_behaviour_hangs_on_the_name_of_a_temper():
     names = "|".join([*TEMPERS, STEWARD.name])
-    by_name = re.compile(rf"""temper\.name\s*(==|!=|(not\s+)?in\b)|(==|!=)\s*([\w.]*temper\.name\b|["']({names})["'])""")
+    by_name = re.compile(rf"""temper\.name\s*(==|!=|(not\s+)?in\b)|(==|!=)\s*([\w.]*temper\.name\b|["']({names})["'])"""      # compared
+                         rf"""|(\.get\(|\[)\s*[\w.]*temper\.name\b|["']({names})["']\s*:""")                                    # or looked up
+    for wrong in ('if m.temper.name == "sage":', '{"sage": 0.9}.get(m.temper.name, 0.25)', 'EAGER[m.temper.name]', 'LOOSE = {"reveller": 8}'):
+        assert by_name.search(wrong), wrong
     players = Path(__file__).parent.parent / "pforge" / "players"
     found = [f"{f.name}: {line.strip()}" for f in players.rglob("*.py") for line in f.read_text("utf-8").splitlines() if by_name.search(line)]
     assert not found

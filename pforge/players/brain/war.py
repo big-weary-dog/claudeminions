@@ -15,7 +15,7 @@ from typing import Callable
 
 from .. import codes, gamedata
 from ..orders import Commander
-from ..ask import captains, strength
+from ..ask import captains, means, strength
 from . import buying, forecast, marches, prizes
 from .month import Month
 from .parts import Part
@@ -169,7 +169,7 @@ def next_levy(m: Month) -> Counter:
     v = m.view
     if v.home not in v.mine:
         return Counter()
-    return Counter(buying.BUYER(m, v.home, int(m.dials.levy * buying.income(v)), m.elite))
+    return Counter(buying.BUYER(m, v.home, int(m.dials.levy * means.income(v)), m.elite))
 
 
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:

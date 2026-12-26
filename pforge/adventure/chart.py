@@ -12,8 +12,8 @@ from PIL import Image
 from scipy import ndimage
 
 from ..arena.play import plane_files
-from ..players import brief, gamedata
-from ..players.ask import captains
+from ..players import gamedata
+from ..players.ask import captains, situation
 
 WIDTH = 1000                # pixels of the picture sent to the browser
 
@@ -87,5 +87,5 @@ def known(view, folder: Path, aim: int = 0) -> dict:
             lands[n] = {"name": view.names.get(n) or f"Province {n}", "near": any(m in view.mine for m in view.near(n)), **row}
     holders = {row["who"] for row in lands.values() if row.get("who", 0) > 4}
     return {"key": Path(folder).name, "me": me, "aim": aim, "lands": lands,
-            "names": {n: brief.nation_name(n) for n in sorted({me, *holders})},
+            "names": {n: situation.nation_name(n) for n in sorted({me, *holders})},
             "planes": [{"title": p.title, "size": p.size, "middles": p.middles} for p in planes(str(folder))]}

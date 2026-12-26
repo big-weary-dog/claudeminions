@@ -5,8 +5,9 @@ import pytest
 
 from pforge.arena.play import ready
 from pforge.lab import trace
-from pforge.players.bots import STEWARD, Bot
+from pforge.players.bots import Bot
 from pforge.players.brain.war import Play
+from pforge.players.brain.temper import STEWARD
 
 
 def group(who, men, why, now=(), **more):

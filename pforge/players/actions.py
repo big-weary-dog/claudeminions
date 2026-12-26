@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 
 from . import codes, gamedata
-from .codes import *                    # noqa: F401,F403 - the order names
+from .codes import *                    # noqa: F403 - the order names
 
 PATHS = gamedata.PATHS
 SQUADS, ITEMS, ARGUMENT, SCRIPT_AT, LEVELS = 4, 24, 116, 136, 154         # in a commander, after the name

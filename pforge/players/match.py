@@ -23,11 +23,11 @@ from ..dominions.constants import CAVE_WALL, SEA
 from . import gamedata, pretender
 from .battle import Battle, read_battles
 from .bots import Bot
-from .captain import View
 from .codes import PREACH
 from .orders import OrderError, OrderFile
 from .recorder import watching
 from .replay import attach
+from .view import View
 
 SAVE = "pforgeplayer"
 RECORD = "record.npz"                   # where everyone stood in the last month's battles
@@ -94,7 +94,7 @@ class Match:
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
                bots: list[str | None] | None = None, seed: int = 0, own_god: bool = True) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
-        computer players take the other starts, except where *bots* names a temperament from bots.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
+        computer players take the other starts, except where *bots* names a temperament from brain/temper.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
         The nation whose god you saved keeps that god, unless *own_god* is off. All others get one with a build that suits most nations."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):

@@ -49,7 +49,7 @@ def test_harpies_who_lead_a_handful_count_as_scouts():
 
 
 def test_captains_are_not_hired_as_scouts(monkeypatch):
-    monkeypatch.setattr(captains.brief, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
+    monkeypatch.setattr(captains.hiring, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
     assert captains.scout(None, 1) == (430, 35)
 
 

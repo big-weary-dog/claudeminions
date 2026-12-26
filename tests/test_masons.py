@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import brief, codes, gamedata
-from pforge.players.ask import buildings, captains
+from pforge.players import codes, gamedata
+from pforge.players.ask import buildings, situation
 from pforge.players.brain import building, leading
 from pforge.players.brain.month import Month
 
@@ -51,7 +51,7 @@ def test_the_work_goes_on_without_paying_again(month):
 
 
 def test_a_builder_is_given_no_soldiers(month, monkeypatch):
-    monkeypatch.setattr(brief, "idle_troops", lambda view, n: [1] * 20)
+    monkeypatch.setattr(situation, "idle_troops", lambda view, n: [1] * 20)
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(mage=False, leads=40))
     now = month(commander(7, 3, codes.FORT))
     monkeypatch.setattr(building, "mason", lambda m: 0)

@@ -29,11 +29,12 @@ CODE = os.environ.get("BOT_CODE", str(ROOT))                  # whose bot this p
 sys.path.insert(0, CODE)
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.players.bots import STEWARD, TEMPERS, Bot                        # noqa: E402
+from pforge.players.bots import Bot                                           # noqa: E402
 
 try:
-    from pforge.players.brain.temper import tuned
+    from pforge.players.brain.temper import STEWARD, TEMPERS, tuned
 except ImportError:                                           # the bot from before it had parts
+    from pforge.players.bots import STEWARD, TEMPERS
     from pforge.players.dials import tuned
 
 try:

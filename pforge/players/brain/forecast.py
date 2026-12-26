@@ -9,7 +9,6 @@ from ..forecast import FORECASTS, Curve, Forecast
 from ..orders import Commander
 from ..ask import fights
 from ..ask.fights import PLAYED, Army
-from ..ask.fights import UNSEEN, odds_words, wanted      # noqa: F401  moved
 from .month import Month
 from .parts import Part
 

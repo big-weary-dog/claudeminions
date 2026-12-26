@@ -15,8 +15,8 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import replace
 
-from ..players import brief, codes, gamedata
-from ..players.ask import captains, strength
+from ..players import codes, gamedata
+from ..players.ask import captains, situation, strength
 from ..players.brain import forecast, marches, war
 from ..players.brain.month import Month
 
@@ -128,7 +128,7 @@ class Watch:
             options = near.get(i, [])
             why, goal, months, meet = whys.get(c.number) or (_still(options, i), 0, 0, 0)
             health = sum(max(1, gamedata.kind(u.kind).health) for u in army)
-            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": brief.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
+            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
                    "worth": round(sum(strength.worth(u.kind) for u in army)), "why": why, "to": c.target if c.order == codes.MOVE else 0, "goal": goal, "months": months, "meet": meet,
                    "free": sum(n not in view.mine and (view.holders.get(n) or 0) <= 4 for n in view.near(here)),
                    "now": _likeliest([p for p in options if not p.months]), "best": _likeliest(options), "passed": _passed(m, options, i, used)}
@@ -137,11 +137,11 @@ class Watch:
             parties.append(row)
         led = {u.number for c in f.commanders for u in f.army(c)}
         waits, loose = {}, []
-        idle = [c for c in f.commanders if not f.army(c) and brief.leads(view, c) >= 10 and not gamedata.kind(c.unit.kind).mage
+        idle = [c for c in f.commanders if not f.army(c) and situation.leads(view, c) >= 10 and not gamedata.kind(c.unit.kind).mage
                 and c.name != view.gods.get(f.nation) and c.unit.province in view.mine]
         for n in sorted({u.province for u in f.units.values() if u.squad == -1 and u.owner == f.nation}):
             for special in (False, True):
-                units = brief.idle_troops(view, n, special)
+                units = situation.idle_troops(view, n, special)
                 if not units:
                     continue
                 for u in units:
@@ -149,11 +149,11 @@ class Watch:
                 ways[n] = ways.get(n) or view.paths(n)
                 loose.append({"at": n, "men": len(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
                               "lost": sum(u.number in self.were_led for u in units), "nearest": min((ways[n].get(c.unit.province, (99,))[0] for c in idle), default=99),
-                              "mage": any(c.unit.province == n and brief.leads(view, c) >= 10 and gamedata.kind(c.unit.kind).mage for c in f.commanders),
+                              "mage": any(c.unit.province == n and situation.leads(view, c) >= 10 and gamedata.kind(c.unit.kind).mage for c in f.commanders),
                               "fresh": sum(waits[u.number] == f.turn for u in units), "since": min(waits[u.number] for u in units),
                               "worth": round(sum(strength.worth(u.kind) for u in units))})
         self.waits, self.were_led = waits, self.were_led | led
-        heads = [{"who": c.number, "at": c.unit.province, "leads": brief.leads(view, c), "to": c.target if c.order == codes.MOVE else 0,
+        heads = [{"who": c.number, "at": c.unit.province, "leads": situation.leads(view, c), "to": c.target if c.order == codes.MOVE else 0,
                   "why": "mason" if c.number == m.memory.get("mason") else m.why.get(c.number, ""), "order": c.order} for c in idle]
         out = {"nation": f.nation, "month": f.turn, "home": view.home, "lands": len(view.mine), "gold": f.gold,
                "beside": sorted({n for x in view.mine for n in view.near(x) if n not in view.mine and (view.holders.get(n) or 0) <= 4}),
@@ -212,7 +212,7 @@ def _still(options: list[war.Play], i: int | None) -> str:
 def _alone(m: Month, n: int) -> str:
     """Why nobody leads the soldiers who stand here."""
     view, f = m.view, m.f
-    able = [c for c in f.commanders if c.unit.province == n and brief.leads(view, c) and not gamedata.kind(c.unit.kind).mage and c.name != view.gods.get(f.nation)]
+    able = [c for c in f.commanders if c.unit.province == n and situation.leads(view, c) and not gamedata.kind(c.unit.kind).mage and c.name != view.gods.get(f.nation)]
     if able:
         return "busy" if all(c.number == m.memory.get("mason", 0) or c.number in m.on_site for c in able) else "full"
     if n not in view.mine:
@@ -226,7 +226,7 @@ def _alone(m: Month, n: int) -> str:
 
 def _plain(m: Month):
     """An ordinary captain of ours, to stand in for those we do not have."""
-    return min((c for c in m.f.commanders if brief.leads(m.view, c) >= captains.CAPTAIN and not gamedata.kind(c.unit.kind).mage),
+    return min((c for c in m.f.commanders if situation.leads(m.view, c) >= captains.CAPTAIN and not gamedata.kind(c.unit.kind).mage),
                key=lambda c: strength.worth(c.unit.kind), default=None)
 
 
@@ -246,7 +246,7 @@ def _more(m: Month) -> dict:
     def stand_in(number: int, land: int) -> war.Party:
         return war.Party((replace(plain, number=number, unit=replace(plain.unit, province=land)),), land)
     for n in sorted(view.mine) if plain else ():
-        units = brief.idle_troops(view, n)
+        units = situation.idle_troops(view, n)
         for part in range(0, len(units), captains.FULL_SQUAD):
             armies[number := -1000 * n - part - 1] = units[part:part + captains.FULL_SQUAD]
             extra.append(stand_in(number, n))
@@ -265,7 +265,7 @@ def _more(m: Month) -> dict:
 def _need(m: Month, lands: list[int]) -> dict[int, int]:
     """The fewest soldiers of our usual mix who would win each land beside ours, if they stood next to it, or 0 if no number of ours would."""
     view, f, plain, out = m.view, m.f, _plain(m), dict.fromkeys(lands, 0)
-    pool = sorted((u for c in f.commanders for u in f.army(c)), key=lambda u: u.kind) + [u for n in view.mine for u in brief.idle_troops(view, n)]
+    pool = sorted((u for c in f.commanders for u in f.army(c)), key=lambda u: u.kind) + [u for n in view.mine for u in situation.idle_troops(view, n)]
     for men in SIZES if plain else ():
         if men > len(pool):
             break

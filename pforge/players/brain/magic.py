@@ -1,11 +1,12 @@
 """What mages do besides reading: summon, forge, and search for magic sites."""
 from __future__ import annotations
 
-from .. import brief, codes, gamedata
+from .. import codes, gamedata
 from ..orders import Commander
 from . import study
 from .month import Month
 from .parts import Part
+from ..ask import options
 
 
 def scholars_item(m: Month, c: Commander) -> bool:
@@ -66,13 +67,12 @@ MAGIC = Part("magic", "rituals, forging and the search for magic sites", keeps=(
 def magic(m: Month) -> None:
     """Sometimes a summoning, else an item or a ritual in the laboratory, else a look around for magic sites."""
     f, v = m.f, m.view
-    eager = {"sage": 0.9, "reveller": 0.5, "zealot": 0.4, "schemer": 0.4}.get(m.temper.name, 0.25)
     for c in f.commanders:
         here = c.unit.province
         if c.number in m.moved or f.army(c) or here not in v.mine or set(f.levels(c)) <= {"holy"}:
             continue
-        if m.chance(eager) and not f.why_not(c, codes.CAST):
-            known = next((r["spells"] for r in brief.commander_options(v, c)["can"] if r["do"] == "cast"), [])
+        if m.chance(m.temper.casts) and not f.why_not(c, codes.CAST):
+            known = next((r["spells"] for r in options.commander_options(v, c)["can"] if r["do"] == "cast"), [])
             calls = [s for s in known if s["reach"] == 0 and gamedata.spell(s["id"]).effect in study.SUMMONS]
             if calls:
                 best = m.dice.choice(sorted(calls, key=lambda s: -gamedata.spell(s["id"]).level)[:3])

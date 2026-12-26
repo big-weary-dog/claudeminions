@@ -1,8 +1,8 @@
 """Who gets this month's one commander in a fort or laboratory, and the scouts hired elsewhere."""
 from __future__ import annotations
 
-from .. import brief, codes, gamedata
-from ..ask import captains
+from .. import codes, gamedata
+from ..ask import captains, hiring
 from ..ask.borders import front
 from . import leading, mages
 from .month import Month
@@ -57,7 +57,7 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
 
 def commander(m: Month, n: int) -> None:
     """One commander a month in every fort and laboratory, a mage unless something else is needed more."""
-    f, can = m.f, brief.hiring(m.view, n)["commanders"]
+    f, can = m.f, hiring.hiring(m.view, n)["commanders"]
     if f.provinces[n].commanders or f.gold <= 40:
         return
     if pick := next((w for w in wanted(m, n, can) if w and w[1] <= f.gold), None):

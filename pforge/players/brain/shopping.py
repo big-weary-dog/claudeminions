@@ -5,8 +5,8 @@ and local guards are the same as with "rules".
 """
 from __future__ import annotations
 
-from .. import brief, clash, gamedata, hire, party
-from ..ask import captains, means
+from .. import clash, gamedata, hire, party
+from ..ask import captains, hiring, means, situation
 from ..party import Means
 from . import buying, commanders, defences, forecast, mages, purse, recruiting, soldiers
 from .month import Month
@@ -38,7 +38,7 @@ def shops(m: Month, offices: list[int], measured: dict[int, Means]) -> list[hire
     v, out = m.view, []
     villages = [n for n in sorted(v.mine) if n not in offices and v.reports[n].fort_holder == m.f.nation and (v.reports[n].unrest or 0) < 30]
     for n in offices + villages:
-        can, fort = brief.hiring(v, n), bool(v.reports[n].fort)
+        can, fort = hiring.hiring(v, n), bool(v.reports[n].fort)
         leaders = {k: price for k, price in can["commanders"].items() if not gamedata.kind(k).mage}
         raises = fort or (v.reports[n].resources or 0) >= m.dials.locals_iron
         out.append(hire.Shop(n, can["troops"] if raises else {}, {} if m.f.provinces[n].commanders else leaders,
@@ -50,7 +50,7 @@ def needs(m: Month, offers: list[hire.Shop], gold: float) -> hire.Need:
     v, f, idle = m.view, m.f, [c for c in m.f.commanders if not m.f.army(c) and captains.CAPTAIN <= gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage]
     forts = [s.land for s in offers if s.fort]
     away = any(not s.fort and captains.scout(v, s.land, plain=True) for s in offers)
-    return hire.Need(gold, ahead(m), waiting=sum(max(0, len(brief.idle_troops(v, n)) - m.coming[n]) + len(f.provinces[n].troops) for n in sorted(v.mine)),
+    return hire.Need(gold, ahead(m), waiting=sum(max(0, len(situation.idle_troops(v, n)) - m.coming[n]) + len(f.provinces[n].troops) for n in sorted(v.mine)),
                      room=sum(commanders.room(m, n) for n in sorted(v.mine)), scouts=max(0, commanders.spies_wanted(m, away) - captains.spies(v)) if f.turn > 1 else 0,
                      months=march(m), ferries=sum(c.unit.province not in forts for c in idle))
 
@@ -70,7 +70,7 @@ def shop(m: Month, choose: hire.Choice) -> None:
     for n in offices:
         if f.provinces[n].commanders:
             continue
-        can = brief.hiring(v, n)["commanders"]
+        can = hiring.hiring(v, n)["commanders"]
         if n in measured and m.builder and f.turn > 2 and (pick := captains.builder(can)) and pick[1] <= f.gold:
             m.builder = not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
         elif pick := next((w for w in mages.specialists(m, n, can) if w and w[1] <= f.gold - cost(learned)), None):

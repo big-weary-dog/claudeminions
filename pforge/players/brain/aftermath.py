@@ -1,8 +1,7 @@
 """What a month's battles teach: who stands where, how strong those are who beat us, who came for us, and what there is to write about."""
 from __future__ import annotations
 
-from ..ask import strength
-from . import garrisons
+from ..ask import garrisons, strength
 from .temper import Temper
 
 

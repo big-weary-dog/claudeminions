@@ -21,7 +21,7 @@ from pathlib import Path
 from . import forts, gamedata
 from ..arena.save import MAGIC, MASK, VERSION
 from .actions import Actions
-from .codes import *                    # noqa: F401,F403 - the order names
+from .codes import *                    # noqa: F403 - the order names
 
 UNIT = 173                      # bytes per unit, its number included
 AFTER_NAME = 205                # bytes of a commander after the name

@@ -1,8 +1,8 @@
 """The soldiers of the forts, whatever gold is left over, and mercenaries."""
 from __future__ import annotations
 
-from .. import brief, gamedata
-from ..ask import captains, strength
+from .. import gamedata
+from ..ask import captains, situation, strength
 from ..ask.borders import front, quiet
 from ..ask.means import late
 from ..party import Means
@@ -48,7 +48,7 @@ def leftovers(m: Month) -> None:
     for n in sorted(quiet(v), key=lambda n: (n != v.home, not v.reports[n].fort, -front(v, n), n)):
         if spare(m) < 100:
             return
-        waiting = len(brief.idle_troops(v, n))
+        waiting = len(situation.idle_troops(v, n))
         if waiting > 60 or not v.reports[n].fort and len(f.provinces[n].troops) > 30:
             continue
         lot = buying.BUYER(m, n, spare(m), m.elite, buying.measured(m, n, False))

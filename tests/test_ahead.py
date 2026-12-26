@@ -9,6 +9,7 @@ from pforge.players.brain import forecast, war
 from pforge.players.brain.month import Month
 from pforge.players.brain.temper import STEWARD, tuned
 from pforge.players.forecast import Curve
+from pforge.players.ask import fights
 
 # 1 is ours. 2 is a dead end; 3 leads to 4 and that to 5
 LINKS = {1: (2, 3), 2: (1,), 3: (1, 4), 4: (3, 5), 5: (4,)}
@@ -18,7 +19,7 @@ LINKS = {1: (2, 3), 2: (1,), 3: (1, 4), 4: (3, 5), 5: (4,)}
 def realm(monkeypatch):
     guards = dict.fromkeys(LINKS, 20)
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
-    monkeypatch.setattr(forecast.Army, "of", lambda view, team, more=Counter(): sum(c.men for c in team) + sum(more.values()))
+    monkeypatch.setattr(fights.Army, "of", lambda view, team, more=Counter(): sum(c.men for c in team) + sum(more.values()))
     monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=guards[n]))
     monkeypatch.setattr(war.strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setitem(forecast.FORECAST.versions, "taught", lambda m, us, foe: forecast.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))

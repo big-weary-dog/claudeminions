@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from ..ask.means import income
-from . import building
 from .month import Month
+from ..ask import buildings
 
 
 def allowance(m: Month) -> int:
@@ -11,7 +11,7 @@ def allowance(m: Month) -> int:
     if not m.saving:
         return m.f.gold
     massing = m.memory.get("massing") or [0, 0, 0]
-    share = m.dials.fort_share + (0.2 if massing[0] and massing[2] <= 25 or len(building.forts(m.view)) > 1 else 0)
+    share = m.dials.fort_share + (0.2 if massing[0] and massing[2] <= 25 or len(buildings.forts(m.view)) > 1 else 0)
     return min(m.f.gold, max(m.f.gold - m.saving, int(share * income(m.view))))
 
 

@@ -1,9 +1,9 @@
 """Which soldiers have no leader, and who could lead them?"""
 from __future__ import annotations
 
-from .. import brief, codes, gamedata
+from .. import codes, gamedata
 from ..orders import Commander
-from . import captains
+from . import captains, situation
 
 
 def room(c: Commander) -> int:
@@ -12,7 +12,7 @@ def room(c: Commander) -> int:
 
 def crowds(view, few: int) -> dict[int, int]:
     """Soldiers without a leader, where there are at least *few*: {land: how many}."""
-    return {n: many for n in sorted(view.mine) if (many := len(brief.idle_troops(view, n))) >= few}
+    return {n: many for n in sorted(view.mine) if (many := len(situation.idle_troops(view, n))) >= few}
 
 
 def free(view, moved: set[int], mason: int = 0) -> list[Commander]:

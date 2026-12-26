@@ -23,12 +23,12 @@ import numpy as np
 
 from ..players import clash, gamedata, lineup, matchup
 from ..players.ask import strength
-from ..players.brain.forecast import PLAYED, UNSEEN
 from ..players.brain.parts import PARTS
 from ..players.brain.temper import STEWARD
 from ..players.dials import Dials
 from ..players.forecast import MEN, RAW
 from . import drill, trial
+from ..players.ask.fights import PLAYED, UNSEEN
 
 BANDS = (0, 0.1, 0.3, 0.7, 0.9, 1)
 TWO_THIRDS = 0.6, 0.72          # what "about two in three" means
@@ -288,7 +288,7 @@ def met(f: dict) -> Met:
     kinds = [k for n in f.get("kinds", []) if (k := names.get(n) or _by_name().get(n))]
     plain = [k for k in kinds if not gamedata.kind(k).mage]
     guess, fear = [], Dials().mage_fear if len(plain) < len(kinds) else 1.0
-    if plain and f["seen"]:                                                 # as in brain/forecast.py
+    if plain and f["seen"]:                                                 # as in ask/fights.py
         guess = [clash.wild(k, round(_likely(f) * fear / len(plain), 1)) for k in plain] + [clash.chief(strength.LEADER, 2)]
     return Met(ours, truth, guess, sum(n for k, n in there.items() if gamedata.kind(k).name in f.get("kinds", [])))
 
@@ -524,7 +524,7 @@ def whole(games: list[dict]) -> list[dict]:
 def current(games: list[dict]) -> str:
     """The newest run of a full year that was played with today's settings."""
     runs = [g for g in whole(games) if not g.get("mixed")]                  # two versions in one game say how they compare, not how good one is
-    now = vars(STEWARD) | vars(STEWARD.dials) | {k: part.usual for k, part in PARTS.items()}
+    now = vars(STEWARD) | vars(STEWARD.dials) | {k: part.usual for k, part in PARTS.items()} | STEWARD.parts
     fits = [g["tag"] for g in runs if g["dials"] and all(now.get(k) == v for k, v in g["dials"].items())]
     return fits[-1] if fits else next((g["tag"] for g in reversed(runs)), "")
 

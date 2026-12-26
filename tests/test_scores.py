@@ -143,3 +143,9 @@ def test_a_real_attack_is_judged_by_what_the_bot_acts_on():
     assert many["men"] == 60 and many["there"] == sum(n for _, n in foe.troops)
     assert 0 < scores.stated(few) < scores.stated(many) < 1
     assert scores.stated(many, nation=True) < scores.stated(many)       # a nation is a harder enemy
+
+
+def test_today_s_settings_are_the_steward_s_own_versions_too():
+    def run(tag, talk):
+        return {"tag": tag, "dials": {"talk": talk}, "curves": {"5": [1] * (scores.YEAR + 1)}}
+    assert scores.current([run("quiet", "silent"), run("chatty", "moody")]) == "quiet"

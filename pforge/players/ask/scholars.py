@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from collections import Counter
 
-from .. import brief, gamedata
+from .. import gamedata
 from ..gamedata import PATHS
+from . import hiring
 
 
 def research(kind: gamedata.Kind) -> float:
@@ -34,7 +35,7 @@ def reach(view) -> dict[str, int]:
             best[p] = max(best[p], n)
     for n in view.mine:
         if view.reports[n].lab:
-            for k in brief.hiring(view, n)["commanders"]:
+            for k in hiring.hiring(view, n)["commanders"]:
                 for p, level in likely(gamedata.kind(k)).items():
                     best[p] = max(best[p], level)
     return dict(best)

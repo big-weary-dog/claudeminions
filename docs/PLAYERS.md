@@ -130,7 +130,7 @@ magic. The game checks it, and a form it objects to is swapped for another. Ever
 
 ## Scripted rivals
 
-`pforge/players/bots.py` has six temperaments. `Match.create(..., bots=["raider", None, "sage"])` seats them; `None` leaves a seat to the game's
+`pforge/players/brain/temper.py` has six temperaments. `Match.create(..., bots=["raider", None, "sage"])` seats them; `None` leaves a seat to the game's
 own AI. The adventure always mixes both. They get the same view and the same orders as anyone else.
 
 | | |
@@ -147,7 +147,8 @@ Each also gets its own courage and taste in soldiers from a seed, so two raiders
 ### The parts of the brain
 
 `pforge/players/bots.py` only puts the parts in order. Each decision has a module in `pforge/players/brain`, and most have a name under which another
-version can be put in its place. `python scripts/growth.py parts` prints them. The first version is what everybody uses who says nothing else.
+version can be put in its place. `python scripts/growth.py parts` prints them. Who says nothing else gets each part's usual version, which is not always the
+first one in this table: `tests/test_brain.py` lists the usual version of every part that has more than one.
 
 | Part | What it decides | Versions | Module |
 |---|---|---|---|
@@ -171,6 +172,9 @@ version can be put in its place. `python scripts/growth.py parts` prints them. T
 
 A plain bot has its extras set aside by settings, not by name: `talk=silent` leaves out diplomacy, `only_provoked` starts no war, and `steady`
 takes away what makes two bots of one temperament differ. The steward has all three.
+
+What else sets temperaments apart are settings too: `line_shape` (how the front line stands), `casts` (how often a free mage tries to summon) and `whim`
+(how many of the best research goals are picked between).
 
 Every version gets the `Month` (`month.py`): the view, the temper with its numbers, the memory, and what was decided so far this month. Orders go
 through `Month.do`, nowhere else. `Part.keeps` names what a part writes into the memory between months.
@@ -222,7 +226,7 @@ same, 7.8. Research is a little behind at that point, 8.8 levels instead of 10.1
 
 ### What scouts are worth
 
-`garrisons.py` holds what is known about each land. Measured in two games against the truth in the host's own file, on all 1,281 inexact reports:
+`ask/garrisons.py` says what is known about each land, and `brain/garrisons.py` remembers it from month to month. Measured in two games against the truth in the host's own file, on all 1,281 inexact reports:
 
 - The percentage in a report is a margin, not an accuracy: 50 from next door, 30 with a scout inside, 10 with a spy. The truth was always
   within it, anywhere in it, and one month's error says nothing about the next. There is no steady bias.
@@ -396,6 +400,8 @@ Lands after twelve months:
 | Only safe attacks in the first three months (`plan=careful`) | 16 | 11.6 | 12.1 | +0.6 ± 0.5 |
 | Leaders walk to soldiers who have none (`leading=fetch`) | 24 | 13.2 | 15.0 | +1.8 ± 1.1 |
 | Looking four months ahead (`plan=ahead`) | 24 | 15.0 | 15.0 | 0.0 ± 1.3 |
+
+The ±0.5 in the first two rows is one standard error. The 95% margin is about twice that: ±1.0.
 
 Then captains shared out big armies, soldiers went on being hired while a fort was saved for, and nobody with an army became the prophet: 15.1 and 15.3 lands (+0.2 ± 1.1).
 Gold left over fell from 27 % to 12 % of what there was, so the last two are the default. Sharing out is not (`leading=bands`): our parties have 20 soldiers on average,

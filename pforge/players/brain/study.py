@@ -82,9 +82,8 @@ def study(m: Month) -> None:
         goal = None
     if not goal:
         best = rank(m.view, m.temper.schools)
-        loose = {"steward": 1, "reveller": 8}.get(m.temper.name, 3)
         if best:
-            pick = m.dice.choice(best[:loose])
+            pick = m.dice.choice(best[:m.temper.whim])
             goal = [pick.name, pick.school, pick.level]
         else:                                       # nothing special in reach: read widely
             school = min((s for s in SCHOOLS[:6] if f.research[s] < 9), key=lambda s: f.research[s], default="")

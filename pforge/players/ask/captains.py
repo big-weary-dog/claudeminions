@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Callable
 
-from .. import brief, codes, gamedata
+from .. import codes, gamedata
 from ..orders import Commander
-from . import strength
+from . import hiring, strength
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
@@ -27,7 +27,7 @@ def scouting(kind: gamedata.Kind) -> bool:
 
 
 def leader(view, province: int) -> tuple[int, int] | None:
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items() if gamedata.kind(k).leads >= CAPTAIN]
+    can = [(k, price) for k, price in hiring.hiring(view, province)["commanders"].items() if gamedata.kind(k).leads >= CAPTAIN]
     return min(can, key=lambda x: (x[1] / min(gamedata.kind(x[0]).leads, FULL_SQUAD), x[1]), default=None)
 
 
@@ -59,7 +59,7 @@ def builder(can: dict[int, int]) -> tuple[int, int] | None:
 
 def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
     """The cheapest who can hide. *plain* asks for real scouts, who lead nobody and cast nothing."""
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
+    can = [(k, price) for k, price in hiring.hiring(view, province)["commanders"].items()
            if gamedata.kind(k).stealthy and gamedata.kind(k).leads < CAPTAIN
            and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
     return min(can, key=lambda x: x[1], default=None)

@@ -3,8 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import brief, gamedata, matchup
-from pforge.players.brain import buying, garrisons
+from pforge.players import gamedata, matchup
+from pforge.players.brain import buying
+from pforge.players.ask import garrisons, hiring, means
+from pforge.players.party import Means
 
 try:
     gamedata.kind(18)
@@ -67,9 +69,9 @@ def test_the_horse_counts_too():
 def test_nobody_raises_beasts_that_poison_their_own_side(monkeypatch):
     hydra = 1831
     assert "poisoncloud" in gamedata.kind(hydra).abilities
-    monkeypatch.setattr(brief, "hiring", lambda view, land: {"troops": {hydra: 10, HEAVY: 10}})
-    monkeypatch.setattr(buying, "left", lambda view, land, have: buying.Means(200, 200, 0))
-    assert set(buying.greedy(None, 1, 300, have=buying.Means(200, 200, 0), foes={ARCHER: 30})) == {HEAVY}
+    monkeypatch.setattr(hiring, "hiring", lambda view, land: {"troops": {hydra: 10, HEAVY: 10}})
+    monkeypatch.setattr(means, "left", lambda view, land, have: Means(200, 200, 0))
+    assert set(buying.greedy(None, 1, 300, have=Means(200, 200, 0), foes={ARCHER: 30})) == {HEAVY}
 
 
 def test_what_fights_have_taught_corrects_what_scouts_see():

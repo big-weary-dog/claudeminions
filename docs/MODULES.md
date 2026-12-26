@@ -11,7 +11,7 @@ Read this before the code. It says which module answers what, and which may use 
 | Decisions | `pforge/players/brain/` | chooses, by what the questions say and what this player values | game, questions, other decisions |
 | Lab | `pforge/lab/` | plays test games, measures, reviews | everything |
 
-`tests/test_modules.py` checks who uses whom, and that every question module is in the list below.
+`tests/test_modules.py` checks who uses whom, and that every module of the questions, the decisions and the lab is in the tables below.
 
 **A question** takes a `view` or plain values and returns an answer. It gives no orders, keeps no memory, rolls no dice, and does not know the
 `Month`, the temper or the dials. If the answer depends on what somebody likes, it is a decision. Anybody can ask: the bot, the adventure, the
@@ -25,19 +25,67 @@ through `Month.do`.
 | Question | Module |
 |---|---|
 | Where do our forts stand, which are unfinished, and where could a fort or laboratory go? | `ask/buildings.py` |
-| Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
-| What does a mage bring, in research and paths? | `ask/scholars.py` |
 | What can a land raise in a month, and what is still free of it? | `ask/means.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
+| Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
+| What does a mage bring, in research and paths? | `ask/scholars.py` |
+| Which soldiers have no leader, and who could lead them? | `ask/companies.py` |
+| Whom can a province of ours recruit, and for how much? | `ask/hiring.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
 | How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
 | Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |
-| Which soldiers have no leader, and who could lead them? | `ask/companies.py` |
 | Which spells and items could our mages reach, and which spells can one of them cast? | `ask/spells.py` |
-| Whom can a province of ours recruit, and for how much? | `ask/hiring.py` |
 | What can we do this month, commander by commander and land by land? | `ask/options.py` |
 | How do things stand this month, as data? | `ask/situation.py` |
 | How does the month read, for a language model? | `ask/report.py` |
+
+## The decisions
+
+| What is decided | Module |
+|---|---|
+| The month as all parts share it, and the only way to give orders | `brain/month.py` |
+| Which parts can be swapped, and for which versions | `brain/parts.py` |
+| What a player is like: temperament, numbers and versions | `brain/temper.py` |
+| What the gold is spent on, and in which order | `brain/recruiting.py` |
+| The same, planned for all lands at once | `brain/shopping.py` |
+| How much of the gold each kind of buying may have | `brain/purse.py` |
+| Who is the one commander of the month, and where scouts are hired | `brain/commanders.py` |
+| Which priest or mage a fort gets | `brain/mages.py` |
+| Soldiers in the forts, mercenaries and gold left over | `brain/soldiers.py` |
+| Which soldiers a land raises for so much gold | `brain/buying.py` |
+| Soldiers raised among conquered people | `brain/villages.py` |
+| Local guards | `brain/defences.py` |
+| Forts and laboratories: where, when and who builds | `brain/building.py` |
+| Who leads whom, and when a captain is hired | `brain/leading.py` |
+| How many we take to stand in a land, from month to month | `brain/garrisons.py` |
+| Which forecast we go by, and the odds for lands in reach | `brain/forecast.py` |
+| What a land is worth to us | `brain/prizes.py` |
+| Which armies take which lands | `brain/war.py` |
+| The same, looking some months further | `brain/ahead.py` |
+| Where armies march, and which stay to guard a fort | `brain/marches.py` |
+| How soldiers stand and fight | `brain/formations.py` |
+| What the mages research | `brain/study.py` |
+| Which rituals are cast, what is forged, where sites are searched | `brain/magic.py` |
+| Prophets and thrones | `brain/faith.py` |
+| What those with no other orders do | `brain/errands.py` |
+| Letters, peace and war | `brain/talk.py` |
+| What the month's battles teach | `brain/aftermath.py` |
+
+## The lab
+
+| What it is for | Module |
+|---|---|
+| Play one measured game with the bot in every seat | `lab/trial.py` |
+| How good is each part of the bot, from recorded games | `lab/scores.py` |
+| Which settings help, from many noisy games | `lab/tuning.py` |
+| Why each soldier did what it did this month | `lab/trace.py` |
+| Write a game down month by month for a reader | `lab/review.py` |
+| Find known blunders in such a game | `lab/blunders.py` |
+| Try armies in many small staged battles | `lab/drill.py` |
+| Learn from recorded attacks how good each soldier is | `lab/school.py` |
+| Play a year of expansion on paper, without the game | `lab/paper.py` |
+| Who goes where in that paper year | `lab/paper_plans.py` |
+| Does a replay film keep the game's rules | `lab/referee.py` |
 
 ## How to work on it
 

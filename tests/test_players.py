@@ -12,11 +12,12 @@ from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.dominions.install import find_install
 from pforge.lab import referee
-from pforge.players import actions, battle, forts, gamedata, pictures
+from pforge.players import actions, battle, codes, forts, gamedata, pictures
 from pforge.players import orders as o
+from pforge.players.ask import hiring
 from pforge.players.actions import masked as hidden
 from pforge.players.battle import _follow, read_battles, report
-from pforge.players.captain import Captain, View
+from pforge.players.captain import Captain
 from pforge.players.film import SQUARE, _packed, film
 from pforge.players.march import deploy, ruler
 from pforge.players.staged import Fight, Squad, Stage, picture
@@ -26,6 +27,7 @@ from pforge.players.orders import Unit
 from pforge.players.recorder import ASK, BUILD, READ, RECORD, Recording, watching
 from pforge.players.replay import _units, attach
 from pforge.players.sight import GRANTS, Report, look
+from pforge.players.view import View
 
 needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
 
@@ -106,10 +108,10 @@ def test_moving_an_army():
     assert [c.name for c in f.commanders] == ["Götvid"]         # the dead one has no unit
     chief = f.commanders[0]
     f.assign(chief, [f.units[51], f.units[52]])
-    f.order(chief, o.MOVE, 9)
+    f.order(chief, codes.MOVE, 9)
     again = o.OrderFile(f.data())
     assert {u.number for u in again.army(again.commanders[0])} == {51, 52}
-    assert (again.commanders[0].order, again.commanders[0].target) == (o.MOVE, 9)
+    assert (again.commanders[0].order, again.commanders[0].target) == (codes.MOVE, 9)
     with pytest.raises(o.OrderError, match="own province"):
         f.assign(chief, [f.units[60]])
 
@@ -150,11 +152,10 @@ def test_a_god_gets_the_best_build_the_game_accepts(affords, tmp_path, monkeypat
 
 @needs_game
 def test_only_those_who_need_the_cold_ask_for_it():
-    from pforge.players import brief
 
     def can(nation, cold):
         here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1, scales={"cold": cold})
-        out = brief.hiring(SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=3, mine={3}, capital=3), 3)
+        out = hiring.hiring(SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=3, mine={3}, capital=3), 3)
         return out["commanders"].keys() | out["troops"].keys()
 
     assert can(63, -4) == can(63, 0) == can(63, 3) and {81, 119} <= can(63, -4)         # Abysia, whose own land is hot
@@ -164,16 +165,14 @@ def test_only_those_who_need_the_cold_ask_for_it():
 
 @needs_game
 def test_a_fort_with_nobody_to_offer_does_not_go_unnoticed(monkeypatch):
-    from pforge.players import brief
-    from pforge.players.ask import hiring
     from scripts import growth
 
     land = lambda **more: SimpleNamespace(**{"fort": 1, "fort_holder": 63, "sites": (), "people": 0, "lab": 0, "temple": 0, "scales": {"cold": -4}} | more)  # noqa: E731
     view = SimpleNamespace(reports={3: land(), 4: land(), 5: land(fort=0), 6: land(fort_holder=60)}, orders=SimpleNamespace(nation=63), home=3, mine={3, 4, 5, 6})
-    assert brief.silent_forts(view) == []
+    assert hiring.silent_forts(view) == []
     real = hiring.hiring
     monkeypatch.setattr(hiring, "hiring", lambda v, n: real(v, n) | ({"troops": {}} if n == 4 else {}))
-    assert brief.silent_forts(view) == [4]                      # not 5, which has no fort, nor 6, which is besieged
+    assert hiring.silent_forts(view) == [4]                      # not 5, which has no fort, nor 6, which is besieged
     assert growth.silences([{"nation": 63, "silent forts": 1}, {"nation": 63, "silent forts": 2}, {"nation": 60, "silent forts": 0}, {"nation": 57}]) == {63: 3}
 
 
@@ -208,7 +207,7 @@ def test_defence_is_paid_for_level_by_level():
 
 @needs_game
 @pytest.mark.parametrize("builder, what, right", [
-    (325, o.LAB, True), (325, o.TEMPLE, False), (1973, o.TEMPLE, True), (114, o.LAB, False), (114, o.TEMPLE, False)])
+    (325, codes.LAB, True), (325, codes.TEMPLE, False), (1973, codes.TEMPLE, True), (114, codes.LAB, False), (114, codes.TEMPLE, False)])
 def test_only_the_right_people_build(builder, what, right):
     f = o.OrderFile(order_file(gold=700, builder=builder))
     if right:
@@ -217,20 +216,20 @@ def test_only_the_right_people_build(builder, what, right):
     else:
         with pytest.raises(o.OrderError):
             f.build(f.commanders[0], what)
-        assert f.gold == 700 and f.commanders[0].order == o.DEFEND
+        assert f.gold == 700 and f.commanders[0].order == codes.DEFEND
 
 
 @needs_game
 def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
     f = o.OrderFile(order_file(gold=1000))
-    assert f.build(f.commanders[0], o.FORT) == 1000
+    assert f.build(f.commanders[0], codes.FORT) == 1000
     again = o.OrderFile(f.data())
-    assert again.facts(3)["building"] == 1 and (again.commanders[0].order, again.commanders[0].target) == (o.FORT, 1)
-    assert again.build(again.commanders[0], o.FORT) == 0
+    assert again.facts(3)["building"] == 1 and (again.commanders[0].order, again.commanders[0].target) == (codes.FORT, 1)
+    assert again.build(again.commanders[0], codes.FORT) == 0
     f = o.OrderFile(order_file(gold=1000, fort=1))
-    assert f.build(f.commanders[0], o.FORT) == 600 and f.facts(3)["building"] == 2
+    assert f.build(f.commanders[0], codes.FORT) == 600 and f.facts(3)["building"] == 2
     with pytest.raises(o.OrderError, match="bigger"):
-        o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], o.FORT)
+        o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], codes.FORT)
 
 
 @needs_game
@@ -238,10 +237,10 @@ def test_forts_cost_more_in_early_pangaea_and_middle_asphodel(monkeypatch):
     assert [forts.price(n) for n in (60, 7, 53)] == [1000, 1500, 1500]
     monkeypatch.setattr(o.forts, "price", lambda nation: 1500)
     f = o.OrderFile(order_file(gold=1600))
-    assert f.build(f.commanders[0], o.FORT) == 1500 and f.gold == 100
+    assert f.build(f.commanders[0], codes.FORT) == 1500 and f.gold == 100
     f = o.OrderFile(order_file(gold=1400))
     with pytest.raises(o.OrderError):
-        f.build(f.commanders[0], o.FORT)
+        f.build(f.commanders[0], codes.FORT)
 
 
 def test_gems_and_research():
@@ -341,13 +340,13 @@ def test_mercenaries_and_letters():
 @needs_game
 def test_special_orders_need_the_right_person_and_place():
     f, who = smith()
-    assert "ability" in f.why_not(who, o.ASSASSINATE) and "priest" in f.why_not(who, o.SACRIFICE)
-    assert "holy" in f.why_not(f.commanders[0], o.CLAIM_THRONE) or "priest" in f.why_not(who, o.CLAIM_THRONE)
-    assert f.why_not(who, o.RESEARCH) == "" and "hide" in f.why_not(who, o.HIDE)
+    assert "ability" in f.why_not(who, codes.ASSASSINATE) and "priest" in f.why_not(who, codes.SACRIFICE)
+    assert "holy" in f.why_not(f.commanders[0], codes.CLAIM_THRONE) or "priest" in f.why_not(who, codes.CLAIM_THRONE)
+    assert f.why_not(who, codes.RESEARCH) == "" and "hide" in f.why_not(who, codes.HIDE)
     spy = o.OrderFile(order_file(builder=428))
-    assert "somebody else's land" in spy.why_not(spy.commanders[0], o.ASSASSINATE)
+    assert "somebody else's land" in spy.why_not(spy.commanders[0], codes.ASSASSINATE)
     with pytest.raises(o.OrderError, match="paid for"):
-        f.do(who, o.CAST)
+        f.do(who, codes.CAST)
 
 
 def test_rivers_and_passes_open_with_the_season():

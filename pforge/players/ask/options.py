@@ -9,6 +9,7 @@ from ..commander_orders import COMMANDS
 from ..gamedata import PATHS
 from .hiring import hiring
 from .situation import idle_troops, kind_name, kinds_of, leads, offers, others
+from . import means
 
 UNDEAD_PRIESTS = 210            # in a nation's list of values
 # never offered in passing: they undo what the player has
@@ -133,7 +134,6 @@ def _recruit(k: int, price: int) -> dict:
 
 def options(view) -> dict:
     """Everything that can be done right now. Orders already given are taken into account."""
-    from ..brain import buying                                              # buying uses this module too
     f = view.orders
     lands = []
     for n in sorted(view.mine):
@@ -142,7 +142,7 @@ def options(view) -> dict:
         row["hire"] = {part: [_recruit(k, price) for k, price in kinds.items()]
                        for part, kinds in hire.items() if kinds}
         if hire["troops"]:
-            month = buying.left(view, n, buying.means(view, n))         # what soldiers can still use: gold is only one of three limits
+            month = means.left(view, n, means.means(view, n))         # what soldiers can still use: gold is only one of three limits
             row["left this month"] = {"resources": max(0, round(month.arms)), "recruitment points": max(0, round(month.points)),
                                       "sacred": max(0, month.holy)}
         level, most = f.facts(n)["defence"], min(100, (now.population or 0) // 10)

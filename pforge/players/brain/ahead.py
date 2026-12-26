@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from . import forecast, war
 from .month import Month
+from ..ask import fights
 
 BRANCH = 4                  # how many ways on are followed from each land
 
@@ -28,7 +29,7 @@ class Band:
     def __init__(self, road: Road, parties: list[war.Party]):
         self.road, m = road, road.m
         team, more = [c for p in parties for c in p.team], sum((p.recruits for p in parties), Counter())
-        self.army = forecast.Army.of(m.view, team, more)
+        self.army = fights.Army.of(m.view, team, more)
         self.men = sum(len(m.view.orders.army(c)) for c in team) + sum(more.values())
         self.cost = sum(war.price(m.view, p) for p in parties)
         self.known: dict[int, tuple | None] = {}

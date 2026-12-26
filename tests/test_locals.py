@@ -3,11 +3,10 @@ import random
 from collections import Counter
 from types import SimpleNamespace
 
-from pforge.players import brief, codes, dials, gamedata
-from pforge.players.bots import STEWARD
-from pforge.players.ask import captains
+from pforge.players import codes, dials, gamedata
+from pforge.players.ask import captains, situation
 from pforge.players.brain import buying, villages
-from pforge.players.brain.temper import tuned
+from pforge.players.brain.temper import STEWARD, tuned
 
 
 def country(seed):
@@ -33,7 +32,7 @@ def hired(monkeypatch, view, settings=None):
         return True
     monkeypatch.setattr(buying, "BUYER", levy)
     monkeypatch.setattr(captains, "leader", lambda v, n: (34, 60))
-    monkeypatch.setattr(brief, "idle_troops", lambda v, n: [0] * view.idle[n])
+    monkeypatch.setattr(situation, "idle_troops", lambda v, n: [0] * view.idle[n])
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(leads=40))
     villages.villagers(SimpleNamespace(f=f, view=view, saving=view.saving, temper=temper, dials=temper.dials, on_site=set(), do=do))
     return given

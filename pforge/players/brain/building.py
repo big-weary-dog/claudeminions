@@ -1,13 +1,12 @@
 """Forts and laboratories: where, when and by whom."""
 from __future__ import annotations
 
-from .. import brief, codes, gamedata
+from .. import gamedata
 from ..dials import Dials
 from ..forts import price as fort_price
 from ..orders import BUILDING_GOLD, Commander
-from ..ask import buildings
-from ..ask.buildings import fort_sites, forts, unfinished  # noqa: F401  moved
-from . import buying
+from ..ask import buildings, hiring, means
+from ..ask.buildings import fort_sites, forts, unfinished
 from .month import Month
 from .parts import Part
 
@@ -16,7 +15,7 @@ def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> in
     """How many forts to have by now. Each one with a laboratory trains a mage a month, so the more *mages* a player
     wants, the more forts. One more every few months, as far as land and income carry them, and sooner with gold to spare."""
     rich = view.orders.gold > 1200                          # more than can be spent in the forts there are
-    most = max(1, eager, mages // 2) + int(buying.income(view) // 400)
+    most = max(1, eager, mages // 2) + int(means.income(view) // 400)
     turn, lands = view.orders.turn, len(view.mine)
     early = 0 if turn < dials.fort_month and lands < dials.fort_lands else 1          # the first months belong to the armies that win land
     return 1 + min(most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
@@ -29,7 +28,7 @@ def local_builder(m: Month, sites: list[int]) -> bool:
         return True                                 # already on the way
     way = v.paths(sites[0]) if sites else {}
     for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (way.get(n, (99,))[0], n)):
-        can = [(price, k) for k, price in brief.hiring(v, n)["commanders"].items() if not gamedata.kind(k).mage and not gamedata.kind(k).stealthy]
+        can = [(price, k) for k, price in hiring.hiring(v, n)["commanders"].items() if not gamedata.kind(k).mage and not gamedata.kind(k).stealthy]
         if can and min(can)[0] <= f.gold and m.do({"do": "hire", "at": n, "commanders": {str(min(can)[1]): 1}}):
             return True
     return False
@@ -56,7 +55,7 @@ def to_save(m: Month, cost: int, hands: list[Commander], sites: list[int]) -> in
     """What to keep back for the next fort. Nobody can start before the builder is there, and until then more gold comes in."""
     walks = [m.view.paths(n)[c.unit.province][0] for n in sites for c in hands if c.unit.province in m.view.paths(n)]
     months = min(walks) if walks else 2                         # somebody has to be hired first, or land to be taken
-    return max(0, int(cost - m.dials.fort_trust * months * buying.income(m.view)))
+    return max(0, int(cost - m.dials.fort_trust * months * means.income(m.view)))
 
 
 def send(m: Month, people: list[Commander], site: int) -> Commander | None:
@@ -118,7 +117,7 @@ def chosen_site(m: Month, hands: list[Commander], sites: list[int]) -> int:
     f, v = m.f, m.view
     old = m.memory.get("site")
     cost = fort_price(f.nation)
-    if old == hands[0].unit.province and f.gold + 0.7 * buying.income(v) >= cost and not (v.reports[old].fort or v.reports[old].building):
+    if old == hands[0].unit.province and f.gold + 0.7 * means.income(v) >= cost and not (v.reports[old].fort or v.reports[old].building):
         sites = [old, *(n for n in sites if n != old)]          # no second thoughts when it is nearly paid for
     near = lambda n: min((v.paths(n).get(c.unit.province, (99,))[0] for c in hands), default=99)     # noqa: E731
     return old if old in sites else min(sites, key=lambda n: near(n) + sites.index(n))

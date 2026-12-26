@@ -31,6 +31,7 @@ def test_a_layer_uses_only_those_below(folder, never):
     assert not wrong
 
 
-def test_every_question_is_on_the_map():
+@pytest.mark.parametrize("folder", [PLAYERS / "ask", PLAYERS / "brain", ROOT / "pforge" / "lab"], ids=lambda f: f.name)
+def test_every_module_is_on_the_map(folder):
     told = (ROOT / "docs" / "MODULES.md").read_text(encoding="utf8")
-    assert not [f.name for f in (PLAYERS / "ask").glob("*.py") if f.name != "__init__.py" and f"ask/{f.name}" not in told]
+    assert not [f.name for f in folder.glob("*.py") if f.name != "__init__.py" and f"{folder.name}/{f.name}" not in told]

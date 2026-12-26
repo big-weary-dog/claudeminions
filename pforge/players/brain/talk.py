@@ -1,8 +1,7 @@
 """Letters, peace and war."""
 from __future__ import annotations
 
-from .. import brief
-from ..ask import captains, strength
+from ..ask import captains, situation, strength
 from .month import Month
 from .parts import Part
 
@@ -24,9 +23,9 @@ TALK = Part("talk", "letters, offers of peace and declarations of war", keeps=("
 def talk(m: Month) -> None:
     """As the temper has it: greets new neighbours, offers peace now and then, breaks it with the weak, and boasts or grumbles about battles."""
     t, v, met = m.temper, m.view, m.memory.setdefault("met", {})
-    for n in dict.fromkeys(brief.offers(v)):
+    for n in dict.fromkeys(situation.offers(v)):
         m.do({"do": "answer peace", "nation": n, "yes": m.chance(t.peace)})
-    neighbours = {h for h in v.holders.values() if h and h > 4 and h != m.f.nation} & set(brief.others(v))
+    neighbours = {h for h in v.holders.values() if h and h > 4 and h != m.f.nation} & set(situation.others(v))
     for n in sorted(neighbours):
         if str(n) not in met:
             met[str(n)] = m.f.turn
@@ -38,7 +37,7 @@ def talk(m: Month) -> None:
         elif v.treaties.get(n, 0) < 0 and m.f.turn > 10 and m.chance(t.betray) and weak(m, n):
             m.do({"do": "declare war", "nation": n})
     for n, won in m.memory.pop("fought", []):
-        if n in brief.others(v) and m.chance(0.6):
+        if n in situation.others(v) and m.chance(0.6):
             m.do({"do": "letter", "nation": n, "words": t.boast if won else t.grudge}, quiet=True)
 
 

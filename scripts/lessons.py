@@ -4,7 +4,7 @@
     python scripts/lessons.py ../*/out --write          and writes pforge/players/lessons.json
 
 Folders as in scripts/scores.py. Every fight is judged by a table made without it, once without all games from the same start and once without
-all games of the same nation. How the table is learned is in pforge/players/school.py.
+all games of the same nation. How the table is learned is in pforge/lab/school.py.
 """
 from __future__ import annotations
 

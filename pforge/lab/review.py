@@ -15,11 +15,11 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from ..players import brief, codes, gamedata
-from ..players.bots import STEWARD, Bot
-from ..players.ask import captains, strength
-from ..players.brain import buying, forecast
-from ..players.brain.temper import tuned
+from ..players import codes, gamedata
+from ..players.bots import Bot
+from ..players.ask import captains, hiring, means, situation, strength
+from ..players.brain import forecast
+from ..players.brain.temper import STEWARD, tuned
 from ..players.match import Match
 from . import trial
 
@@ -37,10 +37,10 @@ def heads(view) -> list[dict]:
         kind, army = gamedata.kind(c.unit.kind), f.army(c)
         plan = f.battle_plan(c) if army else {}
         out.append({
-            "id": c.number, "name": c.name, "kind": c.unit.kind, "at": c.unit.province, "order": brief.order_words(c),
+            "id": c.number, "name": c.name, "kind": c.unit.kind, "at": c.unit.province, "order": situation.order_words(c),
             "to": c.target if c.order in (codes.MOVE, codes.HIDE) else 0, "men": dict(Counter(str(u.kind) for u in army)),
             "health": c.unit.health, "wounds": f.afflictions(c.unit), "sick": sum("diseased" in f.afflictions(u) for u in army),
-            "worth": round(strength.army(view, [c])), "leads": brief.leads(view, c), "magic": f.levels(c), "god": c.name == god,
+            "worth": round(strength.army(view, [c])), "leads": situation.leads(view, c), "magic": f.levels(c), "god": c.name == god,
             "squads": [{"men": dict(Counter(str(u.kind) for u in units)), **{k: plan["squads"][i][k] for k in ("order", "target", "x", "y")}}
                        for i, units in enumerate(f.squads(c)) if units] if army else []})
     return out
@@ -51,13 +51,13 @@ def lands(view) -> dict[str, dict]:
     f, out = view.orders, {}
     for n in sorted(view.mine):
         now, queue = view.reports[n], f.provinces[n]
-        have = buying.means(view, n)
-        rest, can = buying.left(view, n, have), brief.hiring(view, n)
+        have = means.means(view, n)
+        rest, can = means.left(view, n, have), hiring.hiring(view, n)
         out[str(n)] = {
             "name": view.names.get(n, ""), "fort": now.fort or 0, "holder": now.fort_holder, "building": now.building or 0, "months": now.months or 0,
             "lab": bool(now.lab), "temple": bool(now.temple), "throne": now.throne, "defence": f.facts(n)["defence"], "unrest": now.unrest or 0,
             "people": now.population or 0, "faith": (now.strength or 0) * (1 if now.faith == f.nation else -1), "resources": now.resources or 0,
-            "idle": dict(Counter(str(u.kind) for u in brief.idle_troops(view, n))), "odd": len(brief.idle_troops(view, n, special=True)),
+            "idle": dict(Counter(str(u.kind) for u in situation.idle_troops(view, n))), "odd": len(situation.idle_troops(view, n, special=True)),
             "heads": [k for k, _ in queue.commanders], "troops": dict(Counter(str(k) for k, _ in queue.troops)),
             "means": [round(have.arms), round(have.points)], "rest": [round(rest.arms), round(rest.points)],
             "offers": [len(can["commanders"]), len(can["troops"])], "next": [m for m in view.near(n) if m not in view.mine]}
@@ -86,7 +86,7 @@ def snapshot(view, bot: Bot, gold: int, before: dict[str, int]) -> dict:
     """One nation in one month, after the bot gave its orders. *gold* and the gems *before* are from the start of the month."""
     f, goal = view.orders, bot.memory.get("goal")
     rows = view.scores.get(f.nation)
-    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": buying.income(view), "score": asdict(rows[-1]) if rows else {},
+    return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": means.income(view), "score": asdict(rows[-1]) if rows else {},
             "gems": dict(before), "gems left": dict(f.gems), "research": dict(f.research), "studying": f.studying, "goal": goal,
             "spent": trial.spent(bot.month.given), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
             "attacks": {str(k): v for k, v in trial._attacks(view, bot).items()}, "idle": trial._idle(view, bot), "notes": list(bot.month.notes),
@@ -143,7 +143,7 @@ def play(world: Path, seed: int, months: int, settings: dict | None = None, fold
 # in words
 
 def name(kind) -> str:
-    return brief.kind_name(int(kind))
+    return situation.kind_name(int(kind))
 
 
 def _men(kinds: dict, most: int = 4) -> str:
@@ -171,7 +171,7 @@ def told(b: dict, me: int) -> str:
     ours, theirs = (b["ours"], b["theirs"]) if b["attacker"] == me else (b["theirs"], b["ours"])
     lost = b["lost"] if b["attacker"] == me else b["lost"][::-1]
     side = lambda units, count: f"{count} ({_men(units, 3)})" if count else "nobody on record"      # noqa: E731
-    foe = brief.nation_name(b["defender"] if b["attacker"] == me else b["attacker"])
+    foe = situation.nation_name(b["defender"] if b["attacker"] == me else b["attacker"])
     return (f"{b['at']} {'WON' if b['winner'] == me else 'LOST'} {'attacking' if b['attacker'] == me else 'defending against'} {foe}"
             + (f" at odds {b['odds']}, {b['seen']} seen" if b.get("odds") is not None else "")
             + f": ours {side(ours, size(ours))}, theirs {side(theirs, size(theirs) + size(b['guards']))}, fell {lost[0]} to {lost[1]}")
@@ -192,7 +192,7 @@ def page(game: dict, nation: int, month: int) -> str:
     quiet = []
     for n, p in s["lands"].items():
         words = [w for w, yes in ((f"FORT{p['fort']}", p["fort"]), (f"fort in work, month {p['months']}", p["building"]), ("lab", p["lab"]), ("temple", p["temple"]), (f"throne{'' if int(n) in s['claimed'] else ' UNCLAIMED'}", p["throne"]),
-                                  (f"u{p['unrest']}", p["unrest"] > 10), (f"besieged by {brief.nation_name(p['holder'])}", p["holder"] != nation)) if yes]
+                                  (f"u{p['unrest']}", p["unrest"] > 10), (f"besieged by {situation.nation_name(p['holder'])}", p["holder"] != nation)) if yes]
         if p["idle"]:
             words.append(f"no leader: {_men(p['idle'])}")
         if p["odd"]:
@@ -211,10 +211,10 @@ def page(game: dict, nation: int, month: int) -> str:
     out += ["", "NEXT DOOR (odds of the best army that stands beside it)"]
     rows = sorted(s["beside"].items(), key=lambda x: (-x[1]["odds"], int(x[0])))
     for n, p in rows[:7]:
-        out.append(f"{n} {brief.nation_name(p['holder']) if p['holder'] else 'free'}: " + (f"{p['seen']} seen, {', '.join(name(k) for k in p['kinds'][:3])}" if p["seen"] is not None else "unknown") + (f", odds {p['odds']}" if p["odds"] else "")
+        out.append(f"{n} {situation.nation_name(p['holder']) if p['holder'] else 'free'}: " + (f"{p['seen']} seen, {', '.join(name(k) for k in p['kinds'][:3])}" if p["seen"] is not None else "unknown") + (f", odds {p['odds']}" if p["odds"] else "")
                    + (", THRONE" if p["throne"] else "") + (", fort" if p["fort"] else ""))
     if rows[7:]:
-        out.append("Also " + ", ".join(f"{n}{'' if p['seen'] is None else ' ' + str(p['seen'])}{' ' + brief.nation_name(p['holder']) if (p['holder'] or 0) > 4 else ''}{' THRONE' if p['throne'] else ''}" for n, p in rows[7:]))
+        out.append("Also " + ", ".join(f"{n}{'' if p['seen'] is None else ' ' + str(p['seen'])}{' ' + situation.nation_name(p['holder']) if (p['holder'] or 0) > 4 else ''}{' THRONE' if p['throne'] else ''}" for n, p in rows[7:]))
     out += ["", "COMMANDERS"]
     same: dict[str, list[str]] = defaultdict(list)
     for c in s["heads"]:

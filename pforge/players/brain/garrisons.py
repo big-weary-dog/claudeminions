@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from ..ask.garrisons import estimate, report
-from ..ask.garrisons import garrison, met, prey          # noqa: F401  moved
 from .month import Month
 from .parts import Part
 

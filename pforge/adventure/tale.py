@@ -21,8 +21,8 @@ from . import chart, desk, fights, scenes
 from ..core import economy
 from ..players import brief, gamedata
 from ..players.battle import Battle, read_battles, report
-from ..players.bots import STEWARD, TEMPERS, Temper, cast
-from ..players.ask import captains
+from ..players.bots import cast
+from ..players.ask import captains, hiring, situation
 from ..players.brain import garrisons, study
 from ..players.brain.month import Month
 from ..players.film import film
@@ -31,6 +31,7 @@ from ..players.orders import SCHOOLS, OrderError
 from ..players.recorder import Recording
 from ..players.replay import attach
 from .scenes import URGENT, Choice, Scene
+from ..players.brain.temper import STEWARD, Temper, TEMPERS
 
 PEOPLES = {60: "smiths in black steel, slow and hard to kill",
            73: "a jungle empire that pays its gods in blood",
@@ -127,8 +128,8 @@ class Tale:
         if not self.view:
             return None
         f = self.view.orders
-        return {"nation": brief.nation_name(f.nation), "month": f.turn, "gold": f.gold, "provinces": len(self.view.mine),
-                "soldiers": sum(len(f.army(c)) for c in f.commanders) + sum(len(brief.idle_troops(self.view, n)) for n in self.view.mine),
+        return {"nation": situation.nation_name(f.nation), "month": f.turn, "gold": f.gold, "provinces": len(self.view.mine),
+                "soldiers": sum(len(f.army(c)) for c in f.commanders) + sum(len(situation.idle_troops(self.view, n)) for n in self.view.mine),
                 "gems": sum(f.gems.values())}
 
     def begin(self) -> dict:
@@ -189,7 +190,7 @@ class Tale:
         for save in self._saves()[:3]:
             about = json.loads((save / "match.json").read_text("utf-8"))
             told = self._memory(save)
-            choices.append(Choice(f"Go on with {brief.nation_name(about['seats'][0])}, month {told.get('month', 1)}",
+            choices.append(Choice(f"Go on with {situation.nation_name(about['seats'][0])}, month {told.get('month', 1)}",
                                   then=lambda save=save: self._open(save)))
         choices.append(Choice("Begin a new tale", then=self._peoples))
         self.scene = Scene([], choices)
@@ -200,11 +201,11 @@ class Tale:
         def choose(n):
             self.picked = n
             self._levels()
-        self.scene = Scene([], [Choice(f"{brief.nation_name(n)}: {what}", then=lambda n=n: choose(n)) for n, what in PEOPLES.items()])
+        self.scene = Scene([], [Choice(f"{situation.nation_name(n)}: {what}", then=lambda n=n: choose(n)) for n, what in PEOPLES.items()])
         self.tell("(Or type the name of any other people of the Middle Ages.)", kind="quiet")
 
     def _levels(self) -> None:
-        self.tell("", f"{brief.nation_name(self.picked)} it is. How do the other gods feel about that?")
+        self.tell("", f"{situation.nation_name(self.picked)} it is. How do the other gods feel about that?")
         self.scene = Scene([], [Choice(f"{name.capitalize()}: {what}", then=lambda name=name: self._new(name)) for name, what in LEVELS.items()])
 
     def _new(self, level: str) -> None:
@@ -217,14 +218,14 @@ class Tale:
         self.memory = {"month": 1}
         self.battles = []
         view = self.match.view()
-        self.tell("", f"You open your eyes in {view.names.get(view.home, 'a city')}. The people of {brief.nation_name(self.picked)} are "
+        self.tell("", f"You open your eyes in {view.names.get(view.home, 'a city')}. The people of {situation.nation_name(self.picked)} are "
                   f"kneeling. They call you {view.gods.get(self.picked, 'Lord')}.")
         minds = self.match.about["bots"]
         self.tell("Travellers tell of the others who want the throne:")
         for n, god in sorted(view.gods.items()):
             if n != self.picked:
                 rumour = TEMPERS[minds[str(n)]["temper"]].about if str(n) in minds else "keeps their own counsel"
-                self.tell(f"  {god} of {brief.nation_name(n)}, who {rumour}.")
+                self.tell(f"  {god} of {situation.nation_name(n)}, who {rumour}.")
         self._month()
         self._go()
 
@@ -364,7 +365,7 @@ class Tale:
         return self.view.names.get(n) or f"province {n}"
 
     def folk(self, n: int | None) -> str:
-        return "free tribes" if n == 0 else "someone unknown" if n is None else brief.nation_name(n)
+        return "free tribes" if n == 0 else "someone unknown" if n is None else situation.nation_name(n)
 
     # what comes up
 
@@ -636,7 +637,7 @@ class Tale:
         home = self.view.home
         if home not in self.view.mine:
             raise brief.BadAction("You have lost your capital.")
-        can = brief.hiring(self.view, home)
+        can = hiring.hiring(self.view, home)
         singular = name.lower().removesuffix("s")
         for part in ("troops", "commanders"):
             if kind := next((k for k in can[part] if singular in gamedata.kind(k).name.lower()), None):
@@ -647,8 +648,8 @@ class Tale:
 
     def _look(self) -> None:
         f = self.view.orders
-        self.tell(f"You are {self.view.gods.get(f.nation)}, god of {brief.nation_name(f.nation)}. It is month {f.turn}. "
-                  f"You hold {_plural(len(self.view.mine), 'province')}, {f.gold} gold and {brief._bill({p: n for p, n in f.gems.items() if n})} gems.")
+        self.tell(f"You are {self.view.gods.get(f.nation)}, god of {situation.nation_name(f.nation)}. It is month {f.turn}. "
+                  f"You hold {_plural(len(self.view.mine), 'province')}, {f.gold} gold and {situation.bill({p: n for p, n in f.gems.items() if n})} gems.")
         if self.scene and self.scene.lines:
             self.tell(*self.scene.lines)
 
@@ -666,7 +667,7 @@ class Tale:
 
     def _fort(self, n: int) -> str:
         now = self.view.reports[n]
-        return f"a fort going up, month {now.months or 1} of the work" if now.building else (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else ""
+        return f"a fort going up, month {now.months or 1} of the work" if now.building else (situation.FORTS[now.fort] if now.fort < len(situation.FORTS) else "fort") if now.fort else ""
 
     def _kinds(self, team: list) -> str:
         names = Counter(gamedata.kind(u.kind).name for c in team for u in self.view.orders.army(c))
@@ -676,7 +677,7 @@ class Tale:
         f = self.view.orders
         for c in f.commanders:
             magic = ", ".join(f"{p} {n}" for p, n in f.levels(c).items())
-            self.tell(f"  {c.name}, {gamedata.kind(c.unit.kind).name}, in {self.place(c.unit.province)}: {brief.order_words(c)}"
+            self.tell(f"  {c.name}, {gamedata.kind(c.unit.kind).name}, in {self.place(c.unit.province)}: {situation.order_words(c)}"
                       + (f"; leads {self._kinds([c])}" if f.army(c) else "") + (f"; {magic}" if magic else ""))
 
     def _all_news(self) -> None:

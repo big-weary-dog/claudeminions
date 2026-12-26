@@ -179,7 +179,7 @@ def show(tags: list[str]) -> None:
         fights = [f for k in same for f in r[k]["fights"] if f["foe"] <= 4]
         print(f"\n{t}\n  at the end: " + "; ".join(f"{n} {', '.join(map(str, sorted(e)))}" for n, e in sorted(ends.items())))
         if silent := silences(rows):
-            print("  CHECK brief.hiring, forts that offered no soldiers or no commanders, counted each month: "
+            print("  CHECK ask/hiring.py, forts that offered no soldiers or no commanders, counted each month: "
                   + ", ".join(f"{gamedata.nation(n).name} {c}" for n, c in silent.items()))
         print(f"  attacks on free people: won {sum(f['won'] for f in fights)} of {len(fights)}")
         for a, b in ((1, 3), (4, 6), (7, 9), (10, 12)):

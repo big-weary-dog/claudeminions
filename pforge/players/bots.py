@@ -16,7 +16,7 @@ from dataclasses import asdict
 
 from .brain import aftermath, building, errands, faith, garrisons, leading, magic, recruiting, study, talk, war
 from .brain.month import Month
-from .brain.temper import STEWARD, TEMPERS, Temper                 # noqa: F401  (whoever uses bots needs all of them)
+from .brain.temper import Temper, TEMPERS
 
 
 class Bot:

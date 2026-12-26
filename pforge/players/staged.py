@@ -24,7 +24,6 @@ from pathlib import Path
 from . import codes, gamedata
 from .battle import TICK, Battle, read_battles
 from .match import Ground, Match
-from .orders import MOVE
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight; any two would do
 OTHERS = 50, 51                         # they get the other starting places, so that nobody starts among the armies
@@ -255,7 +254,7 @@ class Stage:
             if f.bless is not None:
                 orders.script(c, (["hold"] * f.bless + [BLESSING] * 5)[:5])
             if side == "left":
-                orders.order(c, MOVE, there)
+                orders.order(c, codes.MOVE, there)
         return who
 
 

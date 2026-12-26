@@ -1,16 +1,15 @@
 """Which priest and which mage a fort or laboratory should get."""
 from __future__ import annotations
 
-from .. import brief, gamedata
-from ..ask import captains, scholars
+from .. import gamedata
+from ..ask import buildings, captains, hiring, scholars
 from ..ask.means import income
-from . import building
 from .month import Month
 
 
 def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) -> tuple[int, int] | None:
     """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price."""
-    can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["commanders"].items() if price <= purse]
+    can = [(gamedata.kind(k), price) for k, price in hiring.hiring(view, province)["commanders"].items() if price <= purse]
     dear = 0.045 if purse < 500 else 0.025 if purse < 1000 else 0.012
 
     def value(x):
@@ -24,7 +23,7 @@ def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) 
 def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
     """The priest and the mage we would like to have from here, whoever is needed more first."""
     f, v, t, wants = m.f, m.view, m.temper, []
-    forts = len(building.forts(v))
+    forts = len(buildings.forts(v))
     if v.reports[n].fort and captains.ours(v, lambda k: k.priest and not k.mage) < t.priests * min(1.0, 0.3 + f.turn / 12) and m.chance(0.4):
         wants.append(captains.cheapest(can, lambda k: k.priest and not k.mage))
     # for the second fort a mage can wait a month, but not for the ones after it: mages are what forts are for

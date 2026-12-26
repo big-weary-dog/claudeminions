@@ -24,10 +24,11 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean, stdev
 
-from ..players import brief, codes, gamedata, lineup
-from ..players.brain import buying
+from ..players import codes, gamedata, lineup
 from ..players.match import Match
 from ..players.staged import LEFT, Fight, Squad, Stage, StageError
+from ..players.ask import hiring, means
+from ..players.party import Means
 
 GARRISONS = Path(__file__).parents[1] / "players" / "garrisons.json"
 SQUAD = re.compile(rf"(\d+) (.+?)(?: ({'|'.join(sorted(codes.FORMATIONS, key=len, reverse=True))}))?(?: (-?\d+) (-?\d+))?(?: ([a-z ]+)/([a-z ]+))?$")
@@ -256,14 +257,14 @@ class Budget:
     """What a nation's capital can spend in its first month."""
     nation: int
     gold: int
-    means: buying.Means
+    means: Means
     prices: dict[int, int]
 
 
 def budget(nation: int, world: Path) -> Budget:
     with tempfile.TemporaryDirectory(prefix="budget_", ignore_cleanup_errors=True) as folder:
         view = Match.create(Path(folder) / "game", world, seats=[nation], seed=1).view()
-        return Budget(nation, view.orders.gold, buying.means(view, view.home), dict(brief.hiring(view, view.home)["troops"]))
+        return Budget(nation, view.orders.gold, means.means(view, view.home), dict(hiring.hiring(view, view.home)["troops"]))
 
 
 def afford(b: Budget, kind: int, share: float = 1.0, months: int = 2) -> int:

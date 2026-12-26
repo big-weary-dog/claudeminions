@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 
 from ..players import brief, codes, forts, gamedata
 from ..players.bots import Bot
-from ..players.ask import strength
-from ..players.brain import building, buying, forecast
+from ..players.ask import strength, buildings, fights, hiring, means, options as asking, situation
+from ..players.brain import building, forecast
 from ..players.brain.month import Month
 
 FIGHT = ("arrange", "battle plan", "battle place", "battle script")     # how to fight, not what to do this month
@@ -240,7 +240,7 @@ def _page(tale) -> dict:
         if group and land:
             t = forecast.target(Month(v, memory=tale.mind), group, land)
             if t:
-                chances[land] = {"odds": round(t.odds, 2), "words": forecast.odds_words(t.odds, t.sure), "foes": t.foes}
+                chances[land] = {"odds": round(t.odds, 2), "words": fights.odds_words(t.odds, t.sure), "foes": t.foes}
     for r in rows:
         a, who = r["do"], lead.get(r["do"].get("who"))
         r.update(sort=sort(a), text=words(v, a))
@@ -255,7 +255,7 @@ def _page(tale) -> dict:
     types: dict[int, dict] = {}
     heads = [_commander(tale, now, c, types) for c in f.commanders]
     lands = [_land(v, n, types) for n in sorted(v.mine, key=lambda n: (n != v.home, not v.reports[n].fort, n))]
-    return {"month": f.turn, "gold": (start or tale.match.view()).orders.gold, "left": f.gold, "income": buying.income(v),
+    return {"month": f.turn, "gold": (start or tale.match.view()).orders.gold, "left": f.gold, "income": means.income(v),
             "forts": _forts(now), "orders": rows, "commanders": heads, "lands": lands, "types": types, "names": v.names,
             "study": f.study_plan, "goal": (tale.mind.get("goal") or [""])[0], "yours": len(tale.given) + len(tale.vetoed),
             "words": {"order": list(codes.BATTLE), "target": list(codes.TARGETS), "formation": list(codes.FORMATIONS),
@@ -325,11 +325,11 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
     kind, plan = gamedata.kind(c.unit.kind), f.battle_plan(c)
     _type(types, c.unit.kind)
     spells = [{"id": s.number, "name": s.name, "gems": s.gems, "needs": s.needs} for s in f.spells
-              if not s.ritual and s.needs and brief._strong(f, c, s.needs)]
+              if not s.ritual and s.needs and asking.strong(f, c, s.needs)]
     squads = [{"squad": i, "units": _units(types, units), **plan["squads"][i]} for i, units in enumerate(f.squads(c)) if units]
     return {"id": c.number, "name": c.name, "kind": c.unit.kind, "type": kind.name, "at": c.unit.province,
-            "god": c.name == v.gods.get(f.nation), "mage": kind.mage, "magic": f.levels(c), "leads": brief.leads(v, c),
-            "men": len(f.army(c)), "order": brief.order_words(c), "to": c.target if c.order in (codes.MOVE, codes.HIDE) else 0,
+            "god": c.name == v.gods.get(f.nation), "mage": kind.mage, "magic": f.levels(c), "leads": situation.leads(v, c),
+            "men": len(f.army(c)), "order": situation.order_words(c), "to": c.target if c.order in (codes.MOVE, codes.HIDE) else 0,
             "health": [c.unit.health, kind.health], "items": [gamedata.item(i).name for i in f.worn(c).values() if i > 0],
             "wounds": f.afflictions(c.unit), "squads": squads, "stand": plan["stand"], "script": plan["script"],
             "spells": sorted(spells, key=lambda s: s["name"]), "yours": str(c.number) in tale.mind.get("tactics", {}),
@@ -339,15 +339,15 @@ def _commander(tale, now: Draft, c, types: dict) -> dict:
 
 def _land(view, n: int, types: dict) -> dict:
     now, f = view.reports[n], view.orders
-    can = brief.hiring(view, n)
-    month = buying.left(view, n, buying.means(view, n)) if can["troops"] else None
+    can = hiring.hiring(view, n)
+    month = means.left(view, n, means.means(view, n)) if can["troops"] else None
     queue = f.provinces[n]
     return {"id": n, "name": view.names.get(n) or f"Province {n}", "home": n == view.home,
-            "fort": (brief.FORTS[now.fort] if now.fort < len(brief.FORTS) else "fort") if now.fort else "",
+            "fort": (situation.FORTS[now.fort] if now.fort < len(situation.FORTS) else "fort") if now.fort else "",
             "building": now.months or 1 if now.building else 0, "lab": bool(now.lab), "temple": bool(now.temple), "throne": now.throne or 0,
             "population": now.population or 0, "unrest": now.unrest or 0, "defence": f.facts(n)["defence"],
             "left": {"resources": max(0, round(month.arms)), "points": max(0, round(month.points)), "sacred": max(0, month.holy)} if month else None,
-            "idle": _units(types, brief.idle_troops(view, n)),
+            "idle": _units(types, situation.idle_troops(view, n)),
             "queue": {part: dict(Counter(k for k, _ in getattr(queue, part))) for part in ("commanders", "troops")},
             "can": {part: [{"id": _type(types, k), "gold": price, "resources": gamedata.kind(k).arms, "points": gamedata.kind(k).points}
                            for k, price in kinds.items()] for part, kinds in can.items()}}
@@ -356,7 +356,7 @@ def _land(view, n: int, types: dict) -> dict:
 def _forts(now: Draft) -> dict:
     """What there is, what the steward wants, and what is in the way."""
     v, bot = now.view, now.bot
-    have = building.forts(v)
+    have = buildings.forts(v)
     want = building.forts_wanted(v, bot.temper.forts, bot.temper.mages)
     begun = [r for r in now.rows if r["do"]["do"] == "build fort" and r["ok"] and not r["off"]]
     site = bot.memory.get("site")
@@ -364,7 +364,7 @@ def _forts(now: Draft) -> dict:
         why = "enough for now"
     elif any(not v.reports[c.unit.province].building for r in begun for c in v.orders.commanders if c.number == r["do"]["who"]):
         why = "the next one is begun this month"
-    elif not (sites := building.fort_sites(v)):
+    elif not (sites := buildings.fort_sites(v)):
         why = "no good place for the next one yet"
     elif v.orders.gold < (cost := forts.price(v.orders.nation)):
         why = f"saving for the next one: {v.orders.gold} of {cost} gold"
@@ -382,12 +382,12 @@ def options(tale, who: int) -> dict:
     c = next((c for c in v.orders.commanders if c.number == who), None)
     if not c:
         raise brief.BadAction("That commander is not there any more.")
-    out = brief.commander_options(v, c)
+    out = asking.commander_options(v, c)
     around = {}
     for row in out["can"]:
         for n in row.get("to", []) if isinstance(row.get("to"), list) else []:
             now = v.reports.get(n)
             around[n] = {"name": v.names.get(n) or f"Province {n}", "mine": n in v.mine,
-                         "holder": brief.nation_name(now.holder) if now and now.holder is not None else "unknown",
+                         "holder": situation.nation_name(now.holder) if now and now.holder is not None else "unknown",
                          "seen": round(v.averages.get(n, now.scouted.units)) if now and now.scouted else None}
     return out | {"places": around}

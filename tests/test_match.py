@@ -16,12 +16,14 @@ from pforge.arena.play import ready
 from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata
 from pforge.players.battle import Battle, Round
-from pforge.players.bots import STEWARD, TEMPERS, Bot, cast
-from pforge.players.ask import captains, strength
+from pforge.players.bots import Bot, cast
+from pforge.players.ask import buildings, means, options, report, situation, strength
+from pforge.players.ask.fights import wanted
 from pforge.players.brain import building, buying, forecast, garrisons, leading, study
 from pforge.players.brain.month import Month
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
+from pforge.players.brain.temper import TEMPERS
 
 hosted = pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 
@@ -92,10 +94,10 @@ def test_size_and_kind_decide_what_a_soldier_costs():
 def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
-    month, home = buying.means(view, view.home), view.home
+    month, home = means.means(view, view.home), view.home
     lot = buying.greedy(view, home, view.orders.gold, have=month)
     view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
-    spare = buying.left(view, home, month)
+    spare = means.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
     assert sum(lot.values()) >= 5 or spare.arms < 15                            # a few dear ones can use up all the resources
     match.save(view)
@@ -112,7 +114,7 @@ def test_the_long_view(world, tmp_path):
     assert len({g.school for g in best}) >= 3 and all(g.level > view.orders.research[g.school] for g in best)
     assert set(study.queue(view, best[0].school, best[0].level)) == {best[0].school}
     near = view.near(view.home)
-    assert view.home not in building.fort_sites(view) and not set(near) & set(building.fort_sites(view))     # one circle each
+    assert view.home not in buildings.fort_sites(view) and not set(near) & set(buildings.fort_sites(view))     # one circle each
     assert building.forts_wanted(view, 2) == 1
     captain = next(c for c in view.orders.commanders if gamedata.kind(c.unit.kind).leads >= 40)
     asked = {a["who"] for a in leading.muster(view)}
@@ -164,11 +166,11 @@ def test_more_looks_and_more_soldiers_make_better_odds():
     view = SimpleNamespace(near=lambda n: [2], holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
     once = forecast.targets(Month(view), [who])[0]
-    more = forecast.wanted(view, [who], once, 2 * once.odds)
+    more = wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
     often = forecast.targets(Month(view), [who])[0]
-    assert often.odds > once.odds and not forecast.wanted(view, [who], often, once.odds)
+    assert often.odds > once.odds and not wanted(view, [who], often, once.odds)
 
 
 def _told(*news):
@@ -200,9 +202,9 @@ def test_messages_are_made_readable():
 def test_orders_as_data_reach_the_game(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[73])
     view = match.view()
-    state, can = json.loads(json.dumps(brief.state(view))), json.loads(json.dumps(brief.options(view)))
+    state, can = json.loads(json.dumps(situation.state(view))), json.loads(json.dumps(options.options(view)))
     home = state["you"]["capital"]
-    assert home in view.mine and state["you"]["name"] == "Mictlan" and "Mictlan" in brief.text(view)
+    assert home in view.mine and state["you"]["name"] == "Mictlan" and "Mictlan" in report.text(view)
     chief = next(c for c in can["commanders"] if any(r["do"] == "move" for r in c["can"]))
     hire = next(p for p in can["provinces"] if p["at"] == home)["hire"]["troops"][0]
     gold = view.orders.gold
@@ -231,7 +233,7 @@ def test_two_players_make_peace(world, tmp_path):
     match.save(ulm)
     match.host()
     other = match.view(61)
-    assert brief.offers(other) == [60] and any("Hello" in n.text for n in other.news)
+    assert situation.offers(other) == [60] and any("Hello" in n.text for n in other.news)
     assert brief.apply(other, [{"do": "answer peace", "nation": 60, "yes": True}])[0]["ok"]
     match.save(other)
     assert not match.host().cheat

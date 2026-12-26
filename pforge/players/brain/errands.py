@@ -1,8 +1,8 @@
 """What everyone does who has no other orders."""
 from __future__ import annotations
 
-from .. import brief, codes, gamedata
-from ..ask import captains
+from .. import codes, gamedata
+from ..ask import captains, situation
 from . import leading, magic
 from .month import Month
 from .parts import Part
@@ -57,7 +57,7 @@ def errands(m: Month) -> None:
     leading.LEAD(m).walk()
     lost = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and gamedata.kind(c.unit.kind).leads
             and not gamedata.kind(c.unit.kind).mage and c.unit.province in v.mine and c.unit.province != v.home
-            and c.order == codes.DEFEND and not brief.idle_troops(v, c.unit.province)]
+            and c.order == codes.DEFEND and not situation.idle_troops(v, c.unit.province)]
     way = v.paths(v.home) if v.home in v.mine else {}
     for c in lost:                                      # leaders without soldiers go home to fetch some
         if c.unit.province in way:

@@ -9,11 +9,11 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from ..players import brief, forts, gamedata
-from ..players.bots import STEWARD, Bot
-from ..players.ask import captains
+from ..players import forts, gamedata
+from ..players.bots import Bot
+from ..players.ask import captains, hiring, situation
 from ..players.brain import forecast
-from ..players.brain.temper import tuned
+from ..players.brain.temper import STEWARD, tuned
 from ..players.match import Ground, Match
 from ..players.orders import BUILDING_GOLD
 from . import trace
@@ -128,9 +128,9 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
                              "attacks": len(sent), **spent(bot.month.given, forts.price(n)), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
-                             "silent forts": len(brief.silent_forts(view)),
+                             "silent forts": len(hiring.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
-                             "waiting": sum(len(brief.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
+                             "waiting": sum(len(situation.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
                 if traced:
                     tracks.append(watches[n].month(bot.month))
                 match.save(view)

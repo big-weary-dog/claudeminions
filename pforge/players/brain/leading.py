@@ -7,9 +7,9 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
-from .. import brief, gamedata
+from .. import gamedata
 from ..orders import Commander
-from ..ask import captains
+from ..ask import captains, situation
 from ..ask.companies import affordable, crowds, free, room
 from . import building
 from .month import Month
@@ -23,7 +23,7 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
-        idle = len(brief.idle_troops(view, n))
+        idle = len(situation.idle_troops(view, n))
         heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage
                  and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
         for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
@@ -57,7 +57,7 @@ class Muster:
 
     def waiting(self, n: int) -> int:
         """The soldiers in a fort for whom a leader may have to be hired."""
-        return len(brief.idle_troops(self.m.view, n)) + len(self.m.f.provinces[n].troops)
+        return len(situation.idle_troops(self.m.view, n)) + len(self.m.f.provinces[n].troops)
 
     def squad(self, c: Commander) -> int:
         """How many soldiers a captain should have before the next one is hired."""
@@ -75,7 +75,7 @@ class Fetch(Muster):
     def fill(self) -> None:
         super().fill()                                  # nobody else took them: then the fort waits a month, not the soldiers
         m, mason = self.m, building.mason(self.m)
-        crowd = lambda c: len(brief.idle_troops(m.view, c.unit.province)) >= CROWD                   # noqa: E731
+        crowd = lambda c: len(situation.idle_troops(m.view, c.unit.province)) >= CROWD                   # noqa: E731
         if any(c.number == mason and crowd(c) for c in m.f.commanders):
             m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 
@@ -88,7 +88,7 @@ class Fetch(Muster):
 
     def waiting(self, n: int) -> int:
         """Those about to be recruited count as well, about as many as last month."""
-        here, queue = len(brief.idle_troops(self.m.view, n)), len(self.m.f.provinces[n].troops)
+        here, queue = len(situation.idle_troops(self.m.view, n)), len(self.m.f.provinces[n].troops)
         soon = self.m.memory.get("queued", {}).get(str(n), [0, 0, 0])[2] if self.m.view.reports[n].fort else 0
         return max(0, here - self.m.coming[n]) + queue + soon
 
@@ -111,7 +111,7 @@ class Bands(Fetch):
             m.do(*share([(c, m.f.army(c)) for c in heads], m.dials.band), quiet=True)
 
     def squad(self, c: Commander) -> int:
-        men = self.m.f.army(c) or brief.idle_troops(self.m.view, c.unit.province)
+        men = self.m.f.army(c) or situation.idle_troops(self.m.view, c.unit.province)
         each = sum(gamedata.gold(u.kind) for u in men) / len(men) if men else 11
         return max(FEW, min(room(c), round(self.m.dials.band / max(each, 1))))
 
@@ -156,7 +156,7 @@ def fetch(view, moved: set[int], mason: int = 0, size: Callable[[Commander], int
 
 
 def hires(view, coming: Counter) -> list[dict]:
-    """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `recruiting.recruit` sees to it."""
+    """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `commanders.commander` sees to it."""
     out, purse = [], view.orders.gold
     for n, many in crowds(view, FEW).items():
         if not view.reports[n].fort and many - coming[n] >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:

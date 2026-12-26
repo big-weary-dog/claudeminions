@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..players import brief, gamedata
-from ..players.bots import STEWARD, Bot
-from ..players.ask import captains, strength
+from ..players.bots import Bot
+from ..players.ask import captains, fights, options, situation, strength
 from ..players.brain import forecast, garrisons, marches
 from ..players.brain.month import Month
 from ..players.match import Match, MatchError
@@ -16,6 +16,7 @@ from ..players.orders import OrderError
 from ..players.staged import Fight, Squad, Stage, StageError
 from .facts import Facts, Land, Officer
 from .state import CROWN, Court
+from ..players.brain.temper import STEWARD
 
 SIDE = {"gather", "arrange", "battle plan", "battle place", "battle script", "give gems", "equip", "unequip", "dismiss", "forge"}
 GOOD, SURE = 1.25, 2.0          # odds at which the crown's host comes along, and at which nobody needs it
@@ -44,7 +45,7 @@ class Realm:
 
     @property
     def nation(self) -> str:
-        return brief.nation_name(self.view.orders.nation)
+        return situation.nation_name(self.view.orders.nation)
 
     def place(self, n: int) -> str:
         return self.view.names.get(n) or f"province {n}"
@@ -56,9 +57,9 @@ class Realm:
         income = rows[-1].income if rows else 0
         lands = {n: Land(self.place(n), income * people[n] // sum(people.values()), bool(v.reports[n].fort), tuple(v.links.get(n, ()))) for n in v.mine}
         god = v.gods.get(f.nation)
-        officers = {c.number: Officer(c.name, gamedata.kind(c.unit.kind).name, c.unit.province, len(f.army(c)), brief.leads(v, c))
+        officers = {c.number: Officer(c.name, gamedata.kind(c.unit.kind).name, c.unit.province, len(f.army(c)), situation.leads(v, c))
                     for c in f.commanders if c.name != god and c.unit.province > 0 and c.unit.health > 0}
-        waiting = {at: dict(Counter(u.kind for u in brief.idle_troops(v, at))) for at in {o.at for o in officers.values()}}
+        waiting = {at: dict(Counter(u.kind for u in situation.idle_troops(v, at))) for at in {o.at for o in officers.values()}}
         return Facts(f.turn, f.gold, v.home, lands, officers, waiting)
 
     # orders
@@ -83,13 +84,13 @@ class Realm:
         """What the scouts think of every attack, for each of somebody's commanders alone, with the soldiers they have by now."""
         m = Month(view, memory=court.steward)
         garrisons.GARRISONS(m)
-        return {c.number: {t.land: forecast.odds_words(t.odds, t.sure) for t in forecast.targets(m, [c])}
+        return {c.number: {t.land: fights.odds_words(t.odds, t.sure) for t in forecast.targets(m, [c])}
                 for c in view.orders.commanders if court.officers.get(c.number) == who}
 
     def options(self) -> dict:
-        found = brief.options(self.view)
+        found = options.options(self.view)
         return {"officers": {c["who"]: c["can"] for c in found["commanders"]}, "lands": {p["at"]: p for p in found["provinces"]},
-                "about": {c.number: brief.commander_state(self.view, c) for c in self.view.orders.commanders}}
+                "about": {c.number: situation.commander_state(self.view, c) for c in self.view.orders.commanders}}
 
     def _host(self, court: Court, view, land: int) -> list:
         """The crown's soldiers who could be there this month."""
@@ -111,7 +112,7 @@ class Realm:
         report = view.reports.get(land)
         return {"soldiers": {c.number: len(view.orders.army(c)) for c in team}, "host": [c.number for c in host] if comes else [],
                 "ready": sum(len(view.orders.army(c)) for c in host), "seen": bool(report and report.scouted),
-                "odds": forecast.odds_words(full if comes else alone, True) if team else "", "might": forecast.odds_words(full, True) if host else ""}
+                "odds": fights.odds_words(full if comes else alone, True) if team else "", "might": fights.odds_words(full, True) if host else ""}
 
     # a month
 
