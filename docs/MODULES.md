@@ -27,6 +27,10 @@ through `Month.do`.
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
+| Whom can a province of ours recruit, and for how much? | `ask/hiring.py` |
+| What can we do this month, commander by commander and land by land? | `ask/options.py` |
+| How do things stand this month, as data? | `ask/situation.py` |
+| How does the month read, for a language model? | `ask/report.py` |
 
 ## How to work on it
 

@@ -1,30 +1,28 @@
-"""One turn as data or as text, and orders as plain objects: for language models, and for scripts in any language.
+"""Orders as plain objects, for language models and for scripts in any language: giving them and explaining them.
 
-    state(view)              everything the player knows, as plain data (JSON)
-    options(view)            everything they can do right now, with prices, and why not where they cannot
-    text(view)               both again, short, as Markdown for a language model
     apply(view, actions)     carry out a list like [{"do": "move", "who": 45, "to": 12}], and say how each went
     schema()                 the JSON Schema of that list; tool() wraps it as a tool a language model can call
+    handbook()               the same in words
 
-Every action is described once, in the table ACTIONS below. The options, the schema, the help and the code that
-carries it out all come from there. What the player knows comes only from `View`, which holds nothing hidden.
+Every action is described once, in the table ACTIONS below. The schema, the help and the code that carries it out all
+come from there; the orders a commander is given take their names from `commander_orders`. What can be done right now is
+`ask/options.py`, how things stand `ask/situation.py`, and both as text `ask/report.py`.
 """
 from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Callable
 
-from . import codes, forts, gamedata
+from . import codes, gamedata
 from . import orders as o
+from .ask.hiring import capital, hiring, silent_forts                                                      # noqa: F401  moved
+from .ask.options import commander_options, options, reach, strong as _strong                              # noqa: F401  moved
+from .ask.report import text                                                                               # noqa: F401  moved
+from .ask.situation import (FORTS, bill as _bill, commander_state, count_words, idle_troops, kind_name,     # noqa: F401  moved
+                            leads, nation_name, offers, order_words, others, state)                        # noqa: F401  moved
+from .commander_orders import BUILDING, COMMANDS, PLAIN
 from .gamedata import DataError, PATHS
-
-VERSION = 1
-SORTS = {0: "letter", 1: "event", 2: "personal", 4: "battle", 5: "scouting", 7: "research", 10: "retreat",
-         20: "peace offer", 21: "war declared"}
-FORTS = ("none", "palisade", "fortress", "castle", "citadel")
-UNDEAD_PRIESTS = 210            # in a nation's list of values
 
 
 class BadAction(ValueError):
@@ -123,28 +121,6 @@ class Desk:
         return self.view.names.get(n) or f"province {n}"
 
 
-def others(view) -> list[int]:
-    """The other players. Everyone can look up who they are."""
-    return sorted(n for n in view.gods if n != view.orders.nation)
-
-
-def nation_name(n: int | None) -> str | None:
-    if n is None:
-        return None
-    try:
-        return "independent" if n == 0 else gamedata.nation(n).name
-    except DataError:
-        return f"nation {n}"
-
-
-def kind_name(number: int) -> str:
-    """A unit type in words. A few entries have the number 0, and we do not know why."""
-    try:
-        return gamedata.kind(number).name
-    except DataError:
-        return "unknown"
-
-
 def _units(words: dict, what: str) -> list[int]:
     out = []
     for kind, count in (words or {}).items():
@@ -160,11 +136,13 @@ def _units(words: dict, what: str) -> list[int]:
 
 # orders for one commander
 
-def reach(view, who: o.Commander) -> list[int]:
-    return view.near(who.unit.province)
+def _command(name: str, needs: str, may: str = ""):
+    """An action that is one of the orders a commander is given."""
+    code, help = COMMANDS[name]
+    return _action(name, help, needs, may, code)
 
 
-@_action("move", "Go to a neighbouring province with their army. If it is not yours, they attack it.", "who to", code=codes.MOVE)
+@_command("move", "who to")
 def _move(d, who, to):
     c, n = d.who(who), d.land(to)
     if n not in reach(d.view, c):
@@ -178,7 +156,7 @@ def _move(d, who, to):
     return f"{c.name} attacks {d.place(n)} with {len(d.f.army(c))} troops.{pact}"
 
 
-@_action("sneak", "Slip unseen into a neighbouring province and hide there. Not an attack.", "who to", code=codes.HIDE)
+@_command("sneak", "who to")
 def _sneak(d, who, to):
     c, n = d.who(who), d.land(to)
     if n not in reach(d.view, c):
@@ -189,91 +167,50 @@ def _sneak(d, who, to):
     return f"{c.name} sneaks into {d.place(n)}."
 
 
-def _plain(name: str, code: int, help: str) -> None:
-    @_action(name, help, "who", code=code)
+def _plain(name: str) -> None:
+    code = PLAIN[name][0]
+
+    @_command(name, "who")
     def run(d, who):
         c = d.who(who)
         d.f.do(c, code)
         return f"{c.name}: {name}."
 
 
-for _row in (
-    ("defend", codes.DEFEND, "Stay and guard the province. What everyone does without other orders."),
-    ("hide", codes.HIDE, "Stay hidden where they are."),
-    ("patrol", codes.PATROL, "Look for hidden enemies and lower unrest."),
-    ("research", codes.RESEARCH, "Study magic in a laboratory."),
-    ("search", codes.SEARCH, "Look for magic sites, which give gems."),
-    ("search every month", codes.SEARCH_ON, "Keep looking for magic sites."),
-    ("preach", codes.PREACH, "Strengthen your faith in the province."),
-    ("become prophet", codes.PROPHET, "Become your one prophet, with holy magic 3."),
-    ("claim throne", codes.CLAIM_THRONE, "Claim the throne in this province. Takes holy magic 3."),
-    ("blood hunt", codes.BLOOD_HUNT, "Hunt for blood slaves. Raises unrest."),
-    ("sacrifice", codes.SACRIFICE, "Sacrifice carried blood slaves in a temple to spread your faith."),
-    ("pillage", codes.PILLAGE, "Rob the people for gold."),
-    ("raid", codes.RAID, "Raid the province."),
-    ("storm", codes.STORM, "Storm the enemy fort here."),
-    ("break siege", codes.BREAK_SIEGE, "March out against the besiegers."),
-    ("attack here", codes.ATTACK_HERE, "Come out of hiding and attack the province."),
-    ("assassinate", codes.ASSASSINATE, "While hidden abroad: attack one enemy commander alone."),
-    ("seduce", codes.SEDUCE, "While hidden abroad: win over an enemy commander."),
-    ("lure", codes.LURE, "While hidden abroad: lure an enemy commander into a trap."),
-    ("corrupt", codes.CORRUPT, "While hidden abroad: corrupt an enemy commander."),
-    ("infiltrate", codes.INFILTRATE, "While hidden abroad: spy on the enemy from inside."),
-    ("stir unrest", codes.UPRISING, "While hidden abroad: stir up the people."),
-    ("preach in hiding", codes.HIDE_AND_PREACH, "While hidden abroad: preach your faith."),
-    ("preach heresy", codes.PREACH_HERESY, "Preach against the faith here."),
-    ("heal", codes.HEAL, "Heal the wounds of others."),
-    ("summon allies", codes.SUMMON_ALLIES, "Call the creatures that follow this kind of commander."),
-    ("take slaves", codes.TAKE_SLAVES, "Take slaves from the people here."),
-    ("raise ghouls", codes.RAISE_GHOULS, "Raise the dead as ghouls."),
-    ("raise soulless", codes.RAISE_SOULLESS, "Raise the dead as soulless."),
-    ("raise warriors", codes.RAISE_WARRIORS, "Raise longdead warriors."),
-    ("raise horsemen", codes.RAISE_HORSEMEN, "Raise longdead horsemen."),
-    ("train monsters", codes.TRAIN_MONSTER, "Raise the beasts this kind of commander keeps, in a temple."),
-    ("spread plague", codes.SPREAD_PLAGUE, "Spread disease in the province."),
-    ("cultivate pearls", codes.CULTIVATE_PEARLS, "Make astral pearls."),
-    ("collect carcasses", codes.COLLECT_CARCASSES, "Collect the dead."),
-    ("commune", codes.COMMUNION, "Take part in a communion."),
-    ("unite", codes.UNIFY, "Join with others of their kind."),
-    ("fetch mount", codes.FETCH_MOUNT, "Get a new mount."),
-    ("demolish lab", codes.DEMOLISH_LAB, "Tear down your laboratory here."),
-    ("demolish temple", codes.DEMOLISH_TEMPLE, "Tear down your temple here."),
-    ("demolish fort", codes.DEMOLISH, "Tear down your fort here."),
-):
-    _plain(*_row)
-# never offered in passing: they undo what the player has
-COSTLY = {"demolish lab", "demolish temple", "demolish fort"}
-RAISING = {codes.RAISE_GHOULS, codes.RAISE_SOULLESS, codes.RAISE_WARRIORS, codes.RAISE_HORSEMEN}
+for _name in PLAIN:
+    _plain(_name)
 
 
-def _building(name: str, code: int, help: str) -> None:
-    @_action(name, help, "who", code=code)
+def _building(name: str) -> None:
+    code = BUILDING[name][0]
+
+    @_command(name, "who")
     def run(d, who):
         c = d.who(who)
         paid = d.f.build(c, code)
         return f"{c.name}: {name}, {paid} gold paid."
 
 
-_building("build lab", codes.LAB, "Build a laboratory where they stand. Takes a mage.")
-_building("build temple", codes.TEMPLE, "Build a temple where they stand. Takes a priest.")
-_building("build fort", codes.FORT, "Build a fort where they stand, or enlarge the one there. Takes months.")
+_building("build lab")
+_building("build temple")
+_building("build fort")
 
 
-@_action("cast", "Cast a ritual in a laboratory. Extra gems strengthen some rituals.", "who spell", "to gems monthly", codes.CAST)
+@_command("cast", "who spell", "to gems monthly")
 def _cast(d, who, spell, to=0, gems=0, monthly=False):
     c = d.who(who)
     paid = d.f.cast(c, spell, d.land(to) if to else 0, gems, monthly)
     return f"{c.name} casts {gamedata.spell(spell).name} for {paid} gems."
 
 
-@_action("forge", "Make a magic item in a laboratory. It is in the treasury next month.", "who item", "monthly", codes.FORGE)
+@_command("forge", "who item", "monthly")
 def _forge(d, who, item, monthly=False):
     c = d.who(who)
     bill = d.f.forge(c, item, monthly)
     return f"{c.name} forges {gamedata.item(item).name} for {_bill(bill)}."
 
 
-@_action("empower", "Teach a mage one more level of a path, for many gems.", "who path", code=codes.EMPOWER)
+@_command("empower", "who path")
 def _empower(d, who, path):
     c = d.who(who)
     return f"{c.name} is empowered in {path} for {d.f.empower(c, path)} gems."
@@ -384,7 +321,7 @@ def _hire(d, at, commanders=None, troops=None):
                 raise BadAction(f"{gamedata.kind(k).name} cannot be hired in {d.place(n)}.")
     before = d.f.gold
     d.f.hire(n, heads, bodies)
-    return f"Hired in {d.place(n)}: {_count(heads + bodies)}, for {before - d.f.gold} gold."
+    return f"Hired in {d.place(n)}: {count_words(heads + bodies)}, for {before - d.f.gold} gold."
 
 
 @_action("unhire", "Take units out of a province's queue again and get the gold back.", "at", "commanders troops")
@@ -533,423 +470,6 @@ def tool(name: str = "give_orders") -> dict:
     return {"name": name, "description": "Give orders for this month in Dominions 6. They are tried one after the other and "
             "the answer says how each went. Nothing is final until the month is ended.",
             "input_schema": {"type": "object", "properties": {"actions": actions}, "required": ["actions"]}}
-
-
-# what there is to do
-
-def leads(view, c: o.Commander) -> int:
-    return gamedata.kind(c.unit.kind).leads
-
-
-def idle_troops(view, province: int, special: bool = False) -> list[o.Unit]:
-    """Ordinary troops in no army, fastest first. Or, with *special*, the undead and magical ones, who need leaders
-    with a gift for them: necromancers and priests, or mages."""
-    f = view.orders
-    heads = {c.unit.number for c in f.commanders}
-    out = [u for u in f.units.values() if u.province == province and u.squad == -1 and u.number not in heads
-           and u.owner == f.nation and gamedata.kind(u.kind).map_move
-           and special == (gamedata.kind(u.kind).undead or gamedata.kind(u.kind).magical)]
-    return sorted(out, key=lambda u: (-gamedata.kind(u.kind).map_move, u.kind))
-
-
-def capital(view) -> int:
-    """The home province, or 0 once it is lost."""
-    if view.home:
-        return view.home if view.home in view.mine else 0
-    ours = set(gamedata.nation(view.orders.nation).sites)
-    return next((n for n in sorted(view.mine) if ours & set(view.reports[n].sites)), 0)
-
-
-def hiring(view, province: int) -> dict[str, dict[int, int]]:
-    """Whom one of your provinces can recruit: {"commanders": {type: gold}, "troops": {type: gold}}.
-
-    The nation's own lists, those of known magic sites, and what the local people offer. The game has the last word when it hosts.
-    """
-    now, own = view.reports[province], gamedata.nation(view.orders.nation)
-    heads, bodies = list(own.open_commanders), list(own.open_troops)
-    if now.fort and now.fort_holder == view.orders.nation:
-        heads += own.commanders
-        bodies += own.troops
-        if province == capital(view):
-            heads += own.home_commanders
-            bodies += own.home_troops
-    for number in now.sites:
-        here = _site(number)
-        if here:
-            heads += here.commanders
-            bodies += here.troops
-    if province not in (capital(view), view.home):              # the game refuses them there
-        troops, leaders = gamedata.locals_of(now.people or 0)
-        heads += leaders
-        bodies += troops
-    if now.fort_holder not in (None, view.orders.nation):
-        heads, bodies = [], []
-    out: dict[str, dict[int, int]] = {"commanders": {}, "troops": {}}
-    for part, kinds in (("commanders", heads), ("troops", bodies)):
-        for k in dict.fromkeys(kinds):
-            kind = gamedata.kind(k)
-            if (cold := kind.value(gamedata.COLD_ONLY)) and (now.scales or {}).get("cold", 0) < cold - 10:
-                continue        # frost giants and the like. Everybody else is hired in any climate
-            if part == "commanders" and kind.mage and not now.lab or kind.sacred and not now.temple:
-                continue
-            out[part][k] = gamedata.gold(k, part == "commanders")
-    return out
-
-
-def silent_forts(view) -> list[int]:
-    """Our forts where `hiring` finds no soldiers or no commanders at all. Hardly any nation is like that, so it is
-    most likely our own mistake, and nothing else would tell: the bot just saves its gold."""
-    ours = [n for n in sorted(view.mine) if view.reports[n].fort and view.reports[n].fort_holder == view.orders.nation]
-    return [n for n in ours if not all(hiring(view, n).values())]
-
-
-@lru_cache(None)
-def _site(number: int):
-    try:
-        return gamedata.site(number)
-    except DataError:
-        return None
-
-
-def offers(view) -> list[int]:
-    from .news import PEACE_OFFER
-
-    return [n.sender for n in view.news if n.sort == PEACE_OFFER and n.sender > 4]
-
-
-def commander_options(view, c: o.Commander) -> dict:
-    """What one commander can be told this month, and why not for what they cannot."""
-    f, can, cannot = view.orders, [], {}
-    here = c.unit.province
-    busy = c.order in (codes.CAST, codes.CAST_MONTHLY, codes.FORGE, codes.FORGE_MONTHLY, codes.EMPOWER)
-    for a in ACTIONS.values():
-        if a.code is None or a.name in COSTLY:
-            continue
-        if reason := f.why_not(c, a.code):
-            cannot[a.name] = reason
-            continue
-        row: dict = {"do": a.name}
-        if a.name in ("move", "sneak"):
-            row["to"] = reach(view, c)
-            if not row["to"]:
-                cannot[a.name] = "has no way out this month"
-                continue
-        elif a.name in ("storm", "break siege", "attack here", "raid", "pillage", "claim throne", "blood hunt", "become prophet",
-                        "build lab", "build temple", "build fort", "sacrifice"):
-            if reason := _here(view, c, a.name):
-                cannot[a.name] = reason
-                continue
-            if a.name.startswith("build"):
-                row["gold"] = 0 if view.reports[here].building else forts.price(f.nation) if a.name == "build fort" and not view.reports[here].fort \
-                    else o.BUILDING_GOLD
-        elif a.code in RAISING and f.levels(c).get("holy", 0) and not _raises(view):
-            cannot[a.name] = "belongs to a nation that does not raise the dead"
-            continue
-        elif a.name == "cast":
-            row["spells"] = [] if busy else [
-                {"id": s.number, "name": s.name, "gems": {next(iter(s.needs), "astral"): s.gems}, "reach": s.reach}
-                for s in f.rituals if _strong(f, c, s.needs) and s.gems <= f.gems.get(next(iter(s.needs), "astral"), 0)]
-            if not row["spells"]:
-                cannot[a.name] = "is busy with paid magic already" if busy else "knows no ritual you can pay for"
-                continue
-        elif a.name == "forge":
-            row["items"] = [] if busy else [{"id": i.number, "name": i.name, "gems": i.price(f.nation), "slot": i.slot}
-                                            for i in _forgeable(f.nation, f.research["Construction"])
-                                            if _strong(f, c, i.needs) and all(f.gems[p] >= n for p, n in i.price(f.nation).items())]
-            if not row["items"]:
-                cannot[a.name] = "is busy with paid magic already" if busy else "can make nothing you can pay for"
-                continue
-        elif a.name == "empower":
-            levels = f.levels(c)
-            row["paths"] = {p: price for p in PATHS[:9]
-                            if (price := 15 * (levels[p] + 1) if levels.get(p) else 50) <= f.gems[p]}
-            if not row["paths"]:
-                cannot[a.name] = "would need more gems than you have"
-                continue
-        can.append(row)
-    if idle := idle_troops(view, here):
-        room = leads(view, c) - len(f.army(c))
-        if room > 0:
-            can.append({"do": "gather", "idle": _kinds(idle), "room": room})
-    return {"who": c.number, "name": c.name, "at": here, "can": can, "cannot": cannot}
-
-
-def _here(view, c, name: str) -> str:
-    """Why an order does not fit the place, where `why_not` does not look."""
-    f, here = view.orders, c.unit.province
-    now, ours = view.reports.get(here), here in view.mine
-    if name == "claim throne" and not (now and now.throne):
-        return "is not at a throne"
-    if name == "break siege" and not (now and ours is False and now.fort_holder == f.nation):
-        return "is not besieged"
-    if name in ("attack here", "raid") and ours:
-        return "is on your own land"
-    if name in ("pillage", "blood hunt") and not ours or name.startswith("build") and not ours:
-        return "is not on your own land"
-    if name == "become prophet" and c.name == view.gods.get(f.nation):
-        return "is your god"
-    if name == "become prophet" and any(f.levels(x).get("holy", 0) >= 3 and not gamedata.kind(x.unit.kind).priest for x in f.commanders):
-        return "cannot, you have a prophet"
-    if name == "sacrifice" and not f.carried(c).get("blood"):
-        return "carries no blood slaves"
-    if name.startswith("build"):
-        if now.fort_holder != f.nation:
-            return "cannot build while someone else holds the fort"
-        if name == "build lab" and now.lab or name == "build temple" and now.temple:
-            return "stands where there is one already"
-        if name == "build fort" and (now.fort or 0) >= o.CASTLE:
-            return "stands in a fort that cannot grow"
-        price = forts.price(f.nation) if name == "build fort" and not now.fort else o.BUILDING_GOLD
-        if f.gold < price and not (name == "build fort" and now.building):
-            return f"would need {price} gold"
-    return ""
-
-
-def _raises(view) -> bool:
-    """Whether the nation's priests can raise the dead: Ermor, Sceleria, C'tis and a few others share this value."""
-    return any(k == UNDEAD_PRIESTS for k, _ in gamedata.nation(view.orders.nation).values)
-
-
-def _strong(f, c, needs: dict[str, int]) -> bool:
-    have = f.levels(c)
-    return all(have.get(p, 0) >= n for p, n in needs.items())
-
-
-@lru_cache(None)
-def _forgeable(nation: int, construction: int) -> tuple:
-    return tuple(i for i in gamedata.items() if 0 <= i.level <= construction and (not i.nations or nation in i.nations))
-
-
-def _recruit(k: int, price: int) -> dict:
-    kind = gamedata.kind(k)
-    row = {"id": k, "name": kind.name, "gold": price, "most a month": max(0, kind.value(gamedata.LIMIT)) or None,
-           "resources": kind.arms, "recruitment points": kind.points, "gear": kind.gear, "health": kind.health, "attack": kind.attack,
-           "defence": kind.defence, "protection": kind.protection, "morale": kind.morale, "moves": kind.map_move, "magic": kind.levels}
-    return {key: v for key, v in row.items() if v not in ({}, [], None)}
-
-
-def options(view) -> dict:
-    """Everything that can be done right now. Orders already given are taken into account."""
-    from .brain import buying                                               # it uses this module too
-    f = view.orders
-    lands = []
-    for n in sorted(view.mine):
-        now, row = view.reports[n], {"at": n, "name": view.names.get(n, "")}
-        hire = hiring(view, n)
-        row["hire"] = {part: [_recruit(k, price) for k, price in kinds.items()]
-                       for part, kinds in hire.items() if kinds}
-        if hire["troops"]:
-            month = buying.left(view, n, buying.means(view, n))         # what soldiers can still use: gold is only one of three limits
-            row["left this month"] = {"resources": max(0, round(month.arms)), "recruitment points": max(0, round(month.points)),
-                                      "sacred": max(0, month.holy)}
-        level, most = f.facts(n)["defence"], min(100, (now.population or 0) // 10)
-        if level < most and now.fort_holder == f.nation:
-            row["raise defence"] = {"now": level, "next costs": max(1, level + 1) if level else 0, "most": most}
-        lands.append(row)
-    free = [c for c in view.companies if c.employer < 0]
-    return {
-        "commanders": [commander_options(view, c) for c in f.commanders],
-        "provinces": lands,
-        "nation": {
-            "study": [s for s in o.SCHOOLS if f.research[s] < 9],
-            "bid": [{"company": c.number, "name": c.name, "troops": c.troops, "type": kind_name(c.troop)} for c in free],
-            "offer peace": [n for n in others(view) if view.treaties.get(n, 0) >= 0],
-            "answer peace": offers(view),
-            "declare war": others(view),
-            "letter": others(view),
-        },
-    }
-
-
-# what is known
-
-def _count(kinds: list[int]) -> str:
-    return ", ".join(f"{n} {gamedata.kind(k).name}" for k, n in Counter(kinds).items())
-
-
-def _kinds(units) -> list[dict]:
-    return [{"id": k, "name": gamedata.kind(k).name, "count": n} for k, n in Counter(u.kind for u in units).most_common()]
-
-
-def _bill(gems: dict[str, int]) -> str:
-    return " and ".join(f"{n} {p}" for p, n in gems.items()) or "nothing"
-
-
-ORDER_WORDS = {a.code: a.name for a in ACTIONS.values() if a.code is not None and a.name != "sneak"}
-
-
-def order_words(c: o.Commander) -> str:
-    return ORDER_WORDS.get(c.order) or next(
-        (k.lower().replace("_", " ") for k, v in vars(o).items() if k.isupper() and v == c.order and k in vars(codes)), str(c.order))
-
-
-def commander_state(view, c: o.Commander) -> dict:
-    f, kind = view.orders, gamedata.kind(c.unit.kind)
-    row = {"id": c.number, "name": c.name, "type": kind.name, "type id": kind.number, "at": c.unit.province,
-           "order": order_words(c), "to": c.target if c.order in (codes.MOVE, codes.HIDE) else 0,
-           "health": c.unit.health, "full health": kind.health, "leads up to": leads(view, c),
-           "army": _kinds(f.army(c)), "magic": f.levels(c), "gems carried": f.carried(c),
-           "items": [{"id": i, "name": gamedata.item(i).name} for i in f.worn(c).values()],
-           "wounds": f.afflictions(c.unit), "experience": f.experience(c.unit),
-           "traits": [w for w, yes in (("stealthy", kind.stealthy), ("flies", kind.flies), ("spy", kind.spy),
-                                       ("assassin", kind.assassin), ("sacred", kind.sacred)) if yes]}
-    return {k: v for k, v in row.items() if v not in ([], {}, 0, "") or k in ("health",)}
-
-
-def province_state(view, n: int) -> dict:
-    now = view.reports.get(n)
-    row = {"id": n, "name": view.names.get(n, ""), "next to": sorted(view.links.get(n, [])),
-           "open to": view.near(n)}
-    if n in view.blocked:
-        row["impassable"] = True
-    if now is None or not now.seen and not now.scouted:
-        return row
-    row["holder"] = nation_name(now.holder)
-    if now.fort_holder is not None and now.fort_holder != now.holder:
-        row["fort held by"] = nation_name(now.fort_holder)
-    row["seen by"] = list(now.seen)
-    if now.fort is not None:
-        row["fort"] = FORTS[now.fort] if now.fort < len(FORTS) else "fort of a kind we have no name for"
-    if now.building:
-        row["building"] = {"fort": FORTS[now.building] if now.building < len(FORTS) else "fort", "months so far": now.months}
-    for key in ("lab", "temple", "defence", "unrest", "population", "resources"):
-        if getattr(now, key) is not None:
-            row[key] = getattr(now, key)
-    if n in view.mine:
-        row["defence"] = view.orders.facts(n)["defence"]        # with what was raised this month
-    if now.faith is not None:
-        row["faith"] = {"of": nation_name(now.faith) if now.strength else None, "strength": now.strength}
-    if now.scales:
-        row["scales"] = now.scales
-    if now.sites:
-        row["sites"] = [{"id": s, "name": _site(s).name if _site(s) else str(s)} for s in now.sites]
-    if now.throne:
-        row["throne points"] = now.throne
-    if now.scouted:
-        row["scouted"] = {"units": now.scouted.units, "accuracy percent": now.scouted.accuracy, "report": now.scouted.text}
-    if n in view.mine:
-        queue = view.orders.provinces[n]
-        if queue.commanders or queue.troops:
-            row["recruiting"] = _count([k for k, _ in queue.commanders + queue.troops])
-        if idle := idle_troops(view, n):
-            row["idle troops"] = _kinds(idle)
-        if idle := idle_troops(view, n, True):
-            row["idle undead or magical troops"] = _kinds(idle)
-    return row
-
-
-def state(view) -> dict:
-    """Everything the player knows this month. A missing key means it is not known, or there is none."""
-    f = view.orders
-    mine = view.scores.get(f.nation, [])
-    known = [n for n in sorted(set(view.reports) | set(view.links)) if n > 0]
-    out = {
-        "format": VERSION, "turn": f.turn,
-        "you": {"nation": f.nation, "name": nation_name(f.nation), "god": view.gods.get(f.nation), "capital": capital(view)},
-        "gold": f.gold, "gems": {p: n for p, n in f.gems.items() if n},
-        "treasury": [{"id": i, "name": gamedata.item(i).name, "slot": gamedata.item(i).slot} for i in f.treasury],
-        "research": {"levels": f.research, "queue": f.study_plan},
-        "income": vars(mine[-1]) if mine else None,
-        "scores": {nation_name(n): vars(rows[-1]) for n, rows in view.scores.items() if n != f.nation and any(vars(rows[-1]).values())},
-        "commanders": [commander_state(view, c) for c in f.commanders],
-        "provinces": [province_state(view, n) for n in known],
-        "news": [{"sort": SORTS.get(n.sort, str(n.sort)), "text": n.text} | ({"from": nation_name(n.sender)} if n.sender > 0 else {})
-                 for n in view.news if n.sort != 5],
-        "players": [{"nation": n, "name": nation_name(n), "god": view.gods[n],
-                     "treaty": "peace" if view.treaties.get(n, 0) < 0 else "war" if view.treaties.get(n, 0) > 0 else "none"}
-                    for n in others(view)],
-        "mercenaries": [{"id": c.number, "name": c.name, "type": kind_name(c.troop), "troops": c.troops,
-                         "works for": nation_name(c.employer) if c.employer >= 0 else None, "months left": c.months}
-                        for c in view.companies],
-        "enchantments": [{"spell": gamedata.spell(e.spell).name if e.spell else "an event", "by": nation_name(e.owner), "months": e.months,
-                          "at": e.province} for e in view.enchantments],
-        "hall of fame": [{"name": h.name, "type": kind_name(h.kind), "nation": nation_name(h.nation)} for h in view.fame],
-    }
-    return out
-
-
-# the same for reading
-
-def _short(rows: list[dict]) -> str:
-    return ", ".join(f"{r['count']} {r['name']}" for r in rows)
-
-
-def _offer(r: dict, part: str) -> str:
-    words = f"{r['name']} [{r['id']}] {r['gold']} gold"
-    if part == "commanders":
-        return words + (f" ({', '.join(f'{p} {n}' for p, n in r['magic'].items())})" if r.get("magic") else "")
-    return words + f", {r['resources']} resources, {r['recruitment points']} points ({', '.join(r.get('gear', ['bare hands']))})"
-
-
-def text(view, most: int = 12) -> str:
-    """The turn for a language model: what it knows, then what it can do. *most* limits long lists of choices."""
-    s, can, f = state(view), options(view), view.orders
-    place = lambda n: f"{view.names.get(n) or 'province'} ({n})"                # noqa: E731
-    you = s["you"]
-    out = [f"# {you['name']}, month {s['turn']}",
-           f"Your god is {you['god']}. Gold {s['gold']}. Gems: {_bill(s['gems'])}. "
-           f"You hold {len(view.mine)} provinces" + (f", the capital is {place(you['capital'])}." if you["capital"] else " and have lost your capital."),
-           "Research: " + ", ".join(f"{k} {v}" for k, v in s["research"]["levels"].items())
-           + f". Studying {', then '.join(s['research']['queue']) or 'nothing'}."]
-    if s["news"]:
-        out += ["", "## News"] + [f"- {n['sort']}{' from ' + n['from'] if 'from' in n else ''}: {' '.join(n['text'].split())[:400]}"
-                                  for n in s["news"]]
-    out += ["", "## Your commanders", "id, name, type, place, then what they lead and can do"]
-    choices = {c["who"]: c for c in can["commanders"]}
-    for c in s["commanders"]:
-        line = f"- {c['id']} {c['name']}, {c['type']}, at {place(c['at'])}, now: {c['order']}"
-        line += f" to {place(c['to'])}" if c.get("to") else ""
-        for key, label in (("magic", "magic"), ("gems carried", "carries")):
-            line += f"; {label} {', '.join(f'{p} {n}' for p, n in c[key].items())}" if c.get(key) else ""
-        line += f"; leads {_short(c['army'])}" if c.get("army") else f"; can lead {c.get('leads up to', 0)}"
-        line += f"; items {', '.join(i['name'] for i in c['items'])}" if c.get("items") else ""
-        line += f"; {', '.join(c.get('wounds', []))}" if c.get("wounds") else ""
-        out.append(line)
-        for row in choices[c["id"]]["can"]:
-            if row["do"] == "cast":
-                listed = [f"{r['name']} [{r['id']}] {_bill(r['gems'])}" for r in row["spells"]]
-            elif row["do"] == "forge":
-                listed = [f"{r['name']} [{r['id']}] {_bill(r['gems'])}" for r in row["items"]]
-            else:
-                continue
-            out.append(f"  {row['do']}: {', '.join(listed[:most])}" + (f" and {len(listed) - most} more" if len(listed) > most else ""))
-        plain = [r["do"] + (f" ({r['gold']} gold)" if r.get("gold") else "") for r in choices[c["id"]]["can"] if r["do"] not in ("cast", "forge")]
-        out.append(f"  can: {', '.join(plain)}")
-    out += ["", "## Your provinces"]
-    ways = {c["at"]: c for c in can["provinces"]}
-    for p in s["provinces"]:
-        if p["id"] not in view.mine:
-            continue
-        bits = [p["fort"]] if p.get("fort", "none") != "none" else []
-        bits += [w for w in ("lab", "temple") if p.get(w)]
-        bits += [f"defence {p['defence']}", f"unrest {p['unrest']}", f"population {p['population']}", f"resources {p['resources']}"]
-        bits += [f"sites {', '.join(x['name'] for x in p['sites'])}"] if p.get("sites") else []
-        bits += [f"throne worth {p['throne points']}"] if p.get("throne points") else []
-        bits += [f"idle troops: {_short(p['idle troops'])}"] if p.get("idle troops") else []
-        key = "idle undead or magical troops"
-        bits += [f"{key}: {_short(p[key])}"] if p.get(key) else []
-        bits += [f"recruiting {p['recruiting']}"] if p.get("recruiting") else []
-        out.append(f"- {place(p['id'])}: {'; '.join(bits)}. Open to {', '.join(map(place, p['open to'])) or 'nowhere'}")
-        for part, rows in ways[p["id"]]["hire"].items():
-            out.append(f"  hire {part}: " + ", ".join(_offer(r, part) for r in rows))
-        if spare := ways[p["id"]].get("left this month"):
-            out.append("  left for troops this month, about: " + ", ".join(f"{n} {what}" for what, n in spare.items()))
-    out += ["", "## Other land you know about"]
-    for p in s["provinces"]:
-        if p["id"] in view.mine or "holder" not in p:
-            continue
-        seen = p.get("scouted")
-        bits = [p["holder"] or "holder unknown"] + ([f"about {seen['units']} units ({seen['accuracy percent']}% sure)"] if seen else [])
-        bits += [p["fort"]] if p.get("fort", "none") != "none" else []
-        bits += [f"throne worth {p['throne points']}"] if p.get("throne points") else []
-        out.append(f"- {place(p['id'])}: {', '.join(bits)}")
-    out += ["", "## Other players"] + [f"- {p['name']} ({p['nation']}), god {p['god']}, treaty: {p['treaty']}"
-                                       + (", offers you peace" if p["nation"] in can["nation"]["answer peace"] else "") for p in s["players"]]
-    if hire := can["nation"]["bid"]:
-        out += ["", "## Mercenaries for hire"] + [f"- [{m['company']}] {m['name']}: {m['troops'] or 'some'} {m['type']}" for m in hire]
-    if s["enchantments"]:
-        out += ["", "## Enchantments"] + [f"- {e['spell']} by {e['by']}, {e['months']} months" for e in s["enchantments"]]
-    return "\n".join(out)
 
 
 def handbook() -> str:
