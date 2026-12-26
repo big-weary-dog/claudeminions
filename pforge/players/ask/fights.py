@@ -77,7 +77,10 @@ class Foe:
 
 def by_types(view, us: Army, foe: Foe, play: float) -> float:
     """The odds with each type against each other, and as far as *play* says so, with the fight played through in short. We must know who they are."""
-    odds = matchup.margin(us.bodies, garrisons.garrison(view, foe.land, foe.crowd))
+    there = garrisons.garrison(view, foe.land, foe.crowd)
+    if not there:                                           # nobody has looked: the caller says who they are
+        there = matchup.riders({k: foe.crowd * x * matchup.KNOWN.get(k, 1) for k, x in foe.share.items()})
+    odds = matchup.margin(us.bodies, there)
     if play:
         odds = clash.blended(odds, clash.outlook(us.line, foe.line()).edge, play, PLAYED.blend)
     return odds

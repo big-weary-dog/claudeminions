@@ -56,7 +56,7 @@ class Play:
 
 def dared(m: Month, t: forecast.Target) -> float:
     """The odds as we count them: less for the cautious, and where nobody has looked."""
-    return t.odds / m.caution / (1 if t.sure else m.dials.unseen_care)
+    return t.odds / m.caution / forecast.care(m, t)
 
 
 def price(view, party: Party) -> float:

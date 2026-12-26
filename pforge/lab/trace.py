@@ -272,7 +272,7 @@ def _need(m: Month, lands: list[int]) -> dict[int, int]:
         who, now = replace(plain, number=-1), supposed(m, eyes(view, {-1: [pool[i * len(pool) // men] for i in range(men)]}))
         for start in sorted({x for n in lands if not out[n] for x in view.near(n) if x in view.mine}):
             for t in forecast.targets(now, [who], start):
-                if not out.get(t.land, 1) and t.curve.chance(t.odds / (1 if t.sure else m.dials.unseen_care), men=men) >= LIKELY:
+                if not out.get(t.land, 1) and t.curve.chance(t.odds / forecast.care(m, t), men=men) >= LIKELY:
                     out[t.land] = men
     return out
 
@@ -283,7 +283,7 @@ def _half(m: Month, c, land: int, play: war.Play | None) -> float:
         return 0.0
     army = sorted(m.f.army(c), key=lambda u: u.kind)[::2]
     t = forecast.target(supposed(m, eyes(m.view, {c.number: army})), [c], land)
-    return round(t.curve.chance(t.odds / m.caution / (1 if t.sure else m.dials.unseen_care), (t.holder or 0) > 4, len(army)), 2) if t else 0.0
+    return round(t.curve.chance(war.dared(m, t), (t.holder or 0) > 4, len(army)), 2) if t else 0.0
 
 
 def settle(months: list[dict], battles: list, views: dict) -> None:

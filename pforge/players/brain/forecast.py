@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from ..forecast import FORECASTS, Curve, Forecast
 from ..orders import Commander
-from ..ask import fights
+from ..ask import fights, unseen
 from ..ask.fights import PLAYED, Army
 from .month import Month
 from .parts import Part
@@ -66,6 +66,36 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
     FORECAST.version(_name)(_asks(_by))
 
 
+UNSEEN = Part("unseen", "the odds against a land that no scout has looked at this month", scores="Odds, real attacks", usual="average")
+
+
+@UNSEEN.version("average")
+def average(m: Month, us: Army, foe: Foe) -> Guess:
+    """Like any land: one garrison of `unknown` ordinary units, and the odds count for `unseen_care` less in `care`."""
+    return FORECAST(m, us, foe)
+
+
+@UNSEEN.version("spread")
+def spread(m: Month, us: Army, foe: Foe) -> Guess:
+    """The chance averaged over the garrisons that could be there, as ask/unseen.py knows them: no `unknown` and no `unseen_care`."""
+    now = m.view.reports.get(foe.land)
+    throne = bool(now and now.throne and m.view.holders.get(foe.land) == 0)
+    beaten = m.guard.get(str(foe.land))
+    known = m.__dict__.setdefault("spreads", {})          # the same army meets the same garrisons in every unseen land
+    key = tuple(us.line), us.might, us.men, tuple(sorted(us.bodies.items())), throne, beaten
+    if key not in known:
+        lot = unseen.foes(foe.land, throne, m.dials.mage_fear, beaten)
+        guesses = [FORECAST(m, us, x) for x in lot]
+        units = sum(x.units for x in lot) / len(lot)
+        known[key] = Guess(*unseen.averaged(guesses[0].curve, [g.odds for g in guesses], units, us.men))
+    return known[key]
+
+
+def care(m: Month, t: Target) -> float:
+    """How much better the odds must be because nobody has looked. Odds averaged over who may be there have that in them already."""
+    return 1 if t.sure or isinstance(t.curve, unseen.Spread) else m.dials.unseen_care
+
+
 def open_to_us(m: Month, land: int) -> bool:
     """Whether we could attack it at all: not ours, and no treaty in the way."""
     return land not in m.view.mine and m.view.treaties.get(m.view.holders.get(land) or 0, 0) >= 0
@@ -74,7 +104,10 @@ def open_to_us(m: Month, land: int) -> bool:
 def against(m: Month, us: Army, foe: Foe) -> Target:
     """How this army would fare against those."""
     n, now = foe.land, m.view.reports.get(foe.land)
-    return Target(n, round(foe.units), *FORECAST(m, us, foe), m.view.holders.get(n), bool(now and now.scouted or str(n) in m.guard), bool(now and now.throne))
+    looked = bool(now and now.scouted)
+    guess = (FORECAST if looked else UNSEEN)(m, us, foe)
+    units = round(getattr(guess.curve, "units", foe.units))
+    return Target(n, units, *guess, m.view.holders.get(n), looked or str(n) in m.guard, bool(now and now.throne))
 
 
 def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Counter()) -> list[Target]:
