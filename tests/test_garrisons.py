@@ -7,7 +7,7 @@ import pytest
 
 from pforge.dominions.install import find_install
 from pforge.players import gamedata
-from pforge.players.brain import garrisons
+from pforge.players.ask import garrisons
 
 
 def _knows(*said, holder=0, first=1):

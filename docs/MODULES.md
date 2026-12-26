@@ -27,6 +27,10 @@ through `Month.do`.
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
+| How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
+| Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |
+| Which soldiers have no leader, and who could lead them? | `ask/companies.py` |
+| Which spells and items could our mages reach, and which spells can one of them cast? | `ask/spells.py` |
 
 ## How to work on it
 
