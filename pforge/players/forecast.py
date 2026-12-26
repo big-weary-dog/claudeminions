@@ -53,7 +53,11 @@ class Curve:
     def losses(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         """The share of the army that such an attack costs on average."""
         p = self.chance(odds, nation, men)
-        return p * min(0.25, 0.2 / max(odds, 0.01)) + (1 - p) * BEATEN
+        return p * self.toll(odds) + (1 - p) * BEATEN
+
+    def toll(self, odds: float) -> float:
+        """The share of the army that dies in a fight we win."""
+        return min(0.25, 0.2 / max(odds, 0.01))
 
     def gain(self, odds: float, men: float, land: float, cost: float, blood: float, nation: bool = False) -> float:
         """What an attack is worth in gold: the land if we win it, less the soldiers it is expected to cost."""

@@ -1,0 +1,108 @@
+"""Plans that look further than the next fight.
+
+A land is worth more when it opens the way to others, and an army is worth what it can still take after its dead are buried. So each `war.Play`
+gets a `then`: the lands that its armies could take from there in the months after, each with what it adds in gold. That counts only as far as
+they are likely to have won until then, with the soldiers they would have left. Armies that met for a hard fight may part again afterwards.
+
+Everybody has the same `ahead` months to fill, so waiting for others costs the land that could have been taken meanwhile. The plan is made
+anew each month: only its first step is ever carried out.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import replace
+
+from . import forecast, war
+from .month import Month
+
+BRANCH = 4                  # how many ways on are followed from each land
+
+Steps = tuple[tuple[int, float], ...]           # (land, gold it adds)
+
+
+class Band:
+    """Some parties on a campaign together, and how they would fare against each land."""
+
+    def __init__(self, road: Road, parties: list[war.Party]):
+        self.road, m = road, road.m
+        team, more = [c for p in parties for c in p.team], sum((p.recruits for p in parties), Counter())
+        self.army = forecast.Army.of(m.view, team, more)
+        self.men = sum(len(m.view.orders.army(c)) for c in team) + sum(more.values())
+        self.cost = sum(war.price(m.view, p) for p in parties)
+        self.known: dict[int, tuple | None] = {}
+
+    def against(self, land: int) -> tuple | None:
+        """(gold it is worth, odds, curve, whether it is a nation's), or None if we must not or cannot go there."""
+        if land not in self.known:
+            foe, m = self.road.foe(land), self.road.m
+            t = forecast.against(m, self.army, foe) if foe else None
+            gold = self.road.worth_of(t) if t else 0
+            self.known[land] = (gold, war.dared(m, t), t.curve, (t.holder or 0) > 4) if gold else None
+        return self.known[land]
+
+    def fight(self, land: int, share: float) -> tuple[float, float, float] | None:
+        """(gold it brings, chance to win, share of the army left after winning) with this *share* of the army still alive."""
+        if not (known := self.against(land)):
+            return None
+        gold, odds, curve, nation = known
+        odds, men = odds * share, self.men * share
+        return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.blood, nation), curve.chance(odds, nation, men),
+                share * (1 - curve.toll(odds)))
+
+    def onward(self, land: int, share: float, sure: float, months: int, been: frozenset[int]) -> tuple[float, Steps]:
+        """The best way on from *land*: what it adds, and its steps. *sure* is how much a gold piece won there counts for now."""
+        if months <= 0 or sure < 0.05:
+            return 0.0, ()
+        ways = [(n, *f) for n in self.road.m.view.near(land) if n not in been and (f := self.fight(n, share)) and f[0] > 0]
+        best: tuple[float, Steps] = 0.0, ()
+        for n, gain, win, left in sorted(ways, key=lambda w: -w[1])[:BRANCH]:
+            after, steps = self.onward(n, left, sure * win * self.road.m.dials.patience, months - 1, been | {n})
+            if sure * gain + after > best[0]:
+                best = sure * gain + after, ((n, sure * gain), *steps)
+        return best
+
+
+class Road:
+    """What the bands of one month share."""
+
+    def __init__(self, m: Month, parties: list[war.Party], worth_of: Callable[[forecast.Target], float]):
+        self.m, self.parties, self.worth_of = m, parties, worth_of
+        self.foes: dict[int, forecast.Foe | None] = {}
+        self.bands: dict[frozenset[int], Band] = {}
+
+    def foe(self, land: int) -> forecast.Foe | None:
+        if land not in self.foes:
+            self.foes[land] = forecast.Foe.of(self.m, land) if land in self.m.view.reports and forecast.open_to_us(self.m, land) else None
+        return self.foes[land]
+
+    def band(self, who: frozenset[int]) -> Band:
+        if who not in self.bands:
+            self.bands[who] = Band(self, [self.parties[i] for i in sorted(who)])
+        return self.bands[who]
+
+    def further(self, p: war.Play) -> war.Play:
+        """The same play with what may follow it, worth its gold over all the months we look ahead."""
+        d, band = self.m.dials, self.band(p.party)
+        now = d.patience ** p.months
+        fight, months = band.fight(p.land, 1.0), d.ahead - p.months - 1
+        first = replace(p, worth=p.worth * (p.months + 1) * now)
+        if not fight:
+            return first
+        _, win, left = fight
+        start = left, now * win * d.patience, months
+        together = band.onward(p.land, *start, frozenset({p.land}))
+        apart: tuple[float, Steps] = 0.0, ()
+        if len(p.party) > 1 and all(self.parties[i].team for i in p.party):
+            been = frozenset({p.land})
+            for i in sorted(p.party, key=lambda i: -self.band(frozenset({i})).cost):
+                more, steps = self.band(frozenset({i})).onward(p.land, *start, been)
+                apart, been = (apart[0] + more, apart[1] + steps), been | {n for n, _ in steps}
+        return replace(first, then=max(together, apart, key=lambda x: x[0])[1])
+
+
+@war.PLAN.version("ahead")
+def ahead(m: Month, parties: list[war.Party], worth_of: Callable[[forecast.Target], float]) -> list[war.Play]:
+    """What `careful` allows, each with the lands that its armies could go on to take, and with fewer soldiers after every fight."""
+    road = Road(m, parties, worth_of)
+    return sorted((road.further(p) for p in war.careful(m, parties, worth_of)), key=lambda p: (-p.total, p.land, sorted(p.party)))

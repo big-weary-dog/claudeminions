@@ -126,15 +126,21 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
     FORECAST.version(_name)(_asks(_by))
 
 
+def open_to_us(m: Month, land: int) -> bool:
+    """Whether we could attack it at all: not ours, and no treaty in the way."""
+    return land not in m.view.mine and m.view.treaties.get(m.view.holders.get(land) or 0, 0) >= 0
+
+
+def against(m: Month, us: Army, foe: Foe) -> Target:
+    """How this army would fare against those."""
+    n, now = foe.land, m.view.reports.get(foe.land)
+    return Target(n, round(foe.units), *FORECAST(m, us, foe), m.view.holders.get(n), bool(now and now.scouted or str(n) in m.guard), bool(now and now.throne))
+
+
 def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Counter()) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*, with *more* soldiers if you like. Best odds first."""
-    view, us, out = m.view, Army.of(m.view, team, more), []
-    for n in view.near(start or team[0].unit.province):
-        holder, now = view.holders.get(n), view.reports.get(n)
-        if n in view.mine or view.treaties.get(holder or 0, 0) < 0:
-            continue
-        foe = Foe.of(m, n)
-        out.append(Target(n, round(foe.units), *FORECAST(m, us, foe), holder, bool(now and now.scouted or str(n) in m.guard), bool(now and now.throne)))
+    us = Army.of(m.view, team, more)
+    out = [against(m, us, Foe.of(m, n)) for n in m.view.near(start or team[0].unit.province) if open_to_us(m, n)]
     return sorted(out, key=lambda t: -t.odds)
 
 

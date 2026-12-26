@@ -26,6 +26,8 @@ class Dials:
     people: float = 1.0             # eagerness for big populations
     early: int = 3                  # until this month the plan "careful" wants likely wins
     sure: float = 0.8               # the chance to win that it calls likely
+    ahead: int = 4                  # months that the plan "ahead" looks forward
+    patience: float = 0.85          # what a gold piece next month is worth now, to the same plan
     gather: int = 4                 # months of marching within which small armies meet up
     fort_month: int = 7             # the second fort is saved for from this month
     fort_lands: int = 6             # or from this many lands

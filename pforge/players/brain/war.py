@@ -44,6 +44,16 @@ class Play:
     worth: float                # gold for each month
     win: float = 0              # the chance to win
     prize: float = 0            # gold for the land itself, 0 if we must not touch it
+    then: tuple[tuple[int, float], ...] = ()        # the lands they could take after it, and the gold each adds: see ahead.py
+
+    @property
+    def total(self) -> float:
+        return self.worth + sum(gold for _, gold in self.then)
+
+
+def dared(m: Month, t: forecast.Target) -> float:
+    """The odds as we count them: less for the cautious, and where nobody has looked."""
+    return t.odds / m.caution / (1 if t.sure else m.dials.unseen_care)
 
 
 def price(view, party: Party) -> float:
@@ -78,7 +88,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
             for t in forecast.targets(m, team, meet, more):
                 land, nation = worth_of(t), (t.holder or 0) > 4
-                odds = t.odds / m.caution / (1 if t.sure else dials.unseen_care)
+                odds = dared(m, t)
                 worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
                 key = t.land, frozenset(group)
                 m.tried.append(play := Play(t.land, meet, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
@@ -100,12 +110,22 @@ def careful(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target]
     return [p for p in plays(m, parties, worth_of) if p.win >= m.dials.sure or m.f.turn + p.months > m.dials.early]
 
 
+def altogether(chosen: tuple[Play, ...]) -> float:
+    """What these plays bring. A land that several could take later counts for the one who gains most by it."""
+    now, later = {p.land for p in chosen}, {}
+    for p in chosen:
+        for land, gold in p.then:
+            if land not in now:
+                later[land] = max(gold, later.get(land, 0))
+    return sum(p.worth for p in chosen) + sum(later.values())
+
+
 def best(options: list[Play]) -> list[Play]:
-    """The plays that gain most together. Nobody is in two places, and no land is taken twice."""
+    """The plays that gain most together. Nobody is in two places, and no land is taken twice, not even later."""
     plans = [(0.0, (), frozenset(), frozenset())]
     for p in options:
-        plans += [(worth + p.worth, chosen + (p,), busy | p.party, taken | {p.land})
-                  for worth, chosen, busy, taken in plans if not busy & p.party and p.land not in taken]
+        plans += [(altogether(chosen + (p,)), chosen + (p,), busy | p.party, taken | {p.land})
+                  for _, chosen, busy, taken in plans if not busy & p.party and p.land not in taken]
         kept: dict = {}
         for plan in sorted(plans, key=lambda x: -x[0]):
             kept.setdefault((plan[2], plan[3]), plan)

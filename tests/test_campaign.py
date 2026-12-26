@@ -96,7 +96,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(strength, "army", lambda view, team: 1)
     monkeypatch.setattr(forecast.Army, "of", lambda *a: None)
-    monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(units=30))
+    monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
     view.holders, view.reports, view.treaties, view.near = {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):
         monkeypatch.setitem(forecast.FORECAST.versions, name, lambda m, us, foe, odds=odds: forecast.Guess(odds, forecast.FORECASTS[name].curve))
