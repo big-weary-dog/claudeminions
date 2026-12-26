@@ -1,10 +1,11 @@
 """Who is a captain, who is a scout, and how soldiers and those who lead them come together."""
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
 
 from pforge.dominions.install import find_install
-from pforge.players import codes, gamedata, steward
+from pforge.players import codes, gamedata, leading, steward
 from pforge.players.bots import Bot
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -19,9 +20,10 @@ def realm(*people, idle=None, nation=52):
     why_not = lambda c, what: "" if what == codes.PREACH and gamedata.kind(c.unit.kind).priest else "no"             # noqa: E731
     soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18)
                 for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
-    f = SimpleNamespace(turn=5, nation=nation, gold=0, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
+    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
     mine = {1, 2, 3, 4, 5}
-    return SimpleNamespace(orders=f, mine=mine, home=1, silent=set(), gods={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
+    reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
+    return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
                            paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in mine})
 
 
@@ -48,3 +50,43 @@ def test_harpies_who_lead_a_handful_count_as_scouts():
 def test_captains_are_not_hired_as_scouts(monkeypatch):
     monkeypatch.setattr(steward.brief, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
     assert steward.scout(None, 1) == (430, 35)
+
+
+@pytest.fixture
+def nobody_to_hire(monkeypatch):
+    monkeypatch.setattr(steward, "leader", lambda view, n: None)
+
+
+def went(view, moved=frozenset(), mason=0):
+    trips, coming = leading.fetch(view, moved, mason)
+    return {a["who"]: a["to"] for a in trips}, dict(coming)
+
+
+def test_captains_next_door_fetch_the_soldiers(nobody_to_hire):
+    """282 satyrs stood in the capital of Pangaea from month 5 to 12 while these two sat idle a march away."""
+    view = realm(someone(13, 2118, 2), someone(274, 2118, 2), idle={1: 282})
+    assert went(view) == ({13: 1, 274: 1}, {1: 100})
+    assert went(view, moved={13}, mason=274) == ({}, {})
+
+
+def test_nobody_comes_from_afar_where_a_captain_can_be_hired(monkeypatch):
+    view = realm(someone(1, 2118, 4), someone(2, 2118, 2), idle={1: 200})
+    monkeypatch.setattr(steward, "leader", lambda view, n: (2118, 60))
+    assert went(view) == ({2: 1}, {1: 50})
+    monkeypatch.setattr(steward, "leader", lambda view, n: (2118, 600))                          # too dear
+    assert went(view) == ({2: 1, 1: 3}, {1: 50})
+
+
+def test_no_more_captains_go_than_there_are_soldiers(nobody_to_hire):
+    assert went(realm(someone(1, 2118, 2), someone(2, 2118, 2), idle={1: 40, 3: 20})) == ({1: 1, 2: 3}, {1: 50, 3: 50})
+    assert went(realm(someone(1, 2118, 2), idle={1: 5})) == ({}, {})
+    assert went(realm(someone(1, 2118, 1), idle={3: 60})) == ({}, {})                            # one stays for the recruits
+
+
+def test_a_local_captain_is_hired_unless_one_is_about_to_come(monkeypatch):
+    monkeypatch.setattr(steward, "leader", lambda view, n: (2118, 60))
+    view = realm(idle={1: 60, 3: 60})
+    assert leading.hires(view, Counter()) == [{"do": "hire", "at": 3, "commanders": {"2118": 1}}]    # the fort at 1 hires for itself
+    assert leading.hires(view, Counter({3: 80})) == []
+    view.orders.gold, view.reports[1].fort = 100, False
+    assert len(leading.hires(view, Counter())) == 1                                              # there is gold for one

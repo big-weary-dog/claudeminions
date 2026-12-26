@@ -13,7 +13,7 @@ import random
 from collections import Counter
 from dataclasses import asdict, dataclass
 
-from . import brief, campaign, codes, gamedata, garrisons, lineup, matchup, plans, steward
+from . import brief, campaign, codes, gamedata, garrisons, leading, lineup, matchup, plans, steward
 from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
@@ -99,6 +99,7 @@ class Bot:
         self.dice = random.Random(self.seed * 1000 + self.f.turn)
         self.notes: list[str] = []
         self.saving, self.builder = 0, False
+        self.coming: Counter = Counter()                # room for soldiers that comes marching: {land: how many}
         self.moved, self.given = set(taken), []
         steward.remember(view, self.memory)
         self.fights = self._god_fights()
@@ -624,6 +625,8 @@ class Bot:
         for c in f.commanders:
             if c.unit.province not in v.mine and gamedata.kind(c.unit.kind).assassin and not f.why_not(c, codes.ASSASSINATE) and self._chance(0.5):
                 self._do({"do": "assassinate", "who": c.number})
+        if self.temper.dials.fetch:
+            self._fetch()
         lost = [c for c in f.commanders if c.number not in self.moved and not f.army(c) and gamedata.kind(c.unit.kind).leads
                 and not gamedata.kind(c.unit.kind).mage and c.unit.province in v.mine and c.unit.province != v.home
                 and c.order == codes.DEFEND and not brief.idle_troops(v, c.unit.province)]
@@ -641,6 +644,10 @@ class Bot:
             if labs := [(steps[0], n) for n, steps in ways.items() if v.reports[n].lab]:
                 self._do({"do": "move", "who": c.number, "to": v.paths(min(labs)[1])[here][1]}, quiet=True)
         self._hand_out()
+
+    def _fetch(self) -> None:
+        trips, self.coming = leading.fetch(self.view, self.moved, self._mason())
+        self.moved |= {a["who"] for a in trips if self._do(a, quiet=True)}
 
     # gold
 
@@ -683,6 +690,8 @@ class Bot:
 
     def _purse(self) -> None:
         f, v, t = self.f, self.view, self.temper
+        if t.dials.fetch:
+            self._do(*leading.hires(v, self.coming))
         self._scouts()
         for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
             if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == f.nation:
@@ -750,7 +759,7 @@ class Bot:
         if not queue.commanders and f.gold > 40:
             room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, steward.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
                        if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)      # those who march off lead nobody here
-            waiting = len(brief.idle_troops(v, n)) + len(queue.troops)
+            waiting = max(0, len(brief.idle_troops(v, n)) - self.coming[n]) + len(queue.troops)
             if t.dials.crew and fort:                   # and those we are about to recruit, about as many as last month
                 waiting += self.memory.get("queued", {}).get(str(n), [0, 0, 0])[2]
             wants = []
