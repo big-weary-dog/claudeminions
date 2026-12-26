@@ -9,12 +9,12 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import brief, gamedata
+from . import brief, forts, gamedata
 from .bots import STEWARD, Bot
 from .brain import captains, forecast
 from .brain.temper import tuned
 from .match import Ground, Match
-from .orders import BUILDING_GOLD, FORT_GOLD
+from .orders import BUILDING_GOLD
 
 # Middle Age nations on land that recruit their armies, a third of them in each game
 NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 76, 81]]
@@ -29,8 +29,8 @@ def nations(world: Path, seed: int) -> list[int]:
     return NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)][:Ground.read(world).starts]
 
 
-def spent(given: list[dict]) -> dict[str, int]:
-    """Where a month's gold went. What was called off again counts as well, so it can be a little too much."""
+def spent(given: list[dict], fort: int = forts.FORT_GOLD) -> dict[str, int]:
+    """Where a month's gold went. What was called off again counts as well, so it can be a little too much. *fort* is the price of one."""
     out = dict.fromkeys(("soldiers", "captains", "mages", "mercenaries", "buildings"), 0)
     for a in given:
         if a["do"] == "hire":
@@ -40,7 +40,7 @@ def spent(given: list[dict]) -> dict[str, int]:
         elif a["do"] == "bid":
             out["mercenaries"] += a["gold"]
         elif a["do"].startswith("build"):
-            out["buildings"] += FORT_GOLD if a["do"] == "build fort" else BUILDING_GOLD
+            out["buildings"] += fort if a["do"] == "build fort" else BUILDING_GOLD
     return out
 
 
@@ -101,7 +101,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 going |= {(n, land): told for land, told in sent.items()}
                 armies = [len(f.army(c)) for c in f.commanders if f.army(c)]
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
-                             "attacks": len(sent), **spent(bot.month.given), "gold": gold, "left": f.gold,
+                             "attacks": len(sent), **spent(bot.month.given, forts.price(n)), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
                              "silent forts": len(brief.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),

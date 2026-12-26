@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import gamedata
+from . import forts, gamedata
 from ..arena.save import MAGIC, MASK, VERSION
 from .actions import Actions
 from .codes import *                    # noqa: F401,F403 - the order names
@@ -39,7 +39,7 @@ QUEUED = 5                      # places in the research queue, the last one alw
 END = b"\xff\xff\xff\xff"
 
 # The game reports gold out of nowhere to the exact coin, which is how these were found.
-BUILDING_GOLD, FORT_GOLD = 600, 1000        # a laboratory, a temple or a fort's next step; a new fort
+BUILDING_GOLD = 600         # a laboratory, a temple or a fort's next step. For a new fort see forts.py
 CASTLE = 3
 
 SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood")
@@ -472,7 +472,7 @@ class OrderFile(Actions):
             return 0
         if now["fort"] >= CASTLE:
             raise OrderError("That fort cannot be made any bigger.")
-        bill = BUILDING_GOLD if now["fort"] else FORT_GOLD
+        bill = BUILDING_GOLD if now["fort"] else forts.price(self.nation)
         self._pay(bill)
         start, stop = self._land[here]
         counts, at = _queue_spot(bytes(self.body[start:stop]))

@@ -11,10 +11,10 @@ import pytest
 from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.dominions.install import find_install
-from pforge.players import actions, battle, gamedata, pictures, referee
+from pforge.players import actions, battle, forts, gamedata, pictures, referee
 from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
-from pforge.players.battle import read_battles, report
+from pforge.players.battle import _follow, read_battles, report
 from pforge.players.captain import Captain, View
 from pforge.players.film import SQUARE, _packed, film
 from pforge.players.march import deploy, ruler
@@ -218,6 +218,7 @@ def test_only_the_right_people_build(builder, what, right):
         assert f.gold == 700 and f.commanders[0].order == o.DEFEND
 
 
+@needs_game
 def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
     f = o.OrderFile(order_file(gold=1000))
     assert f.build(f.commanders[0], o.FORT) == 1000
@@ -228,6 +229,18 @@ def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
     assert f.build(f.commanders[0], o.FORT) == 600 and f.facts(3)["building"] == 2
     with pytest.raises(o.OrderError, match="bigger"):
         o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], o.FORT)
+
+
+@needs_game
+def test_forts_cost_more_in_early_pangaea_and_middle_asphodel():
+    assert [forts.price(n) for n in (60, 7, 53)] == [1000, 1500, 1500]
+    f = o.OrderFile(order_file(gold=1600))
+    f.nation = 7
+    assert f.build(f.commanders[0], o.FORT) == 1500 and f.gold == 100
+    f = o.OrderFile(order_file(gold=1400))
+    f.nation = 7
+    with pytest.raises(o.OrderError):
+        f.build(f.commanders[0], o.FORT)
 
 
 def test_gems_and_research():
@@ -440,6 +453,12 @@ def test_a_battle_blow_by_blow():
     text = report(b, {60: "Ulm", 80: "Jotunheim"})
     assert "Noram: Ulm attacks Jotunheim. Ulm won" in text
     assert "Archer squad breaks" in text and "Jotunheim's army routs" in text and "Shrub" not in text.split("Strikes")[0]
+
+
+def test_the_target_of_a_spell_keeps_its_own_name():
+    aimed = "spell target anticipation (Ratchis the Commander of Ulm -> Archer (unr 99, hp 10, lnr 9 [51,25]), sm 1) 51,25 -> 55,25\n"
+    _, (names,) = _follow(LOG.replace("leftplayer", aimed + "leftplayer", 1))
+    assert names[99] == "Archer"
 
 
 GUARDED = """\

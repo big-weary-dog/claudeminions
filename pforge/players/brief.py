@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
 
-from . import codes, gamedata
+from . import codes, forts, gamedata
 from . import orders as o
 from .gamedata import DataError, PATHS
 
@@ -640,7 +640,7 @@ def commander_options(view, c: o.Commander) -> dict:
                 cannot[a.name] = reason
                 continue
             if a.name.startswith("build"):
-                row["gold"] = 0 if view.reports[here].building else o.FORT_GOLD if a.name == "build fort" and not view.reports[here].fort \
+                row["gold"] = 0 if view.reports[here].building else forts.price(f.nation) if a.name == "build fort" and not view.reports[here].fort \
                     else o.BUILDING_GOLD
         elif a.code in RAISING and f.levels(c).get("holy", 0) and not _raises(view):
             cannot[a.name] = "belongs to a nation that does not raise the dead"
@@ -699,7 +699,7 @@ def _here(view, c, name: str) -> str:
             return "stands where there is one already"
         if name == "build fort" and (now.fort or 0) >= o.CASTLE:
             return "stands in a fort that cannot grow"
-        price = o.FORT_GOLD if name == "build fort" and not now.fort else o.BUILDING_GOLD
+        price = forts.price(f.nation) if name == "build fort" and not now.fort else o.BUILDING_GOLD
         if f.gold < price and not (name == "build fort" and now.building):
             return f"would need {price} gold"
     return ""

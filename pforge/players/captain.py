@@ -10,7 +10,7 @@ from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 
-from . import gamedata
+from . import forts, gamedata
 from . import orders as o
 from .gamedata import gold
 from .news import PEACE_OFFER, read_news
@@ -258,7 +258,7 @@ class Captain:
             reach = view.paths(self.home) if self.home in view.mine else {}
             sites = [(view.reports[p].resources, p) for p, (steps, _) in reach.items() if steps
                      and not view.reports[p].fort and view.reports[p].fort_holder == f.nation]
-            if not who or not sites or f.gold < o.FORT_GOLD:
+            if not who or not sites or f.gold < forts.price(f.nation):
                 return []
             self.builder, self.site = who.number, max(sites)[1]
         here, place = who.unit.province, view.names.get(self.site, self.site)
@@ -266,7 +266,7 @@ class Captain:
             way = view.paths(self.site).get(here)
             f.order(who, o.MOVE, way[1]) if way else f.order(who, o.DEFEND)
             return [f"{who.name} is on the way to build a fort in {place}."] if way else []
-        if not view.reports[here].building and f.gold < o.FORT_GOLD:
+        if not view.reports[here].building and f.gold < forts.price(f.nation):
             f.order(who, o.DEFEND)
             return []
         paid = f.build(who, o.FORT)

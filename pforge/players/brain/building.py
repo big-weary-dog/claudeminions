@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from .. import brief, codes, gamedata
 from ..dials import Dials
-from ..orders import BUILDING_GOLD, Commander, FORT_GOLD
+from ..forts import price as fort_price
+from ..orders import BUILDING_GOLD, Commander
 from . import buying, scholars
 from .month import Month
 from .parts import Part
@@ -36,7 +37,7 @@ def fort_sites(view) -> list[int]:
         value -= 60 * sum((view.holders.get(m) or 0) > 4 and m not in view.mine for m in ring)
         out.append((inside, value, n))
     free = [x for x in out if not x[0]]
-    if not free and view.orders.turn >= 4 and view.orders.gold > 0.3 * FORT_GOLD:
+    if not free and view.orders.turn >= 4 and view.orders.gold > 0.3 * fort_price(me):
         free = [x for x in out if x[0] == 1]
     return [n for _, _, n in sorted(free, reverse=True)]
 
@@ -112,7 +113,7 @@ BUILD = Part("build", "forts, laboratories, who builds them and what to save for
 def build(m: Month) -> None:
     """Forts whose circles do not overlap, a laboratory in each, and laboratories where mages live. Sets what to save for."""
     f, v, t = m.f, m.view, m.temper
-    m.saving, god = 0, v.gods.get(f.nation)
+    m.saving, god, cost = 0, v.gods.get(f.nation), fort_price(f.nation)
     free = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and c.unit.province in v.mine and c.name != god]
 
     def send(people: list, site: int) -> Commander | None:
@@ -132,7 +133,7 @@ def build(m: Month) -> None:
     for site in lab_sites(v):
         fort = bool(v.reports[site].fort)
         if not fort and (f.turn < 6 or extra > f.turn // 7 or f.gold < BUILDING_GOLD + 150
-                         or len(forts(v)) < 2 and f.gold < FORT_GOLD + BUILDING_GOLD):
+                         or len(forts(v)) < 2 and f.gold < cost + BUILDING_GOLD):
             continue                                    # the second fort comes before shamans
         if len(mages) < 2 and not fort:
             break
@@ -155,15 +156,15 @@ def build(m: Month) -> None:
     if len(forts(v)) >= forts_wanted(v, t.forts, t.mages, m.dials):
         return
     sites = fort_sites(v)[:3]
-    m.saving = max(m.saving, FORT_GOLD if sites else FORT_GOLD // 2)
+    m.saving = max(m.saving, cost if sites else cost // 2)
     m.builder = not hands and not local_builder(m, sites)       # nobody free: hire someone
     if hands and sites:
         old = m.memory.get("site")
-        if old == hands[0].unit.province and f.gold + 0.7 * buying.income(v) >= FORT_GOLD and not (v.reports[old].fort or v.reports[old].building):
+        if old == hands[0].unit.province and f.gold + 0.7 * buying.income(v) >= cost and not (v.reports[old].fort or v.reports[old].building):
             sites = [old, *(n for n in sites if n != old)]          # no second thoughts when it is nearly paid for
         near = lambda n: min((v.paths(n).get(c.unit.province, (99,))[0] for c in hands), default=99)     # noqa: E731
         site = old if old in sites else min(sites, key=lambda n: near(n) + sites.index(n))
         m.memory["site"] = site
         here = send(hands, site)
-        if here and f.gold >= FORT_GOLD and m.do({"do": "build fort", "who": here.number}):
+        if here and f.gold >= cost and m.do({"do": "build fort", "who": here.number}):
             m.saving = 0

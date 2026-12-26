@@ -10,11 +10,10 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from ..players import brief, codes, gamedata
+from ..players import brief, codes, forts, gamedata
 from ..players.bots import Bot
 from ..players.brain import building, buying, forecast, strength
 from ..players.brain.month import Month
-from ..players.orders import FORT_GOLD
 
 FIGHT = ("arrange", "battle plan", "battle place", "battle script")     # how to fight, not what to do this month
 QUIET = (*FIGHT, "gather", "dismiss", "unhire")                         # seen in the army view, or not worth a line
@@ -366,8 +365,8 @@ def _forts(now: Draft) -> dict:
         why = "the next one is begun this month"
     elif not (sites := building.fort_sites(v)):
         why = "no good place for the next one yet"
-    elif v.orders.gold < FORT_GOLD:
-        why = f"saving for the next one: {v.orders.gold} of {FORT_GOLD} gold"
+    elif v.orders.gold < (cost := forts.price(v.orders.nation)):
+        why = f"saving for the next one: {v.orders.gold} of {cost} gold"
     elif not bot.memory.get("mason"):
         why = "waiting for a builder"
     else:
