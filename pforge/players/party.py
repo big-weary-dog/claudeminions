@@ -2,6 +2,11 @@
 
 Numbers and unit types in, unit types out: it knows no view and gives no orders. The word is the fight model's (clash.py), corrected
 where fights that the game itself worked out showed it to be wrong; see FEW.
+
+What such fights say of the choices, with two months' means against garrisons not used for tuning: for eight nations, about 35 fights
+each, they won 7 points more often than what the bot had bought in recorded games, and as often as what steward.levy buys with the same
+means. Ahead of the levy for nations 52 and 64, behind for 69 and 71, each by about two standard errors. For five nations that had no part in setting FEW, about 14
+fights each, there was no difference to be seen either.
 """
 from __future__ import annotations
 
@@ -12,7 +17,8 @@ from . import clash, gamedata, lineup, matchup
 from .steward import Means
 
 CHIEF = 34              # the plain commander, where nobody else is offered
-FEW = 400               # hit points, by body(), below which a party counts for less than the model says
+FEW = 400               # hit points, by body(), below which a party counts for less than the model says. Parties of 180 to 200 won
+                        # 63 to 74% of real fights where the model said 75 to 78%. Fitted to nations 56, 64 and 69; it does not help 69
 SHOOTERS = 0.5          # no more than this share shoots, as in steward.levy
 STEP = 1.1              # monthly() rounds means down to steps of a tenth, so that one answer serves for several months
 Men = dict[int, int]

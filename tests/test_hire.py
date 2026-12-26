@@ -16,7 +16,7 @@ FOES = [[clash.wild(39, 25), clash.wild(17, 15), clash.chief(35)], [clash.wild(1
 PRICES = {k: gamedata.gold(k) for k in (WARRIOR, MAMMOTH)}
 
 
-def test_a_party_keeps_every_limit_and_is_beats_the_plain_one():
+def test_a_party_keeps_every_limit_and_beats_the_plain_one():
     have, plain = Means(440, 786, 3), {WARRIOR: 40}
     got = party.party(PRICES, 1100, have, COMMANDER, FOES)
     assert max(party.used(got, PRICES, 1100, have).values()) <= 1
@@ -38,6 +38,12 @@ def test_gladiators_count_as_spent():
 def test_a_handful_is_no_party():
     two, ten = party.worth({HEAVY: 2}, COMMANDER, FOES), party.worth({HEAVY: 30}, COMMANDER, FOES)
     assert two < 0.1 < ten
+
+
+def test_horses_do_not_make_a_small_party_larger_but_elephants_do():
+    rider = next(k for k in range(1, 4000) if (r := gamedata.kind(k).rides) and not r.tramples)
+    assert party.body({rider: 2}) == 2 * min(40, gamedata.kind(rider).health)
+    assert party.body({MAMMOTH: 2}) > 2 * gamedata.kind(MAMMOTH).health
 
 
 def test_a_local_leader_beats_a_better_one_who_takes_the_place_of_a_mage():

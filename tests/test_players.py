@@ -14,7 +14,7 @@ from pforge.dominions.install import find_install
 from pforge.players import actions, battle, gamedata, pictures, referee
 from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
-from pforge.players.battle import read_battles, report
+from pforge.players.battle import _follow, read_battles, report
 from pforge.players.captain import Captain, View
 from pforge.players.film import SQUARE, _packed, film
 from pforge.players.march import deploy, ruler
@@ -440,6 +440,12 @@ def test_a_battle_blow_by_blow():
     text = report(b, {60: "Ulm", 80: "Jotunheim"})
     assert "Noram: Ulm attacks Jotunheim. Ulm won" in text
     assert "Archer squad breaks" in text and "Jotunheim's army routs" in text and "Shrub" not in text.split("Strikes")[0]
+
+
+def test_the_target_of_a_spell_keeps_its_own_name():
+    aimed = "spell target anticipation (Ratchis the Commander of Ulm -> Archer (unr 99, hp 10, lnr 9 [51,25]), sm 1) 51,25 -> 55,25\n"
+    _, (names,) = _follow(LOG.replace("leftplayer", aimed + "leftplayer", 1))
+    assert names[99] == "Archer"
 
 
 GUARDED = """\
