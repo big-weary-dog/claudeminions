@@ -36,6 +36,7 @@ through `Month.do`.
 | Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |
 | Who may stand in a land that nobody has looked at, and how likely do we win against them? | `ask/unseen.py` |
 | Which spells and items could our mages reach, and which spells can one of them cast? | `ask/spells.py` |
+| How far does an army get in a month, by map move, ground, borders and skills? | `ask/travel.py` |
 | What can we do this month, commander by commander and land by land? | `ask/options.py` |
 | How do things stand this month, as data? | `ask/situation.py` |
 | How does the month read, for a language model? | `ask/report.py` |
@@ -64,6 +65,7 @@ through `Month.do`.
 | Which armies take which lands | `brain/war.py` |
 | The same, looking some months further | `brain/ahead.py` |
 | Whether the soldiers in a land are dealt out anew before that | `brain/dealing.py` |
+| Where an army can be next month, and how many months it takes to a place | `brain/marching.py` |
 | Where armies march, and which stay to guard a fort | `brain/marches.py` |
 | How soldiers stand and fight | `brain/formations.py` |
 | What the mages research | `brain/study.py` |

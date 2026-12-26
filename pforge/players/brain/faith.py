@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .. import gamedata
+from .marching import MARCHING
 from .month import Month
 from .parts import Part
 
@@ -49,6 +50,6 @@ def faith(m: Month, fits: Callable = anybody) -> None:
             if m.do({"do": "claim throne", "who": c.number}):
                 claimed.append(here)
                 m.moved.add(c.number)
-        elif ways := [(way[here], n) for n in thrones if here in (way := v.paths(n))]:
+        elif ways := [(way[here], n) for n in thrones if here in (way := MARCHING(m).paths(n, [c]))]:
             if m.do({"do": "move", "who": c.number, "to": min(ways)[0][1]}, quiet=True):
                 m.moved.add(c.number)

@@ -9,6 +9,7 @@ from ..forecast import FORECASTS, Curve, Forecast
 from ..orders import Commander
 from ..ask import fights, unseen
 from ..ask.fights import PLAYED, Army
+from .marching import MARCHING
 from .month import Month
 from .parts import Part
 
@@ -113,7 +114,7 @@ def against(m: Month, us: Army, foe: Foe) -> Target:
 def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Counter()) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*, with *more* soldiers if you like. Best odds first."""
     us = Army.of(m.view, team, more)
-    out = [against(m, us, Foe.of(m, n)) for n in m.view.near(start or team[0].unit.province) if open_to_us(m, n)]
+    out = [against(m, us, Foe.of(m, n)) for n in MARCHING(m).near(team, start, more) if open_to_us(m, n)]
     return sorted(out, key=lambda t: -t.odds)
 
 

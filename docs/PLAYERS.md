@@ -159,6 +159,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
 | `groups` | which parties the plan considers together | `nearest` each alone, or the nearest two, three and so on; `choosy` also any two or three of the nearest six, and a crowd without one of its members | `war.py` |
 | `dealing` | whether soldiers change hands before the armies leave | `stand` everybody keeps theirs; `weighed` in each land of ours a few other deals among the captains there are tried, and the one whose war plan is worth most is made: all with one, even shares, or two or three to one | `war.py`, `dealing.py` |
+| `marching` | how far an army gets in a month, for every part that sends somebody somewhere | `step` one land; `full` as far as the slowest of commander and soldiers can go | `marching.py` |
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |
@@ -360,6 +361,20 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 - There is no smallest army. Nerve divides the odds, so a careful bot sees a worse chance.
 - The best set of moves is searched for with no army used twice and no land taken twice. It keeps the best 40 half-made plans at each step, so it can miss the very best.
 - Whoever has no move worth making goes towards a place they can take, to a stronger army, or to the border.
+
+### How far armies march
+
+`ask/travel.py` says how far an army gets in a month. The costs come from the players' wiki. `scripts/travel.py play` gives random marching
+orders in real games and `check` compares: of 5902 marches in five games 94% went as forecast.
+
+- The slowest of commander and soldiers decides. One order for the far land is enough. An army crosses its own land only, and may attack at the end.
+- The first step is always allowed, even if it costs more than a whole month has.
+- Fliers forecast to go two steps or more arrived 49 times out of 49, on foot 214 of 267 (80%).
+- Snow is what stops the rest. It makes each half step a point dearer, and the turn file does not say where it lies. So a march on foot keeps
+  a point spare for each step, and two in the cold months, except where all have the skill for snow. With nothing spare beyond that 75%
+  arrive, with three points or more all of them (38).
+- Only six of these marches on foot ended in an attack, and three of them arrived. That is too few to judge.
+- Passes and rivers open by the weather, too. The calendar in `view.passable` is a fair guess: when it said open, about 80% got across.
 
 ### Expansion, measured against good players
 

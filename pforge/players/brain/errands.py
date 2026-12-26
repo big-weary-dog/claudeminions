@@ -4,6 +4,7 @@ from __future__ import annotations
 from .. import codes, gamedata
 from ..ask import captains, situation
 from . import leading, magic
+from .marching import MARCHING
 from .month import Month
 from .parts import Part
 
@@ -58,9 +59,9 @@ def errands(m: Month) -> None:
     lost = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and gamedata.kind(c.unit.kind).leads
             and not gamedata.kind(c.unit.kind).mage and c.unit.province in v.mine and c.unit.province != v.home
             and c.order == codes.DEFEND and not situation.idle_troops(v, c.unit.province)]
-    way = v.paths(v.home) if v.home in v.mine else {}
-    for c in lost:                                      # leaders without soldiers go home to fetch some
-        if c.unit.province in way:
+    go = MARCHING(m)
+    for c in lost if v.home in v.mine else ():          # leaders without soldiers go home to fetch some
+        if c.unit.province in (way := go.paths(v.home, [c])):
             m.do({"do": "move", "who": c.number, "to": way[c.unit.province][1]}, quiet=True)
     busy = {c.unit.province for c in f.commanders if f.army(c)}
     for c in f.commanders:                              # mages left behind by an army look for the nearest laboratory
@@ -68,7 +69,6 @@ def errands(m: Month) -> None:
         if c.number in m.moved or not gamedata.kind(c.unit.kind).mage or f.army(c) or here not in v.mine or v.reports[here].lab \
                 or here in busy or c.order != codes.DEFEND:
             continue
-        ways = v.paths(here)
-        if labs := [(steps[0], n) for n, steps in ways.items() if v.reports[n].lab]:
-            m.do({"do": "move", "who": c.number, "to": v.paths(min(labs)[1])[here][1]}, quiet=True)
+        if labs := [(way[here][0], n) for n in v.mine if v.reports[n].lab and here in (way := go.paths(n, [c]))]:
+            m.do({"do": "move", "who": c.number, "to": go.paths(min(labs)[1], [c])[here][1]}, quiet=True)
     magic.hand_out(m)

@@ -9,7 +9,7 @@ from ..commander_orders import COMMANDS
 from ..gamedata import PATHS
 from .hiring import hiring
 from .situation import idle_troops, kind_name, kinds_of, leads, offers, others
-from . import means
+from . import means, travel
 
 UNDEAD_PRIESTS = 210            # in a nation's list of values
 # never offered in passing: they undo what the player has
@@ -18,7 +18,13 @@ RAISING = {codes.RAISE_GHOULS, codes.RAISE_SOULLESS, codes.RAISE_WARRIORS, codes
 
 
 def reach(view, who: o.Commander) -> list[int]:
-    return view.near(who.unit.province)
+    """The lands next door, and those farther away if whoever plays asks for long marches: see `View.far`."""
+    here, near = who.unit.province, view.near(who.unit.province)
+    if not view.far:
+        return near
+    lands = travel.Lands(view.links, view.terrain, view.borders, view.mine, view.orders.turn, view.blocked)
+    more = travel.reach(lands, here, travel.pace([who.unit.kind, *(u.kind for u in view.orders.army(who))]))
+    return near + [n for n in more if n not in near]
 
 
 def commander_options(view, c: o.Commander) -> dict:

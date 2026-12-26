@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from . import forecast, war
+from .marching import MARCHING
 from .month import Month
 from ..ask import fights
 
@@ -32,6 +33,7 @@ class Band:
         self.army = fights.Army.of(m.view, team, more)
         self.men = sum(len(m.view.orders.army(c)) for c in team) + sum(more.values())
         self.cost = sum(war.price(m.view, p) for p in parties)
+        self.go, self.team, self.more, self.ways = MARCHING(m), team, more, {}
         self.known: dict[int, tuple | None] = war.recalled(m, team, more, 0, dict)       # 0: from anywhere
 
     def against(self, land: int) -> tuple | None:
@@ -56,7 +58,9 @@ class Band:
         """The best way on from *land*: what it adds, and its steps. *sure* is how much a gold piece won there counts for now."""
         if months <= 0 or sure < 0.05:
             return 0.0, ()
-        ways = [(n, *f) for n in self.road.m.view.near(land) if n not in been and (f := self.fight(n, share)) and f[0] > 0]
+        if land not in self.ways:
+            self.ways[land] = self.go.near(self.team, land, self.more)
+        ways = [(n, *f) for n in self.ways[land] if n not in been and (f := self.fight(n, share)) and f[0] > 0]
         best: tuple[float, Steps] = 0.0, ()
         for n, gain, win, left in sorted(ways, key=lambda w: -w[1])[:BRANCH]:
             after, steps = self.onward(n, left, sure * win * self.road.m.dials.patience, months - 1, been | {n})
