@@ -40,3 +40,6 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 **What the soldiers did all year.** `python scripts/growth.py play --maps ... --tag before --trace`, then `python scripts/growth.py idle before`: soldiers by cause (attacking, marching to meet
 others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
 commander with the plans he passed over. The code is `pforge/players/trace.py`. It changes no order.
+
+**Trial switches from that work**, all off by default, all in `Dials`: `crew` and `fetch` bring captains and soldiers together
+(`leading.py`), `early` forbids unlikely attacks up to that month, `mates` and `promise` concern the war plan (`prudence.py`).
