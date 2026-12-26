@@ -1,22 +1,40 @@
 """Prophets and thrones."""
 from __future__ import annotations
 
+from typing import Callable
+
 from .. import gamedata
 from .month import Month
 from .parts import Part
 
-FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "claimed"))
+FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "claimed"), usual="nearest")
+
+
+def anybody(m: Month, c) -> bool:
+    """In the first months captains have land to win."""
+    return m.f.turn > 5 or gamedata.kind(c.unit.kind).leads < 40
+
+
+def at_leisure(m: Month, c) -> bool:
+    """Neither somebody with an army nor the builder of our forts, who may not build as a prophet."""
+    return anybody(m, c) and not m.f.army(c) and c.number != m.memory.get("mason")
+
+
+@FAITH.version("free")
+def free(m: Month) -> None:
+    """Like "nearest", but nobody is called away from an army or from building forts."""
+    faith(m, at_leisure)
 
 
 @FAITH.version("nearest")
-def faith(m: Month) -> None:
+def faith(m: Month, fits: Callable = anybody) -> None:
     """The first commander at hand becomes a prophet. Whoever can claims the nearest throne."""
     f, v = m.f, m.view
     god = v.gods.get(f.nation)
     if m.memory.get("prophet") not in {c.number for c in f.commanders}:
         fit = [c for c in f.commanders if c.number not in m.moved and c.unit.province in v.mine and c.name != god and not gamedata.kind(c.unit.kind).mage
-               and not gamedata.kind(c.unit.kind).stealthy and (f.turn > 5 or gamedata.kind(c.unit.kind).leads < 40)]
-        # A spy would only hide, and in the first months captains have land to win. A priest gains little by it, and an army should not wait for the ceremony.
+               and not gamedata.kind(c.unit.kind).stealthy and fits(m, c)]
+        # A spy would only hide. A priest gains little by it, and an army should not wait for the ceremony.
         fit.sort(key=lambda c: (len(f.army(c)), bool(f.levels(c).get("holy")), c.number))
         if fit and m.do({"do": "become prophet", "who": fit[0].number}):
             m.memory["prophet"] = fit[0].number

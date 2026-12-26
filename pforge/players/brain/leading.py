@@ -41,6 +41,10 @@ class Muster:
         """The soldiers in a fort for whom a leader may have to be hired."""
         return len(brief.idle_troops(self.m.view, n)) + len(self.m.f.provinces[n].troops)
 
+    def squad(self, c: Commander) -> int:
+        """How many soldiers a captain should have before the next one is hired."""
+        return room(c)
+
     def pause(self, waiting: int) -> int:
         """Months that a fort offers its place to others after it has hired a leader: mages want it too."""
         return 1 if waiting < 16 else 0
@@ -58,7 +62,7 @@ class Fetch(Muster):
             m.do(*[a for a in captains.muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 
     def walk(self) -> None:
-        trips, self.m.coming = fetch(self.m.view, self.m.moved, building.mason(self.m))
+        trips, self.m.coming = fetch(self.m.view, self.m.moved, building.mason(self.m), self.squad)
         self.m.moved |= {a["who"] for a in trips if self.m.do(a, quiet=True)}
 
     def hire(self) -> None:
@@ -72,6 +76,43 @@ class Fetch(Muster):
 
     def pause(self, waiting: int) -> int:
         return 0
+
+
+@LEAD.version("bands")
+class Bands(Fetch):
+    """Like "fetch", but soldiers who are worth several parties are shared out among the captains at hand, and hired for accordingly.
+    The war plan sends them together where it takes all of them."""
+
+    def fill(self) -> None:
+        super().fill()
+        m, mason = self.m, building.mason(self.m)
+        for n in sorted(m.view.mine):
+            heads = [c for c in m.f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= captains.CAPTAIN
+                     and not gamedata.kind(c.unit.kind).mage and c.name != m.view.gods.get(m.f.nation)
+                     and c.number not in {mason, *m.apart, *m.moved}]
+            m.do(*share([(c, m.f.army(c)) for c in heads], m.dials.band), quiet=True)
+
+    def squad(self, c: Commander) -> int:
+        men = self.m.f.army(c) or brief.idle_troops(self.m.view, c.unit.province)
+        each = sum(gamedata.gold(u.kind) for u in men) / len(men) if men else 11
+        return max(FEW, min(room(c), round(self.m.dials.band / max(each, 1))))
+
+
+def share(armies: list[tuple[Commander, list]], band: float) -> list[dict]:
+    """Orders that deal the soldiers of these captains out evenly, type by type, if they make more parties than there are now."""
+    plain = [(c, men) for c, men in armies if not any(gamedata.kind(u.kind).undead or gamedata.kind(u.kind).magical for u in men)]
+    leads = {c.number: gamedata.kind(c.unit.kind).leads for c, _ in plain}
+    men = Counter(u.kind for _, army in plain for u in army)
+    now, want = sum(bool(army) for _, army in plain), int(sum(gamedata.gold(k) * n for k, n in men.items()) / band)
+    heads = [c.number for c, _ in sorted(plain, key=lambda x: (not x[1], -leads[x[0].number], x[0].number))][:max(want, 1)]
+    if len(heads) <= now or sum(leads[n] for n in heads) < men.total():
+        return []
+    lots = {n: Counter() for n in heads}
+    for kind in sorted(men.elements(), key=lambda k: (-gamedata.gold(k), k)):
+        who = min((n for n in heads if lots[n].total() < leads[n]), key=lambda n: (lots[n][kind], lots[n].total()))
+        lots[who][kind] += 1
+    return [*({"do": "dismiss", "who": c.number} for c, army in plain if army),
+            *({"do": "gather", "who": n, "troops": {str(k): many for k, many in lot.items()}} for n, lot in lots.items() if lot)]
 
 
 def room(c: Commander) -> int:
@@ -115,12 +156,12 @@ def affordable(view, n: int) -> tuple[int, int] | None:
     return pick if pick and pick[1] <= f.gold else None
 
 
-def fetch(view, moved: set[int], mason: int = 0) -> tuple[list[dict], Counter]:
+def fetch(view, moved: set[int], mason: int = 0, size: Callable[[Commander], int] = room) -> tuple[list[dict], Counter]:
     """Orders for the captains who go, and room for how many soldiers arrives where next month."""
     orders, coming = [], Counter()
     for c, n, months in pairs(view, free(view, moved, mason), crowds(view), lambda n: bool(affordable(view, n))):
         orders.append({"do": "move", "who": c.number, "to": view.paths(n)[c.unit.province][1]})
-        coming[n] += room(c) if months == 1 else 0
+        coming[n] += size(c) if months == 1 else 0
     return orders, coming
 
 

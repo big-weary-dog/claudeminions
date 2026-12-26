@@ -106,6 +106,13 @@ def mason(m: Month) -> int:
     return old
 
 
+def to_save(m: Month, cost: int, hands: list[Commander], sites: list[int]) -> int:
+    """What to keep back for the next fort. Nobody can start before the builder is there, and until then more gold comes in."""
+    walks = [m.view.paths(n)[c.unit.province][0] for n in sites for c in hands if c.unit.province in m.view.paths(n)]
+    months = min(walks) if walks else 2                         # somebody has to be hired first, or land to be taken
+    return max(0, int(cost - m.dials.fort_trust * months * buying.income(m.view)))
+
+
 BUILD = Part("build", "forts, laboratories, who builds them and what to save for them", keeps=("mason", "site"))
 
 
@@ -156,7 +163,7 @@ def build(m: Month) -> None:
     if len(forts(v)) >= forts_wanted(v, t.forts, t.mages, m.dials):
         return
     sites = fort_sites(v)[:3]
-    m.saving = max(m.saving, cost if sites else cost // 2)
+    m.saving = max(m.saving, to_save(m, cost if sites else cost // 2, hands, sites))
     m.builder = not hands and not local_builder(m, sites)       # nobody free: hire someone
     if hands and sites:
         old = m.memory.get("site")

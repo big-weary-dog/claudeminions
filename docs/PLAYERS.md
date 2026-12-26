@@ -157,7 +157,7 @@ version can be put in its place. `python scripts/growth.py parts` prints them. T
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
-| `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too | `leading.py` |
+| `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
 | `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` | `buying.py` |
@@ -165,7 +165,7 @@ version can be put in its place. `python scripts/growth.py parts` prints them. T
 | `study` | which spell or item the research is for | `liked` | `study.py` |
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
 | `errands` | scouts, priests, and leaders left behind | `household` | `errands.py` |
-| `faith` | the prophet, and thrones | `nearest` | `faith.py` |
+| `faith` | the prophet, and thrones | `nearest`; `free` but nobody with an army, and not the builder of forts | `faith.py` |
 | `talk` | letters, peace and war | `moody` | `talk.py` |
 
 Every version gets the `Month` (`month.py`): the view, the temper with its numbers, the memory, and what was decided so far this month. Orders go

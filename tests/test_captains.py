@@ -90,3 +90,29 @@ def test_a_local_captain_is_hired_unless_one_is_about_to_come(monkeypatch):
     assert leading.hires(view, Counter({3: 80})) == []
     view.orders.gold, view.reports[1].fort = 100, False
     assert len(leading.hires(view, Counter())) == 1                                              # there is gold for one
+
+
+def soldiers(*kinds):
+    return [SimpleNamespace(kind=k) for k in kinds]
+
+
+def test_a_big_army_is_shared_out_among_the_captains_beside_it():
+    big, idle = someone(1, 34, 2), someone(2, 34, 2)
+    got = leading.share([(big, soldiers(*[38] * 40, *[17] * 20)), (idle, [])], band=200)
+    assert got[0] == {"do": "dismiss", "who": 1}
+    assert [a["troops"] for a in got[1:]] == [{"38": 20, "17": 10}] * 2
+
+
+def test_what_makes_only_one_party_stays_together():
+    assert not leading.share([(someone(1, 34, 2), soldiers(*[38] * 10)), (someone(2, 34, 2), [])], band=2000)
+
+
+def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
+    from pforge.players.brain import faith
+    m = SimpleNamespace(f=SimpleNamespace(turn=9, army=lambda c: [1] if c.number == 1 else []), memory={"mason": 2})
+    assert [faith.at_leisure(m, someone(n, 34, 2)) for n in (1, 2, 3)] == [False, False, True]
+
+
+def test_whoever_marches_off_leads_nobody_here():
+    m = SimpleNamespace(f=realm(someone(1, 34, 2, codes.MOVE), someone(2, 34, 3)).orders, on_site=set())
+    assert [len(recruiting.staying(m, n)) for n in (2, 3)] == [0, 1]

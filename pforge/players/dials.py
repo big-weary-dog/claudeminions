@@ -33,6 +33,8 @@ class Dials:
     fort_lands: int = 6             # or from this many lands
     fort_pace: int = 4              # months between forts after that
     fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
+    fort_trust: float = 0.0         # share of the income counted on to pay for a fort while its builder is on the way
+    band: float = 450               # gold in soldiers that make a party of their own, to the leading "bands"
     locals_lands: int = 2           # conquered lands that raise troops each month
     locals_spare: int = 150         # gold that has to be left for that
     locals_lot: int = 8             # and soldiers that have to come together there, or it is not worth a leader
@@ -88,6 +90,8 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("fort_lands", "or lands to start saving at", 3, 14),
     Knob("fort_pace", "months between later forts", 2, 8),
     Knob("fort_share", "income still spent on soldiers while saving", 0.1, 0.9),
+    Knob("fort_trust", "income counted on while the builder walks", 0.0, 1.0),
+    Knob("band", "gold in soldiers that make a party", 200.0, 1000.0),
     Knob("locals_lands", "conquered lands that raise troops", 0, 12),
     Knob("locals_spare", "gold kept back from local troops", 0, 500),
     Knob("locals_lot", "smallest lot of local troops", 1, 16),

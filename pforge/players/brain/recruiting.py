@@ -72,8 +72,15 @@ def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] |
 
 def room(m: Month, n: int) -> int:
     """How many more soldiers the captains in this land could lead. Those who march off lead nobody here."""
-    return sum(max(0, min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD) - len(m.f.army(c))) for c in m.f.commanders
+    squad = leading.LEAD(m).squad
+    return sum(max(0, squad(c) - len(m.f.army(c))) for c in m.f.commanders
                if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)
+
+
+def staying(m: Month, n: int) -> list:
+    """Captains who will still be in this land when the soldiers we hire there turn up."""
+    return [c for c in m.f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40
+            and c.order != codes.MOVE and c.number not in m.on_site]
 
 
 def dismiss(m: Month, n: int, have: buying.Means) -> None:
@@ -151,8 +158,7 @@ def villagers(m: Month) -> None:
         lot = buying.BUYER(m, n, f.gold - m.saving - spare // 2, 0.3)
         if sum(lot.values()) + idle + len(queue.troops) < m.dials.locals_lot:
             continue
-        here = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
-        if not here and not queue.commanders:
+        if not staying(m, n) and not queue.commanders:
             if not (lead := captains.leader(v, n)) or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                 continue
         if lot and idle + len(queue.troops) < 40:
@@ -181,13 +187,12 @@ def leftovers(m: Month) -> None:
         if spare(m) < 100:
             return
         waiting = len(brief.idle_troops(v, n))
-        heads = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
         if waiting > 60 or not v.reports[n].fort and len(f.provinces[n].troops) > 30:
             continue
         lot = buying.BUYER(m, n, spare(m), m.elite, buying.measured(m, n, False))
         if sum(lot.values()) < 5:
             continue
-        if not heads and not f.provinces[n].commanders and not v.reports[n].fort:
+        if not staying(m, n) and not f.provinces[n].commanders and not v.reports[n].fort:
             if not (lead := captains.leader(v, n)) or lead[1] > spare(m) - 60 or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                 continue
             lot = buying.BUYER(m, n, spare(m), m.elite, buying.measured(m, n, False))
