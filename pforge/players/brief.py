@@ -588,8 +588,8 @@ def hiring(view, province: int) -> dict[str, dict[int, int]]:
     for part, kinds in (("commanders", heads), ("troops", bodies)):
         for k in dict.fromkeys(kinds):
             kind = gamedata.kind(k)
-            if (now.scales or {}).get("cold", 0) < kind.value(gamedata.COLD_ONLY, 10) - 10:
-                continue        # frost giants and the like
+            if (cold := kind.value(gamedata.COLD_ONLY)) and (now.scales or {}).get("cold", 0) < cold - 10:
+                continue        # frost giants and the like. Everybody else is hired in any climate
             if part == "commanders" and kind.mage and not now.lab or kind.sacred and not now.temple:
                 continue
             out[part][k] = gamedata.gold(k, part == "commanders")
