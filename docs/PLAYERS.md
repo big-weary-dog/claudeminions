@@ -434,3 +434,16 @@ python scripts/drill.py garrisons out/growth/some.json          # take the foes 
 - `versus` and `tactics` compare armies foe by foe, with two standard errors. A smaller difference is called no clear difference.
 - Fights are kept in `out/drills/fights.jsonl`. Asking again costs nothing, and asking for more only fights the new ones. Each game side by side takes about 1.4 GB (`--workers`).
 - **Commanders and troops** can be of the same type. So recorded games keep the types of the commanders, whom the turn file lists by themselves, and the tester sets them up as commanders.
+
+## Looking over their shoulders
+
+Averages hide blunders. `scripts/review.py` plays a real game and writes down what every nation saw and ordered each month:
+
+    python scripts/review.py play --maps out/mapnuke/nuke_a --seed 620001 --months 12 --tag mine
+    python scripts/review.py warn mine                                  # what looks like a blunder, how often, with examples
+    python scripts/review.py read mine --nation 60 --months 3-8         # the board in words, for a language model or a person
+
+It waits until 2.5 GB of memory are free, and `--keep` keeps the turn and order files. A page has about 600 words: lands, neighbours with the best odds
+of the army beside them, commanders with orders and months without any, and last month's battles with the odds foretold. Each warning is a short function
+in `pforge/players/review.py`. Whoever finds a new kind of blunder by reading adds one, so that nobody has to read for it again.
+A warning is a question, not a verdict: an army may stand still for a good reason.
