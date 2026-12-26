@@ -37,6 +37,19 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 - The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart, so pairs of games cancel out less luck than one would think.
 - What is not measured is listed below the table, with what would have to be recorded.
 
+**Two versions side by side.** `python scripts/growth.py ab --maps out/mapnuke/* --seeds 1 2 --tag nerve --b nerve=1.0 --win top=1.0 --keep
+mages=0.5 armies=0.2` plays every start twice and prints one table: lands at the end (all, top half), forts finished and under way, mages,
+research levels, commanders and soldiers lost in battle, armies lost whole (not one of 4 or more soldiers left) and gold unspent. Each is
+shown for both sides with their difference and its margin, always two standard errors of the difference paired game by game. A game is one
+start, because the nations in it share their luck. Losses are counted in attack and defence; province defence is not counted. A dash means
+that the record does not say (runs from before it was noted).
+
+- A start is left out of both sides if a turn could not be read, the game ended early or it failed; the report says how many and why.
+- The win rule is given before playing and kept with the run. `--win top=1.0`: the gain is at least 1 and larger than its margin. `--keep
+  mages=0.5`: worse by 0.5 at most, margin included. The verdict is MET, NOT MET or CANNOT BE TOLD YET, with roughly how many games would
+  settle it if they keep spreading as they did. Under 5 games nothing is told. With many measures in the table, one outside its margin can
+  be chance: that is why the rule names the measure that decides beforehand.
+
 **What the soldiers did all year.** `python scripts/growth.py play --maps ... --tag before --trace`, then `python scripts/growth.py idle before`: soldiers by cause (attacking, marching to meet
 others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
 commander with the plans he passed over. The code is `pforge/lab/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings

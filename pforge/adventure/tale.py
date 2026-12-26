@@ -26,7 +26,7 @@ from ..players.ask import captains, hiring, situation
 from ..players.brain import garrisons, study
 from ..players.brain.month import Month
 from ..players.film import film
-from ..players.match import RECORD, Ground, Match, MatchError
+from ..players.match import RECORD, Ground, Match, MatchError, write_whole
 from ..players.orders import SCHOOLS, OrderError
 from ..players.recorder import Recording
 from ..players.replay import attach
@@ -245,7 +245,7 @@ class Tale:
 
     def _remember(self) -> None:
         self.memory["month"] = self.view.orders.turn
-        (self.match.folder / "tale.json").write_text(json.dumps(self.memory, indent=1), "utf-8")
+        write_whole(self.match.folder / "tale.json", json.dumps(self.memory, indent=1))
 
     keep = _remember
 

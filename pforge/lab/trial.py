@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..players import forts, gamedata
+from ..players.battle import SCENERY, Battle
 from ..players.bots import Bot
 from ..players.ask import captains, hiring, situation
 from ..players.brain import forecast
@@ -24,6 +25,8 @@ NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 
 LEADERS = (70, 80, 60, 81, 52, 57, 64, 69, 62)
 HARD = (61, 56, 76, 50, 71, 63)
 IDLE = ("no army", "no free land beside us", "army too weak", "strong enough, but stayed")
+ARMY = 4                # soldiers that make an army, as `captains.armies(view, 4)` counts one: fewer dying is no lost army
+LOSSES = ("soldiers lost", "commanders lost", "armies lost")
 
 
 def nations(world: Path, seed: int) -> list[int]:
@@ -78,6 +81,22 @@ def _chiefs(b) -> list[int]:
     return sorted(c.unit.kind for c in b.leaders if c.unit.owner != b.attacker)
 
 
+def lost(battles: list[Battle], nation: int) -> dict[str, int]:
+    """What a nation lost in one month's battles, attacking or defending. Province defence is not counted as soldiers. An army
+    is lost whole when not one of the soldiers it brought is left. Where the game's list of who took part could not be matched
+    to a battle, only the soldiers can be told."""
+    out = dict.fromkeys(LOSSES, 0)
+    for b in (b for b in battles if nation in b.sides):
+        side = "attacker" if nation == b.attacker else "defender"
+        dead = {number: name for r in b.rounds for name, number, *_ in r.deaths if not SCENERY.search(name) and b.whose(name, number) == side}
+        heads = {c.unit.number for c in b.leaders if c.unit.owner == nation}
+        soldiers = {u.number for u in b.units if u.owner == nation} - heads
+        out["commanders lost"] += len(heads & set(dead))
+        out["soldiers lost"] += sum(number not in heads and not (side == "defender" and name in b.guards) for number, name in dead.items())
+        out["armies lost"] += len(soldiers) >= ARMY and soldiers <= set(dead)
+    return out
+
+
 def _idle(view, bot: Bot) -> str:
     """Why nobody attacked this month."""
     free = [n for m in view.mine for n in view.near(m) if n not in view.mine and (view.holders.get(n) or 0) <= 4]
@@ -100,15 +119,17 @@ def sorted_out(first: dict, swapped: dict) -> tuple[dict, dict]:
 
     def one(home: dict[int, dict]) -> dict:
         """*home* says in which of the games each nation played these settings."""
-        mine = {key: [x for game in (first, swapped) for x in game.get(key, []) if home[x["nation"]] is game] for key in ("rows", "fights", "trace")}
+        mine = {key: [x for game in (first, swapped) for x in game.get(key, []) if home[x["nation"]] is game]
+                for key in ("rows", "fights", "trace", "gaps")}
         return {"map": first["map"], "seed": first["seed"], **{key: {str(n): home[n][key][str(n)] for n in who} for key in ("settings", "curves")}, **mine,
                 "stopped": first["stopped"] or swapped["stopped"], "seconds": first["seconds"] + swapped["seconds"]}
     return one(sides(who, first, swapped)), one(sides(who, first, swapped, True))
 
 
 def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False) -> dict:
-    """*settings* gives the knobs and parts of each nation that differ from the usual ones. With *traced*, "trace" says what every party did and why."""
-    began, rows, fights, stopped, tracks = time.time(), [], [], "", []
+    """*settings* gives the knobs and parts of each nation that differ from the usual ones. With *traced*, "trace" says what every party did and why.
+    A turn that cannot be read ends the game and is noted in "gaps": such a game must not be counted."""
+    began, rows, fights, stopped, tracks, gaps, month = time.time(), [], [], "", [], [], 0
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
         match = Match.create(Path(place) / "game", world, who, seed=seed, own_god=False)
@@ -116,9 +137,13 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
         watches = {n: trace.Watch() for n in who if traced}
         for _ in range(months):
             going = {}
+            views = {n: match.look(n, month) for n in who}
+            gaps += [{"nation": n, "month": month or 1, "why": why} for n, (_, why) in views.items() if why]
+            if gaps:
+                break
             for n, bot in bots.items():
-                view = match.view(n)
-                if not view.mine:
+                view = views[n][0]
+                if view is None:
                     continue
                 f, gold = view.orders, view.orders.gold
                 bot.turn(view)
@@ -129,17 +154,24 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                              "attacks": len(sent), **spent(bot.month.given, forts.price(n)), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
                              "silent forts": len(hiring.silent_forts(view)),
-                             "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
+                             "forts done": sum(bool(view.reports[x].fort) for x in view.mine),
+                             "forts building": sum(bool(view.reports[x].building and not view.reports[x].fort) for x in view.mine),
+                             "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders), "research": sum(f.research.values()),
                              "waiting": sum(len(situation.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
                 if traced:
                     tracks.append(watches[n].month(bot.month))
                 match.save(view)
             done = match.host(replays=False)
+            month = done.turn
+            gaps += done.gaps
             if done.ended:
                 stopped = f"month {done.turn - 1}: {done.ended}"
                 break
             for n, bot in bots.items():
                 bot.learn(n, done.battles)
+            for r in rows:
+                if r["month"] == done.turn - 1:
+                    r.update(lost(done.battles, r["nation"]))
             for b in done.battles:
                 if told := going.get((b.attacker, b.province)):
                     fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
@@ -147,7 +179,11 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                                    "fell": _fell(b), **told})
             if traced:
                 trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.view(n) for n in who})
-        last = {n: len(match.view(n).mine) for n in who}
+        ends = {n: match.look(n, 0 if gaps or stopped else month) for n in who}
+        gaps += [{"nation": n, "month": month, "why": why} for n, (_, why) in ends.items() if why]
+        last = {n: len(view.mine) if view else 0 for n, (view, _) in ends.items()}
+    if gaps and not stopped:
+        stopped = f"month {gaps[0]['month']}: a turn could not be read"
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
     return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,
-            "stopped": stopped, **({"trace": tracks} if traced else {}), "seconds": round(time.time() - began)}
+            "stopped": stopped, "gaps": gaps, **({"trace": tracks} if traced else {}), "seconds": round(time.time() - began)}

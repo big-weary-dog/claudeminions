@@ -10,6 +10,7 @@ can take as long as they like between turns, or stop and come back.
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import shutil
@@ -53,6 +54,14 @@ class Hosted:
     ended: str = ""
     everywhere: list[Battle] = field(default_factory=list, repr=False)      # with the battles of the scripted rivals
     log: str = field(default="", repr=False)
+    gaps: list[dict] = field(default_factory=list)          # rivals whose turn could not be read, so they gave no orders
+
+
+def write_whole(file: Path, text: str) -> None:
+    """Write beside the file and put it in its place in one step, so that a crash while writing leaves the old one."""
+    new = file.with_name(file.name + ".new")
+    new.write_text(text, "utf-8")
+    os.replace(new, file)
 
 
 @dataclass
@@ -199,7 +208,7 @@ class Match:
         self._remember()
 
     def _remember(self) -> None:
-        (self.folder / "match.json").write_text(json.dumps(self.about, indent=1), "utf-8")
+        write_whole(self.folder / "match.json", json.dumps(self.about, indent=1))
 
     def host(self, timeout: float = 120, replays: bool = True) -> Hosted:
         """End the month: the game checks every player's orders and carries them out. Without *replays* battles are not filmed,
@@ -222,7 +231,9 @@ class Match:
         (self.folder / RECORD).unlink(missing_ok=True)          # of the month before
         if reel:
             reel[0].save(self.folder / RECORD)
-        out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log)
+        out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log, gaps=self.gaps)
+        if self.gaps:
+            self.about.setdefault("gaps", []).extend(self.gaps)
         if run.code != 0 or self.turn_file().read_bytes() == before or ENDED in run.log:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
             return out
@@ -248,18 +259,31 @@ class Match:
         return out
 
     def _bots(self, turn: int) -> dict[int, View]:
-        """Let the scripted rivals give their orders. Those who are gone, or whose turn cannot be read, are left out."""
-        self.minds, views = {}, {}
+        """Let the scripted rivals give their orders. Those who are gone (no lands) are left out. One whose turn cannot be read
+        is left out as well, but that is noted in `gaps`: a game with such a hole is not a fair game."""
+        self.minds, self.gaps, views = {}, [], {}
         self.diary = {}                                 # what each of them did this month, for whoever is testing them
         for key, saved in self.about.get("bots", {}).items():
             n = int(key)
-            try:
-                view = self.view(n)
-                if view.orders.turn != turn or not view.mine:
-                    continue
-            except (OrderError, OSError):
+            view, why = self.look(n, turn)
+            if why:
+                self.gaps.append({"nation": n, "month": turn, "why": why})
+            if view is None:
                 continue
             mind = Bot(saved["temper"], saved["seed"], saved["memory"])
             self.diary[n] = mind.turn(view)
             self.minds[n], views[n] = mind, view
         return views
+
+    def look(self, nation: int, turn: int = 0) -> tuple[View | None, str]:
+        """The view of a player who is to move in month *turn* (0: whichever the file is of). No view and no reason means the
+        nation is gone: it has no lands. A reason means that its turn cannot be used."""
+        try:
+            view = self.view(nation)
+            if not view.mine:
+                return None, ""
+            if turn and view.orders.turn != turn:
+                return None, f"its turn file is still that of month {view.orders.turn}"
+        except (OrderError, OSError) as exc:
+            return None, f"{type(exc).__name__}: {exc}"
+        return view, ""

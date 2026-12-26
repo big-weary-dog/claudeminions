@@ -5,6 +5,8 @@
     python scripts/growth.py play --maps out/mapnuke/* --tag alone --set plan=alone         another version of a part of the brain
     python scripts/growth.py show before nerve
     python scripts/growth.py ab --maps out/mapnuke/* --tag careful --b plan=careful early=4   two set-ups in the same games, see below
+    python scripts/growth.py ab --maps out/mapnuke/* --seeds 1 2 --tag careful --b plan=careful --win top=1.0 --keep mages=0.5 armies=0.2
+    python scripts/growth.py versus careful_a careful_b        the table and the verdict again
     python scripts/growth.py parts                             all parts and their versions
     python scripts/growth.py play --maps out/mapnuke/* --tag before --trace
     python scripts/growth.py idle before                       what the soldiers did all year, and why not something better
@@ -15,6 +17,12 @@ Gods have an ordinary build and stay at home. scripts/tune.py searches for bette
 `ab` plays every start twice. Half the nations have set-up --a and half --b, and in the second game they swap, so each nation is compared with
 itself in the same place. What is not named stays as it is today. The results are kept as TAG_a and TAG_b, for `show` and `idle`.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.
+
+The win rule is given before playing and is kept with the run. `--win top=1.0`: the second set-up wins if the top half ends with at least
+one land more, and the gain is larger than its margin. `--keep mages=0.5`: it may at most be half a mage worse, margin included. For what is
+counted lost (commanders, soldiers, armies, gold), a gain is a drop. The names: lands, top, forts, building, begun, mages, research,
+commanders, soldiers, armies, gold. Every margin is two standard errors of the difference, paired game by game; a game is one start (map
+and seed), which `ab` plays twice. A start where a turn could not be read, that ended early or that failed is left out of both sides.
 """
 from __future__ import annotations
 
@@ -26,7 +34,7 @@ from collections import defaultdict
 from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
-from statistics import mean, stdev
+from statistics import mean
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
@@ -37,6 +45,7 @@ from pforge.lab import scores, trace, trial                                     
 from pforge.players import forecast, gamedata                                        # noqa: E402
 from pforge.players.brain.parts import PARTS                                         # noqa: E402
 from pforge.players.brain.temper import STEWARD, setting, tuned                      # noqa: E402
+from pforge.players.match import write_whole                                         # noqa: E402
 
 OUT = Path("out/growth")
 # lands at the start of month 1, 2, ...: the least that guides ask for (12 in a year), and a strong opening (20 and more)
@@ -46,7 +55,11 @@ STRONG = [1, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 18, 20]
 
 def play(job: tuple) -> dict:
     world, seed, months, a, b, swapped, traced = job
-    return trial.play(Path(world), seed, months, trial.sides(trial.nations(Path(world), seed), a, b, swapped), traced=traced) | {"swapped": swapped}
+    try:
+        sides = trial.sides(trial.nations(Path(world), seed), a, b, swapped)
+        return trial.play(Path(world), seed, months, sides, traced=traced) | {"swapped": swapped}
+    except Exception as exc:            # one broken game must not take the others down with it: it is noted as lost
+        return {"map": Path(world).name, "seed": seed, "swapped": swapped, "failed": f"{type(exc).__name__}: {exc}"}
 
 
 def value(text: str):
@@ -76,21 +89,37 @@ def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,)):
         sys.exit("There are no such maps.")
     with Pool(min(args.workers, len(jobs))) as pool:
         for g in pool.imap_unordered(play, jobs):
-            print(f"{g['map']} seed {g['seed']}, {g['seconds']} s: " + ", ".join(f"{gamedata.nation(int(n)).name} {c[-1]}" for n, c in g["curves"].items()), flush=True)
+            told = g.get("failed") or ", ".join(f"{gamedata.nation(int(n)).name} {c[-1] if c else 0}" for n, c in g["curves"].items())
+            took = "" if "failed" in g else f", {g['seconds']} s"
+            print(f"{g['map']} seed {g['seed']}{took}: {told}", flush=True)
             yield g
 
 
-def keep(tag: str, dials: dict, done: list[dict], **more) -> None:
+def keep(tag: str, dials: dict, done: list[dict], lost: list[dict], **more) -> None:
+    """*lost* are the starts that gave no game. More is kept as it is: "rule", "mixed"."""
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{tag}.json").write_text(json.dumps({"dials": dials, **more, "games": done}), "utf-8")
+    write_whole(OUT / f"{tag}.json", json.dumps({"dials": dials, **more, "games": done, "lost": lost}))
 
 
 def run(args) -> None:
-    dials, done = dict(args.set), []
+    dials, done, lost = dict(args.set), [], []
+    keep(args.tag, dials, done, lost)
     for g in games(args, dials, dials):
-        done.append(g)
-        keep(args.tag, dials, done)
+        (lost if "failed" in g else done).append(lost_start(g) if "failed" in g else g)
+        keep(args.tag, dials, done, lost)
     show([args.tag])
+
+
+def lost_start(*two: dict) -> dict:
+    """What is noted of a start that gave no game."""
+    return {"map": two[0]["map"], "seed": two[0]["seed"], "why": "; ".join(g["failed"] for g in two if "failed" in g)}
+
+
+def rule_of(args) -> dict:
+    """The win rule as it was asked for, or nothing."""
+    if args.keep and not args.win:
+        sys.exit("--keep needs a --win beside it.")
+    return {"win": dict([args.win]), "keep": dict(args.keep)} if args.win else {}
 
 
 def differ(a: dict, b: dict) -> set[str]:
@@ -99,32 +128,89 @@ def differ(a: dict, b: dict) -> set[str]:
 
 
 def ab(args) -> None:
-    a, b, one, two, waiting = dict(args.a), dict(args.b), [], [], {}
+    a, b, one, two, waiting, lost, rule = dict(args.a), dict(args.b), [], [], {}, [], rule_of(args)
     if not differ(a, b):
         sys.exit("Both set-ups are the same.")
     tags = [f"{args.tag}_a", f"{args.tag}_b"]
+
+    def kept() -> None:
+        for tag, dials, lot in zip(tags, (a, b), (one, two)):
+            keep(tag, dials, lot, lost, mixed=True, rule=rule)
+    kept()                                              # the rule is on disk before the first game ends
     for g in games(args, a, b, (False, True)):
         start = g["map"], g["seed"]
         if start not in waiting:
             waiting[start] = g
             continue
-        for lot, game in zip((one, two), trial.sorted_out(*sorted((waiting.pop(start), g), key=lambda x: x["swapped"]))):
-            lot.append(game)
-        keep(tags[0], a, one, mixed=True)
-        keep(tags[1], b, two, mixed=True)
+        pair = sorted((waiting.pop(start), g), key=lambda x: x["swapped"])
+        if any("failed" in x for x in pair):
+            lost.append(lost_start(*pair))
+        else:
+            for lot, game in zip((one, two), trial.sorted_out(*pair)):
+                lot.append(game)
+        kept()
     versus(tags)
 
 
-def versus(tags: list[str]) -> None:
-    """How two runs compare: lands first, then what the scores say about the parts that differ."""
-    show(tags)
+def spoiled(g: dict, months: int) -> tuple[str, str] | None:
+    """(kind, why) a game must not be counted. *months* is the length of a full curve."""
+    if gaps := g.get("gaps"):
+        return "unreadable turns", "; ".join(f"{gamedata.nation(x['nation']).name} month {x['month']}, {x['why']}" for x in gaps)
+    if g.get("stopped") or max(map(len, g["curves"].values())) < months:
+        return "ended early", g.get("stopped") or "no reason noted"
+    return None
+
+
+def counted(tags: list[str]) -> tuple[list[dict], list[list[dict]], list[str]]:
+    """The runs, their games from the starts that all of them played properly (in the same order), and what was left out and why."""
     runs = [json.loads((OUT / f"{t}.json").read_text("utf-8")) for t in tags]
+    played = [{(g["map"], g["seed"]): g for g in r["games"]} for r in runs]
+    failed = [{(x["map"], x["seed"]): ("failed to start", x["why"]) for x in r.get("lost", [])} for r in runs]
+    months = max((len(c) for p in played for g in p.values() for c in g["curves"].values()), default=0)
+    bad = [f | {k: why for k, g in p.items() if (why := spoiled(g, months))} for p, f in zip(played, failed)]
+    starts = set().union(*played, *failed)
+    same = sorted(set.intersection(*(set(p) for p in played)) - set().union(*bad), key=str)
+    out = len(starts) - len(same)
+    notes = [f"LEFT OUT, each with its pair: {out} of {len(starts)} games." if out else f"Games counted: all {len(starts)}."]
+    for t, p, lot in zip(tags, played, bad):
+        if lot or len(p) < len(starts):
+            kinds = [f"{kind} {sum(x == kind for x, _ in lot.values())}" for kind in ("unreadable turns", "ended early", "failed to start")]
+            missing = len(starts - set(p) - set(lot))
+            notes.append(f"  {t}: " + ", ".join(kinds) + (f", not played {missing}" if missing else ""))
+            notes += [f"    {k[0]} seed {k[1]}: {why}" for k, (_, why) in sorted(lot.items(), key=str)]
+    for p in played:
+        for g in p.values():
+            for c in g["curves"].values():
+                c += [0] * (months - len(c))                    # who was wiped out has nothing
+    return runs, [[p[k] for k in same] for p in played], notes
+
+
+def versus(tags: list[str]) -> None:
+    """How two runs compare: every measure side by side, what the scores say about the parts that differ, and the win rule."""
+    runs, lots, notes = counted(tags)
+    print("\n" + "\n".join(notes))
+    if not lots[0]:
+        print("No game is left to compare.")
+        return
     a, b = (r["dials"] for r in runs)
+    pairs = scores.paired(*lots)
+    months = len(next(iter(lots[0][0]["curves"].values()))) - 1
+    print(f"\n{tags[1]} against {tags[0]} after {months} months. ± is two standard errors of the difference, paired game by game.")
+    print("\n".join(scores.side_by_side(pairs, *tags)))
+    for t, lot in zip(tags, lots):
+        if silent := silences([x for g in lot for x in g["rows"]]):
+            print(f"CHECK ask/hiring.py, {t}: forts that offered nobody, " + ", ".join(f"{gamedata.nation(n).name} {c}" for n, c in silent.items()))
     changed = differ(a, b)
     headings = {PARTS[k].scores for k in changed} if changed <= set(PARTS) else set()             # a number may change anything
-    lines = scores.versus([{**g, "tag": t, "dials": r["dials"]} for t, r in zip(tags, runs) for g in r["games"]], *tags, headings)
-    print(f"\n{tags[1]} against {tags[0]}, {', '.join(sorted(headings - {''})) or 'everything'} (docs/SCORES.md):")
-    print("\n".join("  " + x for x in lines) or "  Whole games do not measure this, or nothing changed. scripts/scores.py has the staged fights.")
+    lines = scores.versus([{**g, "tag": t, "dials": r["dials"]} for t, r, lot in zip(tags, runs, lots) for g in lot], *tags, headings)
+    if lines:
+        print(f"\n{', '.join(sorted(headings - {''})) or 'Everything'} (docs/SCORES.md; ± is two standard errors):")
+        print("\n".join("  " + x for x in lines))
+    if rule := runs[1].get("rule"):
+        print("\n" + "\n".join(scores.verdict(rule, pairs)))
+    else:
+        print("\nNo win rule was written down before this run.")
+    print(f"\nLands month by month and by nation: python scripts/growth.py show {' '.join(tags)}")
 
 
 def parts(args) -> None:
@@ -141,16 +227,14 @@ def silences(rows: list[dict]) -> dict[int, int]:
 
 
 def show(tags: list[str]) -> None:
-    runs = {t: {(g["map"], g["seed"]): g for g in json.loads((OUT / f"{t}.json").read_text("utf-8"))["games"]} for t in tags}
-    for t, r in runs.items():
-        full = max(len(c) for g in r.values() for c in g["curves"].values())
-        for k in [k for k, g in r.items() if g.get("stopped") or max(map(len, g["curves"].values())) < full]:
-            print(f"Left out: {t}, {k[0]} seed {k[1]} stopped early. {r.pop(k).get('stopped', '')}")
-    same = set.intersection(*(set(r) for r in runs.values()))
-    print(f"\n{len(same)} games that all have in common. Lands at the start of each month:")
+    _, lots, notes = counted(tags)
+    print("\n" + "\n".join(notes))
+    if not lots[0]:
+        return
+    runs = {t: {(g["map"], g["seed"]): g for g in lot} for t, lot in zip(tags, lots)}
+    same = list(runs[tags[0]])
+    print(f"\n{len(same)} games. Lands at the start of each month:")
     months = max(len(c) for r in runs.values() for k in same for c in r[k]["curves"].values())
-    for c in (c for r in runs.values() for k in same for c in r[k]["curves"].values()):
-        c += [0] * (months - len(c))                            # who was wiped out has nothing
     line = lambda name, xs: print(f"  {name:14}" + "".join(f"{x:6.1f}" for x in xs))                                # noqa: E731
     line("month", range(1, months + 1))
     line("least", LEAST[:months])
@@ -160,17 +244,16 @@ def show(tags: list[str]) -> None:
     ours = lambda r, k, who: [c[-1] for n, c in r[k]["curves"].items() if int(n) in who]                            # noqa: E731
     everyone = {n for group in trial.NATIONS for n in group}
     print("\nLands at the end, by how hard the nations are to play. The first group is our score:")
-    for name, who in (("top half", set(trial.LEADERS)), ("middle", everyone - {*trial.LEADERS, *trial.HARD}), ("hard to play", set(trial.HARD))):
+    middle = everyone - {*trial.LEADERS, *trial.HARD}
+    groups = (("top half", set(trial.LEADERS)), ("middle", middle), ("hard to play", set(trial.HARD)), ("all", everyone))
+    for name, who in groups:
         print(f"  {name:14}" + "; ".join(f"{t} {mean(ends):.1f}" for t, r in runs.items() if (ends := [x for k in same for x in ours(r, k, who)])))
         for t in tags[1:]:                                      # nations in one game share their luck, so each game counts once
             gap = [mean(a) - mean(ours(runs[tags[0]], k, who)) for k in same if (a := ours(runs[t], k, who))]
             if len(gap) > 1:
-                print(f"    {t} against {tags[0]}: {mean(gap):+.1f} lands, give or take {2 * stdev(gap) / len(gap) ** 0.5:.1f}, {len(gap)} games")
-    first = runs[tags[0]]
-    for t in tags[1:]:                                          # the same nation in the same place, so that luck with the map cancels out
-        for name, count in (("at the end", lambda c: c[-1]), ("on average", mean)):
-            gap = [count(c) - count(first[k]["curves"][n]) for k in same for n, c in runs[t][k]["curves"].items()]
-            print(f"  {t} against {tags[0]}, {name}: {mean(gap):+.1f} lands, give or take {2 * stdev(gap) / len(gap) ** 0.5:.1f}")
+                pair = scores.Pair(0, 0, gap)
+                told = f"{pair.gap:+.1f} lands, ± {pair.margin:.1f}"
+                print(f"    {t} against {tags[0]}: {told} (two standard errors, paired by game), {len(gap)} games")
     for t, r in runs.items():
         ends, rows = defaultdict(list), [x for k in same for x in r[k]["rows"]]
         for k in same:
@@ -218,6 +301,18 @@ def losses(tags: list[str]) -> None:
             print(f"  {odds[part].mean():4.2f}  {len(part):6}  {dead[part].mean():4.0%}  {says(now):8.0%}  {says(fit):4.0%}")
 
 
+def amount(text: str) -> tuple[str, float]:
+    """One NAME=NUMBER of a win rule."""
+    name, _, given = text.partition("=")
+    try:
+        number = float(given)
+    except ValueError:
+        number = -1
+    if name not in scores.MEASURES or number < 0:
+        raise argparse.ArgumentTypeError(f"{text} is not NAME=NUMBER with a number of 0 or more. The names are {', '.join(scores.MEASURES)}.")
+    return name, number
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(required=True)
@@ -236,6 +331,8 @@ def main() -> None:
         else:
             p.add_argument("--a", **some, help="the first set-up, today's bot if left out")
             p.add_argument("--b", **some, help="the second one")
+            p.add_argument("--win", type=amount, metavar="NAME=GAIN", help="the measure that decides, and the gain that counts, like top=1.0")
+            p.add_argument("--keep", nargs="*", type=amount, default=[], metavar="NAME=MOST", help="what must not get worse, and by how much at most")
     p = sub.add_parser("versus", help="compare two runs that exist, as `ab` does")
     p.add_argument("tags", nargs=2)
     p.set_defaults(run=lambda a: versus(a.tags))

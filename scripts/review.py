@@ -16,11 +16,12 @@ import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import mean
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from pforge.lab import blunders, review                                                  # noqa: E402
+from pforge.lab import blunders, review, scores                                          # noqa: E402
 from pforge.players import gamedata                                                      # noqa: E402
 
 OUT = Path("out/review")
@@ -58,17 +59,36 @@ def warn(args) -> None:
             print("   ", r)
 
 
+def per_hundred(game: dict) -> dict[str, float]:
+    """How often each warning comes up per hundred nation-months of one game."""
+    months = sum(len(m) for m in game["nations"].values()) or 1
+    return {k: 100 * n / months for k, n in Counter(w.kind for w in blunders.warnings(game)).items()}
+
+
 def compare(args) -> None:
-    """How often each warning comes up per hundred nation-months, before and after a change."""
-    rates = {}
+    """How often each warning comes up per hundred nation-months, before and after a change. Only games that every tag played to
+    the end count, each against the game from the same start, and the margin is two standard errors of those differences."""
+    runs = []
     for args.tag in args.tags:
-        played = games(args)
-        months = sum(len(m) for g in played for m in g["nations"].values()) or 1
-        rates[f"{args.tag} ({months})"] = {k: 100 * n / months for k, n in Counter(w.kind for g in played for w in blunders.warnings(g)).items()}
-    print(" " * 46, *(f"{tag:>18}" for tag in rates))
+        all_ = games(args)
+        runs.append({(g["map"], g["seed"]): g for g in all_ if not g["stopped"]})
+        if len(all_) > len(runs[-1]):
+            print(f"{args.tag}: left out {len(all_) - len(runs[-1])} games that ended early")
+    same = sorted(set.intersection(*(set(r) for r in runs)))
+    if not same:
+        print("No game from the same start was played to the end by all of them.")
+        return
+    rates = [[per_hundred(r[k]) for k in same] for r in runs]
+    print(f"{len(same)} games, each counted once. Warnings per hundred nation-months; ± is two standard errors of the paired difference.")
+    print(" " * 46, f"{args.tags[0]:>12}", *(f"{tag:>12} {'change ± 2 s.e.':>16}" for tag in args.tags[1:]))
     for kind in blunders.RULES:
-        if any(kind in row for row in rates.values()):
-            print(f"{kind:46}", *(f"{row.get(kind, 0):18.1f}" for row in rates.values()))
+        had = [[g.get(kind, 0) for g in lot] for lot in rates]
+        if any(map(any, had)):
+            line = f"{kind:46} {mean(had[0]):12.1f}"
+            for lot in had[1:]:
+                pair = scores.Pair(0, 0, [b - a for a, b in zip(had[0], lot)])
+                line += f" {mean(lot):12.1f} {f'{pair.gap:+.1f} ± {pair.margin:.1f}':>16}"
+            print(line)
 
 
 def read(args) -> None:

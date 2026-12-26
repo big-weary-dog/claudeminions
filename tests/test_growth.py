@@ -1,0 +1,100 @@
+"""Comparisons that can be trusted: what is lost is counted, games with holes are left out, and the rule is judged. Nothing here plays."""
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace as N
+
+import pytest
+
+from pforge.lab import scores, trial
+from pforge.players.match import Match, write_whole
+from pforge.players.orders import OrderError
+
+spec = importlib.util.spec_from_file_location("growth", Path(__file__).resolve().parent.parent / "scripts" / "growth.py")
+growth = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(growth)
+
+
+def match(views: dict) -> Match:
+    """A game whose turns are made up: a view, or the error that reading it raises."""
+    m = Match.__new__(Match)
+    m.about = {"bots": {str(n): {"temper": "steward", "seed": 1, "memory": {}} for n in views}}
+
+    def view(n):
+        if isinstance(views[n], Exception):
+            raise views[n]
+        return views[n]
+    m.view = view
+    return m
+
+
+def test_a_turn_that_cannot_be_read_is_noted_and_a_dead_nation_is_not():
+    dead = N(mine=set(), orders=N(turn=2))
+    m = match({5: OrderError("torn"), 6: dead, 7: N(mine={1}, orders=N(turn=2))})
+    assert m._bots(3) == {}
+    assert [(g["nation"], g["month"]) for g in m.gaps] == [(5, 3), (7, 3)]
+    assert "torn" in m.gaps[0]["why"] and "month 2" in m.gaps[1]["why"]
+
+
+def test_a_file_is_replaced_whole(tmp_path):
+    file = tmp_path / "match.json"
+    file.write_text("old")
+    write_whole(file, "new")
+    assert file.read_text() == "new" and list(tmp_path.iterdir()) == [file]
+
+
+def test_losses_are_counted_in_attack_and_defence():
+    unit = lambda number, owner: N(number=number, owner=owner)                                          # noqa: E731
+    dead = [("Captain", 1, "", ""), *[("Spear", n, "", "") for n in (2, 3, 4, 5)], ("Militia", 90, "", "")]
+    units = [*[unit(n, 60) for n in range(1, 6)], unit(20, 61)]
+    b = N(sides=(61, 60), attacker=61, defender=60, units=units, leaders=[N(unit=unit(1, 60))], rounds=[N(deaths=dead)],
+          guards={"Militia": 10}, whose=lambda name, number: "defender")
+    assert trial.lost([b], 60) == {"soldiers lost": 4, "commanders lost": 1, "armies lost": 1}
+    assert trial.lost([b], 70) == {"soldiers lost": 0, "commanders lost": 0, "armies lost": 0}
+
+
+def game(seed: int, lands: int, **more) -> dict:
+    row = {"nation": 70, "month": 1, "left": 10, "forts": 1, "scholars": 2}
+    return {"map": "m", "seed": seed, "curves": {"70": [1, lands]}, "rows": [row], "fights": [], "stopped": "", "seconds": 1, **more}
+
+
+def test_spoiled_games_are_left_out_on_both_sides(tmp_path, monkeypatch):
+    monkeypatch.setattr(growth, "OUT", tmp_path)
+    gap = [{"nation": 70, "month": 1, "why": "OrderError: torn"}]
+    (tmp_path / "a.json").write_text(json.dumps({"dials": {}, "games": [game(1, 5), game(2, 5), game(3, 5)]}))
+    (tmp_path / "b.json").write_text(json.dumps({"dials": {}, "games": [game(1, 6), game(2, 6, gaps=gap)],
+                                                 "lost": [{"map": "m", "seed": 3, "why": "MatchError: no room"}]}))
+    _, lots, notes = growth.counted(["a", "b"])
+    assert [[g["seed"] for g in lot] for lot in lots] == [[1], [1]]
+    text = "\n".join(notes)
+    assert "2 of 3" in text and "torn" in text and "no room" in text and "unreadable turns 1" in text
+
+
+def test_the_table_pairs_games_and_shows_a_dash_for_what_old_records_lack():
+    pairs = scores.paired([game(1, 5), game(2, 8)], [game(1, 7), game(2, 9)])
+    lands = pairs["lands"]
+    assert (lands.a, lands.b, lands.gap) == (6.5, 8, 1.5) and lands.margin == pytest.approx(1.0)       # two standard errors of 2 and 1
+    assert pairs["research"] is None and pairs["mages"].gap == 0
+    assert any(line.startswith("research levels") and " - " in line for line in scores.side_by_side(pairs, "a", "b"))
+
+
+def pair(*gaps: float) -> scores.Pair:
+    return scores.Pair(0, 0, list(gaps))
+
+
+@pytest.mark.parametrize("top, mages, result", [
+    ([2, 2.2, 1.8, 2, 2], [0, 0, 0, 0, 0], "MET"),
+    ([0, 0.1, -0.1, 0, 0], [0, 0, 0, 0, 0], "NOT MET"),
+    ([2, 2, 2, 2, 2], [-2, -2, -2, -2, -2], "NOT MET"),
+    ([4, -2, 3, 0, 1], [0, 0, 0, 0, 0], "CANNOT BE TOLD YET"),
+    ([2, 2], [0, 0], "CANNOT BE TOLD YET"),
+])
+def test_the_rule(top, mages, result):
+    said = scores.verdict({"win": {"top": 1.0}, "keep": {"mages": 0.5}}, {"top": pair(*top), "mages": pair(*mages)})
+    assert said[0].startswith(f"THE RULE IS {result}")
+    if result.startswith("CANNOT"):
+        assert "games would settle it" in said[0]
+
+
+def test_a_drop_in_losses_is_a_gain():
+    assert scores.verdict({"win": {"soldiers": 5}}, {"soldiers": pair(-9, -10, -11, -10, -10)})[0] == "THE RULE IS MET"
