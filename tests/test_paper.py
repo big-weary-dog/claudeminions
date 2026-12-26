@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from pforge.players import paper
+from pforge.players import campaign, paper
 from pforge.players.paper import Facts, Party, World, begin, close, fight, play
-from pforge.players.paper_plans import Ahead, Older, Rules, dream
+from pforge.players.paper_plans import RECRUITS, Rules
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def test_facts_do_not_change_the_other_draws(ground):
     assert a.need == b.need and a.luck == b.luck
 
 
-@pytest.mark.parametrize("rules", [Rules(), Older(), Rules(groups="all", regroup=True), Rules(groups="one"), Rules(locals=0, forts=0), Ahead(depth=2, tries=3, dreams=2)])
+@pytest.mark.parametrize("rules", [Rules(), Rules(groups="alone"), Rules(groups="one"), Rules.turned({"locals_lands": 0, "forts": 0}), Rules.turned({"gather": 0, "hurry": 2})])
 def test_every_sort_of_rules_plays_a_year(ground, rules):
     year = play(world(ground, 2), rules)
     assert all(a <= b for a, b in zip(year.lands, year.lands[1:]))          # nobody takes land from us on paper
@@ -71,45 +71,43 @@ def test_recruits_arrive_next_month_and_find_a_leader(ground):
 def test_plans_never_use_a_party_or_a_land_twice(ground):
     s = begin(world(ground))
     s.parties += [Party(40, 3), Party(60, 3)]
-    rules = Rules(groups="all")
+    rules = Rules()
     paper.scout(s)
     rules.spend(s)
-    for _, plays, busy, lands in rules.plans(s):
-        assert len(lands) == len(plays) and len(busy) == sum(len(p[3]) for p in plays)
+    chosen = campaign.best(rules.plays(s))
+    busy = [i for p in chosen for i in p.party]
+    assert len({p.land for p in chosen}) == len(chosen) and len(set(busy)) == len(busy)
 
 
-def test_dreams_look_like_what_was_seen(ground):
-    s = begin(world(ground))
-    s.month = 2
-    paper.scout(s)
-    seen, unseen = 4, 38
-    needs = [dream(s, i) for i in range(5)]
-    assert len({w.need[seen] for w in needs}) == 5                           # not the truth
-    for w in needs:
-        t = s.copy()
-        t.world = w
-        assert Rules().need(t, seen) == pytest.approx(Rules().need(s, seen))
-        assert w.need[unseen] != s.world.need[unseen]
+def test_recruits_count_as_a_party_of_next_month(ground):
+    s, rules = begin(world(ground)), Rules()
+    rules.spend(s)
+    assert all(p.months > 0 for p in rules.plays(s) if RECRUITS in p.party) and any(RECRUITS in p.party for p in rules.plays(s))
 
 
-def test_planning_ahead_learns_no_secrets(ground):
+def test_a_knob_that_does_not_exist_is_an_error():
+    assert Rules.turned({"captains": 6, "hurry": 2}).dials.captains == 6
+    with pytest.raises(ValueError, match="regroup"):
+        Rules.turned({"regroup": 1})
+
+
+def test_orders_betray_no_secrets(ground):
     """What we cannot see may change without changing a single order."""
     a, b = world(ground, 3), world(ground, 3)
     for n in b.need:                                                        # the same reports about another garrison
         b.need[n] *= 2
         b.hidden[n] -= 0.6931471805599453
-    for rules in (Rules(), Ahead(depth=2, tries=3, dreams=2)):
-        moves = []
-        for w in (a, b):
-            s = begin(w)
-            s.month = 2
-            paper.scout(s)
-            s.parties.append(Party(30, 3))
-            rules.muster(s)
-            rules.spend(s)
-            rules.orders(s)
-            moves.append(([(land, len(team)) for land, team, _ in s.claims], [p.land for p in s.parties]))
-        assert moves[0] == moves[1]
+    moves, rules = [], Rules()
+    for w in (a, b):
+        s = begin(w)
+        s.month = 2
+        paper.scout(s)
+        s.parties.append(Party(30, 3))
+        rules.muster(s)
+        rules.spend(s)
+        rules.orders(s)
+        moves.append(([(land, len(team)) for land, team, _ in s.claims], [p.land for p in s.parties]))
+    assert moves[0] == moves[1]
 
 
 def test_a_perfect_model_of_fights_knows_all_but_luck(ground):
@@ -121,9 +119,8 @@ def test_a_perfect_model_of_fights_knows_all_but_luck(ground):
     counted, whom, all_ = (Rules(exact=True, knows=k).need(s, land) for k in (0, 1, 2))
     assert counted == s.true_need(land) and whom == pytest.approx(counted * s.surprise(land, False)) and all_ == pytest.approx(counted * s.surprise(land))
     assert len({counted, whom, all_}) == 3
-    assert dream(s, 1).matchup != w.matchup                                  # who plans ahead does not find out this way
 
 
 def test_forts_come_when_told(ground):
-    built = lambda **k: [r["forts"] for r in play(world(ground, 4, income=2000), Rules(**k)).rows]              # noqa: E731
+    built = lambda **k: [r["forts"] for r in play(world(ground, 4, income=2000), Rules.turned(k)).rows]              # noqa: E731
     assert not any(built(forts=0)) and any(built(forts=1, fort_month=3, fort_lands=99))

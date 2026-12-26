@@ -1,7 +1,7 @@
 """The campaign on paper: does it match recorded games, and which rules expand best? See docs/PAPER.md.
 
     python scripts/paper.py check --maps out/mapnuke/* --games out/growth/val_*.json      against real games
-    python scripts/paper.py arms --maps out/mapnuke/* --runs 600 today captains=6 regroup=1,captains=6
+    python scripts/paper.py arms --maps out/mapnuke/* --runs 600 today captains=6 hurry=2,captains=6
     python scripts/paper.py arms --maps out/mapnuke/* --facts steps=2 today
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ from dataclasses import replace                                              # n
 import numpy as np                                                           # noqa: E402
 
 from pforge.players import matchup, paper, paper_plans                   # noqa: E402
+from pforge.players.forecast import Curve                                    # noqa: E402
 from pforge.players.match import Ground                                      # noqa: E402
 from pforge.players.scores import fit                                        # noqa: E402
 
@@ -41,17 +42,18 @@ def value(text: str):
 
 
 def rules(name: str) -> paper_plans.Rules:
-    """'today', or knobs to turn: 'captains=6,regroup=1'. 'Ahead' or 'Older' in front takes that class."""
-    parts = [x for x in name.split(",") if x and x != "today"]
-    kind = getattr(paper_plans, parts.pop(0)) if parts and "=" not in parts[0] else paper_plans.Rules
-    return kind(**{k: value(v) for k, v in (x.split("=") for x in parts)})
+    """'today', or knobs to turn: 'captains=6,hurry=2'. Any dial of the bot is one, and any field of `Rules`."""
+    knobs = split([x for x in name.split(",") if x and x != "today"])
+    if "curve" in knobs:
+        knobs["curve"] = Curve(*knobs["curve"])
+    return paper_plans.Rules.turned(knobs)
 
 
 def run(job: tuple) -> dict:
     folder, seed, name, facts = job
     if ":" in name:                                                         # facts of this arm alone: 'steps=2:captains=4'
         own, name = name.split(":")
-        facts = {**facts, **{k: value(v) for k, v in (x.split("=") for x in own.split(","))}}
+        facts = {**facts, **split(own.split(","))}
     year = paper.play(paper.World.draw(*ground(folder), seed, replace(paper.FACTS, **facts)), rules(name))
     return {"lands": year.lands, "rows": year.rows, "fights": year.fights}
 

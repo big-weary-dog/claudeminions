@@ -6,18 +6,18 @@ compared over hundreds of years in seconds.
 | File | What it does |
 |---|---|
 | `pforge/players/paper.py` | The world: map, garrisons, money, marches, fights. All measured numbers stand in `Facts` |
-| `pforge/players/paper_plans.py` | Who goes where. `Rules` follows the bot, with knobs. `Older` is the bot before plays. `Ahead` tries plans out first |
+| `pforge/players/paper_plans.py` | Who goes where. `Rules` does what the bot does, with the bot's own parts, and has knobs to turn |
 | `scripts/paper.py` | `arms` compares rules, `check` compares paper with recorded games |
 
 ```
-python scripts/paper.py arms --maps nuke_a nuke_b nuke_c --runs 648 today blood=1 locals=8,lot=4 levy=8/85/.7:locals=8,lot=4
+python scripts/paper.py arms --maps nuke_a nuke_b nuke_c --runs 648 today blood=1 locals_lands=8,locals_lot=4 levy=8/85/.7:locals_lands=8,locals_lot=4
 python scripts/paper.py check --maps nuke_a nuke_b nuke_c --games val_new.json --rules today
 ```
 
-An arm is a list of knobs. Facts go before a colon. All arms meet the same maps, garrisons and luck, and the second column is the difference to
+An arm is a list of knobs: every dial of the bot (`dials.py`) and every field of `Rules`. Facts go before a colon. All arms meet the same maps, garrisons and luck, and the second column is the difference to
 the first arm. With `--fit` each arm gets the win curve that suits it, as a bot would that has learned from its own fights. Use multiples of 18 runs: 18 seeds see every start of three maps and every nation once.
 
-`today` has the win curve of the `val_new` recordings. The curve in `campaign.py` now is `curve=.44/1.25/.42`.
+`today` has the dials and the win curve of the bot. The `val_new` recordings were played with `curve=.8/2.3/.2`.
 
 ## Where the numbers come from
 
@@ -83,21 +83,22 @@ gap is more than two standard errors. About 280 kinds were looked at, so a few o
 
 ## What it says
 
-Against `today` (10.8 lands), 648 or 1,296 paired years, standard error 0.1 or less.
+Against `today` (11.2 lands), 1,296 paired years, standard error 0.07 or less, with the curve .44/1.25/.42.
 
 | Change | Lands |
 |---|---|
-| Any grouping of parties and an almost exact search (`groups=all,width=300`) | 0.0 |
-| Leaders share soldiers anew each month (`regroup=1`) | +0.1 |
-| Six early commanders (`captains=6`) | +0.2 |
-| Only single parties | -0.2 |
-| One stack | -5.4 |
-| Best play first, no search (`width=1`) | -0.4 |
-| No marching to meet (`gather=0`) | +0.3 |
+| Six early commanders (`captains=6`) | 0.0 |
+| Only single parties (`groups=alone`) | -0.1 |
+| One stack (`groups=one`) | -5.8 |
+| No marching to meet (`gather=0`) | -0.2 |
 | Count what a land opens up (`opens=200`) | +0.3 |
-| Dislike waiting more (`hurry=2`) | +0.5 |
-| Accept more risk (`blood=.5`; see the warning above) | +0.8 |
-| No troops from conquered lands (`locals=0`) | -0.8 |
+| Dislike waiting more (`hurry=2`) | +0.1 |
+| Accept more risk (`blood=.5`; see the warning above) | -0.1 |
+| No troops from conquered lands (`locals_lands=0`) | -1.0 |
+| No second fort (`forts=0`) | +0.6 |
+
+Three ideas were tried and taken out again, because they gained nothing: any grouping of parties with an almost exact search (0.0), leaders who share
+soldiers anew each month (+0.1), and trying whole plans out on imagined worlds. Taking the best play first without a search cost 0.4.
 
 ### Better forecasts
 
@@ -105,9 +106,9 @@ With `--fit`, 1,296 years, ± 0.08.
 
 | Known | Lands |
 |---|---|
-| Exact garrisons (`exact=1`) | +0.8 |
+| Exact garrisons (`exact=1`) | +0.7 |
 | Who beats whom (`knows=1`) | +0.6 |
-| Everything about a fight but luck (`knows=2`) | +1.1 |
+| Everything about a fight but luck (`knows=2`) | +1.0 |
 | Exact garrisons and who beats whom | +1.5 |
 | Exact garrisons and everything but luck | +2.0 |
 
@@ -122,7 +123,7 @@ The dials are `locals_lands`, `locals_lot`, `locals_iron` and `locals_spare`. Ei
 | 0.25 | +0.3 |
 | 0.4, as the study of hiring found | +0.35 |
 | 0.7 | +0.55 |
-| 0.4, and no gold kept back (`keep=0`) | +0.7 |
+| 0.4, and no gold kept back (`locals_spare=0`) | +0.7 |
 
 ### The second fort
 

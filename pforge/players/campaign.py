@@ -13,12 +13,9 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from . import gamedata, steward
+from .forecast import CURVE, Curve
 from .orders import Commander
 
-EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and how fast that changes: 8,829 attacks on independents
-MEN, FEW = 30, 0.42             # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
-AGAINST_NATIONS = 0.3           # the same odds are worth this much less against a nation: only 61 attacks, so a rough guess
-BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -44,16 +41,12 @@ class Play:
     worth: float                # gold for each month
 
 
-def chance(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """How often an attack at these odds is won."""
-    odds *= (AGAINST_NATIONS if nation else 1) * (max(men, 1) / MEN) ** FEW
-    return 1 / (1 + (EVEN / odds) ** STEEP) if odds > 0 else 0.0
+chance, losses = CURVE.chance, CURVE.losses
 
 
-def losses(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """The share of the army that such an attack costs on average."""
-    p = chance(odds, nation, men)
-    return p * min(0.25, 0.2 / max(odds, 0.01)) + (1 - p) * BEATEN
+def gain(odds: float, men: float, land: float, cost: float, blood: float, nation: bool = False, curve: Curve = CURVE) -> float:
+    """What an attack is worth in gold: the land if we win it, less the soldiers it is expected to cost."""
+    return curve.chance(odds, nation, men) * land - curve.losses(odds, nation, men) * cost * blood
 
 
 def price(view, party: Party) -> float:
@@ -82,7 +75,7 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
             for t in steward.targets(view, team, guard, meet, dials, more):
                 land, nation = lands(t), (t.holder or 0) > 4
                 odds = t.odds / caution / (1 if t.sure else dials.unseen_care)
-                worth = (chance(odds, nation, men) * land - losses(odds, nation, men) * cost * dials.blood) / (months + 1)
+                worth = gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
                 key = t.land, frozenset(group)
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
                     out[key] = Play(t.land, meet, key[1], months, t.odds, worth)

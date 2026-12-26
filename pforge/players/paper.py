@@ -13,11 +13,10 @@ from __future__ import annotations
 import math
 import random
 import re
-from collections import deque
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .captain import FROZEN, PASS, RIVER, SUMMER, WALL
+from .captain import passable, ways
 
 MONTHS = 12
 FULL = 80                       # soldiers one commander leads
@@ -109,14 +108,9 @@ class World:
 
     def near(self, land: int, month: int) -> list[int]:
         """Neighbours an army can walk to in that month (1 is the first). Rivers freeze in winter, passes open in summer."""
-        season = month % 12
-        key = land, season in FROZEN, season in SUMMER
-        if key not in self._near:
-            def open(n: int) -> bool:
-                kind = self.borders.get(frozenset((land, n)), 0)
-                return not (kind & WALL or kind & RIVER and not key[1] or kind & PASS and not key[2])
-            self._near[key] = [n for n in self.links[land] if open(n)]
-        return self._near[key]
+        if (land, month) not in self._near:
+            self._near[land, month] = [n for n in self.links[land] if passable(self.borders.get(frozenset((land, n)), 0), month)]
+        return self._near[land, month]
 
 
 @dataclass
@@ -147,24 +141,12 @@ class State:
     raised: tuple = (0.0, 0.0, 0.0)                             # soldiers hired this month in the capital, in other forts, in conquered lands
     claims: list[tuple] = field(default_factory=list)           # this month's attacks: land, the parties
 
-    def copy(self) -> "State":
-        return State(self.world, self.month, self.gold, set(self.mine), dict(self.held), [replace(p) for p in self.parties], dict(self.waiting),
-                     {k: list(v) for k, v in self.looks.items()}, dict(self.guard), dict(self.dents), dict(self.tries), list(self.forts),
-                     self.captain_last, self.fort_last)
-
     def near(self, land: int) -> list[int]:
         return self.world.near(land, self.month)
 
     def paths(self, start: int) -> dict[int, tuple[int, int]]:
         """Own lands from which *start* can be reached through own land: land -> (steps, next land on the way)."""
-        out, queue = {start: (0, start)}, deque([start])
-        while queue:
-            p = queue.popleft()
-            for n in self.near(p):
-                if n in self.mine and n not in out:
-                    out[n] = out[p][0] + 1, p
-                    queue.append(n)
-        return out
+        return ways(start, self.near, self.mine)
 
     def prey(self, land: int) -> list[int]:
         """Independent lands next door."""
@@ -263,12 +245,10 @@ def rivals(s: State) -> None:
             own.append(n)
 
 
-def play(world: World, rules, months: int = MONTHS, state: State | None = None) -> Year:
+def play(world: World, rules) -> Year:
     """*rules* decides three things in a month: `muster(s)`, `orders(s)` which moves and claims, and `spend(s)` which returns the recruits."""
-    s, year = state or begin(world), Year()
-    for _ in range(months):
-        if s.month > MONTHS:
-            break
+    s, year = begin(world), Year()
+    for _ in range(MONTHS):
         month(s, rules, year)
     year.lands.append(len(s.mine))
     return year

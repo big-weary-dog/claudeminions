@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import campaign, clash, drill, gamedata, lineup, matchup, steward, trial
+from . import campaign, clash, drill, forecast, gamedata, lineup, matchup, steward, trial
 from .dials import Dials
 
 BANDS = (0, 0.1, 0.3, 0.7, 0.9, 1)
@@ -404,7 +404,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     rows, more = [], {"unlisted": [len(unlisted), float(np.mean(unlisted)) if unlisted else 0.0]}
     if some:
         c, y = Cases(start(g) for g, *_ in some), np.array([f["won"] for _, f, _ in some], float)
-        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / campaign.MEN for *_, a in some])
+        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / forecast.MEN for *_, a in some])
         rows, p = calling(part, c, y, x, [men], (0.15, -0.35), "whole starts held out")
         base, fold = held_out([], y, c.folds()), c.folds()
         said = np.array([stated(a) for *_, a in some])
