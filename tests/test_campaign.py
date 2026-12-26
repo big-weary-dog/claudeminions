@@ -104,3 +104,19 @@ def test_no_wild_attacks_in_the_first_months(realm):
     assert prudence.careful(options, 3, early) == []
     likely = campaign.plays(view, [party(1, 3, 60)], lambda t: 600, {}, Dials())
     assert likely[0].sure and prudence.careful(likely, 1, early) == likely
+
+
+def test_the_second_and_third_join_while_the_strongest_goes_elsewhere(realm, monkeypatch):
+    view, guards = realm
+    guards.update({4: 60, 6: 26})
+    monkeypatch.setitem(LINKS, 3, [2, 4, 6])
+    parties = [party(1, 3, 90), party(2, 3, 22), party(3, 3, 17)]
+    both = lambda **d: {(p.land, p.party) for p in campaign.best(campaign.plays(view, parties, lambda t: 2000, {}, Dials(**d)))}   # noqa: E731
+    assert (6, frozenset({1, 2})) not in both()
+    assert both(mates=True) == {(4, frozenset({0})), (6, frozenset({1, 2}))}
+    assert prudence.together([0, 1, 2, 3], [0, 0, 0, 1]) == {(1, 2)}
+
+
+def test_a_march_to_a_later_attack_counts_for_less():
+    assert prudence.promised(100, 0, Dials(promise=0.7)) == 100 and prudence.promised(100, 2, Dials(promise=0.7)) == 70
+    assert prudence.promised(100, 2, Dials()) == 100

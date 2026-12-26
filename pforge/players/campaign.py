@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import gamedata, steward
+from . import gamedata, prudence, steward
 from .orders import Commander
 
 EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and how fast that changes: 8,829 attacks on independents
@@ -74,7 +74,7 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
         way = view.paths(meet)
         steps = [way.get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))
-        groups = {tuple(near[:n]) for n in range(1, len(near) + 1)} | {(i,) for i in near}
+        groups = {tuple(near[:n]) for n in range(1, len(near) + 1)} | {(i,) for i in near} | (prudence.together(near, steps) if dials.mates else set())
         for group in sorted(groups):
             team = [c for i in group for c in parties[i].team]
             fetch = next((parties[i].land for i in group if parties[i].late), 0)
@@ -87,7 +87,7 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
                 land, nation = lands(t), (t.holder or 0) > 4
                 odds = t.odds / caution / (1 if t.sure else dials.unseen_care)
                 win, toll = chance(odds, nation, men), losses(odds, nation, men) * cost
-                worth = (win * land - toll * dials.blood) / (months + 1)
+                worth = prudence.promised((win * land - toll * dials.blood) / (months + 1), months, dials)
                 if tried is not None:
                     tried.append((Play(t.land, meet, frozenset(group), months, t.odds, worth, win >= SURE), land, win, toll))
                 key = t.land, frozenset(group)

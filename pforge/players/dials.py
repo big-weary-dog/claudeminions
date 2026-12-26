@@ -39,6 +39,8 @@ class Dials:
     crew: bool = False              # trial switch: leaders are hired along with the recruits, and the fort builder takes them if nobody else can
     fetch: bool = False             # trial switch: leaders without soldiers go to soldiers without a leader: see leading.py
     early: int = 0                  # trial switch: up to this month only attacks that are likely to be won: see prudence.py
+    mates: bool = False             # trial switch: parties in one place may go together without the strongest of them
+    promise: float = 1.0            # trial switch: what a march to a later attack is worth beside an attack now. 0.7 of them come to it
 
 
 @dataclass(frozen=True)
