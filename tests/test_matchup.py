@@ -95,3 +95,14 @@ def test_mail_adds_less_on_a_thick_hide():
 def test_both_hands_add_a_quarter_of_the_strength():
     axe = next(a for a in gamedata.kind(BARBARIAN).arsenal if a.both)
     assert axe.both == gamedata.kind(BARBARIAN).strength and matchup.WEIGHTS.both == 0.25
+
+
+def test_two_weapons_get_in_each_others_way_unless_the_soldier_is_trained():
+    """Both weapons lose in attack what they are long together, less what practice makes up for. Hooves and lances cost nothing."""
+    def raw(k):
+        table = gamedata._start(gamedata.WEAPON, (1, "Spear"), (2, "Pike"))
+        ids = gamedata._read("10h", gamedata._units() + k.number * gamedata.UNIT + gamedata.WEAPONS_AT)
+        return [gamedata._read("7h", table + n * gamedata.WEAPON + 36)[6] for n in ids if n > 0]
+    lost = lambda n: [r - a.attack for r, a in zip(raw(gamedata.kind(n)), gamedata.kind(n).arsenal)]     # noqa: E731
+    assert lost(90) == [1, 1]                                               # Lava Warrior: two morningstars of length 1, ambidextrous 1
+    assert not any(lost(KNIGHT) + lost(HEAVY) + lost(876))                  # Spider Warrior: falchion and dagger, ambidextrous 1
