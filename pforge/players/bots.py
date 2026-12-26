@@ -75,6 +75,8 @@ STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 0.3, 4, 1
 
 
 class Bot:
+    tried: list | None = None                           # trace.py puts a list here, to hear of every plan that was considered
+
     def __init__(self, temper: str | Temper | None = None, seed: int = 0, memory: dict | None = None):
         dice = random.Random(seed)
         self.temper = temper if isinstance(temper, Temper) else TEMPERS[temper or dice.choice(list(TEMPERS))]
@@ -378,7 +380,8 @@ class Bot:
         parties = [campaign.Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if self.temper.split else [team])]
         if levy := self._next_levy():
             parties.append(campaign.Party((), v.home, levy))
-        for p in campaign.best(campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve)):
+        self.parties = parties
+        for p in campaign.best(campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve, self.tried)):
             self._carry_out(p, [parties[i] for i in sorted(p.party)], claimed)
         for team in teams:
             if sum(len(self.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in self.moved]):

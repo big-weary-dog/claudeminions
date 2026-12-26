@@ -60,8 +60,10 @@ def price(view, party: Party) -> float:
     return sum(gamedata.gold(c.unit.kind, True) + sum(gamedata.gold(u.kind) for u in view.orders.army(c)) for c in party.team) + sum(gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
-def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], guard: dict, dials, caution: float = 1.0) -> list[Play]:
-    """Everything worth doing. *lands* says what a land is worth in gold, 0 for one we must not touch."""
+def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], guard: dict, dials, caution: float = 1.0,
+          tried: list | None = None) -> list[Play]:
+    """Everything worth doing. *lands* says what a land is worth in gold, 0 for one we must not touch.
+    *tried*, if given, receives all that was considered: (play, the land's worth, the chance to win, the gold we expect to lose)."""
     out = {}
     prices = [price(view, p) for p in parties]
     might = [steward.strength(view, list(p.team)) for p in parties]
@@ -82,7 +84,10 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
             for t in steward.targets(view, team, guard, meet, dials, more):
                 land, nation = lands(t), (t.holder or 0) > 4
                 odds = t.odds / caution / (1 if t.sure else dials.unseen_care)
-                worth = (chance(odds, nation, men) * land - losses(odds, nation, men) * cost * dials.blood) / (months + 1)
+                win, toll = chance(odds, nation, men), losses(odds, nation, men) * cost
+                worth = (win * land - toll * dials.blood) / (months + 1)
+                if tried is not None:
+                    tried.append((Play(t.land, meet, frozenset(group), months, t.odds, worth), land, win, toll))
                 key = t.land, frozenset(group)
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
                     out[key] = Play(t.land, meet, key[1], months, t.odds, worth)
