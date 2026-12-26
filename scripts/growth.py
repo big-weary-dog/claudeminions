@@ -8,6 +8,7 @@
     python scripts/growth.py parts                             all parts and their versions
     python scripts/growth.py play --maps out/mapnuke/* --tag before --trace
     python scripts/growth.py idle before                       what the soldiers did all year, and why not something better
+    python scripts/growth.py losses before nerve              how many soldiers attacks cost, against what the bot expects
     python scripts/growth.py idle before --nation 60           the same as a diary; add --who 154 to follow one commander
 
 Gods have an ordinary build and stay at home. scripts/tune.py searches for better numbers by itself.
@@ -22,6 +23,7 @@ import json
 import os
 import sys
 from collections import defaultdict
+from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
 from statistics import mean, stdev
@@ -29,7 +31,9 @@ from statistics import mean, stdev
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.players import gamedata, scores, trace, trial                            # noqa: E402
+import numpy as np                                                                   # noqa: E402
+
+from pforge.players import forecast, gamedata, scores, trace, trial                            # noqa: E402
 from pforge.players.brain.parts import PARTS                                         # noqa: E402
 from pforge.players.brain.temper import STEWARD, setting, tuned                      # noqa: E402
 
@@ -195,6 +199,24 @@ def idle(args) -> None:
     print(trace.diary(games, args.nation, args.who) if args.nation else trace.report(games, groups))
 
 
+def losses(tags: list[str]) -> None:
+    """The dead of every attack by its odds, and the numbers for `forecast.Curve` that suit them."""
+    fights = [x for t in tags for g in json.loads((OUT / f"{t}.json").read_text(encoding="utf8"))["games"] for x in g["fights"]
+              if x.get("fell") is not None and x["odds"] > 0 and sum(x["fell"].values()) <= sum(x["ours"].values())]
+    share = lambda x: sum(x["fell"].values()) / max(1, sum(x["ours"].values()))                                     # noqa: E731
+    won, lost = (sorted((x for x in fights if bool(x["won"]) is w), key=lambda x: x["odds"]) for w in (True, False))
+    print(f"{len(won)} attacks won, {len(lost)} lost; a lost one costs {mean(map(share, lost)) if lost else 0:.0%} of the army")
+    odds, dead = np.array([x["odds"] for x in won]), np.array([share(x) for x in won])
+    fits = {(d, e): ((np.minimum(forecast.MOST, d / odds ** e) - dead) ** 2).sum() for d in np.arange(.08, .30, .01) for e in np.arange(0, 1.55, .05)}
+    d, e = min(fits, key=fits.get)
+    now, fit = forecast.TAUGHT.curve, replace(forecast.TAUGHT.curve, dead=float(d), ease=float(e))
+    print(f"best numbers: dead={d:.2f} ease={e:.2f}\n  odds  fights  died  expected  best")
+    for part in np.array_split(np.arange(len(won)), 8):
+        if len(part):
+            says = lambda c: mean(c.toll(o) for o in odds[part])                                                     # noqa: E731
+            print(f"  {odds[part].mean():4.2f}  {len(part):6}  {dead[part].mean():4.0%}  {says(now):8.0%}  {says(fit):4.0%}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(required=True)
@@ -225,6 +247,9 @@ def main() -> None:
     p.add_argument("--map", default="", help="only games on this map")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(run=idle)
+    p = sub.add_parser("losses")
+    p.add_argument("tags", nargs="+")
+    p.set_defaults(run=lambda a: losses(a.tags))
     p = sub.add_parser("show")
     p.add_argument("tags", nargs="+")
     p.set_defaults(run=lambda a: show(a.tags))

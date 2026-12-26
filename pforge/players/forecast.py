@@ -20,6 +20,7 @@ from . import clash, lineup, matchup
 from .lessons import Lessons
 
 MEN = 30                        # the odds hold for this many soldiers
+MOST = 0.25                  # no fight that we win costs a greater share
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
 
 
@@ -45,6 +46,8 @@ class Curve:
     steep: float = 2.15         # how fast that changes
     few: float = 0.26           # the same odds are worth less to fewer than `MEN` soldiers
     nations: float = 0.33        # and this much less against a nation
+    dead: float = 0.2           # the share of the army that dies in a fight won at even odds, never more than MOST
+    ease: float = 1.0           # how fast that falls as the odds rise. `scripts/growth.py losses` measures both
 
     def chance(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         odds *= (self.nations if nation else 1) * (max(men, 1) / MEN) ** self.few
@@ -57,7 +60,7 @@ class Curve:
 
     def toll(self, odds: float) -> float:
         """The share of the army that dies in a fight we win."""
-        return min(0.25, 0.2 / max(odds, 0.01))
+        return min(MOST, self.dead / max(odds, 0.01) ** self.ease)
 
     def gain(self, odds: float, men: float, land: float, cost: float, blood: float, nation: bool = False) -> float:
         """What an attack is worth in gold: the land if we win it, less the soldiers it is expected to cost."""
