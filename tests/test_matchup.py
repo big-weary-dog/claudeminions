@@ -23,7 +23,7 @@ def test_shields_and_mail_are_worth_more_against_arrows_than_against_great_sword
     lead = lambda foe: matchup.merit(HEAVY, {foe: 30}) / matchup.merit(MILITIA, {foe: 30})          # noqa: E731
     assert lead(ARCHER) > 1.15 * lead(BARBARIAN)
     shot, cut = matchup.deals(ARCHER, HEAVY) / matchup.deals(ARCHER, BARBARIAN), matchup.deals(BARBARIAN, HEAVY) / matchup.deals(BARBARIAN, MILITIA)
-    assert shot < 0.3 and cut > 0.7
+    assert shot < 0.3 and cut > 0.5
 
 
 def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shields():
@@ -90,3 +90,8 @@ def test_mail_adds_less_on_a_thick_hide():
     assert bare and all(k.cover[0] <= 40 for k in bare)
     heavy = gamedata.kind(HEAVY)
     assert heavy.protection == 0 and heavy.cover[0] > 10                    # and nothing changes for men
+
+
+def test_both_hands_add_a_quarter_of_the_strength():
+    axe = next(a for a in gamedata.kind(BARBARIAN).arsenal if a.both)
+    assert axe.both == gamedata.kind(BARBARIAN).strength and matchup.WEIGHTS.both == 0.25

@@ -33,7 +33,7 @@ class Weights:
     press: float = 1.0      # how much easier a soldier is to hit with several around him
     exponent: float = 0.38  # from blows times staying power to worth
     morale: float = 1.29
-    both: float = 1.5       # extra strength behind two-handed weapons
+    both: float = 0.25      # extra strength behind two-handed weapons, by the rules a quarter
     behind: float = 0.63    # how much of the enemy's blows reach those who shoot from behind a line
     trample: float = 8.0    # a mammoth walks over several smaller soldiers in a round, and hardly anyone holds it up
     swarm: float = 0.3      # how much being many counts on its own: a few giants cannot face everybody at once
@@ -91,7 +91,7 @@ def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float
     armour, parry = b.cover
     melee = lance = thrown = shot = 0.0
     for arm in a.arsenal:
-        part = (0 if arm.negates else 0.5 if arm.pierces else 1) * (1 - 0.2 * arm.stabs)
+        part = (0 if arm.negates else 0.5 if arm.pierces else 1) * (1 - 0.15 * arm.stabs)
         force, more = arm.damage + both * arm.both, 1 + 0.25 * arm.cuts + 0.05 * arm.crushes
         if arm.far:                                                     # an arrow comes down on a square and takes whom it finds
             edge, stops = b.size + (a.precision - 10 + arm.attack) / 2, 2 * parry
