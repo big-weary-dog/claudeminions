@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from .install import Install, find_install, user_dir
+from .turnstile import slot
 
 HEADLESS = ["--textonly", "--nosteam", "--nopopups", "--nocrashbox", "--nosound"]
 STAGES = ("not_installed", "licence", "needs_pretender", "map_not_found", "parse", "setup", "created", "hosted")
@@ -73,8 +74,9 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
              tick: Callable[[], None] | None = None, watch: Callable[[int], AbstractContextManager] | None = None) -> RunResult:
     """Run the game headless with *profile* as its world, below normal priority.
 
-    Stops only the process it started. *tick* is called twice a second while waiting; if it
-    raises, the process is stopped and the exception passes through. *watch* is given the process number and is open while it runs.
+    Waits first if too many games are running already: see turnstile.py. Stops only the process it started.
+    *tick* is called twice a second while the game runs; if it raises, the process is stopped and the exception passes through.
+    *watch* is given the process number and is open while it runs.
     """
     install = install or find_install()
     if install is None:
@@ -88,25 +90,27 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 0
         kw = {"startupinfo": info, "creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
-    began = time.time()
-    proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
-    out, code = b"", None
-    try:
-        with watch(proc.pid) if watch else nullcontext():
-            while time.time() - began < timeout:
-                try:
-                    out, _ = proc.communicate(timeout=0.5 if tick else timeout)
-                    code = proc.returncode
-                    break
-                except subprocess.TimeoutExpired:
-                    if tick:
-                        tick()
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-            out, _ = proc.communicate()
-    return RunResult(code, _text(out), _text(log.read_bytes()) if log.exists() else "", time.time() - began)
+    with slot():
+        began = time.time()
+        proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+        out, code = b"", None
+        try:
+            with watch(proc.pid) if watch else nullcontext():
+                while time.time() - began < timeout:
+                    try:
+                        out, _ = proc.communicate(timeout=0.5 if tick else timeout)
+                        code = proc.returncode
+                        break
+                    except subprocess.TimeoutExpired:
+                        if tick:
+                            tick()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                out, _ = proc.communicate()
+        took = time.time() - began
+    return RunResult(code, _text(out), _text(log.read_bytes()) if log.exists() else "", took)
 
 
 def _text(data: bytes) -> str:
