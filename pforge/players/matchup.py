@@ -15,12 +15,14 @@ from functools import lru_cache
 
 from . import gamedata
 
+HEAT, CHILL, ETHEREAL = 7, 16, 25       # flags of a type that no word of its abilities names
 SPECIAL = {"regeneration": 0.3, "fear": 0.4, "awe": 0.4, "heat": 0.3, "cold": 0.3, "poisoncloud": 0.5, "invulnerable": 0.4}
 TRODDEN = 14                    # what being walked over does to someone nearly as large, half stopped by armour
 SHAFTS = 12                     # what an ordinary archer carries
 # How many of itself each of these counts for, where 2,166 fights came out clearly better or worse than its equipment says:
 # barbarians, Wolf Tribe and Deer Tribe are easier than they look, the poison of Woodsman blowpipes is worse
 KNOWN = {**dict.fromkeys((139, 140, 141, 147), 0.7), **dict.fromkeys((123, 124, 1596), 0.75), **dict.fromkeys((1594, 1595, 1598), 0.8), 125: 1.6}
+SCARE = 13                      # what the nerve of somebody at the point of a spear has to beat: 10, and 3 for how well he was usually met
 Army = Mapping[int, float]      # unit type -> how many; a horse is a type of its own
 
 
@@ -81,6 +83,16 @@ def _hurt(edge: float, more: float, health: int) -> float:
     return sum(p * min(health, (edge + gap) * more) for gap, p in GAP.items() if edge + gap > 0)
 
 
+def _repelled(who: int, whom: int, arm: gamedata.Arm, press: float) -> float:
+    """How often the other holds a blow off with a longer weapon: he has to hit, and then the attacker has to lose his nerve."""
+    a, b = gamedata.kind(who), gamedata.kind(whom)
+    if a.morale >= 30:
+        return 0.0
+    longer = [w for w in b.arsenal if not w.far and not w.once and w.length + (b.size >= 6) > arm.length + (a.size >= 6)]
+    scared = _chance(SCARE - a.morale - a.size + b.size)
+    return max((_chance(b.attack + w.attack - press - a.nimble) for w in longer), default=0.0) * scared
+
+
 @lru_cache(None)
 def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float, float, float, float]:
     """Health that one soldier takes from the other sort in a round: in the melee, by lance, by throwing, by shooting and by walking over it.
@@ -98,7 +110,7 @@ def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float
         else:
             edge, stops = a.attack + arm.attack + press - b.nimble, parry
         struck, clean = _chance(edge), _chance(edge - stops)
-        hurt = arm.pace * (clean * _hurt(round(force - armour * part, 1), more, b.health)
+        hurt = arm.pace * (1 if arm.far else 1 - _repelled(who, whom, arm, press)) * (clean * _hurt(round(force - armour * part, 1), more, b.health)
                            + (struck - clean) * _hurt(round(force - (armour + b.guard) * part, 1), more, b.health))
         if not arm.far:
             lance, melee = (lance + hurt, melee) if arm.once else (lance, melee + hurt)

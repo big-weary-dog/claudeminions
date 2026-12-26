@@ -106,3 +106,13 @@ def test_two_weapons_get_in_each_others_way_unless_the_soldier_is_trained():
     lost = lambda n: [r - a.attack for r, a in zip(raw(gamedata.kind(n)), gamedata.kind(n).arsenal)]     # noqa: E731
     assert lost(90) == [1, 1]                                               # Lava Warrior: two morningstars of length 1, ambidextrous 1
     assert not any(lost(KNIGHT) + lost(HEAVY) + lost(876))                  # Spider Warrior: falchion and dagger, ambidextrous 1
+
+
+def test_a_longer_weapon_holds_blows_off_unless_they_know_no_fear():
+    arm = next(a for a in gamedata.kind(MILITIA).arsenal if not a.far)
+    long = next(k.number for k in map(gamedata.kind, range(1, 400)) if any(w.name == "Pike" for w in k.arsenal))
+    dagger = gamedata.kind(ARCHER).arsenal[0]
+    assert 0.1 < matchup._repelled(ARCHER, long, dagger, 0) < 0.9 and not matchup._repelled(long, ARCHER, gamedata.kind(long).arsenal[0], 0)
+    assert matchup._repelled(ARCHER, long, dagger, 4) < matchup._repelled(ARCHER, long, dagger, 0)      # whoever faces many cannot hold them all off
+    undead = next(k.number for k in map(gamedata.kind, range(1, 400)) if k.morale >= 30 and k.arsenal)
+    assert not matchup._repelled(undead, long, arm, 0)
