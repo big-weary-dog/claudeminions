@@ -68,7 +68,7 @@ def draft(tale, mind: dict | None = None) -> Draft:
     bot = _steward(tale, mind)
     out = Draft(tale.match.view(), bot, [{"key": key(p), "do": p, "by": "you", "ok": True, "said": "", "off": False}
                                          for a in tale.given for p in split(a)])
-    for a in bot.given:
+    for a in bot.month.given:
         parts = split(a)
         stay = [p for p in parts if key(p) not in tale.vetoed]
         done = brief.apply(out.view, stay)
