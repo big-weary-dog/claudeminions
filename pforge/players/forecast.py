@@ -46,8 +46,8 @@ class Curve:
     steep: float = 2.15         # how fast that changes
     few: float = 0.26           # the same odds are worth less to fewer than `MEN` soldiers
     nations: float = 0.33        # and this much less against a nation
-    dead: float = 0.2           # the share of the army that dies in a fight won at even odds, never more than MOST
-    ease: float = 1.0           # how fast that falls as the odds rise. `scripts/growth.py losses` measures both
+    dead: float = 0.24          # the share of the army that dies in a fight won at even odds, never more than MOST
+    ease: float = 1.2           # how fast that falls as the odds rise. `scripts/growth.py losses` measures both
 
     def chance(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         odds *= (self.nations if nation else 1) * (max(men, 1) / MEN) ** self.few

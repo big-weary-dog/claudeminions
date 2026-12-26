@@ -79,6 +79,12 @@ def test_those_who_met_for_a_hard_fight_part_afterwards(realm, monkeypatch):
     assert {n for n, _ in p.then} == {4, 5}
 
 
+def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
+    view, _ = realm
+    both = options(view, [party(1, 60), war.Party((), 1, Counter({7: 20}))])
+    assert not both[0].months and {p.months for p in both} == {0, 1}
+
+
 def test_others_plan_as_before(realm):
     view, _ = realm
     assert all(not p.then and p.total == p.worth for p in war.PLAN(Month(view, STEWARD), [party(1, 60)], lambda t: 600))

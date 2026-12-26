@@ -56,7 +56,7 @@ def test_the_docs_list_every_part_and_version():
 
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
-        "forecast": "taught", "leading": "muster", "plan": "careful", "recruiting": "rules"}
+        "forecast": "taught", "leading": "fetch", "plan": "careful", "recruiting": "rules"}
 
 
 @pytest.fixture(scope="module")

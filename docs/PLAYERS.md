@@ -266,7 +266,7 @@ The weights were fitted to 622 staged fights and 652 from recorded games. How we
 
 Below odds of 1, `taught` says 56% and 54% are won. Against nations there are only 64 fights with both armies noted, too few to trust.
 
-The bot's part `forecast` has both as versions. Its default, `played`, is the bot from before: the new rules, but the old blend and curve and the hand-made list below. Over 1,308
+The bot's part `forecast` has them all as versions, and `taught` is the default. `played` is the bot from before: the new rules, but the old blend and curve and the hand-made list below. Over 1,308
 armies and lands in the recorded months the new rules alone move its chance to win by 4 points either way, from 41% to 42% on average.
 
 Then 2,166 real fights showed where the equipment misleads. Each of these held in both halves of the games. Barbarians, Wolf Tribe and Deer Tribe count as 0.7, 0.75 and
@@ -342,8 +342,10 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 - **What a move is worth**: the chance to win times what the land is worth, less the gold in soldiers it is expected to cost, divided by the months it keeps them busy.
 - **The chance** comes from the odds, by the curve of the `forecast` in use. For `played` it was fitted to 8,829 attacks on independents: half are won at odds of 0.44. For `raw` it was fitted to
   13,466: half are won at 0.62. Fewer than 30 soldiers win less often at the same odds, and against another nation the same odds count about a third (64 attacks).
-- **The cost** is up to a quarter of the army for a won battle, and 62% for a lost one (636 staged fights). `blood` says how much a gold piece of soldiers counts against one of land.
+- **The cost** is 24% of the army for a battle won at even odds, 10% at odds of 2 and 6% at 3 (1,437 won attacks, `growth.py losses`), and 62% for a lost one (281 attacks, and 636 staged fights). `blood` says how much a gold piece of soldiers counts against one of land.
 - **A land** is worth 400 gold and 8 months of its income, more for a throne or beside one of our forts. A rival's land counts by temperament.
+- **No gambles early**: with `careful`, the default, only attacks won with a chance of 80% are made in the first three months.
+- **Looking further**: with `plan=ahead`, a move also counts for the lands its armies could take afterwards, with fewer soldiers after each fight (`ahead.py`).
 - **Meeting up**: armies up to 4 months of marching away can be part of a move. Next month's recruits count as an army that has not left yet.
 - There is no smallest army. Nerve divides the odds, so a careful bot sees a worse chance.
 - The best set of moves is searched for with no army used twice and no land taken twice. It keeps the best 40 half-made plans at each step, so it can miss the very best.
@@ -381,7 +383,14 @@ So it is better, but still short of the guides, and nations differ from 4 to 19.
 More caution (odds of 1.6 instead of 1.2) made no difference. An army still walks one province a month: two through our own plains would work for most, but not an
 attack two provinces away.
 
-**RESULT PENDING: expansion with formations, fights played through and planned moves is being measured separately. The table above is from before them.**
+The table above is from before the armies planned together. Since then each change was tried against the bot without it, in the same games, 54 nations each time.
+Lands after twelve months:
+
+| Change | Maps | Before | After | Difference |
+|---|---|---|---|---|
+| Odds that learned from recorded fights (`forecast=taught`) | 16 lands for each nation | 11.2 | 12.4 | +1.2 ± 0.5 |
+| Only safe attacks in the first three months (`plan=careful`) | 16 | 11.6 | 12.1 | +0.6 ± 0.5 |
+| Leaders walk to soldiers who have none (`leading=fetch`) | 24 | 13.2 | 15.0 | +1.8 ± 1.1 |
 
 ### Searching for better numbers
 

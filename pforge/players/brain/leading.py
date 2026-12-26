@@ -16,7 +16,8 @@ from .parts import Part
 FEW = 8                         # so many soldiers are worth a captain's walk, or a captain's price
 CROWD = 12                      # so many take the builder of our forts along, if nobody else leads them
 
-LEAD = Part("leading", "how soldiers without a leader and leaders without soldiers find each other", scores="Recruiting")
+LEAD = Part("leading", "how soldiers without a leader and leaders without soldiers find each other", scores="Recruiting",
+            usual="fetch")
 
 
 @LEAD.version("muster")

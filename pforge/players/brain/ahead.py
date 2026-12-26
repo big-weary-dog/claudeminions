@@ -4,8 +4,9 @@ A land is worth more when it opens the way to others, and an army is worth what 
 gets a `then`: the lands that its armies could take from there in the months after, each with what it adds in gold. That counts only as far as
 they are likely to have won until then, with the soldiers they would have left. Armies that met for a hard fight may part again afterwards.
 
-Everybody has the same `ahead` months to fill, so waiting for others costs the land that could have been taken meanwhile. The plan is made
-anew each month: only its first step is ever carried out.
+Everybody has the same `ahead` months to fill, and a campaign that starts later is worth less: all of it is divided by the months until its
+first fight, as `careful` does with a single one. Without that a bot waits for more recruits month after month, since an army that leaves
+now is never joined by them in this reckoning. The plan is made anew each month: only its first step is ever carried out.
 """
 from __future__ import annotations
 
@@ -82,15 +83,12 @@ class Road:
         return self.bands[who]
 
     def further(self, p: war.Play) -> war.Play:
-        """The same play with what may follow it, worth its gold over all the months we look ahead."""
+        """The same play with what may follow it."""
         d, band = self.m.dials, self.band(p.party)
-        now = d.patience ** p.months
-        fight, months = band.fight(p.land, 1.0), d.ahead - p.months - 1
-        first = replace(p, worth=p.worth * (p.months + 1) * now)
-        if not fight:
-            return first
+        if not (fight := band.fight(p.land, 1.0)):
+            return p
         _, win, left = fight
-        start = left, now * win * d.patience, months
+        start = left, win * d.patience / (p.months + 1), d.ahead - p.months - 1
         together = band.onward(p.land, *start, frozenset({p.land}))
         apart: tuple[float, Steps] = 0.0, ()
         if len(p.party) > 1 and all(self.parties[i].team for i in p.party):
@@ -98,7 +96,7 @@ class Road:
             for i in sorted(p.party, key=lambda i: -self.band(frozenset({i})).cost):
                 more, steps = self.band(frozenset({i})).onward(p.land, *start, been)
                 apart, been = (apart[0] + more, apart[1] + steps), been | {n for n, _ in steps}
-        return replace(first, then=max(together, apart, key=lambda x: x[0])[1])
+        return replace(p, then=max(together, apart, key=lambda x: x[0])[1])
 
 
 @war.PLAN.version("ahead")
