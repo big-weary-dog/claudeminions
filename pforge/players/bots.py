@@ -190,7 +190,7 @@ class Bot:
         f, v = self.f, self.view
         god = v.gods.get(f.nation)
         if self.memory.get("prophet") not in {c.number for c in f.commanders}:
-            fit = [c for c in f.commanders if c.unit.province in v.mine and c.name != god and not gamedata.kind(c.unit.kind).mage]
+            fit = [c for c in f.commanders if c.number not in self.moved and c.unit.province in v.mine and c.name != god and not gamedata.kind(c.unit.kind).mage]
             # a priest gains little by it, and an army should not wait for the ceremony
             fit.sort(key=lambda c: (len(f.army(c)), bool(f.levels(c).get("holy")), c.number))
             if fit and self._do({"do": "become prophet", "who": fit[0].number}):
