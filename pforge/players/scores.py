@@ -38,7 +38,6 @@ NOT_MEASURED = (
     ("True toss-ups", "no staged fight was fought twice alike. Fight some 100 pairs ten times each, with the same orders and places"),
     ("Losses in real attacks", "only who won is noted. Note the gold of the attacker's dead in trial.play, from battle.fallen()"),
     ("Soldiers' gold lost per land taken", "needs the same"),
-    ("Averaged scouting", "the bot attacks on the average of several reports, but only the last one is noted. Note view.averages and view.looks"),
     ("Moves not made", "the plays that were passed over are not noted. Note the best few of campaign.plays each month, with their odds"),
     ("Recruits chosen", "what was on offer is not noted. Note the purse, the means and the offers of steward.levy with what it picked"),
     ("Formations by themselves", "each was only tried together with its own orders. Stage the same orders in several formations"),
@@ -288,6 +287,7 @@ def attack(f: dict) -> dict:
     chiefs = Counter(f["chiefs"]) if "chiefs" in f else _heads(there)       # older games did not note them
     there -= chiefs
     out = {"men": sum(men.values()), "there": sum(there.values()), "seen": f.get("seen", 0), "won": f["won"], "named": None, "guess": None, "truth": None}
+    out["likely"] = f.get("likely") or f.get("seen", 0) * steward.UNSEEN     # older games noted only the last report
     if there:
         theirs = [clash.wild(k, n) for k, n in there.items()] + [clash.chief(k, n) for k, n in chiefs.items()]
         out["truth"] = _reckon(ours, theirs)
@@ -298,7 +298,7 @@ def attack(f: dict) -> dict:
         out["named"] = sum(n for k, n in there.items() if gamedata.kind(k).name in f["kinds"])
     if plain and f["seen"]:
         fear = Dials().mage_fear if len(plain) < len(kinds) else 1.0
-        theirs = [clash.wild(k, round(f["seen"] * steward.UNSEEN * fear / len(plain), 1)) for k in plain]
+        theirs = [clash.wild(k, round((f.get("likely") or f["seen"]) * steward.UNSEEN * fear / len(plain), 1)) for k in plain]
         # as in `steward.targets`: what is added up has no leaders, what is played through has two
         out["guess"] = _reckon(ours, theirs)[0], clash.outlook(ours, [*theirs, clash.chief(steward.LEADER, 2)]).edge
     return out
@@ -436,7 +436,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     if met:
         c = Cases(start(g) for g, _ in met)
         seen, there = np.array([a["seen"] for _, a in met], float), np.array([a["there"] for _, a in met], float)
-        guess, looked = seen * steward.UNSEEN, seen > 0
+        guess, looked = np.array([a["likely"] for _, a in met], float), seen > 0
         fold, usual = c.folds(), np.full(len(met), there.mean())
         for k in set(fold):
             if (looked & (fold != k)).any():

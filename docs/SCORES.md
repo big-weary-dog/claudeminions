@@ -31,7 +31,7 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 - Real attacks are only those that the bot chose, and it wins most of them. That leaves little to foretell, so skill is lower there than in staged fights.
   It also picks lands that look weaker than they are, which makes scouting look worse.
 - Only the last weights are held out. The pace of `clash`, the worth of troops in `matchup` and the orders in `lineup` were all fitted to these fights before.
-- The bot averages several scout reports, but only the last was noted. `campaign.chance` is therefore scored on a poorer guess than the bot had.
+- The bot puts several scout reports together. Older games noted only the last one, so there `campaign.chance` is scored on a poorer guess than the bot had.
   The row on noted odds has the real guess, but few fights.
 - Three games cannot tell two bots apart. Look at the unsure column before believing a change in lands.
 - The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart, so pairs of games cancel out less luck than one would think.

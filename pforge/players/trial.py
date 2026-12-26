@@ -55,6 +55,7 @@ def _attacks(view, bot: Bot) -> dict[int, dict]:
         t = next((t for t in steward.targets(view, team, bot.memory.get("guard", {}), dials=bot.temper.dials) if t.land == land), None) if team else None
         seen = view.reports[land].scouted if land in view.reports else None
         out[land] = {"odds": round(t.odds, 2) if t else 0, "seen": seen.units if seen else 0,
+                     "likely": round(view.averages.get(land, 0), 1), "unsure": round(view.unsure.get(land, 0), 3), "counted": land in view.counted,
                      "kinds": [gamedata.kind(k).name for k in seen.kinds] if seen else []}
     return out
 
@@ -101,6 +102,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
                              "attacks": len(sent), **spent(bot.given), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
+                             "silent forts": len(brief.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),
                              "waiting": sum(len(brief.idle_troops(view, x)) for x in view.mine), "idle": "" if sent else _idle(view, bot)})
                 if traced:
