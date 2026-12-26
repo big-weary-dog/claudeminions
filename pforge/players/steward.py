@@ -353,7 +353,7 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
     """What everyone does without being asked: mages study, priests preach, scouts look around."""
     out, f = [], view.orders
     for c in f.commanders:
-        if f.army(c) or c.order != codes.DEFEND:
+        if f.army(c) or c.order not in (codes.DEFEND, codes.HIDE):          # who hid last month still has that order, and moves on
             continue
         kind, here = gamedata.kind(c.unit.kind), c.unit.province
         if not f.why_not(c, codes.RESEARCH):
