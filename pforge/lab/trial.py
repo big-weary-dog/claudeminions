@@ -4,12 +4,17 @@ Used by scripts/growth.py, which compares two versions of the bot, and by script
 """
 from __future__ import annotations
 
+import hashlib
+import os
+import shutil
 import tempfile
 import time
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from ..players import forts, gamedata
+from ..dominions import game
+from ..players import forts, gamedata, pretender
 from ..players.battle import SCENERY, Battle
 from ..players.bots import Bot
 from ..players.ask import captains, hiring, situation
@@ -119,11 +124,36 @@ def sorted_out(first: dict, swapped: dict) -> tuple[dict, dict]:
 
     def one(home: dict[int, dict]) -> dict:
         """*home* says in which of the games each nation played these settings."""
-        mine = {key: [x for game in (first, swapped) for x in game.get(key, []) if home[x["nation"]] is game]
+        mine = {key: [x for one_of in (first, swapped) for x in one_of.get(key, []) if home[x["nation"]] is one_of]
                 for key in ("rows", "fights", "trace", "gaps")}
         return {"map": first["map"], "seed": first["seed"], **{key: {str(n): home[n][key][str(n)] for n in who} for key in ("settings", "curves")}, **mine,
                 "stopped": first["stopped"] or swapped["stopped"], "seconds": first["seconds"] + swapped["seconds"]}
     return one(sides(who, first, swapped)), one(sides(who, first, swapped, True))
+
+
+def begin(world: Path, seed: int, folder: Path) -> Match:
+    """The first turn on this map with this seed, laid out in *folder*. The game draws homes, independents and sites anew for every
+    game it makes, so two versions of the bot can only be compared from one and the same first turn. It is made once and kept, packed
+    and without the map, in "starts" beside the folder of maps. A changed map or another way to build gods gives a new one."""
+    made_of = hashlib.sha256((world / f"{world.name}.map").read_bytes() + Path(pretender.__file__).read_bytes()).hexdigest()[:8]
+    kept = world.parent.with_name("starts") / f"{world.name}_{seed}_{made_of}.zip"
+    if not kept.exists():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="new_", ignore_cleanup_errors=True) as place:
+            made = Match.create(Path(place) / "game", world, nations(world, seed), seed=seed, own_god=False)
+            whole = kept.with_name(f"{kept.stem}.{os.getpid()}")
+            with zipfile.ZipFile(whole, "w", zipfile.ZIP_DEFLATED) as pack:
+                for file in [made.folder / "match.json", *(f for f in (made.folder / "savedgames").rglob("*") if f.is_file())]:
+                    pack.write(file, file.relative_to(made.folder))
+        if kept.exists():                                       # another worker was quicker; then theirs is the one
+            whole.unlink()
+        else:
+            whole.replace(kept)
+    game.make_profile(folder)
+    shutil.copytree(world, folder / "maps" / world.name)
+    with zipfile.ZipFile(kept) as pack:
+        pack.extractall(folder)
+    return Match.open(folder)
 
 
 def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False) -> dict:
@@ -132,7 +162,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
     began, rows, fights, stopped, tracks, gaps, month = time.time(), [], [], "", [], [], 0
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
-        match = Match.create(Path(place) / "game", world, who, seed=seed, own_god=False)
+        match = begin(world, seed, Path(place) / "game")
         bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
         watches = {n: trace.Watch() for n in who if traced}
         for _ in range(months):
