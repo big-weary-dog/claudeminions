@@ -1,11 +1,11 @@
-"""The board of a real game, written down month by month so that a reader can look for blunders, and the known kinds found by itself.
+"""The board of a real game, written down month by month so that a reader can look for blunders.
 
     game = play(world, seed, months)        # every nation-month as plain data: what the bot saw, and what it ordered
     page(game, nation, month)               # one of them in words
     overview(game)                          # the whole game on one page
-    warnings(game)                          # everything that a rule can recognise
 
-Used by scripts/review.py. Averages hide blunders: a bug that let nobody be hired in warm lands went unnoticed for months.
+The known kinds of blunder are found by themselves in blunders.py. Used by scripts/review.py. Averages hide blunders: a bug that
+let nobody be hired in warm lands went unnoticed for months.
 """
 from __future__ import annotations
 
@@ -15,13 +15,11 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import brief, codes, gamedata, lineup, plans, steward, trial
+from . import brief, codes, gamedata, plans, steward, trial
 from .bots import STEWARD, Bot
 from .dials import tuned
 from .match import Match
 
-CROWD = 20                      # soldiers without a leader that are worth a word
-LONG = 3                        # months of doing nothing that are too many
 STRAY = {"defend", "hide"}      # orders that ask nobody to do anything
 
 
@@ -31,7 +29,7 @@ def heads(view) -> list[dict]:
     """Every commander with their army and orders."""
     f, god, out = view.orders, view.gods.get(view.orders.nation), []
     for c in f.commanders:
-        if c.unit.province <= 0:                # the dead stay in the file
+        if c.unit.province <= 0 or c.unit.health <= 0:          # the dead stay in the file
             continue
         kind, army = gamedata.kind(c.unit.kind), f.army(c)
         plan = f.battle_plan(c) if army else {}
@@ -141,16 +139,16 @@ def play(world: Path, seed: int, months: int, settings: dict | None = None, fold
 
 # in words
 
-def _name(kind) -> str:
+def name(kind) -> str:
     return brief.kind_name(int(kind))
 
 
 def _men(kinds: dict, most: int = 4) -> str:
     rows = sorted(kinds.items(), key=lambda x: -x[1])
-    return ", ".join(f"{n} {_name(k)}" for k, n in rows[:most]) + (f" and {sum(n for _, n in rows[most:])} more" if len(rows) > most else "")
+    return ", ".join(f"{n} {name(k)}" for k, n in rows[:most]) + (f" and {sum(n for _, n in rows[most:])} more" if len(rows) > most else "")
 
 
-def _size(kinds: dict) -> int:
+def size(kinds: dict) -> int:
     return sum(kinds.values())
 
 
@@ -169,10 +167,11 @@ def told(b: dict, me: int) -> str:
     """A battle in one line."""
     ours, theirs = (b["ours"], b["theirs"]) if b["attacker"] == me else (b["theirs"], b["ours"])
     lost = b["lost"] if b["attacker"] == me else b["lost"][::-1]
+    side = lambda units, count: f"{count} ({_men(units, 3)})" if count else "nobody on record"      # noqa: E731
     foe = brief.nation_name(b["defender"] if b["attacker"] == me else b["attacker"])
     return (f"{b['at']} {'WON' if b['winner'] == me else 'LOST'} {'attacking' if b['attacker'] == me else 'defending against'} {foe}"
             + (f" at odds {b['odds']}, {b['seen']} seen" if b.get("odds") is not None else "")
-            + f": ours {_size(ours)} ({_men(ours, 3)}), theirs {_size(theirs) + _size(b['guards'])} ({_men(theirs, 3)}), fell {lost[0]} to {lost[1]}")
+            + f": ours {side(ours, size(ours))}, theirs {side(theirs, size(theirs) + size(b['guards']))}, fell {lost[0]} to {lost[1]}")
 
 
 def page(game: dict, nation: int, month: int) -> str:
@@ -183,7 +182,7 @@ def page(game: dict, nation: int, month: int) -> str:
     gems = lambda g: " ".join(f"{p[:2]}{n}" for p, n in g.items() if n) or "none"                       # noqa: E731
     out = [f"{gamedata.nation(nation).name.upper()} ({nation}), month {month}, {game['map']} seed {game['seed']}. {len(s['lands'])} lands, home {s['home']}.",
            f"Gold {s['gold']}, left {s['left']}" + (f", saving for {s['saving']}" if s["saving"] else "") + f", income {s['income']}. Spent " + ", ".join(f"{k} {v}" for k, v in s["spent"].items() if v)
-           + f". Gems {gems(s['gems'])}, left {gems(s['gems left'])}.",
+           + (f", defence {walls}" if (walls := s["gold"] - s["left"] - sum(s["spent"].values())) > 9 else "") + f". Gems {gems(s['gems'])}, left {gems(s['gems left'])}.",
            "Research " + " ".join(f"{k[:4]}{v}" for k, v in s["research"].items() if v) + f", studies {s['studying']} for {(s['goal'] or ['nothing'])[0] or 'its own sake'}. "
            + f"{sum(c['order'] == 'research' for c in s['heads'])} read of {sum(gamedata.kind(c['kind']).mage for c in s['heads'])} mages."
            + (f" Rivals at war: {', '.join(gamedata.nation(n).name for n in s['foes'])}." if s["foes"] else ""), "", "LANDS (d defence, u unrest)"]
@@ -197,7 +196,7 @@ def page(game: dict, nation: int, month: int) -> str:
             words.append(f"{p['odd']} undead or magical without a leader")
         if p["heads"] or p["troops"]:
             scarce = "resources" if p["rest"][0] < 12 else "recruitment" if p["rest"][1] < 12 else "gold"
-            words.append(f"hires {', '.join(_name(k) for k in p['heads']) or 'no commander'}; {_men(p['troops']) or 'no soldiers'} (limit {scarce})")
+            words.append(f"hires {', '.join(name(k) for k in p['heads']) or 'no commander'}; {_men(p['troops']) or 'no soldiers'} (limit {scarce})")
         elif p["fort"]:
             words.append("HIRES NOBODY")
         if words:
@@ -207,9 +206,12 @@ def page(game: dict, nation: int, month: int) -> str:
     if quiet:
         out.append("Nothing at " + ", ".join(quiet))
     out += ["", "NEXT DOOR (odds of the best army that stands beside it)"]
-    for n, p in sorted(s["beside"].items(), key=lambda x: (-x[1]["odds"], int(x[0])))[:14]:
-        out.append(f"{n} {brief.nation_name(p['holder']) if p['holder'] else 'free'}: " + (f"{p['seen']} seen, {', '.join(_name(k) for k in p['kinds'][:3])}" if p["seen"] is not None else "unknown") + (f", odds {p['odds']}" if p["odds"] else "")
+    rows = sorted(s["beside"].items(), key=lambda x: (-x[1]["odds"], int(x[0])))
+    for n, p in rows[:7]:
+        out.append(f"{n} {brief.nation_name(p['holder']) if p['holder'] else 'free'}: " + (f"{p['seen']} seen, {', '.join(name(k) for k in p['kinds'][:3])}" if p["seen"] is not None else "unknown") + (f", odds {p['odds']}" if p["odds"] else "")
                    + (", THRONE" if p["throne"] else "") + (", fort" if p["fort"] else ""))
+    if rows[7:]:
+        out.append("Also " + ", ".join(f"{n}{'' if p['seen'] is None else ' ' + str(p['seen'])}{' ' + brief.nation_name(p['holder']) if (p['holder'] or 0) > 4 else ''}{' THRONE' if p['throne'] else ''}" for n, p in rows[7:]))
     out += ["", "COMMANDERS"]
     same: dict[str, list[str]] = defaultdict(list)
     for c in s["heads"]:
@@ -228,248 +230,17 @@ def page(game: dict, nation: int, month: int) -> str:
     return "\n".join(out)
 
 
-def overview(game: dict) -> str:
-    """Every nation on one line for each third month, the result, and how often each warning was given."""
-    found, out = warnings(game), [f"{game['map']} seed {game['seed']}{', stopped: ' + game['stopped'] if game['stopped'] else ''}", ""]
+def overview(game: dict, found: list) -> str:
+    """Every nation on one line for each third month, the result, and how often each warning in *found* was given."""
+    out = [f"{game['map']} seed {game['seed']}{', stopped: ' + game['stopped'] if game['stopped'] else ''}", ""]
     for n, months in game["nations"].items():
         out.append(f"{gamedata.nation(int(n)).name} ({n}), {'one of the leaders' if int(n) in trial.LEADERS else 'hard to play' if int(n) in trial.HARD else 'middling'}, ends with {len(game['last'][n])} lands")
         for s in months:
             if s["month"] % 3 == 0:
-                men = sum(_size(c["men"]) for c in s["heads"])
-                out.append(f"  month {s['month']}: {len(s['lands'])} lands, {sum(bool(p['fort']) for p in s['lands'].values())} forts, {men} led, {sum(_size(p['idle']) for p in s['lands'].values())} without a leader, "
+                men = sum(size(c["men"]) for c in s["heads"])
+                out.append(f"  month {s['month']}: {len(s['lands'])} lands, {sum(bool(p['fort']) for p in s['lands'].values())} forts, {men} led, {sum(size(p['idle']) for p in s['lands'].values())} without a leader, "
                            f"{sum(gamedata.kind(c['kind']).mage for c in s['heads'])} mages, gold {s['gold']} left {s['left']}, research {sum(s['research'].values())}, gems {sum(s['gems left'].values())}, {len(s['attacks'])} attacks")
         fights = [b for s in months for b in s["battles"]]
         won = sum(b["winner"] == int(n) for b in fights)
         out.append(f"  battles {len(fights)}, won {won}. " + ", ".join(f"{k} {c}" for k, c in Counter(w.kind for w in found if w.nation == int(n)).most_common()))
     return "\n".join([*out, "", "ALL WARNINGS", *(f"{c:4} {k}" for k, c in Counter(w.kind for w in found).most_common())])
-
-
-# what a rule can recognise
-
-@dataclass(frozen=True)
-class Warning:
-    kind: str
-    nation: int
-    month: int
-    text: str
-
-
-RULES: dict[str, object] = {}
-
-
-def rule(kind: str):
-    """A rule gets a nation's months up to now, the number of the nation, and says what is wrong in the last of them."""
-    def add(test):
-        RULES[kind] = test
-        return test
-    return add
-
-
-def warnings(game: dict) -> list[Warning]:
-    return [Warning(kind, int(n), months[i]["month"], text) for n, months in game["nations"].items() for i in range(len(months))
-            for kind, test in RULES.items() for text in test(months[:i + 1], int(n))]
-
-
-def _soldier(c: dict) -> bool:
-    return _size(c["men"]) > 0
-
-
-def _marches(s: dict, c: dict) -> bool:
-    return bool(c["to"]) and c["order"] == "move" and str(c["to"]) not in s["lands"]
-
-
-@rule("soldiers without a leader")
-def _leaderless(months, me):
-    for n, p in months[-1]["lands"].items():
-        if _size(p["idle"]) >= CROWD:
-            yield f"{_size(p['idle'])} at {n}"
-
-
-@rule("undead or magical soldiers without a leader")
-def _unled(months, me):
-    for n, p in months[-1]["lands"].items():
-        if p["odd"] >= CROWD:
-            yield f"{p['odd']} at {n}"
-
-
-@rule("army stands still")
-def _still(months, me):
-    for c in months[-1]["heads"]:
-        if _size(c["men"]) >= 10 and still(months, len(months) - 1, c["id"]) >= LONG:
-            yield f"{c['name']} with {_size(c['men'])} at {c['at']}, {still(months, len(months) - 1, c['id'])} months"
-
-
-@rule("army walks back and forth")
-def _pacing(months, me):
-    if len(months) < 3:
-        return
-    a, b, now = months[-3:]
-    for c in now["heads"]:
-        way = [next((x["at"] for x in s["heads"] if x["id"] == c["id"] and _size(x["men"]) >= 8), 0) for s in (a, b)] + [c["at"]]
-        if _size(c["men"]) >= 8 and way[0] == way[2] != way[1] and way[1] and not any(x["at"] in way for s in (a, b) for x in s["battles"]):
-            yield f"{c['name']} with {_size(c['men'])}: {' '.join(map(str, way))}"
-
-
-@rule("captain has nothing to do")
-def _jobless(months, me):
-    for c in months[-1]["heads"]:
-        k = gamedata.kind(c["kind"])
-        if not _soldier(c) and not c["god"] and not k.mage and k.leads >= 40 and still(months, len(months) - 1, c["id"]) >= LONG:
-            yield f"{c['name']} ({k.name}) at {c['at']}, {c['order']}, {still(months, len(months) - 1, c['id'])} months"
-
-
-@rule("captain used as a scout")
-def _hidden(months, me):
-    for c in months[-1]["heads"]:
-        k = gamedata.kind(c["kind"])
-        if not _soldier(c) and not k.mage and k.leads >= 40 and (c["order"] in ("hide", "sneak") or str(c["at"]) not in months[-1]["lands"]):
-            yield f"{c['name']} ({k.name}) at {c['at']}"
-
-
-@rule("mage has nothing to do")
-def _lazy(months, me):
-    for c in months[-1]["heads"]:
-        if gamedata.kind(c["kind"]).mage and not c["god"] and not _soldier(c) and still(months, len(months) - 1, c["id"]) >= LONG:
-            yield f"{c['name']} ({_name(c['kind'])}) at {c['at']}, {still(months, len(months) - 1, c['id'])} months"
-
-
-@rule("gold lies around")
-def _hoard(months, me):
-    if len(months) > 1 and all(s["left"] - s["saving"] > max(400, 0.8 * s["income"]) for s in months[-2:]):
-        yield f"{months[-1]['left']} left, income {months[-1]['income']}"
-
-
-@rule("gems lie around")
-def _gems(months, me):
-    if (total := sum(n for p, n in months[-1]["gems left"].items() if p != "blood")) >= 60:
-        yield f"{total} gems"
-
-
-@rule("unrest")
-def _unrest(months, me):
-    for n, p in months[-1]["lands"].items():
-        if p["unrest"] >= 40:
-            yield f"{p['unrest']} at {n}{' with a fort' if p['fort'] else ''}"
-
-
-@rule("throne not claimed")
-def _throne(months, me):
-    for n, p in months[-1]["lands"].items():
-        if p["throne"] and len(months) > 3 and all(p2 and p2["throne"] for s in months[-4:] for p2 in [s["lands"].get(n)]) and (months[-1]["score"].get("points", 0) == 0):
-            yield f"{n}, held for more than three months"
-
-
-@rule("capital left open")
-def _open(months, me):
-    s = months[-1]
-    if (home := s["lands"].get(str(s["home"]))) and (near := [n for n in home["next"] if (s["beside"].get(str(n), {}).get("holder") or 0) > 4 and (s["beside"][str(n)]["seen"] or 0) >= 15]):
-        men = sum(_size(c["men"]) for c in s["heads"] if c["at"] == s["home"] and not _marches(s, c)) + _size(home["idle"]) + home["defence"]
-        if men < 0.7 * max(s["beside"][str(n)]["seen"] for n in near):
-            yield f"{men} men and defence against {max(s['beside'][str(n)]['seen'] for n in near)} at {near}"
-
-
-@rule("capital lost")
-def _fallen(months, me):
-    if len(months) > 1 and str(months[-1]["home"]) not in months[-1]["lands"] and str(months[-2]["home"]) in months[-2]["lands"]:
-        yield "gone this month"
-
-
-@rule("wounded leader sent to fight")
-def _wounded(months, me):
-    for c in months[-1]["heads"]:
-        full = gamedata.kind(c["kind"]).health
-        if _marches(months[-1], c) and (c["health"] < 0.6 * full or "diseased" in c["wounds"]):
-            yield f"{c['name']}, {c['health']}/{full}, {', '.join(c['wounds']) or 'no lasting wound'}"
-
-
-@rule("sick soldiers")
-def _sick(months, me):
-    for c in months[-1]["heads"]:
-        if c["sick"] >= 5:
-            yield f"{c['sick']} of {_size(c['men'])} with {c['name']} at {c['at']}"
-
-
-@rule("mage leads soldiers")
-def _bookish(months, me):
-    for c in months[-1]["heads"]:
-        if gamedata.kind(c["kind"]).mage and _size(c["men"]) >= 4 and not c["god"]:
-            yield f"{c['name']} ({_name(c['kind'])}) with {_size(c['men'])} at {c['at']}"
-
-
-@rule("weak attack")
-def _weak(months, me):
-    for n, a in months[-1]["attacks"].items():
-        if 0 < a["odds"] < 1:
-            yield f"{n} at odds {a['odds']}"
-
-
-@rule("part of an army goes alone")
-def _alone(months, me):
-    s = months[-1]
-    for n in s["attacks"]:
-        for at in {c["at"] for c in s["heads"] if c["to"] == int(n) and _soldier(c)}:
-            go = sum(_size(c["men"]) for c in s["heads"] if c["at"] == at and c["to"] == int(n))
-            rest = sum(_size(c["men"]) for c in s["heads"] if c["at"] == at and c["to"] != int(n))
-            if rest > go and any(b["at"] == int(n) and b["winner"] != me for b in s["battles"]):
-                yield f"{go} went to {n} from {at} and lost, {rest} others did not"
-
-
-@rule("lost with good odds")
-def _surprise(months, me):
-    for b in months[-1]["battles"]:
-        if b["attacker"] == me and b["winner"] != me and (b["odds"] or 0) >= 1.5:
-            yield told(b, me)
-
-
-@rule("same land attacked in vain again")
-def _again(months, me):
-    past = Counter(b["at"] for s in months[:-1] for b in s["battles"] if b["attacker"] == me and b["winner"] != me)
-    for b in months[-1]["battles"]:
-        if b["attacker"] == me and b["winner"] != me and past[b["at"]]:
-            yield f"{b['at']} for the {past[b['at']] + 1}. time"
-
-
-@rule("nobody attacks although strong enough")
-def _lazy_war(months, me):
-    s = months[-1]
-    if not s["attacks"] and (best := max((p["odds"] for p in s["beside"].values() if (p["holder"] or 0) <= 4), default=0)) >= 1.5:
-        yield f"odds {best} next door"
-
-
-@rule("open land of a rival ignored")
-def _shy(months, me):
-    s = months[-1]
-    if not s["attacks"] and (rows := [n for n, p in s["beside"].items() if (p["holder"] or 0) > 4 and p["odds"] >= 3]):
-        yield f"odds {max(s['beside'][n]['odds'] for n in rows)} at {', '.join(rows)}"
-
-
-@rule("no fort hires")
-def _nobody(months, me):
-    for n, p in months[-1]["lands"].items():
-        if p["fort"] and p["holder"] == me and not p["troops"] and not p["heads"] and months[-1]["left"] > 100:
-            yield f"{n}, {months[-1]['left']} gold left, unrest {p['unrest']}"
-
-
-@rule("shooters in front")
-def _order_of_battle(months, me):
-    for c in months[-1]["heads"]:
-        place = {part: q["x"] for q in c["squads"] for part in [lineup.role(int(max(q["men"], key=q["men"].get)))]}
-        if _marches(months[-1], c) and "shoot" in place and "line" in place and place["shoot"] >= place["line"]:
-            yield f"{c['name']} at {c['at']}: archers at {place['shoot']}, infantry at {place['line']}"
-
-
-@rule("order not carried out")
-def _dropped(months, me):
-    if len(months) < 2:
-        return
-    old, now = months[-2:]
-    where = {c["id"]: c["at"] for c in now["heads"]}
-    for c in old["heads"]:
-        if c["order"] in ("move", "hide") and c["to"] and where.get(c["id"]) == c["at"] != c["to"] and not any(b["at"] in (c["at"], c["to"]) for b in old["battles"]):
-            yield f"{c['name']} is still at {c['at']} and was told to go to {c['to']}"
-
-
-@rule("order refused")
-def _refused(months, me):
-    for line in months[-1]["refused"]:
-        yield line[:160]

@@ -441,9 +441,10 @@ Averages hide blunders. `scripts/review.py` plays a real game and writes down wh
 
     python scripts/review.py play --maps out/mapnuke/nuke_a --seed 620001 --months 12 --tag mine
     python scripts/review.py warn mine                                  # what looks like a blunder, how often, with examples
+    python scripts/review.py compare before mine                        # the same per hundred nation-months, side by side
     python scripts/review.py read mine --nation 60 --months 3-8         # the board in words, for a language model or a person
 
-It waits until 2.5 GB of memory are free, and `--keep` keeps the turn and order files. A page has about 600 words: lands, neighbours with the best odds
+`--keep` keeps the turn and order files. A page has about 600 words: lands, neighbours with the best odds
 of the army beside them, commanders with orders and months without any, and last month's battles with the odds foretold. Each warning is a short function
-in `pforge/players/review.py`. Whoever finds a new kind of blunder by reading adds one, so that nobody has to read for it again.
+in `pforge/players/blunders.py`. Whoever finds a new kind of blunder by reading adds one, so that nobody has to read for it again.
 A warning is a question, not a verdict: an army may stand still for a good reason.

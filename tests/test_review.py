@@ -1,7 +1,7 @@
 """The board in words, and what a rule finds in it by itself. None of this starts the game."""
 import copy
 
-from pforge.players import review
+from pforge.players import blunders, review
 
 INFANTRY, CAPTAIN, MAGE = 38, 34, 114
 
@@ -27,7 +27,7 @@ def game(*months):
 
 
 def found(*months):
-    return {w.kind for w in review.warnings(game(*months)) if w.month == len(months)}
+    return {w.kind for w in blunders.warnings(game(*months)) if w.month == len(months)}
 
 
 def battle(at=2, won=False, odds=2.0, attacker=60, ours=10):
@@ -75,4 +75,25 @@ def test_the_page_says_who_stands_where_and_stays_short():
     text = review.page(game(month(1, *crowd, battles=[battle()]), month(2, *crowd)), 60, 2)
     assert "LOST attacking" in text and "HIRES NOBODY" in text and "2 months" in text
     assert len(text.split()) < 700
-    assert "ALL WARNINGS" in review.overview(game(month(3, *crowd)))
+    late = game(month(3, *crowd))
+    assert "ALL WARNINGS" in review.overview(late, blunders.warnings(late))
+
+
+def test_forts_and_scouts_that_were_forgotten():
+    site = {"1": land(fort=1), "3": land(building=1, months=2)}
+    assert "fort left unfinished" in found(month(1, head(at=3, order="move", to=1), lands=site))
+    assert "fort left unfinished" not in found(month(1, head(at=3, order="build fort"), lands=site))
+    hidden = [month(n, head(order="hide"), prophet=who) for who in (0, 1) for n in (1, 2, 3)]
+    assert "scout sits in our own land" in found(*hidden[:3]) and "prophet does nothing but hide" not in found(*hidden[:3])
+    assert "prophet does nothing but hide" in found(*hidden[3:])
+
+
+def test_soldiers_hired_where_the_only_captain_leaves():
+    lands = {"1": land(fort=1), "3": land(troops={str(INFANTRY): 9})}
+    assert "hired where nobody stays to lead" in found(month(1, head(at=3, order="move", to=1), lands=lands))
+    assert "hired where nobody stays to lead" not in found(month(1, head(at=3), lands=lands))
+
+
+def test_a_laboratory_without_a_school():
+    months = [month(n, lands={"1": land(fort=1), "3": land(lab=True)}) for n in range(1, 5)]
+    assert "laboratory that trains nobody" in found(*months) and "laboratory that trains nobody" not in found(*months[:3])
