@@ -18,8 +18,8 @@ from ..view import FROZEN, PASS, RIVER, WALL, passable
 
 ROAD = 8                                                    # a kind of border in a map file, as a bit, like those of view.py
 # which mark of a unit type in the game's table means what
-WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, SNOW = 4, 12, 17, 19, 22, 39
-SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, SNOW))
+WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN = 4, 12, 17, 19, 22
+SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
 FOREIGN, HELPED, LEAST = 4, 2, 2                            # more in a land of others; less by road or with the right skill; never below
 
@@ -79,8 +79,8 @@ def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
 
 def spare(lands: Lands, who: Pace) -> int:
     """Points to keep for snow on each step of a long march: a point for every half step in the cold months, for every other one in the rest
-    of the year. That is where the recorded marches begin to arrive: see docs/PLAYERS.md."""
-    return 0 if {FLIES, SNOW} & who.skills else 2 if lands.turn % 12 in FROZEN else 1
+    of the year. That is where the recorded marches begin to arrive, those of Jotuns too: see docs/PLAYERS.md."""
+    return 0 if FLIES in who.skills else 2 if lands.turn % 12 in FROZEN else 1
 
 
 def step(lands: Lands, one: int, other: int, who: Pace) -> int:

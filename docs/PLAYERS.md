@@ -369,11 +369,12 @@ orders in real games and `check` compares: of 5902 marches in five games 94% wen
 
 - The slowest of commander and soldiers decides. One order for the far land is enough. An army crosses its own land only, and may attack at the end.
 - The first step is always allowed, even if it costs more than a whole month has.
-- Fliers forecast to go two steps or more arrived 49 times out of 49, on foot 214 of 267 (80%).
-- Snow is what stops the rest. It makes each half step a point dearer, and the turn file does not say where it lies. So a march on foot keeps
-  a point spare for each step, and two in the cold months, except where all have the skill for snow. With nothing spare beyond that 75%
-  arrive, with three points or more all of them (38).
-- Only six of these marches on foot ended in an attack, and three of them arrived. That is too few to judge.
+- Fliers forecast to go two steps or more arrived 49 times out of 49, on foot 208 of 259 (80%).
+- Snow is probably what stops the rest. It makes each half step a point dearer, and the turn file does not say where it lies. So a march on
+  foot keeps a point spare for each step, and two in the cold months. With nothing spare beyond that 75% arrive, with three points or more
+  all of them (37). Jotuns keep spare points as well: sent off without, 3 of 25 of their marches arrived in the warm months.
+- Only five of these marches on foot were attacks, and two of them arrived. That is too few to judge.
+- In two games of the bot with `marching=full` 148 of 188 far marches arrived: lone or in armies, on foot 73%, flying 19 of 23.
 - Passes and rivers open by the weather, too. The calendar in `view.passable` is a fair guess: when it said open, about 80% got across.
 
 ### Expansion, measured against good players

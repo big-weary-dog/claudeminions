@@ -26,7 +26,7 @@ def walker(points, *skills):
 def test_plain_land_of_ours_costs_six_a_step_and_snow_keeps_some_spare():
     assert set(travel.reach(row(0, 0, 0, 0), 1, walker(14))) == {2, 3}
     assert set(travel.reach(row(0, 0, 0, 0, turn=9), 1, walker(14))) == {2}                 # the cold months keep a point for each half step
-    assert set(travel.reach(row(0, 0, 0, 0, turn=9), 1, walker(14, travel.SNOW))) == {2, 3}
+    assert set(travel.reach(row(0, 0, 0, 0, turn=9), 1, walker(16))) == {2, 3}
 
 
 def test_the_first_step_is_always_allowed():
@@ -102,7 +102,6 @@ def test_full_goes_straight_to_the_far_land(month):
 def test_a_land_supposed_to_be_won_costs_no_more_to_leave(month):
     month.temper.parts["marching"] = "full"
     month.view.mine -= {3}
-    month.view.terrain[3] = SWAMP
     go = MARCHING(month)
     assert 1 in go.near(jotuns(), 3)
     assert 1 not in go.near(jotuns(3))                      # standing there now, it is not ours
