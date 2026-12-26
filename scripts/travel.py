@@ -4,7 +4,8 @@
     python scripts/travel.py check                                                    # the forecast against all marches kept so far
 
 The map keeps its shape, but terrain, rivers, passes, roads and owners are drawn by lot. Each month every army is sent somewhere that the forecast
-finds just within or just beyond its reach.
+finds just within or just beyond its reach. With --crossing the owners are mixed land by land, the armies are quick ones on foot or
+mounted, and each is sent where it cannot get without passing through land of others.
 """
 from __future__ import annotations
 
@@ -36,10 +37,11 @@ BORDERS = {0: 58, 1: 12, 2: 12, 8: 12, 10: 3, 9: 2, 4: 1}
 CHIEFS = (13, 6, 499, 19, 136, 791, 127, 204, 353, 230, 232, 162, 274, 275, 250, 1158, 81, 350, 3063, 156, 124, 126, 109, 1047,
           541, 27, 2504, 106, 264, 1623)
 TROOPS = (18, 38, 14, 20, 137, 130, 127, 160, 278, 282, 1153, 83, 351, 124, 126, 27, 107, 3608, 1155, 228, 1626, 263, 128)
+QUICK = 18                              # points of the armies that are to cross land of others: enough for one such land on the way
 FAR = 7                                 # points beyond its reach that an army is sent at most: one more plain land and a little
 
 
-def world(source: Path, folder: Path, seed: int) -> Path:
+def world(source: Path, folder: Path, seed: int, crossing: bool = False) -> Path:
     """A copy of the map with everything but its shape drawn by lot, and with an army in every land that has an owner."""
     rng = random.Random(seed)
     old, new = source.name, folder / "Travel"
@@ -66,15 +68,20 @@ def world(source: Path, folder: Path, seed: int) -> Path:
     lines = [f"#neighbourspec {a} {b} {kind}" for a in land for b in links.get(a, ()) if a < b <= size and b not in wet
              if (kind := rng.choices(list(BORDERS), BORDERS.values())[0])]
     lines += [f"#specstart {n} {p}" for n, p in zip((*SIDES, *OTHERS), starts)]
-    owner = owners(land, links, starts, rng)
+    owner = {p: rng.choice((0, *SIDES)) for p in land} if crossing else owners(land, links, starts, rng)
+    chiefs, troops = (([k for k in kinds if fast(k, lead)] if crossing else kinds) for kinds, lead in ((CHIEFS, True), (TROOPS, False)))
     for p in land:
         if p in starts[:4]:
             continue
         lines += [f"#land {p}", *([f"#owner {owner[p]}", "#defence 0"] if owner[p] else [])]
         if owner[p]:
-            lines += [f"#commander {rng.choice(CHIEFS)}", *(f"#units 2 {k}" for k in rng.sample(TROOPS, 2))]
+            lines += [f"#commander {rng.choice(chiefs)}", *(f"#units 2 {k}" for k in rng.sample(troops, 2))]
     (new / "Travel.map").write_text("\n".join([text, "", *lines, ""]), "latin-1")
     return new
+
+
+def fast(kind: int, leads: bool) -> bool:
+    return gamedata.kind(kind).march(leads) >= QUICK and not travel.flies(kind)
 
 
 def owners(land: list[int], links: dict, starts: list[int], rng: random.Random) -> dict[int, int]:
@@ -93,7 +100,7 @@ def play(args) -> None:
     for seed in args.seeds:
         rng, cases = random.Random(seed), []
         with tempfile.TemporaryDirectory(prefix="travel_", ignore_cleanup_errors=True) as place:
-            drawn = world(Path(args.map), Path(place), seed)
+            drawn = world(Path(args.map), Path(place), seed, args.crossing)
             match = Match.create(Path(place) / "game", drawn, [*SIDES, *OTHERS], "easy", seed=seed, own_god=False)
             for month in range(args.months):
                 views, sent = {n: match.view(n) for n in SIDES}, []
@@ -101,7 +108,7 @@ def play(args) -> None:
                     for other in {*SIDES, *OTHERS} - {n}:
                         view.orders.declare_war(other)
                     if month:                                               # war counts from the month after it is declared
-                        sent += march(view, rng)
+                        sent += march(view, rng, args.crossing)
                     match.save(view)
                 done = match.host(replays=False)
                 after = {n: {c.number: c.unit.province for c in match.view(n).orders.commanders} for n in SIDES}
@@ -129,7 +136,7 @@ def read(done, match) -> list:
     return [b for n in SIDES for b in read_battles(done.log, {}, match.turn_file(n).read_bytes(), {})]
 
 
-def march(view, rng: random.Random) -> list[dict]:
+def march(view, rng: random.Random, crossing: bool = False) -> list[dict]:
     """Give every commander some troops and send them off. What was ordered, for later."""
     orders, sent, goals = view.orders, [], set()
     lands = travel.around(view)
@@ -146,6 +153,8 @@ def march(view, rng: random.Random) -> list[dict]:
         who = travel.pace(kinds[:1], kinds[1:])
         free = replace(lands, mine=set(view.links)) if rng.random() < 0.15 else lands       # also try to walk through lands of others
         ways = travel.reach(free, here, replace(who, points=who.points + FAR))
+        if crossing:
+            ways = {p: way for p, way in ways.items() if passes(ways, here, p) - lands.mine}
         close = [p for p, (cost, _) in ways.items() if p not in goals and abs(cost - who.points) < FAR]
         goal = rng.choice(close if close and rng.random() < 0.85 else sorted(ways) or [here])
         if goal == here:
@@ -154,6 +163,14 @@ def march(view, rng: random.Random) -> list[dict]:
         orders.order(c, codes.MOVE, goal)
         sent.append({"nation": orders.nation, "who": c.number, "kinds": kinds, "from": here, "to": goal})
     return sent
+
+
+def passes(ways: dict, start: int, goal: int) -> set[int]:
+    """The lands between *start* and *goal*."""
+    between = set()
+    while (goal := ways[goal][1]) != start:
+        between.add(goal)
+    return between
 
 
 def games() -> list[tuple[travel.Lands, dict]]:
@@ -211,6 +228,7 @@ def main() -> None:
     p.add_argument("--seeds", type=int, nargs="+", default=[1])
     p.add_argument("--months", type=int, default=12)
     p.add_argument("--log", action="store_true", help="keep what the game wrote in the last month")
+    p.add_argument("--crossing", action="store_true", help="only marches through land of others")
     p.set_defaults(run=play)
     p = sub.add_parser("check")
     p.add_argument("--show", type=int, default=20, help="how many wrong forecasts to print")

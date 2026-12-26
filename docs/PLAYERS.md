@@ -384,12 +384,14 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 
 ### How far armies march
 
-`ask/travel.py` says how far an army gets in a month. What the ground costs comes from the players' wiki, how far each type marches from the
+`ask/travel.py` says how far an army gets in a month. What the ground costs is in the manual of Dominions 6 (chapter 5.1), how far each type marches comes from the
 game's own program (`Kind.march`). `scripts/travel.py play` gives random marching orders in real games and `check` compares: of 5902 marches
 in five games 98% went as forecast.
 
-- The slowest of commander and soldiers decides. One order for the far land is enough. Only an army whose members all fly crosses land
-  of others (1096 of 1096 marches of fliers went by this rule, 577 of them over foreign land). The rest may attack at the end.
+- The slowest of commander and soldiers decides. One order for the far land is enough.
+- **Land of others can be crossed**, it only costs more, for leaving and entering alike: 4 points on foot, 3 if everybody in the army is
+  stealthy, 1 if everybody flies. All 1096 marches of fliers went by this rule, 577 of them over foreign land. Without the discount for the
+  stealthy, 14 of 20 of their marches that were 1 or 2 points short arrived; with it, none of 49 that were short did.
 - The first step is always allowed, even if it costs more than a whole month has.
 - **Armour slows an army on the map**: up to 6 points for mail, nothing for shields and helmets. A commander goes 2 points farther than a
   soldier of the same type, and riders go as their mounts do. The map move in the unit's table leaves all of that out.
@@ -400,7 +402,9 @@ in five games 98% went as forecast.
   that it does not promise arrived as well. Fliers: 54 of 55 in all five games.
 - In two games of the bot with `marching=full`, played before armour was counted, 104 of 199 far marches arrived, and some armies tried the
   same one for months. The troops of 125 are roughly known: this rule would have ordered 42 of them, of which 41 arrived.
-- Not known: how old a commander is (the old are slower) and whether stealthy troops pay less in the lands of others, as the wiki says.
+- Not explained: of the marches on foot that the rule calls 1 or 2 points too dear, about one in ten arrives all the same. Some of those
+  cross land that is cold by exactly one degree, where 22 of 76 went as if there were no snow. Leaving snow out would be wrong more often.
+  So the rule errs towards too short. How old a commander is (the old are slower) is not known either.
 
 ### Expansion, measured against good players
 

@@ -2,8 +2,8 @@
 
 An army goes as far as its worst member: the commander and everyone under them, riders at the pace of their mount, all slowed by what armour
 they wear (`Kind.march`). Each step costs points, half for leaving a land and half for entering the next, and a month has as many points as
-the slowest member can march. What the ground costs comes from the players' wiki and was checked in the real game with scripts/travel.py,
-which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
+the slowest member can march. What the ground costs is in the manual of Dominions 6 (chapter 5.1) and was checked in the real game with
+scripts/travel.py, which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
 passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the dominion's
 cold in our own lands only and take others for mild.
 """
@@ -19,10 +19,11 @@ from ..view import PASS, RIVER, WALL
 
 ROAD = 8                                                    # a kind of border in a map file, as a bit, like those of view.py
 # which mark of a unit type in the game's table means what
-WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN = 4, 12, 17, 19, 22
+WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, STEALTHY = 4, 12, 17, 19, 22, 27
 SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
-FOREIGN, HELPED, LEAST = 4, 2, 2                            # more in a land of others; less by road or with the right skill; never below
+FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
+HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
 SNOW = 1                                                    # more where it is cold
 WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the months, counted within a year of twelve, that are a degree warmer or colder
 
@@ -47,6 +48,12 @@ class Lands:
     cold: dict[int, int] = field(default_factory=dict)      # of the dominion, below 0 where it is warm
 
 
+def flies(kind: int) -> bool:
+    """Whether this unit type flies, by itself or on its mount."""
+    k = gamedata.kind(kind)
+    return FLIES in (k.rides or k).flags
+
+
 def around(view, mine: set[int] | None = None) -> Lands:
     """The lands as *view* shows them, or as if we held *mine*."""
     cold = {n: r.scales["cold"] for n, r in view.reports.items() if r.scales}
@@ -61,7 +68,10 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
     rest = [k for k in rest if k.number not in mounts]
     feet = [k.rides or k for k in heads + rest]
     points = min([k.march(True) for k in heads] + [k.march() for k in rest])
-    return Pace(points, SKILLS.intersection(*(k.flags for k in feet)), all(WET & set(k.flags) for k in feet))
+    skills = SKILLS.intersection(*(k.flags for k in feet))
+    if all(k.stealthy for k in heads + rest):      # riders hide by their own skill, whatever they sit on
+        skills |= {STEALTHY}
+    return Pace(points, skills, all(WET & set(k.flags) for k in feet))
 
 
 def chill(lands: Lands, land: int) -> int:
@@ -88,7 +98,7 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
         cost = max(LEAST, cost - HELPED)
     if road:
         cost = max(LEAST, cost - HELPED)
-    return cost + FOREIGN * foreign + SNOW * (chill(lands, land) >= 1)
+    return cost + (HIDDEN if STEALTHY in who.skills else FOREIGN) * foreign + SNOW * (chill(lands, land) >= 1)
 
 
 def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
@@ -109,12 +119,12 @@ def step(lands: Lands, one: int, other: int, who: Pace) -> int:
 
 
 def reach(lands: Lands, start: int, who: Pace) -> dict[int, tuple[int, int]]:
-    """Every land this army can be in next month: land -> (points, the land before it). Only an army that flies crosses land
-    of others. The rest may attack at the end."""
+    """Every land this army can be in next month: land -> (points, the land before it). Land of others may be crossed as well as
+    entered; it only costs more."""
     out, seen, queue = {}, {start: 0}, [(0, start)]
     while queue:
         cost, at = heapq.heappop(queue)
-        if cost > seen[at] or at != start and at not in lands.mine and FLIES not in who.skills:
+        if cost > seen[at]:
             continue
         for n in lands.links.get(at, ()):
             now = cost + step(lands, at, n, who)

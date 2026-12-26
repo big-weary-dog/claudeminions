@@ -145,8 +145,16 @@ def test_a_land_supposed_to_be_won_costs_no_more_to_leave(month):
     assert 1 not in go.near(jotuns(3))                      # standing there now, it is not ours
 
 
-def test_only_fliers_pass_over_land_of_others():
-    """In the real game 1096 marches of fliers, 577 of them over foreign land, went by this rule."""
-    lands = row(0, 0, 0, 0, mine=(1,))
-    assert set(travel.reach(lands, 1, walker(40))) == {2}
-    assert set(travel.reach(lands, 1, walker(20, travel.FLIES))) == {2, 3}
+def test_land_of_others_is_crossed_at_a_price():
+    """Plain land costs 3 to leave or to enter; that of others 4 more, 3 more for the stealthy and 1 more for fliers."""
+    lands = row(0, 0, 0, 0, mine=(1,))                      # on foot 10 points into land 2 and 14 for each land after it
+    far = lambda points, *skills: set(travel.reach(lands, 1, walker(points, *skills)))      # noqa: E731
+    assert (far(23), far(24), far(38)) == ({2}, {2, 3}, {2, 3, 4})
+    assert (far(20, travel.STEALTHY), far(21, travel.STEALTHY)) == ({2}, {2, 3})
+    assert (far(14, travel.FLIES), far(15, travel.FLIES)) == ({2}, {2, 3})
+
+
+def test_an_army_is_stealthy_only_if_everybody_is():
+    sly = next(k for k in range(1, 4000) if known(k) and gamedata.kind(k).stealthy and not gamedata.kind(k).rides)
+    assert travel.STEALTHY in travel.pace([sly], [sly]).skills
+    assert travel.STEALTHY not in travel.pace([sly], [MILITIA]).skills
