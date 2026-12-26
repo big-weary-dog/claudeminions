@@ -76,8 +76,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             for t in forecast.targets(m, team, meet, more):
                 land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = t.odds / m.caution / (1 if t.sure else dials.unseen_care)
-                win, lost = forecast.OUTCOME(m, odds, nation, men)
-                worth = (win * land - lost * cost * dials.blood) / (months + 1)
+                worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
                 key = t.land, frozenset(group)
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
                     out[key] = Play(t.land, meet, key[1], months, t.odds, worth)

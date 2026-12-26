@@ -232,13 +232,12 @@ def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
 
 
 @needs_game
-def test_forts_cost_more_in_early_pangaea_and_middle_asphodel():
+def test_forts_cost_more_in_early_pangaea_and_middle_asphodel(monkeypatch):
     assert [forts.price(n) for n in (60, 7, 53)] == [1000, 1500, 1500]
+    monkeypatch.setattr(o.forts, "price", lambda nation: 1500)
     f = o.OrderFile(order_file(gold=1600))
-    f.nation = 7
     assert f.build(f.commanders[0], o.FORT) == 1500 and f.gold == 100
     f = o.OrderFile(order_file(gold=1400))
-    f.nation = 7
     with pytest.raises(o.OrderError):
         f.build(f.commanders[0], o.FORT)
 

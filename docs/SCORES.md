@@ -18,7 +18,7 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 | | **One-sided** means that one side gets 90% or more. These should be right, and lost only as often as the odds say. **Toss-ups** (30 to 70%) may go either way, so 50% right is honest there. |
 | | **Dares to call one-sided**: always saying 60% would be honest and useless, so this should grow while the gap stays small. |
 | | **Went both ways**: the same soldiers against the same enemy under five or more orders won some and lost some. It is the nearest we have to a real toss-up, since no fight was repeated exactly. Those that always went one way but were called toss-ups are where the model is merely unsure. |
-| | **campaign.chance** is the chance that the bot acts on. The rows above it fit the last weights without the fights they are scored on (by enemy, or by start), and show what the same two numbers could give. |
+| | **the bot's chance** is the one that the default forecast, `played`, acts on. The rows above it fit the last weights without the fights they are scored on (by enemy, or by start), and show what the same two numbers could give. |
 | Losses | How far the foretold share of gold lost is from the real one, in staged fights. |
 | Scouting | The garrison that the bot reckons with, beside what stood there. |
 | Orders | Wins with the orders the bot uses, beside the other orders tried with the same soldiers. |
@@ -31,7 +31,7 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 - Real attacks are only those that the bot chose, and it wins most of them. That leaves little to foretell, so skill is lower there than in staged fights.
   It also picks lands that look weaker than they are, which makes scouting look worse.
 - Only the last weights are held out. The pace of `clash`, the worth of troops in `matchup` and the orders in `lineup` were all fitted to these fights before.
-- The bot puts several scout reports together. Older games noted only the last one, so there `campaign.chance` is scored on a poorer guess than the bot had.
+- The bot puts several scout reports together. Older games noted only the last one, so there the bot's chance is scored on a poorer guess than the bot had.
   The row on noted odds has the real guess, but few fights.
 - Three games cannot tell two bots apart. Look at the unsure column before believing a change in lands.
 - What is not measured is listed below the table, with what would have to be recorded.

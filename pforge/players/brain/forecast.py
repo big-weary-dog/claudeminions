@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from .. import clash, gamedata, lineup, matchup
+from ..forecast import FORECASTS, Curve, Forecast
 from ..orders import Commander
 from . import garrisons, strength
 from .month import Month
@@ -14,10 +16,13 @@ from .parts import Part
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
-EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and how fast that changes: 8,829 attacks on independents
-MEN, FEW = 30, 0.42             # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
-AGAINST_NATIONS = 0.3           # the same odds are worth this much less against a nation: only 61 attacks, so a rough guess
-BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
+# What "played" makes of a fight: 8,829 attacks on independents, and for nations only 61, so that is a rough guess
+PLAYED = Forecast(blend=clash.Blend(0.72, 0.39, -0.38), curve=Curve(even=0.44, steep=1.25, few=0.42, nations=0.3))
+
+
+class Guess(NamedTuple):
+    odds: float
+    curve: Curve            # how often such odds win, and what they cost
 
 
 @dataclass
@@ -25,6 +30,7 @@ class Target:
     land: int
     foes: int               # units expected there
     odds: float             # our strength for each point of theirs
+    curve: Curve            # what such odds mean
     holder: int | None
     sure: bool              # whether scouts or a battle told us
     throne: bool = False
@@ -78,28 +84,46 @@ class Foe:
             foes *= dials.mage_fear
         return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share)
 
+    def line(self) -> list[clash.Group]:
+        """They as `clash` wants them, with two leaders."""
+        return [clash.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [clash.chief(strength.LEADER, 2)]
 
-FORECAST = Part("forecast", "the odds of an army against whoever stands in a land: 1 is about even", scores="Odds, real attacks")
-OUTCOME = Part("outcome", "what odds mean: how often such an attack is won, and the share of the army it costs", scores="Odds, real attacks")
+
+FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks")
 
 
 @FORECAST.version("played")
-def played(m: Month, us: Army, foe: Foe) -> float:
+def played(m: Month, us: Army, foe: Foe) -> Guess:
     """Each type against each other, and the fight played through in short, as far as we know who they are."""
     if not foe.share or not foe.units:
         return summed(m, us, foe)
     odds = matchup.margin(us.bodies, garrisons.garrison(m.view, foe.land, foe.crowd))
-    if not m.dials.play:
-        return odds
-    theirs = [clash.wild(k, round(foe.crowd * share, 1)) for k, share in foe.share.items()] + [clash.chief(strength.LEADER, 2)]
-    return clash.blended(odds, clash.outlook(us.line, theirs).edge, m.dials.play)
+    if m.dials.play:
+        odds = clash.blended(odds, clash.outlook(us.line, foe.line()).edge, m.dials.play, PLAYED.blend)
+    return Guess(odds, PLAYED.curve)
 
 
 @FORECAST.version("summed")
-def summed(m: Month, us: Army, foe: Foe) -> float:
+def summed(m: Month, us: Army, foe: Foe) -> Guess:
     """Our strength for each point of theirs, whoever they are."""
+    return Guess(_strength(m, us, foe), PLAYED.curve)
+
+
+def _strength(m: Month, us: Army, foe: Foe) -> float:
     crowd = min(1, 2.2 * us.men / max(1, foe.units * UNSEEN)) ** m.dials.crowding       # a handful gets surrounded, however good they are
     return crowd * us.might / max(DUG_IN * foe.might, 1)
+
+
+def _asks(by: Forecast):
+    """A version that asks this forecaster of players/forecast.py, and adds up strength where nobody has looked."""
+    def version(m: Month, us: Army, foe: Foe) -> Guess:
+        known = foe.share and foe.units
+        return Guess(replace(by, play=m.dials.play).odds(us.line, foe.line()) if known else _strength(m, us, foe), by.curve)
+    return version
+
+
+for _name, _by in FORECASTS.items():            # "raw": the rules, with blend and curve fitted anew. "taught": and what recorded fights taught
+    FORECAST.version(_name)(_asks(_by))
 
 
 def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Counter()) -> list[Target]:
@@ -110,30 +134,13 @@ def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Cou
         if n in view.mine or view.treaties.get(holder or 0, 0) < 0:
             continue
         foe = Foe.of(m, n)
-        out.append(Target(n, round(foe.units), FORECAST(m, us, foe), holder, bool(now and now.scouted or str(n) in m.guard), bool(now and now.throne)))
+        out.append(Target(n, round(foe.units), *FORECAST(m, us, foe), holder, bool(now and now.scouted or str(n) in m.guard), bool(now and now.throne)))
     return sorted(out, key=lambda t: -t.odds)
 
 
 def target(m: Month, team: list[Commander], land: int, start: int = 0) -> Target | None:
     """The same for one land, if it is in reach."""
     return next((t for t in targets(m, team, start) if t.land == land), None)
-
-
-@OUTCOME.version("fitted")
-def outcome(m: Month, odds: float, nation: bool, men: int) -> tuple[float, float]:
-    return chance(odds, nation, men), losses(odds, nation, men)
-
-
-def chance(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """How often an attack at these odds is won."""
-    odds *= (AGAINST_NATIONS if nation else 1) * (max(men, 1) / MEN) ** FEW
-    return 1 / (1 + (EVEN / odds) ** STEEP) if odds > 0 else 0.0
-
-
-def losses(odds: float, nation: bool = False, men: int = MEN) -> float:
-    """The share of the army that such an attack costs on average."""
-    p = chance(odds, nation, men)
-    return p * min(0.25, 0.2 / max(odds, 0.01)) + (1 - p) * BEATEN
 
 
 def wanted(view, team: list[Commander], t: Target, odds: float) -> int:

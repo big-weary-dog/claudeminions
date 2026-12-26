@@ -20,6 +20,7 @@ from . import gamedata, lineup, matchup
 
 HARD = 14                       # what courage has to beat, dice on both sides
 CHEER = 5                       # what a whole squad adds to its courage, less as it shrinks
+FURY = 4                        # what berserkers have on top: the wounded among them do not run
 SHAKEN = 0.2                    # a squad is tested once this share of it is gone
 LEAST = 0.25                    # an army with less than this of its health runs, and so does one that has probably lost its last leader
 ROUNDS = 40
@@ -170,7 +171,7 @@ def _facts(kind: int) -> Facts:
     halves = [gamedata.kind(n) for n in _halves(kind)]
     many = len(halves)
     return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
-                 courage=k.morale, burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
+                 courage=k.morale + FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
                  volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), rough="undisciplined" in k.abilities, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
 
@@ -336,9 +337,18 @@ def outlook(ours: Force, theirs: Force, t: Tuning = TUNING) -> Outlook:
     return _outlook(tuple(ours), tuple(theirs), t)
 
 
-def blended(odds: float, edge: float, share: float = 1.0) -> float:
+class Blend(NamedTuple):
+    """How adding up and playing through become one number, in logarithms. scripts/lessons.py fits it to recorded attacks."""
+    added: float = 0.72         # times the odds from adding up
+    edge: float = 0.182          # and times the edge from playing through
+    shift: float = -0.22
+
+
+BLEND = Blend()
+
+
+def blended(odds: float, edge: float, share: float = 1.0, by: Blend = BLEND) -> float:
     """Odds from adding up both armies' worth, corrected by how the fight plays out. *share* is how much of the correction to take.
 
-    The numbers were fitted to 8,829 recorded attacks on independents. There, and in staged fights, the two together foretold
-    a little better than either alone."""
-    return odds * (odds ** -0.28 * math.exp(0.39 * edge - 0.38)) ** share if odds > 0 else 0.0
+    In recorded attacks and in staged fights the two together foretold a little better than either alone."""
+    return odds * (odds ** (by.added - 1) * math.exp(by.edge * edge + by.shift)) ** share if odds > 0 else 0.0

@@ -20,7 +20,7 @@ def realm(monkeypatch):
 
     def targets(m, team, start, more=Counter()):
         men = sum(c.men for c in team) + sum(more.values())
-        return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, 0, True, False) for n in LINKS[start] if n in guards]
+        return [forecast.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, forecast.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
     monkeypatch.setattr(forecast, "targets", targets)
     monkeypatch.setattr(strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
@@ -79,6 +79,6 @@ def test_no_party_and_no_land_is_used_twice():
 
 def test_better_odds_win_more_and_cost_less():
     odds = (0.3, 0.7, 1, 1.5, 2.5, 5)
-    assert sorted(map(forecast.chance, odds)) == list(map(forecast.chance, odds))
-    assert sorted(map(forecast.losses, odds), reverse=True) == list(map(forecast.losses, odds))
-    assert forecast.chance(1.5, nation=True) < forecast.chance(1.5)
+    assert sorted(map(forecast.PLAYED.curve.chance, odds)) == list(map(forecast.PLAYED.curve.chance, odds))
+    assert sorted(map(forecast.PLAYED.curve.losses, odds), reverse=True) == list(map(forecast.PLAYED.curve.losses, odds))
+    assert forecast.PLAYED.curve.chance(1.5, nation=True) < forecast.PLAYED.curve.chance(1.5)

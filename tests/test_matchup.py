@@ -24,7 +24,7 @@ def test_shields_and_mail_are_worth_more_against_arrows_than_against_great_sword
     lead = lambda foe: matchup.merit(HEAVY, {foe: 30}) / matchup.merit(MILITIA, {foe: 30})          # noqa: E731
     assert lead(ARCHER) > 1.15 * lead(BARBARIAN)
     shot, cut = matchup.deals(ARCHER, HEAVY) / matchup.deals(ARCHER, BARBARIAN), matchup.deals(BARBARIAN, HEAVY) / matchup.deals(BARBARIAN, MILITIA)
-    assert shot < 0.3 and cut > 0.7
+    assert shot < 0.3 and cut > 0.5
 
 
 def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shields():
@@ -33,9 +33,10 @@ def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shiel
     assert against(BARBARIAN) > 1.15 * against(HEAVY)
 
 
-def test_a_bow_is_drawn_with_a_third_of_the_strength():
-    k = gamedata.kind(ARCHER)
-    assert next(a for a in k.arsenal if a.name == "Short Bow").damage == 6 + k.strength // 3
+def test_a_bow_is_drawn_with_half_of_the_strength_and_a_crossbow_with_a_third():
+    k, c = gamedata.kind(ARCHER), gamedata.kind(CROSSBOW)
+    assert next(a for a in k.arsenal if a.name == "Short Bow").damage == 6 + k.strength // 2
+    assert next(a for a in c.arsenal if a.name == "Crossbow").damage == 8 + c.strength // 3
 
 
 def test_the_dice_are_fair():
@@ -54,7 +55,7 @@ def test_a_lance_is_used_once_and_a_javelin_twice():
     bolt = next(a for a in gamedata.kind(CROSSBOW).arsenal if a.name == "Crossbow")
     assert lance.once and not lance.far
     assert throw.far and throw.shots == 2 and throw.damage > 10             # thrown with the strength of the arm
-    assert bolt.pierces and bolt.pace == 0.5 and bolt.damage == 8           # which a crossbow does not ask for
+    assert bolt.pierces and bolt.pace == 0.5
 
 
 def test_the_horse_counts_too():
@@ -82,3 +83,50 @@ def test_practice_leaves_out_nations_that_live_on_sacrifice():
     from pforge.players import trial
     assert gamedata.nation(25).lives_on_sacrifice and gamedata.nation(111).lives_on_sacrifice
     assert not any(gamedata.nation(n).lives_on_sacrifice for group in trial.NATIONS for n in group)
+
+
+def test_mail_adds_less_on_a_thick_hide():
+    """The game adds what is worn times (40 - hide) / 40."""
+    bare = [k for k in map(gamedata.kind, range(1, 3000)) if k.protection >= 10 and k.armour]
+    assert bare and all(k.cover[0] <= 40 for k in bare)
+    heavy = gamedata.kind(HEAVY)
+    assert heavy.protection == 0 and heavy.cover[0] > 10                    # and nothing changes for men
+
+
+def test_both_hands_add_a_quarter_of_the_strength():
+    axe = next(a for a in gamedata.kind(BARBARIAN).arsenal if a.both)
+    assert axe.both == gamedata.kind(BARBARIAN).strength and matchup.WEIGHTS.both == 0.25
+
+
+def test_two_weapons_get_in_each_others_way_unless_the_soldier_is_trained():
+    """Both weapons lose in attack what they are long together, less what practice makes up for. Hooves and lances cost nothing."""
+    def raw(k):
+        table = gamedata._start(gamedata.WEAPON, (1, "Spear"), (2, "Pike"))
+        ids = gamedata._read("10h", gamedata._units() + k.number * gamedata.UNIT + gamedata.WEAPONS_AT)
+        return [gamedata._read("7h", table + n * gamedata.WEAPON + 36)[6] for n in ids if n > 0]
+    lost = lambda n: [r - a.attack for r, a in zip(raw(gamedata.kind(n)), gamedata.kind(n).arsenal)]     # noqa: E731
+    assert lost(90) == [1, 1]                                               # Lava Warrior: two morningstars of length 1, ambidextrous 1
+    assert not any(lost(KNIGHT) + lost(HEAVY) + lost(876))                  # Spider Warrior: falchion and dagger, ambidextrous 1
+
+
+def test_a_longer_weapon_holds_blows_off_unless_they_know_no_fear():
+    arm = next(a for a in gamedata.kind(MILITIA).arsenal if not a.far)
+    long = next(k.number for k in map(gamedata.kind, range(1, 400)) if any(w.name == "Pike" for w in k.arsenal))
+    dagger = gamedata.kind(ARCHER).arsenal[0]
+    assert 0.1 < matchup._repelled(ARCHER, long, dagger, 0) < 0.9 and not matchup._repelled(long, ARCHER, gamedata.kind(long).arsenal[0], 0)
+    assert matchup._repelled(ARCHER, long, dagger, 4) < matchup._repelled(ARCHER, long, dagger, 0)      # whoever faces many cannot hold them all off
+    undead = next(k.number for k in map(gamedata.kind, range(1, 400)) if k.morale >= 30 and k.arsenal)
+    assert not matchup._repelled(undead, long, arm, 0)
+
+
+def test_most_blows_go_through_the_ethereal():
+    ghost = next(k for k in map(gamedata.kind, range(1, 3000)) if matchup.ETHEREAL in k.flags and k.health > 8 and not k.cover[0])
+    assert "ethereal" not in ghost.abilities
+    solid = sum(matchup._blows(HEAVY, ghost.number, 0.25, 1.0))
+    assert 0 < solid < 0.3 * gamedata.kind(HEAVY).arsenal[0].damage
+
+
+def test_the_heat_of_a_body_counts_though_no_word_names_it():
+    hot = next(k for k in map(gamedata.kind, range(1, 3000)) if matchup.HEAT in k.flags and "heat" not in k.abilities)
+    assert matchup._spirit(hot.number, 0.0) >= 1.3 * 0.74                   # even if they are undisciplined
+    assert any(matchup.HEAT in gamedata.kind(n).flags for n in (82, 90))    # Abysians

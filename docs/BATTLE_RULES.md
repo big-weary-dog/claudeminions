@@ -38,6 +38,14 @@ value in the log of 63 battles out of 63. Not found yet: where the starting dela
 A soldier strikes once in 7,500 ticks, with every weapon at once; claws and the like strike twice. Checked on soldiers who were the only one
 of their type: of 159 gaps between their blows, 2 were shorter than 7 moments.
 
+Read in the game program:
+
+- A hide of N under armour of A protects by N + A x (40 - N) / 40, not by the sum.
+- Both hands on a weapon add a quarter of the strength. Bows and slings add half of the strength, crossbows a third.
+- A stab takes 15% off the armour. A blunt hit to the head does a quarter more.
+- Several weapons lose attack by the sum of their lengths, less the skill with two hands. Extra ones such as claws and bites do not count.
+- Weapons without magic miss the ethereal three times in four.
+
 ## Morale and rout
 
 Measured in 360 staged fights, whose logs hold 1,879 checks of squads.

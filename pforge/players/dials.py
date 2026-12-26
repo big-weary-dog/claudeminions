@@ -31,6 +31,8 @@ class Dials:
     fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
     locals_lands: int = 2           # conquered lands that raise troops each month
     locals_spare: int = 150         # gold that has to be left for that
+    locals_lot: int = 8             # and soldiers that have to come together there, or it is not worth a leader
+    locals_iron: int = 40           # and resources that such a land needs
     captains: int = 2               # captains wanted in the first half-year
     captain_for: int = 8            # leaderless soldiers that are worth another captain
     mage_month: int = 1             # no mages before this month
@@ -82,8 +84,10 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("fort_lands", "or lands to start saving at", 3, 14),
     Knob("fort_pace", "months between later forts", 2, 8),
     Knob("fort_share", "income still spent on soldiers while saving", 0.1, 0.9),
-    Knob("locals_lands", "conquered lands that raise troops", 0, 6),
+    Knob("locals_lands", "conquered lands that raise troops", 0, 12),
     Knob("locals_spare", "gold kept back from local troops", 0, 500),
+    Knob("locals_lot", "smallest lot of local troops", 1, 16),
+    Knob("locals_iron", "resources a land needs to raise troops", 0, 80),
     Knob("captains", "captains in the first half-year", 1, 4),
     Knob("captain_for", "leaderless soldiers worth a captain", 4, 24),
     Knob("mage_month", "first month to hire mages", 1, 8),

@@ -17,12 +17,15 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from . import clash, drill, gamedata, lineup, matchup, trial
-from .brain import forecast, strength
+from .brain import strength
+from .brain.forecast import PLAYED, UNSEEN
 from .dials import Dials
+from .forecast import MEN, RAW
 
 BANDS = (0, 0.1, 0.3, 0.7, 0.9, 1)
 TWO_THIRDS = 0.6, 0.72          # what "about two in three" means
@@ -228,17 +231,6 @@ def sides(d: dict) -> tuple[list[clash.Group], list[clash.Group]]:
     return ours, theirs + [clash.chief(k, n) for k, n in Counter(map(int, head.split("+"))).items()]
 
 
-def _sum(groups: Iterable[clash.Group], times: Callable[[int], float]) -> dict[int, float]:
-    out: Counter = Counter()
-    for g in groups:
-        out[g.kind] += g.count * (1 if g.chief else times(g.kind))
-    return matchup.riders(out)
-
-
-def _known(kind: int) -> float:
-    return matchup.KNOWN.get(kind, 1)
-
-
 def _dismounted(army: dict) -> Counter:
     """The turn file lists horses as units of their own. Everything else here names only the rider."""
     out = Counter({int(k): n for k, n in army.items()})
@@ -267,19 +259,20 @@ def _by_name() -> dict[str, int]:
     return out | {gamedata.kind(k).name: k for g in drill.garrisons() for k, _ in g.troops}
 
 
-def _reckon(ours: list[clash.Group], theirs: list[clash.Group]) -> tuple[float, float]:
-    """The two numbers our odds are made of: the logarithm of both sides added up, and how the fight plays out."""
-    odds = matchup.margin(_sum(ours, lineup.counts), _sum(theirs, _known))
-    return math.log(max(0.01, odds)), clash.outlook(ours, theirs).edge
-
-
 def _heads(army: Counter) -> Counter:
     """Who leads them, as far as their types tell."""
     return Counter({k: n for k, n in army.items() if k in _leaders() and n <= FEW})
 
 
-def attack(f: dict) -> dict:
-    """A real attack: what the scouts said, what stood there, and our two numbers for each of them."""
+class Met(NamedTuple):
+    """A real attack as armies: ours, what stood there, and what the scouts let us expect. Empty if nobody wrote it down."""
+    ours: list[clash.Group]
+    truth: list[clash.Group]
+    guess: list[clash.Group]
+    named: int                  # how many of those who stood there were of a type that scouts had named
+
+
+def met(f: dict) -> Met:
     men = _dismounted(f["ours"])
     heads = _heads(men)
     men -= heads
@@ -287,22 +280,30 @@ def attack(f: dict) -> dict:
     there = _dismounted(f["theirs"])
     chiefs = Counter(f["chiefs"]) if "chiefs" in f else _heads(there)       # older games did not note them
     there -= chiefs
-    out = {"men": sum(men.values()), "there": sum(there.values()), "seen": f.get("seen", 0), "won": f["won"], "named": None, "guess": None, "truth": None}
-    out["likely"] = f.get("likely") or f.get("seen", 0) * forecast.UNSEEN     # older games noted only the last report
-    if there:
-        theirs = [clash.wild(k, n) for k, n in there.items()] + [clash.chief(k, n) for k, n in chiefs.items()]
-        out["truth"] = _reckon(ours, theirs)
+    truth = [clash.wild(k, n) for k, n in there.items()] + [clash.chief(k, n) for k, n in chiefs.items()] if there else []
     names = {gamedata.kind(int(k)).name: int(k) for k in f["theirs"]}
     kinds = [k for n in f.get("kinds", []) if (k := names.get(n) or _by_name().get(n))]
     plain = [k for k in kinds if not gamedata.kind(k).mage]
-    if there and kinds:
-        out["named"] = sum(n for k, n in there.items() if gamedata.kind(k).name in f["kinds"])
-    if plain and f["seen"]:
-        fear = Dials().mage_fear if len(plain) < len(kinds) else 1.0
-        theirs = [clash.wild(k, round((f.get("likely") or f["seen"]) * forecast.UNSEEN * fear / len(plain), 1)) for k in plain]
-        # as in `forecast.played`: what is added up has no leaders, what is played through has two
-        out["guess"] = _reckon(ours, theirs)[0], clash.outlook(ours, [*theirs, clash.chief(strength.LEADER, 2)]).edge
-    return out
+    guess, fear = [], Dials().mage_fear if len(plain) < len(kinds) else 1.0
+    if plain and f["seen"]:                                                 # as in brain/forecast.py
+        guess = [clash.wild(k, round(_likely(f) * fear / len(plain), 1)) for k in plain] + [clash.chief(strength.LEADER, 2)]
+    return Met(ours, truth, guess, sum(n for k, n in there.items() if gamedata.kind(k).name in f.get("kinds", [])))
+
+
+def _likely(f: dict) -> float:
+    """How many the bot expected. Older games noted only the last report."""
+    return (f.get("likely") or f.get("seen", 0)) * UNSEEN
+
+
+def attack(f: dict) -> dict:
+    """A real attack: how many there were, and the two numbers our odds are made of, for what the scouts said and for what stood there."""
+    a = met(f)
+    return {"men": _men(a.ours), "there": _men(a.truth), "seen": f.get("seen", 0), "likely": f.get("likely") or _likely(f), "won": f["won"], "named": a.named, "armies": a,
+            "guess": RAW.parts(a.ours, a.guess) if a.guess else None, "truth": RAW.parts(a.ours, a.truth) if a.truth else None}
+
+
+def _men(army: list[clash.Group]) -> int:
+    return round(sum(g.count for g in army if not g.chief))
 
 
 # the parts
@@ -341,7 +342,7 @@ def calling(part: str, c: Cases, y: np.ndarray, x: np.ndarray, others: list[np.n
 def staged(drills: list[dict]) -> tuple[list[Row | None], dict]:
     c, y, lost = Cases(d["foe"] for d in drills), np.array([d["won"] for d in drills], float), np.array([d["lost"] for d in drills], float)
     armies = [sides(d) for d in drills]
-    x = np.array([_reckon(*a) for a in armies])
+    x = np.array([RAW.parts(*a) for a in armies])
     rows, p = calling("Odds, staged", c, y, x, [], (0.35, -0.5), "enemies held out")
     looks = [clash.outlook(*a) for a in armies]
     base = held_out([], y, c.folds())
@@ -364,8 +365,8 @@ def staged(drills: list[dict]) -> tuple[list[Row | None], dict]:
     for k in set(fold):
         mean[fold == k] = lost[fold != k].mean() if (fold != k).any() else lost.mean()
     foretold = np.array([o.lost for o in looks])
-    odds = [clash.blended(math.exp(a), b, Dials().play) for a, b in x]
-    rule = np.array([forecast.losses(o, men=round(sum(g.count for g in a[0] if not g.chief))) for o, a in zip(odds, armies)])
+    odds = [PLAYED.weigh(*two, *a) for two, a in zip(x, armies)]
+    rule = np.array([PLAYED.curve.losses(o, men=_men(a[0])) for o, a in zip(odds, armies)])
     for name, q in (("played through", foretold), ("the bot's rule", rule)):
         rows.append(c.row("Losses, staged", f"miss in share of gold lost, {name}", average(abs(q - lost)), average(abs(mean - lost)), 0.15, up=False,
                           fitted=True, form="{:.3f}", note="baseline: always the average"))
@@ -392,8 +393,7 @@ def start(g: dict) -> str:
 
 def stated(a: dict, nation: bool = False) -> float:
     """The chance of winning that the bot of today acts on, given what the scouts said."""
-    up, edge = a["guess"]
-    return forecast.chance(clash.blended(math.exp(up), edge, Dials().play), nation, a["men"])
+    return PLAYED.curve.chance(PLAYED.weigh(*a["guess"], a["armies"].ours, a["armies"].guess), nation, a["men"])
 
 
 def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
@@ -405,17 +405,17 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     rows, more = [], {"unlisted": [len(unlisted), float(np.mean(unlisted)) if unlisted else 0.0]}
     if some:
         c, y = Cases(start(g) for g, *_ in some), np.array([f["won"] for _, f, _ in some], float)
-        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / forecast.MEN for *_, a in some])
+        x, men = np.array([a["guess"] for *_, a in some]), np.log([max(1, a["men"]) / MEN for *_, a in some])
         rows, p = calling(part, c, y, x, [men], (0.15, -0.35), "whole starts held out")
         base, fold = held_out([], y, c.folds()), c.folds()
         said = np.array([stated(a) for *_, a in some])
-        now = [c.row(part, "skill of forecast.chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="nothing held out"),
-               c.row(part, "forecast.chance: said against won, gap", gap(said, y), gap(np.full(len(y), 0.5), y), 0.03, up=False, fitted=True, form="{:.1%}",
+        now = [c.row(part, "skill of the bot's chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="nothing held out"),
+               c.row(part, "the bot's chance: said against won, gap", gap(said, y), gap(np.full(len(y), 0.5), y), 0.03, up=False, fitted=True, form="{:.1%}",
                      note="baseline says 50% to all")]
         mine = np.array([g["tag"] == tag and bool(f.get("odds")) for g, f, _ in some])
         if mine.any():                                          # the odds noted then: averaged scouting, but the code of that day
-            then = np.array([forecast.chance(f.get("odds") or 1, men=a["men"]) for _, f, a in some])
-            now.append(c.row(part, f"forecast.chance on odds noted in {tag}", skill(then, y, base), 0.0, 0.15, among=mine, fitted=True, form="{:.2f}",
+            then = np.array([PLAYED.curve.chance(f.get("odds") or 1, men=a["men"]) for _, f, a in some])
+            now.append(c.row(part, f"the bot's chance on odds noted in {tag}", skill(then, y, base), 0.0, 0.15, among=mine, fitted=True, form="{:.2f}",
                              note="knows averaged scouting"))
         known = np.array([a["truth"] is not None for *_, a in some])
         if known.any():
@@ -430,19 +430,19 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
     if rivals:
         c, y = Cases(start(g) for g, *_ in rivals), np.array([f["won"] for _, f, _ in rivals], float)
         said, few = np.array([stated(a, True) for *_, a in rivals]), "too few to judge" if len(rivals) < ENOUGH else ""
-        rows += [c.row("Odds, against nations", "skill of forecast.chance", skill(said, y, np.full(len(y), y.mean())), 0.0, None, fitted=True, form="{:.2f}", note=few),
+        rows += [c.row("Odds, against nations", "skill of the bot's chance", skill(said, y, np.full(len(y), y.mean())), 0.0, None, fitted=True, form="{:.2f}", note=few),
                  c.row("Odds, against nations", "wins foretold for each one won", ratio(said, y), None, None, fitted=True, form="{:.2f}", note=few or "1 is right")]
         more["rivals"] = bands(said, y)
-    met = [(g, a) for g, _, a in listed if a["there"]]
-    if met:
-        c = Cases(start(g) for g, _ in met)
-        seen, there = np.array([a["seen"] for _, a in met], float), np.array([a["there"] for _, a in met], float)
-        guess, looked = np.array([a["likely"] for _, a in met], float), seen > 0
-        fold, usual = c.folds(), np.full(len(met), there.mean())
+    looks = [(g, a) for g, _, a in listed if a["there"]]
+    if looks:
+        c = Cases(start(g) for g, _ in looks)
+        seen, there = np.array([a["seen"] for _, a in looks], float), np.array([a["there"] for _, a in looks], float)
+        guess, looked = np.array([a["likely"] for _, a in looks], float), seen > 0
+        fold, usual = c.folds(), np.full(len(looks), there.mean())
         for k in set(fold):
             if (looked & (fold != k)).any():
                 usual[fold == k] = there[looked & (fold != k)].mean()
-        named = np.array([a["named"] or 0 for _, a in met], float)
+        named = np.array([a["named"] or 0 for _, a in looks], float)
         rows += [
             c.row("Scouting", "miss in soldiers, per garrison", average(abs(guess - there)), average(abs(usual - there)), 10, among=looked, up=False, form="{:.1f}",
                   note="baseline: always the average garrison"),
@@ -501,7 +501,7 @@ def purchases(drills: list[dict]) -> list[Row | None]:
         return []
     c, best, first, pairs, total = Cases(foe for foe, _ in lots), [], [], [], []
     for _, lot in lots:
-        odds = np.array([_reckon(*sides(d))[0] for d in lot])
+        odds = np.array([RAW.parts(*sides(d))[0] for d in lot])
         won = np.array([d["won"] for d in lot], bool)
         best.append(won[odds.argmax()])
         first.append(won.mean())
@@ -651,7 +651,7 @@ def page(report: dict) -> str:
     out = _table(["part", "measure", "score", "unsure", "baseline", "target", "cases", "note"], lines)
     out += ["", "* something in it was fitted to these cases, so it is flattered.  ? our own proposal.  ! clearly short of the target."]
     for name, key in (("Staged fights, odds from both, enemies held out", "staged"), ("Real attacks, odds from both, whole starts held out", "real"),
-                      ("Real attacks, forecast.chance as the bot acts on it, nothing held out", "stated"), ("Attacks on nations, forecast.chance", "rivals")):
+                      ("Real attacks, the chance the bot acts on, nothing held out", "stated"), ("Attacks on nations, the bot's chance", "rivals")):
         if report[key]:
             out += ["", name, *(f"  {b['from']:4.0%} to {b['to']:4.0%}: {b['fights']:5} fights, said {b['said']:4.0%}, won {b['won']:4.0%}"
                                  + "  (about two in three)" * ((b["from"], b["to"]) == TWO_THIRDS) for b in report[key])]

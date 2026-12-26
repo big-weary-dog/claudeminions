@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import struct
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 
 PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood", "holy")
@@ -283,7 +283,8 @@ class Kind:
                     head = row[0]
                 elif sort == 5:
                     shield = max(shield, row[12])
-        return self.protection + 0.85 * body + 0.15 * head, shield
+        worn, skin = 0.85 * body + 0.15 * head, self.protection
+        return skin + worn * (40 - skin) / 40, shield                   # the thicker the hide, the less mail adds: never over 40
 
     @cached_property
     def guard(self) -> int:
@@ -308,7 +309,7 @@ class Kind:
     @cached_property
     def arsenal(self) -> tuple[Arm, ...]:
         """Each weapon it carries, with what it does in these hands."""
-        table, out = _start(WEAPON, (1, "Spear"), (2, "Pike")), []
+        table, out, held = _start(WEAPON, (1, "Spear"), (2, "Pike")), [], []
         for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
             if n > 0:
                 at = table + n * WEAPON
@@ -316,12 +317,16 @@ class Kind:
                 bits, = _read("Q", at + 64)
                 far, times, ammo = row[10] != 0, row[11] or 1, row[12]
                 sorts = [bits >> 38 & 1, bits >> 39 & 1, bits >> 40 & 1]
-                force = self.strength if bits & 1 else self.strength // 3 if bits >> 58 & 1 else 0      # bows and slings, no crossbow
+                force = self.strength if bits & 1 else self.strength // 2 if bits >> 58 & 1 else self.strength // 3 if bits >> 62 & 1 else 0   # bows a half, crossbows a third
                 out.append(Arm(_text(at), row[2] + force, row[6], row[7],
                                times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
                                not far and ammo == 1, bool(bits & 64), bool(bits & 128),
                                *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0,
                                row[10] if row[10] >= 0 else self.strength // -row[10]))
+                held.append(not far and not bits >> 27 & 1)             # no hoof, bite or lance: those come on top
+        if sum(held) > 1:                                               # two weapons get in each other's way, by how long they are
+            hinder = max(0, sum(a.length for a, h in zip(out, held) if h) - self.abilities.get("ambidextrous", 0))
+            out = [replace(a, attack=a.attack - hinder) if h else a for a, h in zip(out, held)]
         return tuple(out)
 
     @cached_property

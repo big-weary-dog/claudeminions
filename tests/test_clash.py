@@ -51,3 +51,8 @@ def test_odds_are_corrected_as_far_as_we_ask():
     assert clash.blended(1.3, -1) < clash.blended(1.3, 0) < clash.blended(1.3, 1)
     assert abs(clash.blended(1.3, 1, 0.5) - 1.3) < abs(clash.blended(1.3, 1, 1) - 1.3)
     assert clash.blended(0, 1) == 0
+
+
+def test_berserkers_hold_longer():
+    wild = next(k for k in map(gamedata.kind, range(1, 3000)) if k.abilities.get("berserk", 0) > 0 and not k.rides)
+    assert clash._facts(wild.number).courage == wild.morale + clash.FURY

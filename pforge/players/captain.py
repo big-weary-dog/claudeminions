@@ -6,6 +6,7 @@ point: write your own class with a ``turn(view)`` method that returns notes for 
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -20,6 +21,23 @@ COMMANDER, SMITH, INFANTRY, PLATE = 114, 325, 67, 69        # Middle Age Ulm
 SOLDIERS, CLOCKWORK, LED = 1085, 2321, 30                   # a ritual, what it makes, and how many of those a smith leads
 PASS, RIVER, WALL = 1, 2, 4                                 # kinds of border in a map file, as bits
 SUMMER, FROZEN = (3, 4), (9, 10, 11)                        # the turn, counted within a year of twelve
+
+
+def passable(border: int, turn: int) -> bool:
+    month = turn % 12
+    return not (border & WALL or border & RIVER and month not in FROZEN or border & PASS and month not in SUMMER)
+
+
+def ways(start: int, near: Callable[[int], list[int]], mine: set[int]) -> dict[int, tuple[int, int]]:
+    """Own provinces reachable through own land: province -> (steps, first step from there back to *start*)."""
+    out, queue = {start: (0, start)}, deque([start])
+    while queue:
+        p = queue.popleft()
+        for n in near(p):
+            if n in mine and n not in out:
+                out[n] = out[p][0] + 1, p
+                queue.append(n)
+    return out
 LEADERS = {114, 115, 116, 117, 507}
 
 
@@ -57,21 +75,11 @@ class View:
     def open(self, one: int, other: int) -> bool:
         """Whether the border can be crossed. The months are those in which the game let our armies through:
         rivers while frozen, mountain passes in high summer. A place much colder or warmer than usual can differ."""
-        kind, month = self.borders.get(frozenset((one, other)), 0), self.orders.turn % 12
-        if kind & WALL:
-            return False
-        return not (kind & RIVER and month not in FROZEN or kind & PASS and month not in SUMMER)
+        return passable(self.borders.get(frozenset((one, other)), 0), self.orders.turn)
 
     def paths(self, start: int) -> dict[int, tuple[int, int]]:
         """Own provinces reachable through own land: province -> (steps, first step from there back to *start*)."""
-        out, queue = {start: (0, start)}, deque([start])
-        while queue:
-            p = queue.popleft()
-            for n in self.near(p):
-                if n in self.mine and n not in out:
-                    out[n] = out[p][0] + 1, p
-                    queue.append(n)
-        return out
+        return ways(start, self.near, self.mine)
 
 
 class Captain:
