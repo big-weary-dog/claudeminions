@@ -82,3 +82,11 @@ def test_practice_leaves_out_nations_that_live_on_sacrifice():
     from pforge.players import trial
     assert gamedata.nation(25).lives_on_sacrifice and gamedata.nation(111).lives_on_sacrifice
     assert not any(gamedata.nation(n).lives_on_sacrifice for group in trial.NATIONS for n in group)
+
+
+def test_mail_adds_less_on_a_thick_hide():
+    """The game adds what is worn times (40 - hide) / 40."""
+    bare = [k for k in map(gamedata.kind, range(1, 3000)) if k.protection >= 10 and k.armour]
+    assert bare and all(k.cover[0] <= 40 for k in bare)
+    heavy = gamedata.kind(HEAVY)
+    assert heavy.protection == 0 and heavy.cover[0] > 10                    # and nothing changes for men

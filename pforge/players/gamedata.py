@@ -283,7 +283,8 @@ class Kind:
                     head = row[0]
                 elif sort == 5:
                     shield = max(shield, row[12])
-        return self.protection + 0.85 * body + 0.15 * head, shield
+        worn, skin = 0.85 * body + 0.15 * head, self.protection
+        return skin + worn * (40 - skin) / 40, shield                   # the thicker the hide, the less mail adds: never over 40
 
     @cached_property
     def guard(self) -> int:
