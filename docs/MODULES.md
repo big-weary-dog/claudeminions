@@ -24,6 +24,7 @@ through `Month.do`.
 
 | Question | Module |
 |---|---|
+| Where do our forts stand, which are unfinished, and where could a fort or laboratory go? | `ask/buildings.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |

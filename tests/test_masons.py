@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import brief, codes, gamedata
-from pforge.players.ask import captains
+from pforge.players.ask import buildings, captains
 from pforge.players.brain import building, leading
 from pforge.players.brain.month import Month
 
@@ -20,7 +20,7 @@ def month(monkeypatch):
     """Three lands in a row, a fort in the first and another begun in the third. All the forts that are wanted."""
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=40))
     monkeypatch.setattr(building, "forts_wanted", lambda *a: 2)
-    monkeypatch.setattr(building, "lab_sites", lambda view: [])
+    monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
     land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True)                      # noqa: E731
     f = SimpleNamespace(nation=5, turn=12, gold=300, commanders=[], army=lambda c: [], levels=lambda c: {})
     view = SimpleNamespace(mine=[1, 2, 3], home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
