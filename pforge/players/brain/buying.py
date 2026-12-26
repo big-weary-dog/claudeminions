@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import replace
 
 from .. import brief, gamedata, lineup, matchup
+from ..party import Means
 from . import garrisons, strength
 from .month import Month
 from .parts import Part
@@ -13,14 +14,6 @@ MOST_A_MONTH = 120          # soldiers from one province
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
 HOME_FORT, BUILT_FORT = 2.0, 1.5        # what a fort makes of the points: 1.75 to 2.25 in the capitals we measured, 1.5 for palisades
 DRAWN = 0.3                             # the share of a neighbour's resources that a fort draws in
-
-
-@dataclass
-class Means:
-    """What a province can spend on soldiers in one month. All three run out separately, and gold is shared by the whole realm."""
-    arms: float                 # resources
-    points: float               # recruitment points
-    holy: int                   # sacred soldiers
 
 
 def means(view, province: int) -> Means:
@@ -71,7 +64,12 @@ def late(view, province: int, have: Means | None = None) -> Counter:
 
 def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
            foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
-    """The strongest lot of troops this province can really raise this month: {type: number}.
+    """The strongest lot of troops this province can really raise this month, beside those in its queue: {type: number}."""
+    return raised(brief.hiring(view, province)["troops"], purse, left(view, province, have or means(view, province)), taste, foes, tailor)
+
+
+def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0, foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
+    """The strongest lot that these means pay for, from *prices*: {type: gold}.
 
     Gold, resources and recruitment points all limit it. So soldiers are picked one by one, each time whoever adds the most
     strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
@@ -80,8 +78,8 @@ def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | No
     its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1.
     No more than half of them shoot, because somebody has to stand in front.
     """
-    now = left(view, province, have or means(view, province))
-    can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items()
+    now = replace(have)
+    can = [(gamedata.kind(k), price) for k, price in prices.items()
            if gamedata.kind(k).map_move and "poisoncloud" not in gamedata.kind(k).abilities]        # a hydra poisons whoever stands beside it
     limit = {k.number: k.value(gamedata.LIMIT) for k, _ in can}
     tailor *= bool(foes)

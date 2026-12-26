@@ -1,5 +1,6 @@
 """The army tester. No game is hosted here: the fights are written into the book beforehand, or a stage is put in the game's place."""
 import json
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -129,3 +130,10 @@ def test_purchases_stay_within_the_scarcest_means():
 def test_only_flyers_are_told_to_fly():
     count = lambda kind: sum("fly" in s.order for a in drill.tactics(army(kind)) for s in a.squads)  # noqa: E731
     assert count(131) == 2 and count(39) == 0
+
+
+def test_strangers_in_place_of_the_staged_garrison_are_noticed():
+    fight = staged.Fight([staged.Squad(131, 5)], [staged.Squad(139, 20)], wild=True)
+    battle = lambda name, n: type("B", (), {"start": {"defender": Counter({name: n, "Commander": 1})}})()
+    assert staged._expected(battle(gamedata.kind(139).name, 20), fight)
+    assert not staged._expected(battle(gamedata.kind(139).name, 12), fight) and not staged._expected(battle("Wolf", 20), fight)
