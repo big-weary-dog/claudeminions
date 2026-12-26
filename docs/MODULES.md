@@ -27,6 +27,8 @@ through `Month.do`.
 | Where do our forts stand, which are unfinished, and where could a fort or laboratory go? | `ask/buildings.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
+| What can a land raise in a month, and what is still free of it? | `ask/means.py` |
+| Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
 | How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
 | Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |

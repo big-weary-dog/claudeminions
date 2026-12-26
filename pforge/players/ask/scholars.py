@@ -1,4 +1,4 @@
-"""Which mages to hire, and what they can do."""
+"""What a mage brings, in research and paths."""
 from __future__ import annotations
 
 from collections import Counter
@@ -13,19 +13,6 @@ def research(kind: gamedata.Kind) -> float:
         return 0
     chances = sum(chance / 100 for path, chance in kind.magic if path >= 10)
     return max(0, 5 + 2 * (sum(n for p, n in kind.levels.items() if p != "holy") + chances) + kind.value(gamedata.RESEARCH_BONUS))
-
-
-def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) -> tuple[int, int] | None:
-    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price."""
-    can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["commanders"].items() if price <= purse]
-    dear = 0.045 if purse < 500 else 0.025 if purse < 1000 else 0.012
-
-    def value(x):
-        k, price = x
-        paths = sum(1.5 for p, n in (wanted or {}).items() if k.levels.get(p, 0) >= n)
-        return (research(k) + paths) / (1.6 if k.slow else 1) - dear * price
-    best = max((x for x in can if x[0].mage), key=value, default=None)
-    return (best[0].number, best[1]) if best else None
 
 
 def likely(kind: gamedata.Kind) -> dict[str, int]:
