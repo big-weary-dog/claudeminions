@@ -122,3 +122,10 @@ def test_better_odds_win_more_and_cost_less():
     assert sorted(map(forecast.PLAYED.curve.chance, odds)) == list(map(forecast.PLAYED.curve.chance, odds))
     assert sorted(map(forecast.PLAYED.curve.losses, odds), reverse=True) == list(map(forecast.PLAYED.curve.losses, odds))
     assert forecast.PLAYED.curve.chance(1.5, nation=True) < forecast.PLAYED.curve.chance(1.5)
+
+
+def test_a_crowd_can_spare_one_of_its_parties():
+    from pforge.players.brain import war
+    near = [4, 7, 1, 9]
+    assert (4, 1) not in war.nearest(None, near) and (4, 1) in war.choosy(None, near) and (4, 1, 9) in war.choosy(None, near)
+    assert war.nearest(None, near) <= war.choosy(None, near)

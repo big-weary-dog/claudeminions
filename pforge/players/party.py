@@ -29,7 +29,7 @@ class Means:
     """What a province can spend on soldiers in one month. All three run out separately, and gold is shared by the whole realm."""
     arms: float                 # resources
     points: float               # recruitment points
-    holy: int                   # sacred soldiers
+    holy: int                   # holy points, for sacred soldiers
 
 
 def used(men: Men, prices: dict[int, int], gold: float, have: Means) -> dict[str, float]:
@@ -38,7 +38,7 @@ def used(men: Men, prices: dict[int, int], gold: float, have: Means) -> dict[str
     return {"gold": sum(prices[k.number] * n for k, n in kinds) / max(1, gold),
             "resources": sum(k.arms * n for k, n in kinds) / max(1, have.arms),
             "points": sum(k.points * n for k, n in kinds) / max(1, have.points),
-            "holy": sum(k.sacred * n for k, n in kinds) / max(1, have.holy)}
+            "holy": sum(k.holy * n for k, n in kinds) / max(1, have.holy)}
 
 
 # what to buy
@@ -80,7 +80,7 @@ def filled(men: Men, kind: int, prices: dict[int, int], gold: float, have: Means
     k, men = gamedata.kind(kind), dict(men)
     kinds = [(gamedata.kind(x), n) for x, n in men.items()]
     room = [(gold - sum(prices[x.number] * n for x, n in kinds), prices[kind]), (have.arms - sum(x.arms * n for x, n in kinds), k.arms),
-            (have.points - sum(x.points * n for x, n in kinds), k.points), (have.holy - sum(x.sacred * n for x, n in kinds), int(k.sacred))]
+            (have.points - sum(x.points * n for x, n in kinds), k.points), (have.holy - sum(x.holy * n for x, n in kinds), k.holy)]
     more = min([int(left // each) for left, each in room if each] or [0])
     if limit := k.value(gamedata.LIMIT):
         more = min(more, limit - men.get(kind, 0)) if limit > 0 else more

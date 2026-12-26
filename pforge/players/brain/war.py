@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import combinations
 from typing import Callable
 
 from .. import codes, gamedata
@@ -19,6 +20,7 @@ from .month import Month
 from .parts import Part
 
 SURE = 0.7                      # chance to win of an attack that we call likely
+CLOSE = 6                       # of so many parties near a place every pair and trio is considered
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -62,6 +64,25 @@ def price(view, party: Party) -> float:
         gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
+GROUPS = Part("groups", "which parties may attack together: sets of those near enough to meet, nearest first", scores="Choosing moves", usual="nearest")
+
+
+@GROUPS.version("nearest")
+def nearest(m: Month, near: list[int]) -> set[tuple[int, ...]]:
+    """Each alone, or the nearest two, three and so on."""
+    return {tuple(near[:n]) for n in range(1, len(near) + 1)} | {(i,) for i in near}
+
+
+@GROUPS.version("choosy")
+def choosy(m: Month, near: list[int]) -> set[tuple[int, ...]]:
+    """Any two or three of the nearest too, and each crowd without one of its members, who may then win another land. In recorded games two
+    of three armies that were half as large again as they had to be were made of several parties, and nearly all could have spared one."""
+    close = near[:CLOSE]
+    crowds = nearest(m, near)
+    return crowds | {some for n in (2, 3) for some in combinations(close, n)} | {
+        tuple(x for x in crowd if x != i) for crowd in crowds if 3 < len(crowd) <= CLOSE for i in crowd}
+
+
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
             scores="Choosing moves", usual="ahead")
 
@@ -77,7 +98,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
         way = view.paths(meet)
         steps = [way.get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))
-        groups = {tuple(near[:n]) for n in range(1, len(near) + 1)} | {(i,) for i in near}
+        groups = GROUPS(m, near)
         for group in sorted(groups):
             team = [c for i in group for c in parties[i].team]
             fetch = next((parties[i].land for i in group if parties[i].late), 0)

@@ -42,7 +42,7 @@ def means(view, province: int) -> Means:
 def left(view, province: int, have: Means) -> Means:
     """The same after everyone who already waits in the queue."""
     queue = [gamedata.kind(k) for k, _ in view.orders.provinces[province].troops]
-    return Means(have.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue), have.holy - sum(k.sacred for k in queue))
+    return Means(have.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue), have.holy - sum(k.holy for k in queue))
 
 
 def income(view) -> int:
@@ -89,7 +89,7 @@ def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0
     out: dict[int, int] = {}
     while sum(out.values()) < MOST_A_MONTH:
         fit = [(k, price) for k, price in can if price <= purse and k.arms <= now.arms and k.points <= now.points
-               and (not k.sacred or now.holy > 0) and not 0 < limit[k.number] <= out.get(k.number, 0)]
+               and k.holy <= max(0, now.holy) and not 0 < limit[k.number] <= out.get(k.number, 0)]
         if not fit:
             break
         if 2 * sum(n for k, n in out.items() if matchup.shoots(k)) >= sum(out.values()):
@@ -97,7 +97,7 @@ def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0
         k, price = max(fit, key=lambda x: good[x[0].number] ** (1 + 0.4 * taste)
                        / (x[1] / max(1, purse) + x[0].arms / max(1, now.arms) + x[0].points / max(1, now.points)))
         out[k.number] = out.get(k.number, 0) + 1
-        purse, now.arms, now.points, now.holy = purse - price, now.arms - k.arms, now.points - k.points, now.holy - k.sacred
+        purse, now.arms, now.points, now.holy = purse - price, now.arms - k.arms, now.points - k.points, now.holy - k.holy
     return out
 
 

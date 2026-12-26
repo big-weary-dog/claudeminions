@@ -271,7 +271,7 @@ def afford(b: Budget, kind: int, share: float = 1.0, months: int = 2) -> int:
     k = gamedata.kind(kind)
     most = [b.gold * months * share / b.prices[kind], b.means.arms * months * share / max(1, k.arms), b.means.points * months * share / max(1, k.points)]
     if k.sacred:
-        most.append(b.means.holy * months)
+        most.append(b.means.holy * months / k.holy)
     if (limit := k.value(gamedata.LIMIT)) > 0:                       # it is -1 or -2 for two giants, which is no number of soldiers
         most.append(limit * months)
     return int(min(most))

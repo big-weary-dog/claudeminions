@@ -369,6 +369,11 @@ class Kind:
         return self.levels.get("holy", 0)
 
     @property
+    def holy(self) -> int:
+        """Holy points it takes to raise one: most sacred troops take one, giants among them two or three."""
+        return (self.abilities.get("holycost") or 1) if self.sacred else 0
+
+    @property
     def sacred(self) -> bool:
         return 21 in self.flags
 

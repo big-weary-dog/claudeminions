@@ -112,3 +112,11 @@ def test_a_month_like_the_last_costs_nothing(monkeypatch):
     assert again.keys() == first.keys()
     for gold, have, men in ((1100, Means(440, 786, 3), first), (1110, Means(441, 788, 3), again)):
         assert max(party.used(men, PRICES, gold, have).values()) <= 1
+
+
+def test_giants_among_the_sacred_take_two_holy_points():
+    from pforge.players.brain import buying
+    giant, prices = gamedata.kind(845), {845: 100}
+    assert giant.holy == 2 and giant.sacred
+    assert buying.raised(prices, 10_000, Means(9999, 9999, 5)) == {845: 2}
+    assert party.filled({}, 845, prices, 10_000, Means(9999, 9999, 5)) == {845: 2}

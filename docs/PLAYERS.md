@@ -155,6 +155,7 @@ version can be put in its place. `python scripts/growth.py parts` prints them. T
 | `forecast` | the odds of an army against a garrison, how often such odds win, what they cost | `played` types against types, then played through; `summed` strengths only; `raw` the same rules with a curve fitted anew; `taught` also with lessons from recorded fights | `forecast.py` |
 | `prize` | what a land is worth, 0 for one we must not touch | `income` | `prizes.py` |
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
+| `groups` | which parties the plan considers together | `nearest` each alone, or the nearest two, three and so on; `choosy` also any two or three of the nearest six, and a crowd without one of its members | `war.py` |
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |
