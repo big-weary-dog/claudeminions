@@ -11,7 +11,7 @@ from ..players.match import Ground
 from . import trace, trial
 from .scores_board_stats import Ob
 from .scores_fights import _by_name, _dismounted, _heads, attack
-from .scores_odds import start, stated
+from .scores_odds import start
 from .scores_games import YEAR
 
 NEVER = YEAR + 1            # the month a nation is given that never made its first or second attack
@@ -180,13 +180,20 @@ def circle(g: dict, month: int, maps: Path | None) -> list[Ob]:
     return [o for n in nations(g) if (o := _noted(g, n, month) or _worked_out(g, n, month, maps))]
 
 
+def promised(g: dict) -> dict[tuple[int, int, int], float]:
+    """The chance to win that the bot wrote down when it ordered each attack, by nation, month and land."""
+    return {(t["nation"], t["month"], p["to"]): p["now"][2] for t in g.get("trace", []) for p in t["parties"]
+            if p["why"] == "attack" and p.get("now") and p["now"][0] == p["to"]}
+
+
 def said(g: dict) -> list[Ob]:
-    """Attacks on independents that a scout had looked at: *top* is won, *bottom* the chance that today's bot states."""
-    out = []
+    """Attacks on independents: *top* is won, *bottom* the chance the bot acted on. Games without a trace give none: a chance worked out
+    afterwards from the single land is another number, and on the same attacks came out several points lower."""
+    out, told = [], promised(g)
     for f in g.get("fights", []):
         if f["foe"] > FREE_FOE or not f.get("ours") or f.get("month", 0) > YEAR:
             continue
-        a = attack(f)
-        if a["guess"]:
-            out.append(Ob(start(g), float(f["won"]), stated(a), f["nation"], f.get("month", 0), a["men"]))
+        chance = told.get((f["nation"], f.get("month", 0), f["land"]))
+        if chance is not None:
+            out.append(Ob(start(g), float(f["won"]), chance, f["nation"], f.get("month", 0), attack(f)["men"]))
     return out

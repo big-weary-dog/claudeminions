@@ -118,7 +118,7 @@ def attacks(games: list[dict], tag: str = "") -> tuple[list[Row | None], dict]:
         rows, p = calling(part, c, y, x, [men], (0.15, -0.35), "whole starts held out")
         base, fold = held_out([], y, c.folds()), c.folds()
         said = np.array([stated(a) for *_, a in some])
-        now = [c.row(part, "skill of the bot's chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="nothing held out"),
+        now = [c.row(part, "skill of the bot's chance, which it acts on", skill(said, y, base), 0.0, 0.15, fitted=True, form="{:.2f}", note="worked out again from the record; nothing held out"),
                c.row(part, "the bot's chance: said against won, gap", gap(said, y), gap(np.full(len(y), 0.5), y), 0.03, up=False, fitted=True, form="{:.1%}",
                      note="baseline says 50% to all")]
         mine = np.array([g["tag"] == tag and bool(f.get("odds")) for g, f, _ in some])

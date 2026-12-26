@@ -99,7 +99,7 @@ def test_the_part_that_plans_the_shopping_gives_no_orders(months):
     m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
     offers = shopping.shops(m, [m.view.home], {})
     assert offers[0].land == m.view.home and offers[0].fort and offers[0].troops
-    assert all(not s.fort for s in offers[1:]) and len({s.land for s in offers}) == len(offers)
+    assert all(s.fort == bool(m.view.reports[s.land].fort) for s in offers) and len({s.land for s in offers}) == len(offers)
     assert len(shopping.needs(m, offers, 100).foes) <= shopping.FOES and m.given == []
 
 

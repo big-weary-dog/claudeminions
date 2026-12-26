@@ -95,7 +95,7 @@ class Runs:
 
 
 def _said(runs: Runs, key, label, title: str, first: str) -> dict:
-    """Said against won for groups of attacks: the chance today's bot states beside how often it really won."""
+    """Said against won for groups of attacks: the chance the bot acted on beside how often it really won."""
     now, then = runs.count(obs.said)
     old = split(then, key)
     rows, bars = [], []
