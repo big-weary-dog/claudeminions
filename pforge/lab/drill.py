@@ -24,12 +24,12 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean, stdev
 
-from . import brief, codes, gamedata, lineup
-from .brain import buying
-from .match import Match
-from .staged import LEFT, Fight, Squad, Stage, StageError
+from ..players import brief, codes, gamedata, lineup
+from ..players.brain import buying
+from ..players.match import Match
+from ..players.staged import LEFT, Fight, Squad, Stage, StageError
 
-GARRISONS = Path(__file__).with_name("garrisons.json")
+GARRISONS = Path(__file__).parents[1] / "players" / "garrisons.json"
 SQUAD = re.compile(rf"(\d+) (.+?)(?: ({'|'.join(sorted(codes.FORMATIONS, key=len, reverse=True))}))?(?: (-?\d+) (-?\d+))?(?: ([a-z ]+)/([a-z ]+))?$")
 SPLITS = (0.5,)                         # how a mixed purchase divides the money
 KEEP = 0.5                              # of the armies in a race, how many go on to the next round

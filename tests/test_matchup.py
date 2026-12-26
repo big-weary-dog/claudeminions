@@ -80,7 +80,7 @@ def test_what_fights_have_taught_corrects_what_scouts_see():
 
 
 def test_practice_leaves_out_nations_that_live_on_sacrifice():
-    from pforge.players import trial
+    from pforge.lab import trial
     assert gamedata.nation(25).lives_on_sacrifice and gamedata.nation(111).lives_on_sacrifice
     assert not any(gamedata.nation(n).lives_on_sacrifice for group in trial.NATIONS for n in group)
 

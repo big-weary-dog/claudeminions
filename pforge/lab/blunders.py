@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Iterator
 
-from . import gamedata, lineup
+from ..players import gamedata, lineup
 from .review import name, size, still, told
 
 CROWD = 20                      # soldiers without a leader that are worth a word

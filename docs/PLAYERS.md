@@ -69,7 +69,7 @@ Cyclops Hurlers, walk into melee. The rules that it does keep:
   in the log are there from the start.
 - A rider and the mount are one soldier. Someone whose horse has died still moves at the horse's speed.
 
-`pforge/players/referee.py` checks finished replays against these rules, and shares no code with what makes them. In 245 battles, 119 of them
+`pforge/lab/referee.py` checks finished replays against these rules, and shares no code with what makes them. In 245 battles, 119 of them
 from played games and the rest staged, it found no breach. What does not fit is left out and counted, and the page says how many: 11 blows of 100 in the
 played games had nobody free to strike them, and 3 or 4 deaths of 100 have no foe beside them.
 
@@ -413,7 +413,7 @@ the attacks won instead of 83 %. These were separate games, in which all six pla
 
 - **What it tunes.** The 41 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
 - **How.** Each nation in a game plays its own settings: one as we play now, two with random changes, three with what looks best so far.
-  A statistical model keeps apart what the nation, the map, each knob and luck did (`pforge/players/tuning.py`).
+  A statistical model keeps apart what the nation, the map, each knob and luck did (`pforge/lab/tuning.py`).
 - **What counts.** Lands in the second half of the year, plus 1 for each fort and 0.2 for each mage. Otherwise it would win land by never building a fort.
 - **The check.** The last 30% of the time goes to fresh games: everyone plays the winner, then the same games as we play now.
 - **The report.** What each knob does, and where the bot is weak whatever its numbers: nations, months without an attack, enemies who are harder than they look.
@@ -526,5 +526,5 @@ Averages hide blunders. `scripts/review.py` plays a real game and writes down wh
 
 `--keep` keeps the turn and order files. A page has about 600 words: lands, neighbours with the best odds
 of the army beside them, commanders with orders and months without any, and last month's battles with the odds foretold. Each warning is a short function
-in `pforge/players/blunders.py`. Whoever finds a new kind of blunder by reading adds one, so that nobody has to read for it again.
+in `pforge/lab/blunders.py`. Whoever finds a new kind of blunder by reading adds one, so that nobody has to read for it again.
 A warning is a question, not a verdict: an army may stand still for a good reason.

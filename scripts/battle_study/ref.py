@@ -1,7 +1,8 @@
 import sys,pickle,time;S=sys.argv[1];sys.path[:0]=[S,'.']
 from collections import Counter;import numpy as np
 from concurrent.futures import ProcessPoolExecutor
-from pforge.players import film as F,referee as R
+from pforge.lab import referee as R
+from pforge.players import film as F
 def one(a):
     n,i,b=a;t=time.time();x=F._Film(b)
     if len({s['side'] for s in x.squads})<2:return n,i,'one side',{},{},0,0,0

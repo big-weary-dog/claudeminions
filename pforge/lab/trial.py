@@ -9,13 +9,14 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import brief, forts, gamedata, trace
-from .bots import STEWARD, Bot
-from .ask import captains
-from .brain import forecast
-from .brain.temper import tuned
-from .match import Ground, Match
-from .orders import BUILDING_GOLD
+from ..players import brief, forts, gamedata
+from ..players.bots import STEWARD, Bot
+from ..players.ask import captains
+from ..players.brain import forecast
+from ..players.brain.temper import tuned
+from ..players.match import Ground, Match
+from ..players.orders import BUILDING_GOLD
+from . import trace
 
 # Middle Age nations on land that recruit their armies, a third of them in each game
 NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 76, 81]]

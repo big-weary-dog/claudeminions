@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .captain import passable, ways
+from ..players.view import passable, ways
 
 MONTHS = 12
 FULL = 80                       # soldiers one commander leads

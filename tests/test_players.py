@@ -11,7 +11,8 @@ import pytest
 from pforge.arena.play import ready
 from pforge.arena.save import MAGIC, MASK, VERSION
 from pforge.dominions.install import find_install
-from pforge.players import actions, battle, forts, gamedata, pictures, referee
+from pforge.lab import referee
+from pforge.players import actions, battle, forts, gamedata, pictures
 from pforge.players import orders as o
 from pforge.players.actions import masked as hidden
 from pforge.players.battle import _follow, read_battles, report

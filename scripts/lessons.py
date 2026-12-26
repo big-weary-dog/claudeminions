@@ -20,7 +20,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 
 import numpy as np                                                          # noqa: E402
 
-from pforge.players import school, scores                                   # noqa: E402
+from pforge.lab import school, scores                                       # noqa: E402
 from pforge.players.forecast import taught                                  # noqa: E402
 
 BANDS = (0, 0.1, 0.3, 0.4, 0.6, 0.72, 0.9, 1)

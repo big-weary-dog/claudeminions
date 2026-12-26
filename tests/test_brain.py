@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from pforge.players import trial
+from pforge.lab import trial
 from pforge.players.bots import Bot
 from pforge.players.brain import parts, shopping
 from pforge.players.brain.month import Month

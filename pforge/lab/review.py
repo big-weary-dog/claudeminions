@@ -15,12 +15,13 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import brief, codes, gamedata, trial
-from .bots import STEWARD, Bot
-from .ask import captains, strength
-from .brain import buying, forecast
-from .brain.temper import tuned
-from .match import Match
+from ..players import brief, codes, gamedata
+from ..players.bots import STEWARD, Bot
+from ..players.ask import captains, strength
+from ..players.brain import buying, forecast
+from ..players.brain.temper import tuned
+from ..players.match import Match
+from . import trial
 
 STRAY = {"defend", "hide"}      # orders that ask nobody to do anything
 

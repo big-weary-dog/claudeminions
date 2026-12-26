@@ -39,5 +39,5 @@ there means too few to say. `*`: something in it was fitted to these same cases,
 
 **What the soldiers did all year.** `python scripts/growth.py play --maps ... --tag before --trace`, then `python scripts/growth.py idle before`: soldiers by cause (attacking, marching to meet
 others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
-commander with the plans he passed over. The code is `pforge/players/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings
+commander with the plans he passed over. The code is `pforge/lab/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings
 captains and soldiers together, and `plan=careful` forbids unlikely attacks up to the month that `early` gives.

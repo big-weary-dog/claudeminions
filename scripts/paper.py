@@ -24,10 +24,11 @@ from dataclasses import replace                                              # n
 
 import numpy as np                                                           # noqa: E402
 
-from pforge.players import matchup, paper, paper_plans                   # noqa: E402
-from pforge.players.forecast import Curve                                    # noqa: E402
-from pforge.players.match import Ground                                      # noqa: E402
-from pforge.players.scores import fit                                        # noqa: E402
+from pforge.lab import paper, paper_plans                                # noqa: E402
+from pforge.lab.scores import fit                                        # noqa: E402
+from pforge.players import matchup                                       # noqa: E402
+from pforge.players.forecast import Curve                                # noqa: E402
+from pforge.players.match import Ground                                  # noqa: E402
 
 
 @lru_cache(None)

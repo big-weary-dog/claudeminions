@@ -19,7 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pforge.players import drill, gamedata, staged                            # noqa: E402
+from pforge.lab import drill                                                  # noqa: E402
+from pforge.players import gamedata, staged                                   # noqa: E402
 
 
 def main() -> None:

@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pforge.players import gamedata                                           # noqa: E402
-from pforge.players.drill import DrillError, squads                           # noqa: E402
+from pforge.lab.drill import DrillError, squads                             # noqa: E402
+from pforge.players import gamedata                                         # noqa: E402
 from pforge.players.staged import LEFT, Fight, Stage, StageError, picture   # noqa: E402
 
 

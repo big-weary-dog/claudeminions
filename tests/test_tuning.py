@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 
-from pforge.players import tuning
+from pforge.lab import tuning
 from pforge.players.bots import STEWARD
 from pforge.players.brain.temper import setting, tuned
 from pforge.players.dials import KNOBS

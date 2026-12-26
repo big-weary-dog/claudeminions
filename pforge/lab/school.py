@@ -19,9 +19,10 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import clash, scores
-from .forecast import MEN, RAW, Curve, Forecast, taught
-from .lessons import OURS, Lesson, Lessons, traits
+from ..players import clash
+from ..players.forecast import MEN, RAW, Curve, Forecast, taught
+from ..players.lessons import OURS, Lesson, Lessons, traits
+from . import scores
 
 SHRINK_OURS, SHRINK = 2.0, 0.7              # how hard types are pulled to 0. Ours harder, because a nation that nobody has seen gains nothing from them
 BASE = 4                                    # a constant, added up, played through, men

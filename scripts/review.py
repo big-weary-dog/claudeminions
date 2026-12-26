@@ -20,7 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from pforge.players import blunders, gamedata, review                                    # noqa: E402
+from pforge.lab import blunders, review                                                  # noqa: E402
+from pforge.players import gamedata                                                      # noqa: E402
 
 OUT = Path("out/review")
 

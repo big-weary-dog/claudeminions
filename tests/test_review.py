@@ -1,7 +1,7 @@
 """The board in words, and what a rule finds in it by itself. None of this starts the game."""
 import copy
 
-from pforge.players import blunders, review
+from pforge.lab import blunders, review
 
 INFANTRY, CAPTAIN, MAGE = 38, 34, 114
 

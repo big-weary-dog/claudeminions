@@ -5,8 +5,8 @@ compared over hundreds of years in seconds.
 
 | File | What it does |
 |---|---|
-| `pforge/players/paper.py` | The world: map, garrisons, money, marches, fights. All measured numbers stand in `Facts` |
-| `pforge/players/paper_plans.py` | Who goes where. `Rules` does what the bot does, with the bot's own parts, and has knobs to turn |
+| `pforge/lab/paper.py` | The world: map, garrisons, money, marches, fights. All measured numbers stand in `Facts` |
+| `pforge/lab/paper_plans.py` | Who goes where. `Rules` does what the bot does, with the bot's own parts, and has knobs to turn |
 | `scripts/paper.py` | `arms` compares rules, `check` compares paper with recorded games |
 
 ```

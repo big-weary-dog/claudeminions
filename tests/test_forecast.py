@@ -3,7 +3,8 @@ import math
 import numpy as np
 import pytest
 
-from pforge.players import clash, forecast, school
+from pforge.lab import school
+from pforge.players import clash, forecast
 from pforge.players.clash import chief, troops, wild
 from pforge.players.forecast import FORECASTS, RAW, Curve, Forecast, Ground, taught
 from pforge.players.lessons import GARRISON, OURS, THEIRS, Lesson, Lessons, Trait, traits

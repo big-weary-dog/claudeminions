@@ -33,7 +33,8 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 
 import numpy as np                                                                   # noqa: E402
 
-from pforge.players import forecast, gamedata, scores, trace, trial                            # noqa: E402
+from pforge.lab import scores, trace, trial                                          # noqa: E402
+from pforge.players import forecast, gamedata                                        # noqa: E402
 from pforge.players.brain.parts import PARTS                                         # noqa: E402
 from pforge.players.brain.temper import STEWARD, setting, tuned                      # noqa: E402
 
