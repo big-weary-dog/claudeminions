@@ -64,6 +64,7 @@ through `Month.do`.
 | Which armies take which lands | `brain/war.py` |
 | The same, looking some months further | `brain/ahead.py` |
 | Whether the soldiers in a land are dealt out anew before that | `brain/dealing.py` |
+| Which of two ways to go on brings more, played through on paper | `brain/playout.py` |
 | Where armies march, and which stay to guard a fort | `brain/marches.py` |
 | How soldiers stand and fight | `brain/formations.py` |
 | What the mages research | `brain/study.py` |
