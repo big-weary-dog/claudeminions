@@ -65,9 +65,14 @@ def price(view, party: Party) -> float:
         gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
-def makeup(view, team: list[Commander], more: Counter) -> tuple:
-    """Exactly who is in an army: whatever we forecast for it holds for the same people in another plan of this month."""
-    return frozenset(c.number for c in team), frozenset(u.number for c in team for u in view.orders.army(c)), frozenset(more.items())
+def recalled(m: Month, team: list[Commander], more: Counter, start: int, forecasts: Callable[[], object]):
+    """What *forecasts* gives for this army from *start*. While dealing.py compares plans, the same people are not forecast twice."""
+    if (kept := getattr(m, "recall", None)) is None:
+        return forecasts()
+    who = frozenset(c.number for c in team), frozenset(u.number for c in team for u in m.view.orders.army(c)), frozenset(more.items()), start
+    if who not in kept:
+        kept[who] = forecasts()
+    return kept[who]
 
 
 GROUPS = Part("groups", "which parties may attack together: sets of those near enough to meet, nearest first", scores="Choosing moves", usual="nearest")
@@ -97,7 +102,6 @@ PLAN = Part("plan", "what the armies could do: the lands each party can take alo
 def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
     """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch."""
     view, dials, out = m.view, m.dials, {}
-    recall = getattr(m, "recall", {})                               # forecasts that other plans of this month have asked for: see dealing.py
     prices = [price(view, p) for p in parties]
     might = [strength.army(view, list(p.team)) for p in parties]
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
@@ -114,10 +118,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             more = sum((parties[i].recruits for i in group), Counter())
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
-            asked = makeup(view, team, more), meet
-            if asked not in recall:
-                recall[asked] = forecast.targets(m, team, meet, more)
-            for t in recall[asked]:
+            for t in recalled(m, team, more, meet, lambda: forecast.targets(m, team, meet, more)):              # noqa: B023
                 land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = dared(m, t)
                 worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
