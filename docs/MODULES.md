@@ -25,7 +25,8 @@ through `Month.do`.
 | Question | Module |
 |---|---|
 | Where do our forts stand, which are unfinished, and where could a fort or laboratory go? | `ask/buildings.py` |
-| What can a land raise in a month, and what is still free of it? | `ask/means.py` |
+| What can a land raise in a month, soldiers and commanders, and what is still free of it? | `ask/means.py` |
+| What does each kind of fort cost and do? | `forts.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |

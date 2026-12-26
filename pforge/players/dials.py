@@ -42,6 +42,7 @@ class Dials:
     locals_iron: int = 40           # and resources that such a land needs
     captains: int = 2               # captains wanted in the first half-year
     captain_for: int = 8            # leaderless soldiers that are worth another captain
+    heads: int = 1                  # commanders that a fort may hire in a month, where it has the places
     mage_month: int = 1             # no mages before this month
     shape: str = "line"             # how infantry lines up
 
@@ -104,6 +105,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("locals_iron", "resources a land needs to raise troops", 0, 80),
     Knob("captains", "captains in the first half-year", 1, 4),
     Knob("captain_for", "leaderless soldiers worth a captain", 4, 24),
+    Knob("heads", "commanders a fort hires in a month", 1, 3),
     Knob("mage_month", "first month to hire mages", 1, 8),
     Knob("shape", "how infantry lines up", words=("line", "double line", "skirmish", "box")),
 )

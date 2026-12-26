@@ -31,7 +31,7 @@ def realm(monkeypatch):
     def month(arms=100, points=100):
         monkeypatch.setattr(means, "means", lambda view, n: Means(arms, points, 0))
         links = {1: [2, 3], 2: [1], 3: [1]}
-        view = SimpleNamespace(mine={1}, home=1, links=links, near=links.get, reports={1: land(fort=1, holder=5), 2: land(), 3: land(None)},
+        view = SimpleNamespace(mine={1}, home=1, links=links, near=links.get, reports={1: land(fort=2, holder=5), 2: land(), 3: land(None)},
                                orders=SimpleNamespace(turn=3, nation=5, commanders=[]))
         return Month(view, STEWARD, {"better": {"1": 1.0}})
     return month
@@ -79,4 +79,4 @@ def test_each_land_is_worked_out_once_a_month(realm, monkeypatch):
 
 def test_a_fort_draws_from_the_land_beside_it_and_not_from_a_fort():
     view = SimpleNamespace(links={1: [2, 3]}, reports={1: land(fort=1), 2: land(), 3: land(fort=1)})
-    assert means.drawn(view, 1, 2) == means.DRAWN * 100 and means.drawn(view, 1, 3) == 0 and means.drawn(view, 2, 1) == 0
+    assert means.drawn(view, 1, 2) == 15 and means.drawn(view, 1, 3) == 0 and means.drawn(view, 2, 1) == 0

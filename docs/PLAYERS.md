@@ -204,7 +204,12 @@ The steward and the rivals share these habits. The numbers were measured by host
 
 - **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
-  by a fort. Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
+  by a fort. What each kind of fort multiplies, draws from the lands next door and has places for is read from the game's own table (`forts.py`):
+  15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel.
+- **Commanders.** A palisade has one place a month, a fortress or castle two, a citadel three. Plain leaders, scouts and small priests take
+  one place, mages, high priests and leaders of 150 take two, and those who are slow to recruit four. What does not fit waits for the next month. The dial
+  `heads` says how many a fort may hire in a month, one unless it is changed.
+- **Gear.** Gear costs double for giants. What a unit costs in points is an estimate, off by 14% on average over 104 types.
 - **Odds.** Scouts name the types they see, and our army is judged against exactly those: see [Who beats whom](#who-beats-whom). What
   reports say about numbers is put together over the months: see [What scouts are worth](#what-scouts-are-worth). Then the fight is [played through](#playing-a-fight-through) to correct the odds.
 - **Moves.** All armies are planned together, for what each move is expected to gain: see [Choosing moves](#choosing-moves).

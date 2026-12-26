@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import codes, gamedata
-from ..forts import price as fort_price
+from ..forts import kind, price as fort_price
 from . import scholars
 
 
@@ -35,7 +35,7 @@ def fort_sites(view) -> list[int]:
         inside = sum(n in c for c in circles.values())
         ring = [m for m in view.links.get(n, []) if m not in have]
         shared = [m for m in ring if any(m in c for c in circles.values())]
-        value = iron(n) + 0.3 * sum(iron(m) if m in view.mine else 40 for m in ring) - 0.6 * sum(max(iron(m), 60) for m in shared)
+        value = iron(n) + kind(1).draws * sum(iron(m) if m in view.mine else 40 for m in ring) - 2 * kind(1).draws * sum(max(iron(m), 60) for m in shared)
         value += (now.population or 0) / 150 + (60 if now.throne else 0) + (25 if now.lab else 0)
         value -= 60 * sum((view.holders.get(m) or 0) > 4 and m not in view.mine for m in ring)
         out.append((inside, value, n))

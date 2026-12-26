@@ -435,8 +435,16 @@ class Kind:
 
     @property
     def slow(self) -> bool:
-        """Slow to recruit: takes two months' worth of a commander's place, and is a tenth cheaper."""
+        """Slow to recruit: takes twice the place of another commander, and is a tenth cheaper."""
         return 35 in self.flags
+
+    @property
+    def place(self) -> int:
+        """How much of a fort's month it takes to raise one as a commander: see forts.Fort.places. Hired out 84 types to see it.
+        One for plain folk, two for sure magic, a high priest or a leader of many. The program sets a few itself."""
+        magic = any(p < 9 or p > 9 and chance >= 100 for p, chance in self.magic)
+        usual = 2 if magic or self.priest > 1 or self.leads >= 150 else 1
+        return (self.slots_needed if 0 < self.slots_needed < 10 else usual) * (2 if self.slow else 1)
 
     @property
     def flies(self) -> bool:
