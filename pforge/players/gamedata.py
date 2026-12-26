@@ -667,6 +667,11 @@ class Nation:
     sites: tuple[int, ...]
     values: tuple = field(repr=False, default=())
 
+    @property
+    def lives_on_sacrifice(self) -> bool:
+        """Early and late Mictlan: their faith spreads by blood sacrifice. Others with the gift (704) can do without."""
+        return any(k == 703 for k, _ in self.values)
+
 
 @lru_cache(None)
 def nation(number: int) -> Nation:
