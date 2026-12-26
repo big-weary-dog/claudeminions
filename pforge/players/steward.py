@@ -11,11 +11,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
 
-from . import brief, clash, codes, gamedata, lineup, matchup
+from . import brief, clash, codes, gamedata, garrisons, lineup, matchup
 from .dials import Dials
 from .orders import Commander
 
-UNSEEN = 1.2                # scouts miss some: the real garrison for each unit they report
+UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 LEADER = 34                 # a plain Commander, for leaders that scouts do not describe
 FOE_WORTH = 36              # what one ordinary enemy unit counts for, on the scale of `worth`
 PER_HEALTH = 3.0            # the same for each point of health, which is what a lost battle tells us
@@ -87,6 +87,8 @@ def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
     now = view.reports.get(land)
     kinds = [k for k in now.scouted.kinds if not gamedata.kind(k).mage] if now and now.scouted else []
     units = view.averages.get(land, now.scouted.units) if kinds and units is None else units
+    if kinds and (met := view.counted.get(land)):
+        return matchup.riders({k: units * n / sum(met.values()) * matchup.KNOWN.get(k, 1) for k, n in met.items() if not gamedata.kind(k).mage})
     return matchup.riders({k: units / len(kinds) * matchup.KNOWN.get(k, 1) for k in kinds})
 
 
@@ -141,22 +143,24 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
             continue
         seen = now.scouted if now else None
         units = view.averages.get(n, seen.units) if seen else dials.unknown
-        casts = [k for k in seen.kinds if gamedata.kind(k).mage] if seen else []
-        sorts = [mounted(k) for k in seen.kinds if k not in casts] if seen else []
-        foes = plain = units * (UNSEEN if seen else 1) * (sum(sorts) / len(sorts) if sorts else FOE_WORTH)
+        met = view.counted.get(n) if seen else None                             # a battle showed us each of them
+        casts = [k for k in met or seen.kinds if gamedata.kind(k).mage] if seen else []
+        kinds = [k for k in met or seen.kinds if k not in casts] if seen else []
+        share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
+        each = sum(mounted(k) * share[k] for k in kinds) if kinds else FOE_WORTH
+        foes = plain = units * (UNSEEN if seen else 1) * each
         foes = max(foes, remembered.get(str(n), 0) * PER_HEALTH)             # who beat us once is no weaker than they look
         if seen and str(n) not in remembered:
-            foes *= 1 + dials.glance / max(1, view.looks.get(n, 1))                  # one glance has shown 37 where 92 stood
+            foes *= 1 + dials.glance * view.unsure.get(n, 0.3)
         if now and now.throne and holder == 0:
             foes *= THRONE_GUARD
         if casts:
             foes *= dials.mage_fear
-        if sorts and units:                                                     # we know who they are, so we ask how we fare against them
+        if kinds and units:                                                     # we know who they are, so we ask how we fare against them
             crowd = units * UNSEEN * foes / max(plain, 1)
             odds = matchup.margin(us, garrison(view, n, crowd))
             if dials.play:
-                kinds = [k for k in seen.kinds if k not in casts]
-                theirs = [clash.wild(k, round(crowd / len(kinds), 1)) for k in kinds] + [clash.chief(LEADER, 2)]
+                theirs = [clash.wild(k, round(crowd * share[k], 1)) for k in kinds] + [clash.chief(LEADER, 2)]
                 odds = clash.blended(odds, clash.outlook(line, theirs).edge, dials.play)
         else:
             crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** dials.crowding        # a handful gets surrounded, however good they are
@@ -172,12 +176,14 @@ def wanted(view, team: list[Commander], t: Target, odds: float) -> int:
 
 
 def remember(view, memory: dict) -> None:
-    """Average what scouts said over the months. One report can be off by half, and the lowest of several is the most tempting."""
+    """Put this month's reports together with what we knew: see garrisons.py."""
     seen, turn = memory.setdefault("seen", {}), view.orders.turn
     for n, now in view.reports.items():
         if n in view.mine or not now.scouted:
             continue
-        holder, mean, count, last = seen.get(str(n), (now.holder, 0, 0, 0))
+        old = seen.get(str(n))
+        old = old if isinstance(old, dict) else None        # older saves kept a list
+        holder, last = (old["holder"], old["turn"]) if old else (now.holder, 0)
         guard = memory.get("guard", {})
         if holder != now.holder:
             guard.pop(str(n), None)                     # someone else stands there now
@@ -185,13 +191,11 @@ def remember(view, memory: dict) -> None:
             guard[str(n)] *= 0.85                       # a lost battle counts for less every month that scouts look again
             if guard[str(n)] < 100:
                 del guard[str(n)]
-        if holder != now.holder or turn - last > 8:
-            mean, count = 0, 0
-        if last != turn or not count:
-            count = min(count + 1, 6)
-            seen[str(n)] = [now.holder, mean + (now.scouted.units - mean) / count, count, turn]
-    view.averages = {int(n): row[1] for n, row in seen.items()}
-    view.looks = {int(n): row[2] for n, row in seen.items()}
+        seen[str(n)] = garrisons.report(old, now.holder, now.scouted.units, now.scouted.accuracy, turn)
+    known = {int(n): row for n, row in seen.items() if isinstance(row, dict)}
+    guess = {n: garrisons.estimate(row) for n, row in known.items()}
+    view.averages, view.unsure = {n: men for n, (men, _) in guess.items()}, {n: off for n, (_, off) in guess.items()}
+    view.counted = {n: {int(k): many for k, many in row["kinds"].items()} for n, row in known.items() if "kinds" in row}
 
 
 def front(view, start: int) -> int:
@@ -338,8 +342,10 @@ def mage(view, province: int, purse: int) -> tuple[int, int] | None:
     return max(can, key=lambda x: (sum(n for p, n in gamedata.kind(x[0]).levels.items() if p != "holy"), -x[1]), default=None)
 
 
-def scout(view, province: int) -> tuple[int, int] | None:
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items() if gamedata.kind(k).stealthy]
+def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
+    """The cheapest who can hide. *plain* asks for real scouts, who lead nobody and cast nothing."""
+    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
+           if gamedata.kind(k).stealthy and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
     return min(can, key=lambda x: x[1], default=None)
 
 

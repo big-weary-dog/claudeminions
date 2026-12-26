@@ -55,6 +55,7 @@ def _attacks(view, bot: Bot) -> dict[int, dict]:
         t = next((t for t in steward.targets(view, team, bot.memory.get("guard", {}), dials=bot.temper.dials) if t.land == land), None) if team else None
         seen = view.reports[land].scouted if land in view.reports else None
         out[land] = {"odds": round(t.odds, 2) if t else 0, "seen": seen.units if seen else 0,
+                     "likely": round(view.averages.get(land, 0), 1), "unsure": round(view.unsure.get(land, 0), 3), "counted": land in view.counted,
                      "kinds": [gamedata.kind(k).name for k in seen.kinds] if seen else []}
     return out
 

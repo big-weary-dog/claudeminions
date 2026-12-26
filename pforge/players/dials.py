@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 class Dials:
     unseen_care: float = 1.25       # how much better the odds must be where no scout has looked
     crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
-    glance: float = 0.35            # how much stronger a place may be than a single report says
+    glance: float = 0.35            # how much of our doubt about a garrison is added to it: see garrisons.py
     unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
     mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
     tailor: float = 1.0             # how far recruiting follows the enemies around: 0 buys what is good against anybody
@@ -70,7 +70,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("blood", "how dearly soldiers are held", 1.0, 20.0),
     Knob("levy", "income expected to go into the next recruits", 0.0, 1.2),
     Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
-    Knob("glance", "distrust of a single scouting report", 0.0, 1.0),
+    Knob("glance", "distrust of what reports leave open", 0.0, 1.0),
     Knob("unknown", "units expected where nobody has looked", 25.0, 80.0),
     Knob("mage_fear", "respect for enemy spellcasters", 1.0, 2.6),
     Knob("tailor", "recruiting against the enemies around", 0.0, 1.0),
