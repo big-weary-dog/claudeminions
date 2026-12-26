@@ -7,9 +7,10 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
-from .. import brief, codes, gamedata
+from .. import brief, gamedata
 from ..orders import Commander
 from ..ask import captains
+from ..ask.companies import affordable, crowds, free, room
 from . import building
 from .month import Month
 from .parts import Part
@@ -132,25 +133,6 @@ def share(armies: list[tuple[Commander, list]], band: float) -> list[dict]:
             *({"do": "gather", "who": n, "troops": {str(k): many for k, many in lot.items()}} for n, lot in lots.items() if lot)]
 
 
-def room(c: Commander) -> int:
-    return min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD)
-
-
-def crowds(view) -> dict[int, int]:
-    """Soldiers without a leader: {land: how many}."""
-    return {n: many for n in sorted(view.mine) if (many := len(brief.idle_troops(view, n))) >= FEW}
-
-
-def free(view, moved: set[int], mason: int = 0) -> list[Commander]:
-    """Captains on our land with neither soldiers nor orders. One of them stays at home for the recruits."""
-    f = view.orders
-    out = [c for c in f.commanders if c.number not in moved and c.number != mason and c.order == codes.DEFEND and not f.army(c)
-           and c.unit.province in view.mine and not gamedata.kind(c.unit.kind).mage and gamedata.kind(c.unit.kind).leads >= captains.CAPTAIN
-           and c.name != view.gods.get(f.nation)]
-    stays = next((c for c in out if c.unit.province == view.home), None)
-    return [c for c in out if c is not stays]
-
-
 def pairs(view, heads: list[Commander], waiting: dict[int, int], hire: Callable[[int], bool]) -> list[tuple[Commander, int, int]]:
     """Who goes where, and how many months that takes. Whoever is a month away is there as soon as a captain hired on the spot,
     and costs nothing. Where one can be hired, nobody comes from farther away. The nearest go first, then to the biggest crowds."""
@@ -164,19 +146,10 @@ def pairs(view, heads: list[Commander], waiting: dict[int, int], hire: Callable[
     return out
 
 
-def affordable(view, n: int) -> tuple[int, int] | None:
-    """The captain we could hire there this month: (type, gold)."""
-    f = view.orders
-    if f.provinces[n].commanders or view.reports[n].fort_holder != f.nation:
-        return None
-    pick = captains.leader(view, n)
-    return pick if pick and pick[1] <= f.gold else None
-
-
 def fetch(view, moved: set[int], mason: int = 0, size: Callable[[Commander], int] = room) -> tuple[list[dict], Counter]:
     """Orders for the captains who go, and room for how many soldiers arrives where next month."""
     orders, coming = [], Counter()
-    for c, n, months in pairs(view, free(view, moved, mason), crowds(view), lambda n: bool(affordable(view, n))):
+    for c, n, months in pairs(view, free(view, moved, mason), crowds(view, FEW), lambda n: bool(affordable(view, n))):
         orders.append({"do": "move", "who": c.number, "to": view.paths(n)[c.unit.province][1]})
         coming[n] += size(c) if months == 1 else 0
     return orders, coming
@@ -185,7 +158,7 @@ def fetch(view, moved: set[int], mason: int = 0, size: Callable[[Commander], int
 def hires(view, coming: Counter) -> list[dict]:
     """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `recruiting.recruit` sees to it."""
     out, purse = [], view.orders.gold
-    for n, many in crowds(view).items():
+    for n, many in crowds(view, FEW).items():
         if not view.reports[n].fort and many - coming[n] >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
             purse -= pick[1]
             out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})

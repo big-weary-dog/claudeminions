@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .. import gamedata
 from ..orders import SCHOOLS
-from ..ask import scholars
+from ..ask import spells
 from .month import Month
 from .parts import Part
 
@@ -33,18 +32,15 @@ class Goal:
 
 def goals(view) -> list[Goal]:
     """Everything worth researching that somebody of ours could use, not yet known. In no order."""
-    f, levels, out = view.orders, scholars.reach(view), []
-    able = lambda needs: all(levels.get(p, 0) >= n for p, n in needs.items())                # noqa: E731
-    for s in gamedata.spells():
-        if not s.school or s.level <= f.research.get(s.school, 9) or s.nations and f.nation not in s.nations or not able(s.needs):
-            continue
+    out = []
+    for s in spells.unresearched(view):
         value = BATTLE.get(s.name, 0) or SEARCHES.get(s.name, 0)
         if s.nations and s.ritual and s.effect in SUMMONS:
             value = max(value, 5)                       # the nation's own creatures
         if value:
             out.append(Goal(s.name, s.school, s.level, value))
-    for i in gamedata.items():
-        if i.level > f.research["Construction"] and "researchbonus" in i.abilities and not i.nations and able(i.needs) and sum(i.gems.values()) < 20:
+    for i in spells.unforged(view):
+        if "researchbonus" in i.abilities and not i.nations and sum(i.gems.values()) < 20:
             out.append(Goal(i.name, "Construction", i.level, SCHOLARS))
     return out
 
@@ -72,9 +68,7 @@ def queue(view, school: str, level: int) -> list[str]:
 
 def battle_magic(view, who) -> int:
     """How useful a mage is to an army with what we know now."""
-    levels, known = view.orders.levels(who), view.orders.research
-    return sum(BATTLE[s.name] for s in gamedata.spells() if s.name in BATTLE and s.school and s.level <= known.get(s.school, -1)
-               and (not s.nations or view.orders.nation in s.nations) and all(levels.get(p, 0) >= n for p, n in s.needs.items()))
+    return sum(BATTLE[s.name] for s in spells.castable(view, who) if s.name in BATTLE)
 
 
 STUDY = Part("study", "which spell or item the research is for", keeps=("goal",))
