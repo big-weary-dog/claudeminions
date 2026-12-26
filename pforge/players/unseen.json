@@ -1,0 +1,15 @@
+{"about": "Independent garrisons as they fought, from 3869 first met in recorded games of the bot (scripts/growth.py: rounds 1, 2, 3, 5 and indies, starts with seeds 200001-3, 720001-3 and 730001-3), horses left out. 400 spread evenly from weakest to strongest stand for them all, and of those the 12 whose average chance is closest to that of the 400 are kept, over 800 armies of those games (no result of a fight used). Only attacked lands are in it, so it may lean towards the weak.",
+"garrisons": [
+{"chiefs": [1600, 1602], "troops": [[1600, 10], [1601, 13]]},
+{"chiefs": [35, 35, 35], "troops": [[18, 30], [29, 8], [33, 9]]},
+{"chiefs": [141, 1597], "troops": [[1592, 25], [1593, 25]]},
+{"chiefs": [35, 35, 35, 240], "troops": [[18, 13], [33, 14], [39, 25]]},
+{"chiefs": [1600, 1600, 1602], "troops": [[1600, 59], [1601, 33]]},
+{"chiefs": [35, 35, 35, 240], "troops": [[18, 52], [33, 14], [39, 21]]},
+{"chiefs": [36, 36, 36], "troops": [[29, 20], [31, 35], [40, 12]]},
+{"chiefs": [122, 122, 122, 122, 122], "troops": [[125, 5], [361, 10], [453, 1], [454, 5], [455, 8], [456, 5], [457, 4], [458, 5], [459, 4], [460, 5], [461, 6], [466, 1], [468, 8], [487, 1]]},
+{"chiefs": [141, 141, 1598], "troops": [[1594, 78], [1595, 41]]},
+{"chiefs": [45, 45, 240], "troops": [[18, 1], [19, 13], [39, 16]]},
+{"chiefs": [136, 136, 136], "troops": [[137, 66]]},
+{"chiefs": [36, 36, 36, 240], "troops": [[29, 22], [31, 35], [40, 24]]}
+]}

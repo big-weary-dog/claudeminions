@@ -34,6 +34,7 @@ through `Month.do`.
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
 | How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
 | Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |
+| Who may stand in a land that nobody has looked at, and how likely do we win against them? | `ask/unseen.py` |
 | Which spells and items could our mages reach, and which spells can one of them cast? | `ask/spells.py` |
 | What can we do this month, commander by commander and land by land? | `ask/options.py` |
 | How do things stand this month, as data? | `ask/situation.py` |
