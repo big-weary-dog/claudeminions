@@ -85,3 +85,17 @@ def test_spare_gold_first_leads_then_builds_then_levies():
     assert hire.next_use(0, 0, ["resources", "gold"], 1500, 0) == "local levy"
     assert hire.next_use(0, 0, ["resources"], 600, 0) == "local levy"
     assert hire.next_use(0, 0, ["resources"], 600, 500) == "keep"
+
+
+def test_a_month_like_the_last_costs_nothing(monkeypatch):
+    prices, foes = {WARRIOR: gamedata.gold(WARRIOR), MAMMOTH: gamedata.gold(MAMMOTH)}, FOES
+    first = hire.monthly(prices, 1100, Means(440, 786, 3), COMMANDER, foes)
+    monkeypatch.setattr(hire, "party", None)                        # would fail if it had to think again
+    again = hire.monthly(prices, 1110, Means(441, 788, 3), COMMANDER, foes)
+    assert again.keys() == first.keys()
+    for gold, have, men in ((1100, Means(440, 786, 3), first), (1110, Means(441, 788, 3), again)):
+        assert max(hire.used(men, prices, gold, have).values()) <= 1
+
+
+def test_two_nations_pay_more_for_a_fort():
+    assert hire.fort_price(60) == 1000 and hire.fort_price(53) == 1500 == hire.fort_price(7)

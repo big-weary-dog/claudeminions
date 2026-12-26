@@ -30,7 +30,7 @@ LEFT, RIGHT = 61, 57                    # the two nations that fight; any two wo
 OTHERS = 50, 51                         # they get the other starting places, so that nobody starts among the armies
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
 TRIAL = 30                              # militia, to try a province out
-HEAD = 5                                # squads to a commander
+HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 TRIES = 3
 AT_ONCE = 5                             # games side by side
 SQUARE = re.compile(r"\(unr (\d+), hp -?\d+, lnr -?\d+ \[(\d+),(\d+)\]\)")
@@ -215,8 +215,11 @@ class Stage:
         missing = [b for (_, b), _ in places if b not in battles]
         if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
+        strange = [b for (_, b), f in places if b in battles and not _expected(battles[b], f)]
+        if strange and strict:
+            raise StageError(f"Others than those staged defended {strange}.")
         self._tidy(match)
-        return [_read(battles[b], who) if b in battles else None for (_, b), _ in places]
+        return [_read(battles[b], who) if b in battles and b not in strange else None for (_, b), _ in places]
 
     def _tidy(self, match: Match) -> None:
         """Throw a game away once it is read, 200 MB each. In a folder that somebody asked for, it stays."""
@@ -254,6 +257,17 @@ class Stage:
             if side == "left":
                 orders.order(c, MOVE, there)
         return who
+
+
+def _expected(battle: Battle, f: Fight) -> bool:
+    """Are the independents those that were staged? Now and then the game puts another garrison in their place."""
+    if not f.wild:
+        return True
+    want: Counter = Counter()
+    for s in f.right:
+        want[gamedata.kind(s.kind).name] += s.count
+    there = battle.start.get("defender", Counter())
+    return all(there[name] >= n for name, n in want.items())
 
 
 def _read(battle: Battle, who: dict[int, Who]) -> Result:
