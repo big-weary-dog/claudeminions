@@ -17,6 +17,8 @@ from .orders import BUILDING_GOLD, FORT_GOLD
 
 # Middle Age nations on land that recruit their armies, a third of them in each game
 NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 76, 81]]
+LEADERS = (70, 80, 60, 81, 52, 57, 64, 69, 62)
+HARD = (61, 56, 76, 50, 71, 63)
 IDLE = ("no army", "no free land beside us", "army too weak", "strong enough, but stayed")
 
 

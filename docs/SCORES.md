@@ -1,0 +1,37 @@
+# How good is each part of the bot?
+
+    python scripts/scores.py --before indies_tailor1       today's bot, beside an older run from the same starts
+    python scripts/scores.py --against last                and what changed since the last time
+
+It takes half a minute and plays nothing. It reads `out/drills` (staged fights) and `out/growth` (whole games), and works the odds, losses and
+guesses out afresh with today's code. So after a change to the fight model, run it again with `--against last`. Moves and purchases were made by the bot of
+the day: to score a change to those, play new games first. Every run is kept in `out/scores` with its date and commit.
+
+**Reading the table.** *Unsure* is two standard errors. Fights of one enemy, or of one start (a map and its seed), share their luck and are counted together. "?"
+there means too few to say. `*`: something in it was fitted to these same cases, so the score is flattered. `?` behind a target: our own proposal; only the 12 and
+20 lands come from the guides. `!`: clearly short of the target.
+
+| Part | What is measured |
+|---|---|
+| Odds | **Skill** is the main score: how much smaller the squared miss of the stated odds is than that of always stating the average. 1 is perfect, 0 is no use, below 0 is worse than not looking. Log-likelihood says the same but punishes false certainty harder. |
+| | **Said against won**: of the fights called 66%, were 66% won? The bands below the table show it, with a line for "about two in three". The average gap should be near 0. |
+| | **One-sided** means that one side gets 90% or more. These should be right, and lost only as often as the odds say. **Toss-ups** (30 to 70%) may go either way, so 50% right is honest there. |
+| | **Dares to call one-sided**: always saying 60% would be honest and useless, so this should grow while the gap stays small. |
+| | **Went both ways**: the same soldiers against the same enemy under five or more orders won some and lost some. It is the nearest we have to a real toss-up, since no fight was repeated exactly. Those that always went one way but were called toss-ups are where the model is merely unsure. |
+| | **campaign.chance** is the chance that the bot acts on. The rows above it fit the last weights without the fights they are scored on (by enemy, or by start), and show what the same two numbers could give. |
+| Losses | How far the foretold share of gold lost is from the real one, in staged fights. |
+| Scouting | The garrison that the bot reckons with, beside what stood there. |
+| Orders | Wins with the orders the bot uses, beside the other orders tried with the same soldiers. |
+| Recruiting | Of two armies of one price, is the one that does better also rated higher? And what soldiers cost for each land gained. |
+| Choosing moves | Attacks won, and months in which an army stood still. |
+| Whole bot | Lands after twelve months. **The headline is the top half of nations**; the groups are fixed in `trial.LEADERS` and `trial.HARD`. |
+
+**What to be careful with**
+
+- Real attacks are only those that the bot chose, and it wins most of them. That leaves little to foretell, so skill is lower there than in staged fights.
+  It also picks lands that look weaker than they are, which makes scouting look worse.
+- Only the last weights are held out. The pace of `clash`, the worth of troops in `matchup` and the orders in `lineup` were all fitted to these fights before.
+- The bot averages several scout reports, but only the last was noted. `campaign.chance` is therefore scored on a poorer guess than the bot had.
+  The row on noted odds has the real guess, but few fights.
+- Three games cannot tell two bots apart. Look at the unsure column before believing a change in lands.
+- What is not measured is listed below the table, with what would have to be recorded.
