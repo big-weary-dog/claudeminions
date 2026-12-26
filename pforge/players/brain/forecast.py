@@ -5,9 +5,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
-from ..forecast import FORECASTS, Curve, Forecast
+from ..forecast import FORECASTS, KNOWN, TAUGHT, Curve, Forecast
 from ..orders import Commander
-from ..ask import fights, unseen
+from ..ask import chances, fights, scouting, unseen
 from ..ask.fights import PLAYED, Army
 from .month import Month
 from .parts import Part
@@ -64,6 +64,24 @@ def _asks(by: Forecast):
 
 for _name, _by in FORECASTS.items():            # "raw": the rules, with blend and curve fitted anew. "taught": and what recorded fights taught
     FORECAST.version(_name)(_asks(_by))
+
+
+@FORECAST.version("parted")
+def parted(m: Month, us: Army, foe: Foe) -> Guess:
+    """Scouting and battle apart: the chance against every garrison that the reports allow, each as if we knew it to a man, averaged. No dial for doubt."""
+    now, row = m.view.reports.get(foe.land), m.memory.get("seen", {}).get(str(foe.land))
+    if not (now and now.scouted):                           # `spread` asks again about each garrison that could be there
+        return Guess(KNOWN.odds(us.line, foe.line()), KNOWN.curve) if foe.share else spread(m, us, foe)
+    if not isinstance(row, dict) or (row["holder"] or 0) > 4 or not foe.share:
+        return _asks(TAUGHT)(m, us, foe)                    # what we learned about garrisons says nothing about the armies of nations
+    known, plain = scouting.remembered(row, now.scouted.kinds), fights.Foe.of(m.view, foe.land, 0, 0, 1, m.guard.get(str(foe.land)))
+    times = plain.crowd / max(1, plain.units * fights.UNSEEN)               # more than 1 on a throne, or if they beat us once
+    asked = m.__dict__.setdefault("parted", {})             # a month asks about the same army and land many times
+    key = tuple(us.line), us.men, known, round(times, 2)
+    if key not in asked:
+        lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in scouting.possible(known)]
+        asked[key] = Guess(*chances.spread(us.line, lot, us.men))
+    return asked[key]
 
 
 UNSEEN = Part("unseen", "the odds against a land that no scout has looked at this month", scores="Odds, real attacks", usual="average")
