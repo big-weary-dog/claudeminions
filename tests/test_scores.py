@@ -8,7 +8,7 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
-from pforge.lab import scores
+from pforge.lab import drill, scores, scores_games, scores_odds
 from pforge.lab.scores import Cases, Row, average, bands, compare, gap, held_out, skill
 from pforge.players import gamedata
 
@@ -87,7 +87,7 @@ def test_other_cases_are_compared_with_care():
 
 
 def test_same_soldiers_under_other_orders_show_what_could_go_either_way(monkeypatch):
-    monkeypatch.setattr(scores, "squads", lambda text: [scores.drill.Squad(5, 5, order=text)])
+    monkeypatch.setattr(scores_odds, "squads", lambda text: [drill.Squad(5, 5, order=text)])
     fights = [{"army": str(i), "foe": foe, "won": won} for foe, results in (("x", [1, 1, 1, 1, 0]), ("y", [1] * 5), ("z", [1, 0])) for i, won in enumerate(results)]
     assert list(scores.same_soldiers(fights)) == [2] * 5 + [1] * 5 + [0] * 2
 
@@ -122,7 +122,7 @@ def _game(lands: dict[int, int], seed: int = 1) -> dict:
 
 
 def test_the_headline_counts_only_the_top_half_of_nations(monkeypatch):
-    monkeypatch.setattr(scores, "_name", str)
+    monkeypatch.setattr(scores_games, "_name", str)
     games = [{**_game({70: 14, 61: 4, 68: 9}, seed), "tag": "now", "dials": {}} for seed in range(3)]
     rows, more = scores.bot(games, "now")
     lands = {r.measure: r.score for r in rows if r and r.part == "Whole bot"}
@@ -136,7 +136,7 @@ def test_a_real_attack_is_judged_by_what_the_bot_acts_on():
         gamedata.kind(18)
     except Exception:                                                                               # noqa: BLE001
         pytest.skip("needs Dominions 6")
-    foe = scores.drill.garrisons()[0]
+    foe = drill.garrisons()[0]
     kinds = [gamedata.kind(k).name for k, _ in foe.troops]
     fight = {"ours": {"18": 60}, "theirs": {str(k): n for k, n in foe.troops}, "chiefs": {}, "seen": 20, "kinds": kinds, "won": True}
     many, few = scores.attack(fight), scores.attack({**fight, "ours": {"18": 6}})
