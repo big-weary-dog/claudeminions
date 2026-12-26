@@ -393,6 +393,10 @@ Lands after twelve months:
 | Leaders walk to soldiers who have none (`leading=fetch`) | 24 | 13.2 | 15.0 | +1.8 ± 1.1 |
 | Looking four months ahead (`plan=ahead`) | 24 | 15.0 | 15.0 | 0.0 ± 1.3 |
 
+Then captains shared out big armies, soldiers went on being hired while a fort was saved for, and nobody with an army became the prophet: 15.1 and 15.3 lands (+0.2 ± 1.1).
+Gold left over fell from 27 % to 12 % of what there was, so the last two are the default. Sharing out is not (`leading=bands`): our parties have 20 soldiers on average,
+and a typical land asks for 45.
+
 Looking ahead took no more land, but it lost 104 armies instead of 165 for the same. That is why it is the default.
 
 All of it together, against the bot as it was before (commit cb3c3db), on the three big maps with three seeds each: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89 % of
@@ -406,7 +410,7 @@ the attacks won instead of 83 %. These were separate games, in which all six pla
     python scripts/tune.py report --name first
     python scripts/tune.py stop --name first
 
-- **What it tunes.** The 32 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
+- **What it tunes.** The 41 knobs in `pforge/players/dials.py`, such as the odds needed before attacking or the month to start saving for a fort.
 - **How.** Each nation in a game plays its own settings: one as we play now, two with random changes, three with what looks best so far.
   A statistical model keeps apart what the nation, the map, each knob and luck did (`pforge/players/tuning.py`).
 - **What counts.** Lands in the second half of the year, plus 1 for each fort and 0.2 for each mage. Otherwise it would win land by never building a fort.

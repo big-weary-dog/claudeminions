@@ -33,7 +33,7 @@ class Dials:
     fort_lands: int = 6             # or from this many lands
     fort_pace: int = 4              # months between forts after that
     fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
-    fort_trust: float = 0.0         # share of the income counted on to pay for a fort while its builder is on the way
+    fort_trust: float = 0.5         # share of the income counted on to pay for a fort while its builder is on the way
     band: float = 450               # gold in soldiers that make a party of their own, to the leading "bands"
     locals_lands: int = 2           # conquered lands that raise troops each month
     locals_spare: int = 150         # gold that has to be left for that
@@ -75,7 +75,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("unseen_care", "extra caution where nobody has looked", 1.0, 2.0),
     Knob("months", "months of income a land is worth", 2, 20),
     Knob("land", "gold any land is worth besides", 0.0, 500.0),
-    Knob("blood", "how dearly soldiers are held", 1.0, 20.0),
+    Knob("blood", "how dearly soldiers are held", 0.5, 8.0),
     Knob("levy", "income expected to go into the next recruits", 0.0, 1.2),
     Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
     Knob("glance", "distrust of what reports leave open", 0.0, 1.0),
@@ -86,6 +86,11 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("ring", "preference for land around forts", 0.0, 4.0),
     Knob("people", "preference for big populations", 0.0, 6.0),
     Knob("gather", "months of marching to meet up", 0, 7),
+    Knob("ahead", "months that the war plan looks forward", 1, 7),
+    Knob("patience", "what gold next month is worth now", 0.6, 1.0),
+    Knob("early", "months with likely wins only", 0, 8),
+    Knob("sure", "the chance to win that this asks for", 0.6, 0.95),
+    Knob("leading", "big armies shared out among captains, or not", words=("fetch", "bands")),
     Knob("fort_month", "month to start saving for the second fort", 3, 14),
     Knob("fort_lands", "or lands to start saving at", 3, 14),
     Knob("fort_pace", "months between later forts", 2, 8),

@@ -7,7 +7,7 @@ from .. import gamedata
 from .month import Month
 from .parts import Part
 
-FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "claimed"), usual="nearest")
+FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "claimed"), usual="free")
 
 
 def anybody(m: Month, c) -> bool:
