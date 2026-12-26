@@ -7,8 +7,11 @@ from ..forts import price as fort_price
 from ..orders import BUILDING_GOLD, Commander
 from ..ask import buildings, hiring, means
 from ..ask.buildings import fort_sites, forts, unfinished
+from .marching import MARCHING
 from .month import Month
 from .parts import Part
+
+FAR = 99                        # months: there is no way
 
 
 def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> int:
@@ -53,21 +56,25 @@ def mason(m: Month) -> int:
 
 def to_save(m: Month, cost: int, hands: list[Commander], sites: list[int]) -> int:
     """What to keep back for the next fort. Nobody can start before the builder is there, and until then more gold comes in."""
-    walks = [m.view.paths(n)[c.unit.province][0] for n in sites for c in hands if c.unit.province in m.view.paths(n)]
-    months = min(walks) if walks else 2                         # somebody has to be hired first, or land to be taken
+    months = min((walk(m, c, n) for n in sites for c in hands), default=FAR)
+    months = months if months < FAR else 2                      # somebody has to be hired first, or land to be taken
     return max(0, int(cost - m.dials.fort_trust * months * means.income(m.view)))
+
+
+def walk(m: Month, c: Commander, site: int) -> int:
+    """Months until this commander gets there."""
+    return MARCHING(m).paths(site, [c]).get(c.unit.province, (FAR,))[0]
 
 
 def send(m: Month, people: list[Commander], site: int) -> Commander | None:
     """Whoever is nearest goes there. Returns them once they have arrived."""
-    way = m.view.paths(site)
-    who = min((c for c in people if c.unit.province in way and c.number not in m.moved), key=lambda c: (way[c.unit.province][0], c.number), default=None)
+    who = min((c for c in people if walk(m, c, site) < FAR and c.number not in m.moved), key=lambda c: (walk(m, c, site), c.number), default=None)
     if not who:
         return None
     m.moved.add(who.number)
     if who.unit.province == site:
         return who
-    m.do({"do": "move", "who": who.number, "to": way[who.unit.province][1]}, quiet=True)
+    m.do({"do": "move", "who": who.number, "to": MARCHING(m).paths(site, [who])[who.unit.province][1]}, quiet=True)
     return None
 
 
@@ -104,9 +111,9 @@ def finish(m: Month, begun: list[int], hands: list[Commander]) -> bool:
     """Put a builder back on a fort already paid for. True if that has to come before any new one."""
     v = m.view
     m.builder = not hands and not local_builder(m, begun)
-    sites = [n for n in begun if any(c.unit.province in v.paths(n) for c in hands)]
+    sites = [n for n in begun if any(walk(m, c, n) < FAR for c in hands)]
     if sites:
-        site = min(sites, key=lambda n: min(v.paths(n)[c.unit.province][0] for c in hands if c.unit.province in v.paths(n)))
+        site = min(sites, key=lambda n: min(walk(m, c, n) for c in hands))
         if here := send(m, hands, site):
             m.do({"do": "build fort", "who": here.number})
     return bool(sites) or not hands                     # not if it lies out of reach
@@ -119,7 +126,7 @@ def chosen_site(m: Month, hands: list[Commander], sites: list[int]) -> int:
     cost = fort_price(f.nation)
     if old == hands[0].unit.province and f.gold + 0.7 * means.income(v) >= cost and not (v.reports[old].fort or v.reports[old].building):
         sites = [old, *(n for n in sites if n != old)]          # no second thoughts when it is nearly paid for
-    near = lambda n: min((v.paths(n).get(c.unit.province, (99,))[0] for c in hands), default=99)     # noqa: E731
+    near = lambda n: min((walk(m, c, n) for c in hands), default=FAR)     # noqa: E731
     return old if old in sites else min(sites, key=lambda n: near(n) + sites.index(n))
 
 

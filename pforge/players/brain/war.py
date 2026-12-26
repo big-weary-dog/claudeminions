@@ -17,6 +17,7 @@ from .. import codes, gamedata
 from ..orders import Commander
 from ..ask import captains, means, strength
 from . import buying, forecast, marches, prizes
+from .marching import MARCHING
 from .month import Month
 from .parts import Part
 
@@ -94,6 +95,12 @@ def choosy(m: Month, near: list[int]) -> set[tuple[int, ...]]:
         tuple(x for x in crowd if x != i) for crowd in crowds if 3 < len(crowd) <= CLOSE for i in crowd}
 
 
+def led(go, team: list[Commander], more: Counter, meet: int, fetch: int) -> int:
+    """Months until the recruits of next month in *fetch* are at *meet*: they go no faster than the leaders who wait for them there."""
+    heads = [c for c in team if c.unit.province == fetch]
+    return go.paths(meet, heads, more).get(fetch, (99,))[0] + 1
+
+
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
             scores="Choosing moves", usual="ahead")
 
@@ -101,13 +108,12 @@ PLAN = Part("plan", "what the armies could do: the lands each party can take alo
 @PLAN.version("together")
 def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
     """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch."""
-    view, dials, out = m.view, m.dials, {}
+    view, dials, go, out = m.view, m.dials, MARCHING(m), {}
     prices = [price(view, p) for p in parties]
     might = [strength.army(view, list(p.team)) for p in parties]
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
     for meet in sorted(meets):
-        way = view.paths(meet)
-        steps = [way.get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
+        steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))
         groups = GROUPS(m, near)
         for group in sorted(groups):
@@ -118,6 +124,8 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             more = sum((parties[i].recruits for i in group), Counter())
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
+            if fetch and (months := max(months, led(go, team, more, meet, fetch))) > dials.gather:
+                continue
             for t in recalled(m, team, more, meet, lambda: forecast.targets(m, team, meet, more)):              # noqa: B023
                 land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = dared(m, t)
@@ -204,12 +212,14 @@ def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     team = [c for x in parties for c in x.team]
     if not p.months:
         return marches.attack(m, team, p.land)
-    way, fetch = m.view.paths(p.meet), any(x.late for x in parties)
-    for c in team:
-        if c.unit.province == p.meet or fetch and c.unit.province == m.view.home:        # home waits for the recruits
-            m.moved.add(c.number)
-        else:
-            m.all([c], "move", to=way[c.unit.province][1])
+    go, fetch = MARCHING(m), any(x.late for x in parties)
+    for x in parties:
+        way = go.paths(p.meet, x.team, x.recruits)
+        for c in x.team:
+            if c.unit.province == p.meet or fetch and c.unit.province == m.view.home:        # home waits for the recruits
+                m.moved.add(c.number)
+            else:
+                m.all([c], "move", to=way[c.unit.province][1])
     if fetch:
         m.memory["massing"] = [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn]
 

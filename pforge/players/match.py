@@ -72,19 +72,21 @@ class Ground:
     blocked: set[int]
     borders: dict[frozenset, int]
     starts: int
+    terrain: dict[int, int]                 # the kind of ground, as the bits of a map file
 
     @classmethod
     def read(cls, folder: Path) -> "Ground":
         texts = [f.read_text("latin-1") for f in plane_files(folder)]
         _, names, links = read_links(texts)
-        blocked, borders, base = set(), {}, 0
+        blocked, borders, terrain, base = set(), {}, {}, 0
         for text in texts:
             lands = [(int(a), int(b)) for a, b in re.findall(r"^#terrain (\d+) (\d+)", text, re.M)]
             blocked |= {base + n for n, mask in lands if mask & (SEA | CAVE_WALL)}
+            terrain |= {base + n: mask for n, mask in lands}
             borders |= {frozenset((base + int(a), base + int(b))): int(kind)
                         for a, b, kind in re.findall(r"^#neighbourspec (\d+) (\d+) (\d+)", text, re.M)}
             base += max(n for n, _ in lands)
-        return cls(names, links, blocked, borders, len(re.findall(r"^#start ", texts[0], re.M)))
+        return cls(names, links, blocked, borders, len(re.findall(r"^#start ", texts[0], re.M)), terrain)
 
 
 class Match:
@@ -193,7 +195,7 @@ class Match:
     def view(self, nation: int | None = None) -> View:
         """What this player knows. Orders saved earlier this month are still there."""
         g = self.ground
-        view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders)
+        view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders, g.terrain)
         view.silent = set(self.about.get("silent", []))
         view.home = self.about.get("homes", {}).get(str(view.orders.nation), 0)
         file = self.order_file(nation)

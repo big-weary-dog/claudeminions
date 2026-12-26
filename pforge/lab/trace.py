@@ -18,6 +18,7 @@ from dataclasses import replace
 from ..players import codes, gamedata
 from ..players.ask import captains, situation, strength
 from ..players.brain import forecast, marches, war
+from ..players.brain.marching import MARCHING
 from ..players.brain.month import Month
 from .sight import sight
 
@@ -100,7 +101,7 @@ def reasons(m: Month) -> dict[int, tuple]:
         elif stage == "onward":
             onward[people[n].unit.province].append(people[n])
     for here, team in onward.items():
-        aim = marches.seek(m.view, here, lambda p: any(marches.fit(m, team, m.nerve, p)))
+        aim = MARCHING(m).seek(team, lambda p: any(marches.fit(m, team, m.nerve, p)))
         for c in team:
             out[c.number] = ("patrol" if c.order == codes.PATROL else "walk" if c.target == aim else "shuffle", 0, 0, 0)
     return out
@@ -116,7 +117,7 @@ class Watch:
         view, f, whys = m.view, m.f, reasons(m)
         mine = {c.number: i for i, p in enumerate(m.parties) for c in p.team}
         used = {n: p for p in m.chosen for n in p.party}
-        ways, near = {}, defaultdict(list)
+        near = defaultdict(list)
         for p in m.tried:
             for i in p.party:
                 near[i].append(p)
@@ -137,7 +138,7 @@ class Watch:
                 row["half"] = _half(m, c, goal, used.get(i))
             parties.append(row)
         led = {u.number for c in f.commanders for u in f.army(c)}
-        waits, loose = {}, []
+        waits, loose, go = {}, [], MARCHING(m)
         idle = [c for c in f.commanders if not f.army(c) and situation.leads(view, c) >= 10 and not gamedata.kind(c.unit.kind).mage
                 and c.name != view.gods.get(f.nation) and c.unit.province in view.mine]
         for n in sorted({u.province for u in f.units.values() if u.squad == -1 and u.owner == f.nation}):
@@ -147,9 +148,8 @@ class Watch:
                     continue
                 for u in units:
                     waits[u.number] = self.waits.get(u.number, f.turn)
-                ways[n] = ways.get(n) or view.paths(n)
                 loose.append({"at": n, "men": len(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
-                              "lost": sum(u.number in self.were_led for u in units), "nearest": min((ways[n].get(c.unit.province, (99,))[0] for c in idle), default=99),
+                              "lost": sum(u.number in self.were_led for u in units), "nearest": min((go.paths(n, [c]).get(c.unit.province, (99,))[0] for c in idle), default=99),
                               "mage": any(c.unit.province == n and situation.leads(view, c) >= 10 and gamedata.kind(c.unit.kind).mage for c in f.commanders),
                               "fresh": sum(waits[u.number] == f.turn for u in units), "since": min(waits[u.number] for u in units),
                               "worth": round(sum(strength.worth(u.kind) for u in units))})

@@ -42,11 +42,13 @@ class View:
     """What the turn file shows its player, and the orders being written for it."""
 
     def __init__(self, turn_file: Path, links: dict[int, list[int]], blocked: set[int], names: dict[int, str],
-                 borders: dict[frozenset, int] | None = None):
+                 borders: dict[frozenset, int] | None = None, terrain: dict[int, int] | None = None):
         data = Path(turn_file).read_bytes()
         self.orders = o.OrderFile(o.from_turn(data))
         self.links, self.blocked, self.names = links, blocked, names
         self.borders = borders or {}                        # pairs of provinces with a river, a pass or a wall between them
+        self.terrain = terrain or {}                        # the kind of ground, as the bits of a map file
+        self.far = False                                    # whether orders may name a land more than one step away: see brain/marching.py
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)
         # the scores are month by month, and the rivals' only if the game shows them

@@ -28,6 +28,7 @@ class Month:
         self.given: list[dict] = []                                     # the orders, as they were given
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
+        self.reaches: dict = {}                                         # who gets where in a month, for marching.py: the same all month
         self.saving = 0                                                 # gold that is kept back for a building
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts

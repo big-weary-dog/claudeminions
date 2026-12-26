@@ -159,6 +159,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
 | `groups` | which parties the plan considers together | `nearest` each alone, or the nearest two, three and so on; `choosy` also any two or three of the nearest six, and a crowd without one of its members | `war.py` |
 | `dealing` | whether soldiers change hands before the armies leave | `stand` everybody keeps theirs; `weighed` in each land of ours a few other deals among the captains there are tried, and the one whose war plan is worth most is made: all with one, even shares, or two or three to one; `tested` the same deals, each played through on paper for the `ahead` months beside leaving things alone, with the same luck for both, and made only if it brings more by over two standard errors, counting the dead, lost battles and captains | `war.py`, `dealing.py`, `playout.py` |
+| `marching` | how far an army gets in a month, for every part that sends somebody somewhere | `step` one land; `full` as far as the slowest of commander and soldiers can go | `marching.py` |
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |
@@ -360,6 +361,25 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 - There is no smallest army. Nerve divides the odds, so a careful bot sees a worse chance.
 - The best set of moves is searched for with no army used twice and no land taken twice. It keeps the best 40 half-made plans at each step, so it can miss the very best.
 - Whoever has no move worth making goes towards a place they can take, to a stronger army, or to the border.
+
+### How far armies march
+
+`ask/travel.py` says how far an army gets in a month. What the ground costs comes from the players' wiki, how far each type marches from the
+game's own program (`Kind.march`). `scripts/travel.py play` gives random marching orders in real games and `check` compares: of 5902 marches
+in five games 98% went as forecast.
+
+- The slowest of commander and soldiers decides. One order for the far land is enough. An army crosses its own land only, and may attack at the end.
+- The first step is always allowed, even if it costs more than a whole month has.
+- **Armour slows an army on the map**: up to 6 points for mail, nothing for shields and helmets. A commander goes 2 points farther than a
+  soldier of the same type, and riders go as their mounts do. The map move in the unit's table leaves all of that out.
+- Snow makes each half step a point dearer. It lies where the cold of the dominion and the season add up to 1 or more: a degree colder in
+  months 9 to 11 of each twelve, warmer in 3 to 5, never in caves. Rivers can be crossed under the same condition, passes at -1 or less.
+  The turn file tells the dominion's cold in our own lands only; others are taken for mild.
+- Marches on foot of two steps or more: in the two games not used to find the rule for armour, 119 of the 121 it promises arrived, and 43
+  that it does not promise arrived as well. Fliers: 54 of 55 in all five games.
+- In two games of the bot with `marching=full`, played before armour was counted, 104 of 199 far marches arrived, and some armies tried the
+  same one for months. The troops of 125 are roughly known: this rule would have ordered 42 of them, of which 41 arrived.
+- Not known: how old a commander is (the old are slower) and whether stealthy troops pay less in the lands of others, as the wiki says.
 
 ### Expansion, measured against good players
 
