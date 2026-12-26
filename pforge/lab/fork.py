@@ -76,8 +76,9 @@ class Line:
 
 
 def play(world: Path, seed: int, at: list[int], after: int, change: dict, usual: dict | None = None) -> list[dict]:
-    """In each month of *at* one nation after another may differ: a row for each nation, with what it owned in the *after* months that followed,
-    "with" the change and "without". A month in which nobody would do anything else is not played twice."""
+    """In each month of *at* the game is also played on in a copy where every nation gives its orders with *change* for that one month: all may
+    differ there at once. A row for each nation, with what it owned in the *after* months that followed, "with" the change and "without". A month
+    in which nobody would do anything else is not played twice."""
     rows, sides, course = [], [], {}
     who = trial.nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="fork_", ignore_cleanup_errors=True) as place:

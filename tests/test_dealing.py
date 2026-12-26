@@ -10,7 +10,7 @@ import pytest
 from pforge.players import gamedata
 from pforge.players.ask import captains, companies, fights, strength
 from pforge.players.bots import Bot
-from pforge.players.brain import dealing, forecast, leading, prizes, war
+from pforge.players.brain import dealing, forecast, leading, playout, prizes, war
 from pforge.players.brain.month import Month
 from pforge.players.brain.temper import STEWARD, tuned
 from pforge.players.forecast import Curve
@@ -104,11 +104,93 @@ def test_deals_that_are_turned_down_leave_no_trace(realm, monkeypatch):
     assert m.dice.getstate() == dice and json.dumps(m.memory) == memory and not m.tried and not m.given and m.view.orders is m.f
 
 
-def test_recorded_months_give_orders_that_go_through(tmp_path, monkeypatch):
+@pytest.fixture
+def paper(realm, monkeypatch):
+    """The same realm for `tested`: how many guard each land is set by the test, and a captain costs 30."""
+    guards = {2: 10, 3: 10}
+    monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=guards[n]))
+    monkeypatch.setattr(captains, "leader", lambda view, n: (1, 30))
+    return lambda *armies, **settings: realm(*armies, **{"dealing": "tested", **settings}), guards
+
+
+def test_an_army_far_too_large_for_two_weak_lands_is_cut_in_two(paper, monkeypatch):
+    month, _ = paper
+    m = month({FOOT: 80}, {})
+    assert handed(monkeypatch, m) == {1: {FOOT: 40}, 2: {FOOT: 40}} and m.promised["dealing"] > 0
+
+
+@pytest.mark.parametrize("guards", [{2: 70, 3: 10}, {2: 70, 3: 70}], ids=["one strong neighbour", "nothing but strong ones"])
+def test_an_army_that_only_beats_them_whole_stays_whole(paper, monkeypatch, guards):
+    month, there = paper
+    there.update(guards)
+    m = month({FOOT: 80}, {})
+    assert handed(monkeypatch, m) == {} and "dealing" not in m.promised
+
+
+def test_when_nothing_is_better_it_is_as_if_nothing_was_tried(paper, monkeypatch):
+    month, guards = paper
+    guards.update({2: 70, 3: 70})
+    monkeypatch.setattr(Month, "do", lambda *a, **k: pytest.fail("an order was given"))
+    m = month({FOOT: 40}, {})
+    dice, memory, teams = m.dice.getstate(), json.dumps(m.memory), [m.f.commanders]
+    assert war.DEALING(m, teams) is teams and m.dice.getstate() == dice and json.dumps(m.memory) == memory
+    assert not m.tried and not m.given and not m.promised and m.view.orders is m.f
+
+
+def test_the_same_seed_gives_the_same_answer(paper, monkeypatch):
+    month, _ = paper
+    answers = []
+    for _ in range(2):
+        m = month({FOOT: 80}, {})
+        answers.append((handed(monkeypatch, m), m.promised["dealing"]))
+    assert answers[0] == answers[1]
+
+
+def course(m):
+    table = dealing.Table(m, [[c for c in m.f.commanders if m.f.army(c)]])
+    return table.course(table.armies)
+
+
+def test_the_same_luck_plays_the_same_months(paper):
+    month, guards = paper
+    guards.update({2: 60, 3: 60})
+    c = course(month({FOOT: 80}, {}))
+    assert c.play(0.3) == c.play(0.3) and len({c.play(x / 20) for x in range(20)}) > 1
+
+
+def test_a_lost_battle_costs_men_and_brings_nothing(paper, monkeypatch):
+    month, guards = paper
+    guards.update({2: 60, 3: 60})
+    c = course(month({FOOT: 80}, {}, early=0))
+    monkeypatch.setattr(playout, "fate", lambda luck, land: 0.999)
+    gold, won = c.play(0.0)
+    assert won == 0 and gold < 0
+
+
+def test_captains_cost_only_when_none_is_spare(paper):
+    month, _ = paper
+    c = course(month({FOOT: 80}, {}))
+    state = playout.Paper(c, 0.5)
+    assert state.spare == 1
+    state.leaders(1, 0)
+    assert state.gold == 0
+    state.leaders(1, 1)
+    assert state.gold == pytest.approx(-30 * c.m.dials.patience)
+    state.leaders(-1, 1)
+    assert state.spare == 1
+
+
+def test_two_halves_make_the_whole_again():
+    whole = playout.Host(1, {0: 1.0, 2: 0.5})
+    assert playout.joined(playout.halves(whole)) == whole
+
+
+@pytest.mark.parametrize("version", ["weighed", "tested"])
+def test_recorded_months_give_orders_that_go_through(version, tmp_path, monkeypatch):
     """Every commander ends up with exactly the soldiers of the deal, nobody is lost, and only those without orders took part."""
     if not MONTHS:
         pytest.skip("record months with scripts/same.py first")
-    file, game, seen = tmp_path / "turn.trn", pickle.loads(MONTHS[0].read_bytes()), []
+    file, games, seen = tmp_path / "turn.trn", [pickle.loads(x.read_bytes()) for x in MONTHS], []
 
     def hand_over(m, heads, lots, usual=dealing.hand_over):
         men = lambda: Counter(u.kind for c in m.f.commanders for u in m.f.army(c))                               # noqa: E731
@@ -118,10 +200,12 @@ def test_recorded_months_give_orders_that_go_through(tmp_path, monkeypatch):
         assert all(Counter(u.kind for u in m.f.army(c)) == dealing._types(lots).get(c.number, Counter()) for c in heads)
         seen.append(m.f.turn)
     monkeypatch.setattr(dealing, "hand_over", hand_over)
-    for month in game["months"][::2]:
+    for game, month in ((g, x) for g in games for x in g["months"][::2]):
         for turn in month["turns"].values():
             file.write_bytes(turn["file"])
             view = View(file, *game["ground"])
             view.home, view.silent = turn["home"], set(turn["silent"])
-            Bot(tuned(STEWARD, {"dealing": "weighed"}), turn["seed"], json.loads(json.dumps(turn["memory"]))).turn(view)
+            Bot(tuned(STEWARD, {"dealing": version}), turn["seed"], json.loads(json.dumps(turn["memory"]))).turn(view)
+        if len(seen) >= 3:                                              # enough to have seen it work
+            break
     assert seen

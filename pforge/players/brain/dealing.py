@@ -11,7 +11,7 @@ from copy import copy, deepcopy
 from .. import gamedata
 from ..ask import captains, companies, strength
 from ..orders import Commander, Unit
-from . import leading, marches, prizes, war
+from . import leading, marches, playout, prizes, war
 from .month import Month
 
 SHARES = ((1,), (1, 1), (2, 1), (3, 1), (2, 1, 1))      # who gets how much. More than two even shares are tried as far as there are leaders
@@ -100,31 +100,71 @@ def hand_over(m: Month, heads: list[Commander], lots: Armies) -> None:
             marches.arrange(m, c)
 
 
+class Table:
+    """What the versions below share: the plan that the armies would have after a deal."""
+
+    def __init__(self, m: Month, teams: list[list[Commander]]):
+        self.m, self.armies, self.lands = m, led(m), {}
+        self.worth_of, self.levy, self.recall = prizes.PRIZE(m), war.next_levy(m), {}
+        if m.temper.split:                                              # who keeps armies together does not mind who leads whom
+            self.lands = dealers(m, self.armies)
+        self.able = {c.number for team in teams for c in team} | {c.number for heads in self.lands.values() for c in heads}
+
+    def plan(self, armies: Armies) -> tuple[Month, list[war.Party], list[war.Play]]:
+        now = supposed(self.m, armies, self.recall)
+        people = [c for c in self.m.f.commanders if c.number in self.able and armies.get(c.number)]
+        parties = war.gathered(now, _by_land(people), self.levy)
+        return now, parties, war.best(war.PLAN(now, parties, self.worth_of))
+
+    def course(self, armies: Armies) -> playout.Course:
+        """How the coming months go on paper after this deal."""
+        now, parties, plan = self.plan(armies)
+        view = self.m.view
+        captain = captains.leader(view, view.home) if view.home in view.mine else None
+        spare = sum(not armies.get(c.number) for n in view.mine for c in leading.heads(self.m, n))          # captains who have nobody to lead
+        return playout.Course(now, parties, plan, self.worth_of, spare, captain[1] if captain else 0)
+
+    def settle(self, teams: list[list[Commander]], chosen: dict[int, Armies], gold: float) -> list[list[Commander]]:
+        """The orders for these deals, and the teams that come of them. *gold* is what they promise."""
+        if not chosen:
+            return teams
+        self.m.promised["dealing"] = gold
+        for n, lots in chosen.items():
+            hand_over(self.m, self.lands[n], lots)
+        return [t for team in captains.armies(self.m.view, 1) if (t := [c for c in team if c.number in self.able])]
+
+
 @war.DEALING.version("weighed")
 def weighed(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
     """Land by land, the deal whose plan is worth most. As they stand, if nothing beats that."""
-    armies, worth_of, levy, recall = led(m), prizes.PRIZE(m), war.next_levy(m), {}
-    free = {c.number for team in teams for c in team}
-    if not m.temper.split or not (lands := dealers(m, armies)):         # who keeps armies together does not mind who leads whom
+    table = Table(m, teams)
+    if not table.lands:
         return teams
-
-    def value(armies: Armies) -> float:
-        now = supposed(m, armies, recall)
-        people = [c for c in m.f.commanders if c.number in able and armies.get(c.number)]
-        return war.altogether(tuple(war.best(war.PLAN(now, war.gathered(now, _by_land(people), levy), worth_of))))
-    able = free | {c.number for heads in lands.values() for c in heads}
-    top = value(armies)
-    as_is, chosen = top, {}
-    for n, heads in lands.items():
+    armies, chosen = table.armies, {}
+    top = as_is = war.altogether(tuple(table.plan(armies)[2]))
+    for n, heads in table.lands.items():
         for lots in deals(armies, heads):
-            if (gold := value(armies | lots)) > top + A_COIN:
+            if (gold := war.altogether(tuple(table.plan(armies | lots)[2]))) > top + A_COIN:
                 top, chosen[n] = gold, lots
         armies = armies | chosen.get(n, {})
-    if chosen:
-        m.promised["dealing"] = top - as_is
-    for n, lots in chosen.items():
-        hand_over(m, lands[n], lots)
-    return [t for team in captains.armies(m.view, 1) if (t := [c for c in team if c.number in able])] if chosen else teams
+    return table.settle(teams, chosen, top - as_is)
+
+
+@war.DEALING.version("tested")
+def tested(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
+    """Land by land, the deal that brings most when the next months are played through on paper, and only if it surely beats leaving things
+    as they are: see playout.py. In recorded turns nearly all that `weighed` hoped for lay in lands to be taken later, and it did not come."""
+    table = Table(m, teams)
+    if not table.lands:
+        return teams
+    armies, chosen, gold = table.armies, {}, 0.0
+    for n, heads in table.lands.items():
+        if not (some := deals(armies, heads)):
+            continue
+        if found := playout.better(m, table.course(armies), [table.course(armies | lots) for lots in some]):
+            chosen[n] = some[found[0]]
+            armies, gold = armies | chosen[n], gold + found[1]
+    return table.settle(teams, chosen, gold)
 
 
 def _by_land(people: list[Commander]) -> list[list[Commander]]:

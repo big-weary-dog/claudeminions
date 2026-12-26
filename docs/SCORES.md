@@ -54,6 +54,12 @@ that the record does not say (runs from before it was noted).
   settle it if they keep spreading as they did. Under 5 games nothing is told. With many measures in the table, one outside its margin can
   be chance: that is why the rule names the measure that decides beforehand.
 
+**What one decision brought.** `python scripts/fork.py play --maps out/mapnuke/big_a --change dealing=weighed --tag deals` plays a game, and in each
+month of `--at` plays a copy on in which everybody gives that month's orders with the change, and all further months as usual. `show deals` holds
+the nations whose orders differed against what they owned `--after` months later without the change, with margins of two standard errors, and
+beside them the nations that did nothing else, which show luck alone. Where a part says what it expects to gain (`Month.promised`), the lands won
+are also shown by size of promise.
+
 **What the soldiers did all year.** `python scripts/growth.py play --maps ... --tag before --trace`, then `python scripts/growth.py idle before`: soldiers by cause (attacking, marching to meet
 others, waiting without a leader, and why), what each cause may have cost in lands, and what could have been attacked in the same months. `--nation 60` prints a diary, `--who 154` follows one
 commander with the plans he passed over. The code is `pforge/lab/trace.py`. It changes no order. Two versions of parts came out of that work, both off by default: `leading=fetch` brings
