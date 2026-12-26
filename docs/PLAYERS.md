@@ -153,7 +153,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | Part | What it decides | Versions | Module |
 |---|---|---|---|
 | `garrisons` | how many stand in a land, from all reports so far | `narrowed` | `garrisons.py` |
-| `forecast` | the odds of an army against a garrison, how often such odds win, what they cost | `played` types against types, then played through; `summed` strengths only; `raw` the same rules with a curve fitted anew; `taught` also with lessons from recorded fights | `forecast.py` |
+| `forecast` | the odds of an army against a garrison, how often such odds win, what they cost | `played` types against types, then played through; `summed` strengths only; `raw` the same rules with a curve fitted anew; `taught` also with lessons from recorded fights; `parted` scouting and battle apart (see "Two doubts"), and none of the dials for doubt | `forecast.py` |
 | `unseen` | the odds against a land that no scout has looked at this month | `average` like any land, one garrison of `unknown` (48) units, and `unseen_care` (1.25) against the odds; `spread` the chance averaged over 12 garrisons that stand for those recorded games met (`unseen.json`), and neither dial | `forecast.py` |
 | `prize` | what a land is worth, 0 for one we must not touch | `income` taxes of `months`, and `ring` (1.5) gold for each resource of a land beside a fort; `levy` instead of `ring`, the soldiers that those resources would really buy at our forts with the gold there is | `prizes.py` |
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
@@ -282,6 +282,26 @@ armies and lands in the recorded months the new rules alone move its chance to w
 
 Then 2,166 real fights showed where the equipment misleads. Each of these held in both halves of the games. Barbarians, Wolf Tribe and Deer Tribe count as 0.7, 0.75 and
 0.8 of what they look like, and Woodsman blowpipes as 1.6. A mage among them makes 1.12 times as much, not 1.6 as we had assumed.
+
+**Two doubts.** Who stands there, and who wins if we know that, are two questions. `ask/scouting.py` answers the first and knows no armies. `KNOWN` in `forecast.py`
+answers the second, fitted only on true garrisons (`known.json`). `ask/chances.py` averages the second over the first and says how much of the doubt comes from each.
+`python scripts/odds.py "25 Heavy Infantry" "about 50, 60: Militia, Archer" --sizes 10 20 40` works out any fight, and `python scripts/odds_learn.py ../*/out --write` makes both
+tables again and judges them. What reports tell, from 10,883 monthly looks in nine starts, against the garrisons that lands began with, where nobody has fought since:
+
+| Looks | Off by | Within a quarter | 90% range holds | Width of that range, against the number |
+|---|---|---|---|---|
+| 1 | 19% | 72% | 89% | 0.86 |
+| 2 | 14% | 85% | 87% | 0.60 |
+| 3 | 11% | 92% | 89% | 0.49 |
+| 4 to 6 | 9% | 95% | 89% | 0.38 |
+| 7 or more | 6% | 99% | 92% | 0.26 |
+
+Errors of two months have nothing to do with each other. The two names given never change unless the garrison does, so looking again says nothing about the make-up, and
+make-up is the larger doubt: garrisons reported as "Militia, Archer" mostly have some ten Heavy Infantry that nobody mentions. Lands where others have fought since are off by more.
+
+On 16,974 attacks, each judged without its start, `parted` is a little better than `taught`: skill 0.245 and 0.236, log-likelihood of a fight +0.0039 ± 0.0013. Knowing the garrison to
+a man would give 0.32. The rest is the dice of the battle, or what the forecast does not know: terrain, the shape of a formation and scripts are not in it. The doubt it puts down
+to scouting is about three quarters of what it really is. A month takes the bot 0.47 seconds with `parted` and 0.08 with `taught`. No game has been played with it yet.
 
 **Known miss:** in staged fights at even strength, heavy infantry alone lost to barbarians far more clearly than this expects.
 

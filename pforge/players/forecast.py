@@ -2,6 +2,7 @@
 
     ours, theirs = [troops(40, 30), chief(34)], [wild(22, 10), chief(34)]           # the groups and orders of clash.py
     TAUGHT(ours, theirs)                    # Outcome(win=0.93, lost=0.12, odds=3.6)
+    KNOWN(ours, theirs)                     # the same if *theirs* is exactly who stands there, and not what a scout made of it
     RAW(ours, theirs, Ground(nation=True))  # the rules alone, without what recorded fights have taught, against another nation
 
 A forecaster is anything that is called like this, so one can take the place of another. `FORECASTS` lists those we have, by name. All of them
@@ -14,6 +15,7 @@ import math
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import NamedTuple, Protocol
 
 from . import clash, lineup, matchup
@@ -112,4 +114,8 @@ def _bodies(side: clash.Force, times: Callable[[int], float]) -> dict[int, float
 
 RAW = Forecast()
 TAUGHT = taught(Lessons.read())
+# For armies known to a man: lessons and curve from true garrisons only, by scripts/odds_learn.py. `TAUGHT` learned from what scouts had said, so
+# its curve is flatter by the doubt about who stands there. Not among `FORECASTS`, because it would be too sure of itself about a scout's guess:
+# ask/chances.py asks it about every garrison that could be there, and averages.
+KNOWN = taught(Lessons.read(Path(__file__).with_name("known.json")))
 FORECASTS: dict[str, Forecaster] = {"raw": RAW, "taught": TAUGHT}

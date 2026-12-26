@@ -35,6 +35,8 @@ through `Month.do`.
 | How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
 | Who wins a fight against whoever stands in a land, and what does it cost? | `ask/fights.py` |
 | Who may stand in a land that nobody has looked at, and how likely do we win against them? | `ask/unseen.py` |
+| Given what scouts told us about a land, who may stand there, and how likely is each? | `ask/scouting.py` |
+| How likely do we win against all of those, is it scouting or battle that leaves us in doubt, and what would another look bring? | `ask/chances.py` |
 | Which spells and items could our mages reach, and which spells can one of them cast? | `ask/spells.py` |
 | How far does an army get in a month, by map move, ground, borders and skills? | `ask/travel.py` |
 | What can we do this month, commander by commander and land by land? | `ask/options.py` |
@@ -104,6 +106,8 @@ through `Month.do`.
 | Find known blunders in such a game | `lab/blunders.py` |
 | Try armies in many small staged battles | `lab/drill.py` |
 | Learn from recorded attacks how good each soldier is | `lab/school.py` |
+| Learn and judge scouting and battle, each by itself | `lab/odds.py` |
+| Work out a fight under any conditions (`scripts/odds.py`) | `lab/calculator.py` |
 | Play a year of expansion on paper, without the game | `lab/paper.py` |
 | Who goes where in that paper year | `lab/paper_plans.py` |
 | Does a replay film keep the game's rules | `lab/referee.py` |
