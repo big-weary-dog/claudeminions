@@ -82,6 +82,23 @@ def _idle(view, bot: Bot) -> str:
     return IDLE[2] if max(odds, default=0) < bot.nerve else IDLE[3]
 
 
+def sides(who: list[int], a: dict, b: dict, swapped: bool = False) -> dict[int, dict]:
+    """Settings for a game in which every other nation plays *a* and the rest *b*. In the *swapped* one each has the other."""
+    return {n: a if (i % 2 == 0) != swapped else b for i, n in enumerate(who)}
+
+
+def sorted_out(first: dict, swapped: dict) -> tuple[dict, dict]:
+    """The two games of `sides` from the same start, put together again as one game where all played *a* and one where all played *b*."""
+    who = [int(n) for n in first["curves"]]
+
+    def one(home: dict[int, dict]) -> dict:
+        """*home* says in which of the games each nation played these settings."""
+        mine = {key: [x for game in (first, swapped) for x in game.get(key, []) if home[x["nation"]] is game] for key in ("rows", "fights", "trace")}
+        return {"map": first["map"], "seed": first["seed"], **{key: {str(n): home[n][key][str(n)] for n in who} for key in ("settings", "curves")}, **mine,
+                "stopped": first["stopped"] or swapped["stopped"], "seconds": first["seconds"] + swapped["seconds"]}
+    return one(sides(who, first, swapped)), one(sides(who, first, swapped, True))
+
+
 def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False) -> dict:
     """*settings* gives the knobs and parts of each nation that differ from the usual ones. With *traced*, "trace" says what every party did and why."""
     began, rows, fights, stopped, tracks = time.time(), [], [], "", []

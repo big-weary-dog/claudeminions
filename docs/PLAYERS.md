@@ -144,6 +144,49 @@ own AI. The adventure always mixes both. They get the same view and the same ord
 
 Each also gets its own courage and taste in soldiers from a seed, so two raiders are not the same.
 
+### The parts of the brain
+
+`pforge/players/bots.py` only puts the parts in order. Each decision has a module in `pforge/players/brain`, and most have a name under which another
+version can be put in its place. `python scripts/growth.py parts` prints them. The first version is what everybody uses who says nothing else.
+
+| Part | What it decides | Versions | Module |
+|---|---|---|---|
+| `garrisons` | how many stand in a land, from all reports so far | `narrowed` | `garrisons.py` |
+| `forecast` | the odds of an army against a garrison, how often such odds win, what they cost | `played` types against types, then played through; `summed` strengths only; `raw` the same rules with a curve fitted anew; `taught` also with lessons from recorded fights | `forecast.py` |
+| `prize` | what a land is worth, 0 for one we must not touch | `income` | `prizes.py` |
+| `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), best with `forecast=taught` | `war.py` |
+| `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
+| `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
+| `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too | `leading.py` |
+| `formation` | squads, places and orders | `sorted` | `formations.py` |
+| `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
+| `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` | `buying.py` |
+| `build` | forts, laboratories, who builds and what to save | `circles` | `building.py` |
+| `study` | which spell or item the research is for | `liked` | `study.py` |
+| `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
+| `errands` | scouts, priests, and leaders left behind | `household` | `errands.py` |
+| `faith` | the prophet, and thrones | `nearest` | `faith.py` |
+| `talk` | letters, peace and war | `moody` | `talk.py` |
+
+Every version gets the `Month` (`month.py`): the view, the temper with its numbers, the memory, and what was decided so far this month. Orders go
+through `Month.do`, nowhere else. `Part.keeps` names what a part writes into the memory between months.
+
+**To add a version**, write one function beside the others and put its name above it. Nothing else has to change:
+
+    @PLAN.version("bold")
+    def bold(m, parties, worth_of): ...
+
+**To test it**, play it against today's bot. Both play in the same games, half the nations each, and swap in the second game from the same start:
+
+    python scripts/growth.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=bold
+    python scripts/growth.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag both --a forecast=raw --b forecast=taught nerve=1.4
+
+It prints the difference in lands for all nations and for the top half, give or take two standard errors, and the measures of [SCORES.md](SCORES.md) that
+belong to the part. `versus both_a both_b` prints that again. Nations of the two sides may meet late in a game, so a version that changes how we treat
+rivals needs whole games: `play --tag x --set plan=bold`, the same without `--set`, then `versus`. A temper can have versions of its own too (`Temper.parts`).
+
+**To change code and nothing else**, `python scripts/same.py check COMMIT` compares every order and memory with the bot of that commit over recorded months.
+
 ### What the scripts know about playing well
 
 The steward and the rivals share these habits. The numbers were measured by hosting games.

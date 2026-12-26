@@ -24,6 +24,8 @@ import numpy as np
 from . import clash, drill, gamedata, lineup, matchup, trial
 from .brain import strength
 from .brain.forecast import PLAYED, UNSEEN
+from .brain.parts import PARTS
+from .brain.temper import STEWARD
 from .dials import Dials
 from .forecast import MEN, RAW
 
@@ -74,7 +76,7 @@ def read(folder: Path) -> Records:
             d = json.loads(f.read_text("utf-8"))
         except ValueError:
             continue
-        out.games += [{**g, "tag": f.stem, "dials": d.get("dials", {})} for g in d["games"]]
+        out.games += [{**g, "tag": f.stem, "dials": d.get("dials", {}), **({"mixed": True} if d.get("mixed") else {})} for g in d["games"]]
         out.files[f.stem] = len(d["games"])
     return out
 
@@ -520,9 +522,10 @@ def whole(games: list[dict]) -> list[dict]:
 
 def current(games: list[dict]) -> str:
     """The newest run of a full year that was played with today's settings."""
-    now = asdict(Dials())
-    fits = [g["tag"] for g in whole(games) if g["dials"] and all(now.get(k) == v for k, v in g["dials"].items())]
-    return fits[-1] if fits else next((g["tag"] for g in reversed(whole(games))), "")
+    runs = [g for g in whole(games) if not g.get("mixed")]                  # two versions in one game say how they compare, not how good one is
+    now = vars(STEWARD) | vars(STEWARD.dials) | {k: part.usual for k, part in PARTS.items()}
+    fits = [g["tag"] for g in runs if g["dials"] and all(now.get(k) == v for k, v in g["dials"].items())]
+    return fits[-1] if fits else next((g["tag"] for g in reversed(runs)), "")
 
 
 def _name(nation: int) -> str:
@@ -606,6 +609,14 @@ def measure(r: Records, tag: str = "", before: str = "") -> dict:
     return {"rows": [asdict(x) for x in rows], "staged": by.get("bands", []), "real": real.get("bands", []), "stated": real.get("stated", []), "rivals": real.get("rivals", []),
             "unlisted": real.get("unlisted", [0, 0.0]), "bot": tag, "before": before, "whole": ends, "files": r.files,
             "missing": [list(x) for x in NOT_MEASURED]}
+
+
+def versus(games: list[dict], a: str, b: str, parts: set[str]) -> list[str]:
+    """What the run *b* does otherwise than *a*, in the measures under these headings, or in all if there are none."""
+    one, two = (measure(Records(games=games), tag) for tag in (a, b))
+    for report in (one, two):
+        report["rows"] = [x for x in report["rows"] if not parts or x["part"] in parts]
+    return compare(two, one)
 
 
 def rows(report: dict) -> list[Row]:

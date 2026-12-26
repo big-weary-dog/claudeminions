@@ -2,12 +2,17 @@
 
     python scripts/growth.py play --maps out/mapnuke/* --tag before
     python scripts/growth.py play --maps out/mapnuke/* --tag nerve --set nerve=1.0
+    python scripts/growth.py play --maps out/mapnuke/* --tag alone --set plan=alone         another version of a part of the brain
     python scripts/growth.py show before nerve
+    python scripts/growth.py ab --maps out/mapnuke/* --tag careful --b plan=careful early=4   two set-ups in the same games, see below
+    python scripts/growth.py parts                             all parts and their versions
     python scripts/growth.py play --maps out/mapnuke/* --tag before --trace
     python scripts/growth.py idle before                       what the soldiers did all year, and why not something better
     python scripts/growth.py idle before --nation 60           the same as a diary; add --who 154 to follow one commander
 
 Gods have an ordinary build and stay at home. scripts/tune.py searches for better numbers by itself.
+`ab` plays every start twice. Half the nations have set-up --a and half --b, and in the second game they swap, so each nation is compared with
+itself in the same place. What is not named stays as it is today. The results are kept as TAG_a and TAG_b, for `show` and `idle`.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.
 """
 from __future__ import annotations
@@ -24,7 +29,9 @@ from statistics import mean, stdev
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from pforge.players import gamedata, trace, trial                                    # noqa: E402
+from pforge.players import gamedata, scores, trace, trial                            # noqa: E402
+from pforge.players.brain.parts import PARTS                                         # noqa: E402
+from pforge.players.brain.temper import STEWARD, setting, tuned                      # noqa: E402
 
 OUT = Path("out/growth")
 # lands at the start of month 1, 2, ...: the least that guides ask for (12 in a year), and a strong opening (20 and more)
@@ -33,25 +40,91 @@ STRONG = [1, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 18, 20]
 
 
 def play(job: tuple) -> dict:
-    world, seed, months, dials, traced = job
-    return trial.play(Path(world), seed, months, dict.fromkeys(trial.nations(Path(world), seed), dials), traced=traced)
+    world, seed, months, a, b, swapped, traced = job
+    return trial.play(Path(world), seed, months, trial.sides(trial.nations(Path(world), seed), a, b, swapped), traced=traced) | {"swapped": swapped}
 
 
-def number(text: str):
-    return {"True": True, "False": False}[text] if text in ("True", "False") else float(text) if "." in text else int(text)
+def value(text: str):
+    """A number, True or False, or the name of a version."""
+    try:
+        return {"True": True, "False": False}[text] if text in ("True", "False") else float(text) if "." in text else int(text)
+    except ValueError:
+        return text
+
+
+def setup(text: str) -> tuple:
+    """One NAME=VALUE of a set-up. Whoever mistypes a name is told what there is."""
+    name, _, given = text.partition("=")
+    try:
+        tuned(STEWARD, {name: value(given)})
+    except ValueError as wrong:
+        raise argparse.ArgumentTypeError(str(wrong)) from None
+    if isinstance(value(given), str) != isinstance(setting(STEWARD, name), str):
+        raise argparse.ArgumentTypeError(f"{name} is like {setting(STEWARD, name)}, not {given or 'nothing'}.")
+    return name, value(given)
+
+
+def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,)):
+    """Plays every start, once for each of *swaps*, and hands over the games as they end."""
+    jobs = [(str(m), s, args.months, a, b, swapped, args.trace) for s in args.seeds for m in args.maps if Path(m).is_dir() for swapped in swaps]
+    if not jobs:
+        sys.exit("There are no such maps.")
+    with Pool(min(args.workers, len(jobs))) as pool:
+        for g in pool.imap_unordered(play, jobs):
+            print(f"{g['map']} seed {g['seed']}, {g['seconds']} s: " + ", ".join(f"{gamedata.nation(int(n)).name} {c[-1]}" for n, c in g["curves"].items()), flush=True)
+            yield g
+
+
+def keep(tag: str, dials: dict, done: list[dict], **more) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"{tag}.json").write_text(json.dumps({"dials": dials, **more, "games": done}), "utf-8")
 
 
 def run(args) -> None:
-    dials = {k: number(v) for k, v in (x.split("=") for x in args.set)}
-    jobs = [(str(m), s, args.months, dials, args.trace) for s in args.seeds for m in args.maps if Path(m).is_dir()]
-    games, file = [], OUT / f"{args.tag}.json"
-    OUT.mkdir(parents=True, exist_ok=True)
-    with Pool(min(args.workers, len(jobs))) as pool:
-        for g in pool.imap_unordered(play, jobs):
-            games.append(g)
-            file.write_text(json.dumps({"dials": dials, "games": games}), "utf-8")
-            print(f"{g['map']} seed {g['seed']}, {g['seconds']} s: " + ", ".join(f"{gamedata.nation(int(n)).name} {c[-1]}" for n, c in g["curves"].items()), flush=True)
+    dials, done = dict(args.set), []
+    for g in games(args, dials, dials):
+        done.append(g)
+        keep(args.tag, dials, done)
     show([args.tag])
+
+
+def differ(a: dict, b: dict) -> set[str]:
+    """What two set-ups do not have in common."""
+    return {k for k in a | b if setting(tuned(STEWARD, a), k) != setting(tuned(STEWARD, b), k)}
+
+
+def ab(args) -> None:
+    a, b, one, two, waiting = dict(args.a), dict(args.b), [], [], {}
+    if not differ(a, b):
+        sys.exit("Both set-ups are the same.")
+    tags = [f"{args.tag}_a", f"{args.tag}_b"]
+    for g in games(args, a, b, (False, True)):
+        start = g["map"], g["seed"]
+        if start not in waiting:
+            waiting[start] = g
+            continue
+        for lot, game in zip((one, two), trial.sorted_out(*sorted((waiting.pop(start), g), key=lambda x: x["swapped"]))):
+            lot.append(game)
+        keep(tags[0], a, one, mixed=True)
+        keep(tags[1], b, two, mixed=True)
+    versus(tags)
+
+
+def versus(tags: list[str]) -> None:
+    """How two runs compare: lands first, then what the scores say about the parts that differ."""
+    show(tags)
+    runs = [json.loads((OUT / f"{t}.json").read_text("utf-8")) for t in tags]
+    a, b = (r["dials"] for r in runs)
+    changed = differ(a, b)
+    headings = {PARTS[k].scores for k in changed} if changed <= set(PARTS) else set()             # a number may change anything
+    lines = scores.versus([{**g, "tag": t, "dials": r["dials"]} for t, r in zip(tags, runs) for g in r["games"]], *tags, headings)
+    print(f"\n{tags[1]} against {tags[0]}, {', '.join(sorted(headings - {''})) or 'everything'} (docs/SCORES.md):")
+    print("\n".join("  " + x for x in lines) or "  Whole games do not measure this, or nothing changed. scripts/scores.py has the staged fights.")
+
+
+def parts(args) -> None:
+    for name, part in sorted(PARTS.items()):
+        print(f"{name:12}{', '.join(part.versions):40}{part.about}")
 
 
 def silences(rows: list[dict]) -> dict[int, int]:
@@ -125,15 +198,26 @@ def idle(args) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(required=True)
-    p = sub.add_parser("play")
-    p.add_argument("--maps", nargs="+", required=True)
-    p.add_argument("--seeds", nargs="+", type=int, default=[1])
-    p.add_argument("--months", type=int, default=12)
-    p.add_argument("--tag", required=True, help="the name to keep the result under")
-    p.add_argument("--set", nargs="*", default=[], metavar="DIAL=NUMBER", help="change a knob from pforge/players/dials.py")
-    p.add_argument("--workers", type=int, default=6)
-    p.add_argument("--trace", action="store_true", help="note what every party did and why, for `idle`")
-    p.set_defaults(run=run)
+    some = dict(nargs="*", type=setup, default=[], metavar="NAME=VALUE")
+    for name, does in (("play", run), ("ab", ab)):
+        p = sub.add_parser(name)
+        p.add_argument("--maps", nargs="+", required=True)
+        p.add_argument("--seeds", nargs="+", type=int, default=[1])
+        p.add_argument("--months", type=int, default=12)
+        p.add_argument("--tag", required=True, help="the name to keep the result under")
+        p.add_argument("--workers", type=int, default=6)
+        p.add_argument("--trace", action="store_true", help="note what every party did and why, for `idle`")
+        p.set_defaults(run=does)
+        if does is run:
+            p.add_argument("--set", **some, help="another version of a part, or a number from pforge/players/dials.py")
+        else:
+            p.add_argument("--a", **some, help="the first set-up, today's bot if left out")
+            p.add_argument("--b", **some, help="the second one")
+    p = sub.add_parser("versus", help="compare two runs that exist, as `ab` does")
+    p.add_argument("tags", nargs=2)
+    p.set_defaults(run=lambda a: versus(a.tags))
+    p = sub.add_parser("parts")
+    p.set_defaults(run=parts)
     p = sub.add_parser("idle")
     p.add_argument("tag")
     p.add_argument("--nation", type=int, default=0)
