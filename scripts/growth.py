@@ -51,6 +51,14 @@ def run(args) -> None:
     show([args.tag])
 
 
+def silences(rows: list[dict]) -> dict[int, int]:
+    """Nation -> how often one of its forts had nobody to offer. Results from before this was counted have none."""
+    out = defaultdict(int)
+    for r in rows:
+        out[r["nation"]] += r.get("silent forts", 0)
+    return {n: c for n, c in sorted(out.items()) if c}
+
+
 def show(tags: list[str]) -> None:
     runs = {t: {(g["map"], g["seed"]): g for g in json.loads((OUT / f"{t}.json").read_text("utf-8"))["games"]} for t in tags}
     for t, r in runs.items():
@@ -89,6 +97,9 @@ def show(tags: list[str]) -> None:
                 ends[gamedata.nation(int(n)).name].append(c[months - 1])
         fights = [f for k in same for f in r[k]["fights"] if f["foe"] <= 4]
         print(f"\n{t}\n  at the end: " + "; ".join(f"{n} {', '.join(map(str, sorted(e)))}" for n, e in sorted(ends.items())))
+        if silent := silences(rows):
+            print("  CHECK brief.hiring, forts that offered no soldiers or no commanders, counted each month: "
+                  + ", ".join(f"{gamedata.nation(n).name} {c}" for n, c in silent.items()))
         print(f"  attacks on free people: won {sum(f['won'] for f in fights)} of {len(fights)}")
         for a, b in ((1, 3), (4, 6), (7, 9), (10, 12)):
             some = [x for x in rows if a <= x["month"] <= b]

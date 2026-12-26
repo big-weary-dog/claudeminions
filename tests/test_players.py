@@ -162,6 +162,20 @@ def test_only_those_who_need_the_cold_ask_for_it():
 
 
 @needs_game
+def test_a_fort_with_nobody_to_offer_does_not_go_unnoticed(monkeypatch):
+    from pforge.players import brief
+    from scripts import growth
+
+    land = lambda **more: SimpleNamespace(**{"fort": 1, "fort_holder": 63, "sites": (), "people": 0, "lab": 0, "temple": 0, "scales": {"cold": -4}} | more)  # noqa: E731
+    view = SimpleNamespace(reports={3: land(), 4: land(), 5: land(fort=0), 6: land(fort_holder=60)}, orders=SimpleNamespace(nation=63), home=3, mine={3, 4, 5, 6})
+    assert brief.silent_forts(view) == []
+    real = brief.hiring
+    monkeypatch.setattr(brief, "hiring", lambda v, n: real(v, n) | ({"troops": {}} if n == 4 else {}))
+    assert brief.silent_forts(view) == [4]                      # not 5, which has no fort, nor 6, which is besieged
+    assert growth.silences([{"nation": 63, "silent forts": 1}, {"nation": 63, "silent forts": 2}, {"nation": 60, "silent forts": 0}, {"nation": 57}]) == {63: 3}
+
+
+@needs_game
 def test_hiring_is_always_paid_for():
     f = o.OrderFile(order_file(gold=130))
     f.hire(3, [114], [67, 67])
