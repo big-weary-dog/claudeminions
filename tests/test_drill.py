@@ -122,6 +122,8 @@ def test_purchases_stay_within_the_scarcest_means():
     b = drill.Budget(5, 1000, SimpleNamespace(arms=100, points=1000, holy=5), {39: 12})
     assert drill.afford(b, 39, months=2) == 200 // k.arms
     assert drill.afford(b, 39, share=0.5, months=2) == 100 // k.arms
+    giants = drill.Budget(80, 1000, SimpleNamespace(arms=1000, points=1000, holy=9), {845: 100})
+    assert drill.afford(giants, 845) > 0                        # their monthly limit is written as -2
 
 
 def test_only_flyers_are_told_to_fly():

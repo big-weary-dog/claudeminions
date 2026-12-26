@@ -596,6 +596,13 @@ def hiring(view, province: int) -> dict[str, dict[int, int]]:
     return out
 
 
+def silent_forts(view) -> list[int]:
+    """Our forts where `hiring` finds no soldiers or no commanders at all. Hardly any nation is like that, so it is
+    most likely our own mistake, and nothing else would tell: the bot just saves its gold."""
+    ours = [n for n in sorted(view.mine) if view.reports[n].fort and view.reports[n].fort_holder == view.orders.nation]
+    return [n for n in ours if not all(hiring(view, n).values())]
+
+
 @lru_cache(None)
 def _site(number: int):
     try:
