@@ -175,7 +175,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
             for b in done.battles:
                 if told := going.get((b.attacker, b.province)):
                     fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
-                                   "month": done.turn - 1, "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b),
+                                   "month": done.turn - 1, "land": b.province, "rounds": len(b.rounds), "slain": b.lost("defender"), "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b),
                                    "fell": _fell(b), **told})
             if traced:
                 trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.view(n) for n in who})
