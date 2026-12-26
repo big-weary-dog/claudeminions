@@ -80,3 +80,14 @@ def test_better_odds_win_more_and_cost_less():
     assert sorted(map(campaign.chance, odds)) == list(map(campaign.chance, odds))
     assert sorted(map(campaign.losses, odds), reverse=True) == list(map(campaign.losses, odds))
     assert campaign.chance(1.5, nation=True) < campaign.chance(1.5)
+
+
+def test_no_meeting_for_those_who_can_win_now(realm):
+    """A trial switch. 60 men can take the place next door at once, and are not sent to help with a bigger one."""
+    view, guards = realm
+    guards[4], guards[5] = 20, 95
+    parties = [party(1, 3, 60), party(2, 1, 40)]
+    lands = lambda t: 600 if t.land == 4 else 6000                                               # noqa: E731
+    pick = lambda **dials: {(p.land, p.months) for p in campaign.best(campaign.plays(view, parties, lands, {}, Dials(**dials)))}    # noqa: E731
+    assert (5, 2) in pick() and (4, 0) not in pick()
+    assert (4, 0) in pick(first=True) and (5, 2) not in pick(first=True)

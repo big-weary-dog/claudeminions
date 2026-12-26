@@ -35,6 +35,8 @@ class Dials:
     captain_for: int = 8            # leaderless soldiers that are worth another captain
     mage_month: int = 1             # no mages before this month
     shape: str = "line"             # how infantry lines up
+    first: bool = False             # trial switch: who can win alone or with neighbours right now does not march to a meeting instead
+    crew: bool = False              # trial switch: leaders are hired along with the recruits, and the fort builder takes them if nobody else can
 
 
 @dataclass(frozen=True)

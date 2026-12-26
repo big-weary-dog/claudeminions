@@ -107,6 +107,8 @@ class Bot:
             self._talk()
         self._faith()
         self._do(*steward.muster(view, self.fights, self._mason(), apart), quiet=True)
+        if self.temper.dials.crew:                      # nobody else took them: then the fort waits a month, not the soldiers
+            self._do(*[a for a in steward.muster(view, self.fights, 0, apart) if a["who"] == self._mason() and self._crowd(a["who"])], quiet=True)
         self._build()
         self._magic()
         self._war()
@@ -134,6 +136,11 @@ class Bot:
             return False
         k = gamedata.kind(god.unit.kind)
         return bool(k.leads and k.map_move and steward.worth(k.number) >= GOD_FIGHTS)
+
+    def _crowd(self, who: int) -> bool:
+        """Whether a company without a leader stands beside this commander."""
+        c = next(c for c in self.f.commanders if c.number == who)
+        return len(brief.idle_troops(self.view, c.unit.province)) >= 12
 
     def _chance(self, p: float) -> bool:
         return self.dice.random() < p
@@ -726,12 +733,14 @@ class Bot:
             room = sum(max(0, min(gamedata.kind(c.unit.kind).leads, steward.FULL_SQUAD) - len(f.army(c))) for c in f.commanders
                        if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)      # those who march off lead nobody here
             waiting = len(brief.idle_troops(v, n)) + len(queue.troops)
+            if t.dials.crew and fort:                   # and those we are about to recruit, about as many as last month
+                waiting += self.memory.get("queued", {}).get(str(n), [0, 0, 0])[2]
             wants = []
             heads = count(lambda k: k.leads >= 40 and not k.mage)
             if fort and self.builder and f.turn > 2:
                 wants.append(cheapest(lambda k: not k.stealthy and not k.mage))
                 self.builder = False
-            elif fort and self.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 else 0) and (
+            elif fort and self.memory.get("led", {}).get(str(n), -9) < f.turn - (1 if waiting < 16 and not t.dials.crew else 0) and (
                     waiting >= t.dials.captain_for and room < waiting or f.turn < 6 and heads < t.dials.captains):
                 wants.append(steward.leader(v, n))              # not two months in a row: mages want the place too
             if fort and count(lambda k: k.stealthy and not k.leads) < t.scouts and f.turn > 1 and self._chance(0.5):

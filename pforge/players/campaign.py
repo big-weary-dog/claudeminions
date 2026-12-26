@@ -19,6 +19,7 @@ EVEN, STEEP = 0.44, 1.25       # odds at which half of our attacks are won, and 
 MEN, FEW = 30, 0.42             # the odds hold for this many soldiers, and flatter fewer of them: the same attacks
 AGAINST_NATIONS = 0.3           # the same odds are worth this much less against a nation: only 61 attacks, so a rough guess
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
+SURE = 0.7                      # a fight this likely to be won is not put off, if `Dials.first` is on
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -42,6 +43,7 @@ class Play:
     months: int                 # until they can attack, 0 is now
     odds: float
     worth: float                # gold for each month
+    sure: bool = False          # more than two in three
 
 
 def chance(odds: float, nation: bool = False, men: int = MEN) -> float:
@@ -87,10 +89,13 @@ def plays(view, parties: list[Party], lands: Callable[[steward.Target], float], 
                 win, toll = chance(odds, nation, men), losses(odds, nation, men) * cost
                 worth = (win * land - toll * dials.blood) / (months + 1)
                 if tried is not None:
-                    tried.append((Play(t.land, meet, frozenset(group), months, t.odds, worth), land, win, toll))
+                    tried.append((Play(t.land, meet, frozenset(group), months, t.odds, worth, win >= SURE), land, win, toll))
                 key = t.land, frozenset(group)
                 if land and worth > 0 and (key not in out or worth > out[key].worth):
-                    out[key] = Play(t.land, meet, key[1], months, t.odds, worth)
+                    out[key] = Play(t.land, meet, key[1], months, t.odds, worth, win >= SURE)
+    if dials.first:
+        ready = {i for p in out.values() if not p.months and p.sure for i in p.party}
+        out = {k: p for k, p in out.items() if not p.months or not ready & p.party}
     return sorted(out.values(), key=lambda p: (-p.worth, p.land, sorted(p.party)))
 
 
