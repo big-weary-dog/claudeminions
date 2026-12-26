@@ -371,7 +371,7 @@ def _forts(now: Draft) -> dict:
     else:
         why = f"a builder is on the way to {v.names.get(site if site in sites else sites[0])}"
     return {"have": sum(bool(v.reports[n].fort) for n in have), "building": sum(bool(v.reports[n].building) for n in have), "want": want,
-            "why": why, "saving": bot.saving}
+            "why": why, "saving": bot.month.saving}
 
 
 def options(tale, who: int) -> dict:

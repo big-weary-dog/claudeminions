@@ -1,0 +1,50 @@
+"""One month as the parts of the brain share it: what we see, who we are, what we remember, and the only place that gives orders."""
+from __future__ import annotations
+
+import random
+
+from .. import brief, steward
+from .temper import STEWARD, Temper
+
+
+class Month:
+    """Parts read all of this. They change only the lines under "as it goes", and their own keys of *memory* (`Part.keeps`)."""
+
+    def __init__(self, view, temper: Temper = STEWARD, memory: dict | None = None, seed: int = 0, nerve: float | None = None, elite: float | None = None,
+                 taken: set[int] = frozenset(), apart: set[int] = frozenset()):
+        self.view, self.f = view, view.orders
+        self.temper, self.dials, self.seed = temper, temper.dials, seed
+        self.nerve = temper.nerve if nerve is None else nerve           # a little different for each bot of one temper
+        self.elite = temper.elite if elite is None else elite
+        self.memory = {} if memory is None else memory                  # kept between months, so everything in it has to fit into JSON
+        self.dice = random.Random(seed * 1000 + self.f.turn)
+        self.apart = apart                                              # commanders who get no soldiers from us
+        # as it goes
+        self.moved = set(taken)                                         # commanders who have their orders
+        self.given: list[dict] = []                                     # the orders, as they were given
+        self.notes: list[str] = []                                      # the same in words, where it is worth telling
+        self.saving = 0                                                 # gold that is kept back for a building
+        self.builder = False                                            # whether to hire somebody who can build
+        self.local_scouts = False                                       # whether scouts can be hired away from the forts
+
+    def chance(self, p: float) -> bool:
+        return self.dice.random() < p
+
+    def do(self, *actions: dict, quiet: bool = False) -> bool:
+        """Give orders. True if the first went through."""
+        results = brief.apply(self.view, list(actions))
+        self.given += [r["do"] for r in results if r["ok"]]
+        sent = self.memory.setdefault("sent", {})           # how strong whoever marches somewhere is, for when they do not come back
+        for r in results:
+            if r["ok"] and r["do"]["do"] == "move" and r["do"]["to"] not in self.view.mine:
+                who = [c for c in self.f.commanders if c.number == r["do"]["who"]]
+                sent[str(r["do"]["to"])] = sent.get(str(r["do"]["to"]), 0) + steward.strength(self.view, who)
+        if not quiet:
+            self.notes += [r["said"] for r in results if r["ok"]]
+        return bool(results) and results[0]["ok"]
+
+    def all(self, team: list, do: str, **more) -> None:
+        """The same order for everyone in a team, who then have theirs."""
+        for c in team:
+            if self.do({"do": do, "who": c.number, **more}):
+                self.moved.add(c.number)

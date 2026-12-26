@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import brief, gamedata, steward
 from .bots import STEWARD, Bot
-from .dials import tuned
+from .brain.temper import tuned
 from .match import Ground, Match
 from .orders import BUILDING_GOLD, FORT_GOLD
 
@@ -46,7 +46,7 @@ def spent(given: list[dict]) -> dict[str, int]:
 def _attacks(view, bot: Bot) -> dict[int, dict]:
     """The lands attacked this month, with the odds we believed in and what the scouts said about them."""
     sent = defaultdict(set)
-    for a in bot.given:
+    for a in bot.month.given:
         if a["do"] == "move" and a["to"] not in view.mine:
             sent[a["to"]].add(a["who"])
     out = {}
@@ -100,7 +100,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 going |= {(n, land): told for land, told in sent.items()}
                 armies = [len(f.army(c)) for c in f.commanders if f.army(c)]
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
-                             "attacks": len(sent), **spent(bot.given), "gold": gold, "left": f.gold,
+                             "attacks": len(sent), **spent(bot.month.given), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
                              "silent forts": len(brief.silent_forts(view)),
                              "scholars": sum(gamedata.kind(c.unit.kind).mage for c in f.commanders),

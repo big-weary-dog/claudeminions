@@ -5,7 +5,8 @@ import random
 
 from pforge.players import tuning
 from pforge.players.bots import STEWARD
-from pforge.players.dials import KNOBS, setting, tuned
+from pforge.players.brain.temper import setting, tuned
+from pforge.players.dials import KNOBS
 
 
 def _made_up(games: int, truth, seed: int = 1) -> list[tuning.Trial]:

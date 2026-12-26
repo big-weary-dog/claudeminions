@@ -135,7 +135,7 @@ class Realm:
         for who, gold in spent.items():
             court.people[who].gold -= gold
         going: dict[int, list[int]] = {}
-        for a in [o["do"] for rows in court.orders.values() for o in rows] + bot.given:
+        for a in [o["do"] for rows in court.orders.values() for o in rows] + bot.month.given:
             if a["do"] == "move" and a["to"] not in view.mine:
                 going.setdefault(a["to"], []).append(a["who"])
         for land, host in hosts.items():

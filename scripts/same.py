@@ -30,7 +30,11 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 
 from pforge.players.bots import STEWARD, TEMPERS, Bot                        # noqa: E402
 from pforge.players.captain import View                                       # noqa: E402
-from pforge.players.dials import tuned                                       # noqa: E402
+
+try:
+    from pforge.players.brain.temper import tuned
+except ImportError:                                           # the bot from before it had parts
+    from pforge.players.dials import tuned
 
 KEPT = ROOT / "out" / "same"
 SEATS = ("steward", "raider", "steward", "schemer", "turtle", "reveller", "zealot", "sage")
@@ -106,7 +110,7 @@ def replay(args) -> None:
                         after = deepcopy(bot.memory)
                         bot.learn(n, month["battles"])
                         out[f"{kept.stem} nation {n} month {view.orders.turn} as {i} {who.name}"] = {
-                            "orders": bot.given, "notes": notes, "memory": after, "learnt": bot.memory,
+                            "orders": getattr(bot, "month", bot).given, "notes": notes, "memory": after, "learnt": bot.memory,
                             "file": hashlib.sha1(view.orders.data()).hexdigest()}
     Path(args.out).write_text(json.dumps({"months": out, "seconds": seconds}), "utf-8")
 

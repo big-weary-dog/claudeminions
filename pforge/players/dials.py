@@ -6,7 +6,7 @@ may be tuned and how far; scripts/tune.py tries thousands of combinations. A bet
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, fields
 
 
 @dataclass(frozen=True)
@@ -90,13 +90,3 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("shape", "how infantry lines up", words=("line", "double line", "skirmish", "box")),
 )
 OWN = {f.name for f in fields(Dials)}
-
-
-def tuned(temper, settings: dict):
-    """The same temper with some knobs set differently: {"nerve": 1.1, "fort_month": 9}."""
-    dials = replace(temper.dials, **{k: v for k, v in settings.items() if k in OWN})
-    return replace(temper, dials=dials, **{k: v for k, v in settings.items() if k not in OWN})
-
-
-def setting(temper, name: str):
-    return getattr(temper.dials if name in OWN else temper, name)

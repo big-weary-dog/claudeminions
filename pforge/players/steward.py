@@ -114,14 +114,14 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
     return sorted(out, key=lambda g: -strength(view, g))
 
 
-def muster(view, god: bool = False, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
+def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
-    With *god*, that includes the god. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
+    The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
         idle = len(brief.idle_troops(view, n))
         heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage and c.number != spare and c.number not in apart
-                 and (god or c.name != view.gods.get(view.orders.nation))]
+                 and c.name != view.gods.get(view.orders.nation)]
         for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
             room = min(gamedata.kind(c.unit.kind).leads, FULL_SQUAD) - len(view.orders.army(c))
             if idle > 0 and room > 0:
@@ -234,16 +234,6 @@ def odds_words(odds: float, sure: bool) -> str:
 
 # whom to hire
 
-def soldiers(view, province: int) -> list[tuple[int, int]]:
-    """Two sorts of troops worth offering: the best value, and the best of all. (type, gold)"""
-    can = [(k, price) for k, price in brief.hiring(view, province)["troops"].items() if gamedata.kind(k).map_move]
-    if not can:
-        return []
-    value = max(can, key=lambda x: worth(x[0]) / (x[1] + 3))         # cheap troops die for nothing
-    best = max(can, key=lambda x: (worth(x[0]), -x[1]))
-    return [value] if best == value else [value, best]
-
-
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
 HOME_FORT, BUILT_FORT = 2.0, 1.5        # what a fort makes of the points: 1.75 to 2.25 in the capitals we measured, 1.5 for palisades
 DRAWN = 0.3                             # the share of a neighbour's resources that a fort draws in
@@ -334,12 +324,6 @@ def late(view, province: int, have: Means | None = None) -> Counter:
 def leader(view, province: int) -> tuple[int, int] | None:
     can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items() if gamedata.kind(k).leads >= 40]
     return min(can, key=lambda x: (x[1] / min(gamedata.kind(x[0]).leads, FULL_SQUAD), x[1]), default=None)
-
-
-def mage(view, province: int, purse: int) -> tuple[int, int] | None:
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
-           if gamedata.kind(k).mage and price <= purse]
-    return max(can, key=lambda x: (sum(n for p, n in gamedata.kind(x[0]).levels.items() if p != "holy"), -x[1]), default=None)
 
 
 def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
