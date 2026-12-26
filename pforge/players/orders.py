@@ -161,7 +161,8 @@ def _rolls(b: bytes, only_map: bool) -> list[tuple[list[Unit], list[Commander]]]
                 p -= UNIT
             by = {u.number: u for u in units}
             heads = [struct.unpack_from("<I", b, spot)[0] for _, _, spot, _ in coms]
-            if all(h in by for h in heads if h):            # someone who just died is still listed, without a unit
+            # someone who just died is still listed, without a unit; if that is everybody, it only looks like a list
+            if any(heads) and all(h in by for h in heads if h):
                 found.append((units[::-1], [
                     Commander(n, name, by[h], b[spot + ORDER], struct.unpack_from("<h", b, spot + TARGET)[0], spot, start)
                     for (n, name, spot, start), h in zip(coms, heads) if h]))

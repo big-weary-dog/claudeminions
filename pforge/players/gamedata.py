@@ -169,6 +169,7 @@ class Arm:
     crushes: float = 0
     cuts: float = 0
     both: int = 0                               # the strength behind a weapon that takes both hands
+    reach: int = 0                              # squares it flies
 
     @property
     def far(self) -> bool:
@@ -319,7 +320,8 @@ class Kind:
                 out.append(Arm(_text(at), row[2] + force, row[6], row[7],
                                times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
                                not far and ammo == 1, bool(bits & 64), bool(bits & 128),
-                               *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0))
+                               *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0,
+                               row[10] if row[10] >= 0 else self.strength // -row[10]))
         return tuple(out)
 
     @cached_property
@@ -390,6 +392,11 @@ class Kind:
     @property
     def flies(self) -> bool:
         return 12 in self.flags
+
+    @property
+    def tramples(self) -> bool:
+        """Walks over whoever is smaller."""
+        return 13 in self.flags
 
     @property
     def spy(self) -> bool:

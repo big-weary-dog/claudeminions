@@ -61,10 +61,10 @@ def test_the_other_seats_are_always_mixed():
 
 def test_two_bots_of_one_temper_differ_and_can_be_kept():
     one, other = Bot("raider", 1), Bot("raider", 2)
-    assert (one.nerve, one.army) != (other.nerve, other.army)
+    assert (one.nerve, one.elite) != (other.nerve, other.elite)
     kept = json.loads(json.dumps(one.save()))
     again = Bot(kept["temper"], kept["seed"], kept["memory"])
-    assert (again.nerve, again.army, again.elite) == (one.nerve, one.army, one.elite)
+    assert (again.nerve, again.elite) == (one.nerve, one.elite)
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -136,23 +136,6 @@ def test_a_rider_counts_with_the_horse():
     foot = next(k for k in gamedata.kinds() if k.name == "Heavy Infantry")
     assert steward.mounted(rider.number) == steward.worth(rider.number) + steward.worth(rider.value(gamedata.MOUNT))
     assert steward.mounted(foot.number) == steward.worth(foot.number)
-
-
-def test_parties_too_weak_alone_meet_next_to_what_they_can_take_together(monkeypatch):
-    """Provinces 1-2-3 in a row are ours and 4 is free. It takes two parties, and there are three."""
-    links = {1: [2], 2: [1, 3], 3: [2, 4], 4: [3]}
-    who = [SimpleNamespace(number=n, unit=SimpleNamespace(province=at)) for n, at in ((10, 3), (11, 2), (12, 1))]
-
-    def paths(start):
-        return {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)}
-    bot = Bot(STEWARD, 1)
-    bot.view, bot.moved, sent = SimpleNamespace(mine={1, 2, 3}, near=links.get, paths=paths), set(), {}
-    monkeypatch.setattr(steward, "strength", lambda view, team: len(team))
-    monkeypatch.setattr(bot, "_fit", lambda team, guard, claimed, need, start: [SimpleNamespace(land=4, odds=len(team))] if start == 3 and len(team) > 1 and 4 not in claimed else [])
-    monkeypatch.setattr(bot, "_all", lambda team, do, to: sent.update({c.number: to for c in team}))
-    claimed = set()
-    bot._rally([[who[2]], [who[1]], [who[0]]], {}, claimed)
-    assert bot.moved == {10} and sent == {11: 3} and claimed == {4}               # one waits there, the nearest comes, the third is free
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")

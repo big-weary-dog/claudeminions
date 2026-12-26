@@ -10,7 +10,6 @@ how far ahead, how far sideways, the order and the target: "20 Militia line 3 -4
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 import tempfile
 from collections import Counter
@@ -18,23 +17,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pforge.players import codes, gamedata                                    # noqa: E402
-from pforge.players.staged import LEFT, Fight, Squad, Stage, StageError, picture   # noqa: E402
-
-SQUAD = re.compile(rf"(\d+) (.+?)(?: ({'|'.join(sorted(codes.FORMATIONS, key=len, reverse=True))}))?(?: (-?\d+) (-?\d+))?(?: ([a-z ]+)/([a-z ]+))?$")
-
-
-def squads(text: str) -> list[Squad]:
-    out = []
-    for part in text.split(","):
-        m = SQUAD.match(part.strip())
-        if not m:
-            raise StageError(f'"{part.strip()}" is not a squad. Write for example "20 Militia line".')
-        kind = int(m[2]) if m[2].isdigit() else next((k.number for k in gamedata.kinds() if k.name.lower() == m[2].lower()), 0)
-        if not kind:
-            raise StageError(f"No troops are called {m[2]}.")
-        out.append(Squad(kind, int(m[1]), m[3] or "box", int(m[4] or 0), int(m[5] or 0), m[6] or "attack", m[7] or "closest"))
-    return out
+from pforge.players import gamedata                                           # noqa: E402
+from pforge.players.drill import DrillError, squads                           # noqa: E402
+from pforge.players.staged import LEFT, Fight, Stage, StageError, picture   # noqa: E402
 
 
 def main() -> None:
@@ -50,7 +35,7 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="stage_", ignore_cleanup_errors=True) as folder:
             fight = Fight(squads(args.left), squads(args.right), args.guards, args.bless)
             results = Stage(args.world, Path(folder)).fight([fight] * args.times)
-    except (StageError, gamedata.DataError, OSError) as e:
+    except (DrillError, StageError, gamedata.DataError, OSError) as e:
         sys.exit(str(e))
     won = Counter("left" if r.battle.winner == LEFT else "right" for r in results)
     print(f"The left wins {won['left']} and the right {won['right']} of {len(results)}.")

@@ -10,12 +10,15 @@ Its temperament sets what it values, and a few dice of its own make two bots of 
 from __future__ import annotations
 
 import random
+from collections import Counter
 from dataclasses import asdict, dataclass
 
-from . import brief, codes, gamedata, matchup, plans, steward
+from . import brief, campaign, codes, gamedata, lineup, matchup, plans, steward
 from .dials import Dials
 from .orders import BUILDING_GOLD, FORT_GOLD, SCHOOLS, Commander
 
+TAX = 0.01                              # gold a month from each inhabitant
+THRONE = 500                            # gold that a throne is worth to us
 GOD_FIGHTS = 1e9                        # a god worth this much in battle leads armies: none does, they stay at home
 
 
@@ -26,7 +29,6 @@ class Temper:
     nerve: float                        # odds they need before they attack
     spite: float                        # how much sweeter a rival's land is than a free tribe's
     peace: float                        # chance to offer or accept peace
-    army: int                           # soldiers they wait for before leaving home
     elite: float                        # share of soldiers hired from the best kind, not the best value
     mages: int                          # how many mages they want by the end of the first year
     priests: int
@@ -45,30 +47,30 @@ class Temper:
 
 
 TEMPERS = {t.name: t for t in (
-    Temper("raider", "strikes first and counts later", 1.15, 1.6, 0.1, 14, 0.15, 1, 0, 1, 0.3, 0, 0, True, 0.15,
+    Temper("raider", "strikes first and counts later", 1.15, 1.6, 0.1, 0.15, 1, 0, 1, 0.3, 0, 0, True, 0.15,
            ("Alteration", "Evocation", "Construction"), "attack",
            "Nice land you have there. We will be over shortly.", "That was easy. More, please.", "You hit back! Good. I was getting bored."),
-    Temper("turtle", "never leaves home without locking the door twice", 1.8, 0.8, 0.95, 45, 0.5, 2, 1, 1, 0.1, 15, 2, False, 0.0,
+    Temper("turtle", "never leaves home without locking the door twice", 1.8, 0.8, 0.95, 0.5, 2, 1, 1, 0.1, 15, 2, False, 0.0,
            ("Construction", "Enchantment", "Alteration"), "hold and attack",
            "Greetings. Please note the walls. They are for looking at.", "Kindly stay on your own side.", "This will be remembered. In writing."),
-    Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 32, 0.3, 6, 0, 1, 0.1, 5, 1, False, 0.0,
+    Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 0.3, 6, 0, 1, 0.1, 5, 1, False, 0.0,
            ("Conjuration", "Evocation", "Thaumaturgy", "Enchantment"), "hold and attack",
            "You are interrupting my research. Is it important?", "An instructive experiment.", "Fascinating. I must have misread a page."),
-    Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 26, 0.3, 2, 0, 4, 0.8, 5, 0, True, 0.25,
+    Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 0.3, 2, 0, 4, 0.8, 5, 0, True, 0.25,
            ("Thaumaturgy", "Conjuration", "Evocation"), "attack",
            "My dear friend! I have heard so much about you. From inside your palace.", "Nothing personal, dear friend.",
            "I am hurt. I thought we had something special."),
-    Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 24, 0.4, 1, 5, 1, 0.2, 3, 0, False, 0.05,
+    Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 0.4, 1, 5, 1, 0.2, 3, 0, False, 0.05,
            ("Enchantment", "Evocation", "Construction"), "attack",
            "Repent! Or do not. The fire is the same size.", "The faithful prevail.", "You will burn twice for this."),
-    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 18, 0.5, 2, 1, 1, 0.6, 2, 0, True, 0.1,
+    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 0.5, 2, 1, 1, 0.6, 2, 0, True, 0.1,
            tuple(SCHOOLS[:6]), "attack",
            "Who are you? Who am I? Bring wine, we shall find out.", "Did we win something? Splendid.", "Ow. Was that you?"),
 )}
 
 
 # a capable, even-handed manager for a person's own nation. The adventure adjusts it with the priorities they choose.
-STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 10, 0.3, 4, 1, 2, 0.35, 5, 1, True, 0.0,
+STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 0.3, 4, 1, 2, 0.35, 5, 1, True, 0.0,
                  ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "")
 
 
@@ -80,10 +82,9 @@ class Bot:
         self.seed, self.memory = seed, memory if memory is not None else {}
         # the same temperament, but never quite the same person
         self.nerve = self.temper.nerve * dice.uniform(0.85, 1.2)
-        self.army = round(self.temper.army * dice.uniform(0.75, 1.3))
         self.elite = min(1.0, self.temper.elite * dice.uniform(0.5, 1.8))
         if self.temper.name == "steward":               # steady, and no surprises
-            self.nerve, self.army, self.elite = self.temper.nerve, self.temper.army, self.temper.elite
+            self.nerve, self.elite = self.temper.nerve, self.temper.elite
 
     def save(self) -> dict:
         return {"temper": self.temper.name, "seed": self.seed, "memory": self.memory}
@@ -373,84 +374,77 @@ class Bot:
         self.memory["sent"] = {}
         self._errand_of_the_player(guard, claimed)
         self._watch_forts(guard, claimed)
-        waiting = [rest for team in steward.armies(v, 4) if (rest := self._strike(team, guard, claimed))]
-        if not self.memory.get("aim"):
-            self._rally(waiting, guard, claimed)
-        for team in waiting:
-            if team := [c for c in team if c.number not in self.moved]:
+        teams = [t for team in steward.armies(v, 1) if (t := [c for c in team if c.number not in self.moved]) and not self._besiege(t)]
+        parties = [campaign.Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if self.temper.split else [team])]
+        if levy := self._next_levy():
+            parties.append(campaign.Party((), v.home, levy))
+        for p in campaign.best(campaign.plays(v, parties, self._worth(claimed), guard, self.temper.dials, self.nerve / STEWARD.nerve)):
+            self._carry_out(p, [parties[i] for i in sorted(p.party)], claimed)
+        for team in teams:
+            if sum(len(self.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in self.moved]):
                 self._onward(team, guard, claimed)
 
-    def _strike(self, team: list[Commander], guard: dict, claimed: set[int]) -> list[Commander]:
-        """Send everyone who can win on their own from where they stand. Returns those who cannot."""
-        v, f, here = self.view, self.f, team[0].unit.province
-        team = [c for c in team if c.number not in self.moved]
-        if not team:
-            return []
-        if not f.why_not(team[0], codes.STORM):
-            self._all(team, "storm" if steward.strength(v, team) > 1500 or self._chance(0.4) else "defend")
-            return []
+    def _besiege(self, team: list[Commander]) -> bool:
+        """Whoever stands before the walls of an enemy fort goes on with that."""
         for c in team:
             self.array(c)
-        if self.temper.split and len(team) > 1:             # each to a place of their own, if they can take it alone
-            team.sort(key=lambda c: -steward.strength(v, [c]))
-            need = self.temper.dials.split_care * self.nerve
-            while party := next((team[:n] for n in range(1, len(team) + 1) if self._goal(team[:n], guard, claimed, need)), None):
-                self._attack(party, self._goal(party, guard, claimed, need), claimed)      # only as many as each place needs
-                team = [c for c in team if c not in party]
-                if not team:
-                    return []
-        # a few will do if the odds are fine
-        if goal := self._goal(team, guard, claimed, self.nerve if self._ready(team) else self.temper.dials.few_care * self.nerve):
-            self._attack(team, goal, claimed)
-            return []
-        return team
+        if storm := not self.f.why_not(team[0], codes.STORM):
+            self._all(team, "storm" if steward.strength(self.view, team) > 1500 or self._chance(0.4) else "defend")
+        return storm
 
-    def _ready(self, team: list[Commander]) -> bool:
-        return sum(len(self.f.army(c)) for c in team) >= self.army or team[0].unit.province != self.view.home
+    def _next_levy(self) -> Counter:
+        """The soldiers that the capital is likely to have ready next month."""
+        v, d = self.view, self.temper.dials
+        if v.home not in v.mine:
+            return Counter()
+        return Counter(steward.levy(v, v.home, int(d.levy * plans.income(v)), self.elite, foes=self._prey(v.home), tailor=d.tailor))
 
-    def _rally(self, teams: list[list[Commander]], guard: dict, claimed: set[int]) -> None:
-        """Parties too weak on their own agree on a place they can take together, meet next to it, and attack the month after."""
-        v, free = self.view, [c for team in teams for c in team]
-        edge = [n for n in sorted(v.mine) if any(m not in v.mine for m in v.near(n))]
-        while free:
-            best = None
-            for meet in edge:
-                way = v.paths(meet)
-                steps = lambda c: way.get(c.unit.province, (99,))[0]                                    # noqa: E731
-                near = sorted((c for c in free if steps(c) <= self.temper.dials.gather), key=lambda c: (steps(c), -steward.strength(v, [c])))
-                for n in range(1, len(near) + 1):                   # as few and as close by as will do
-                    if fit := self._fit(near[:n], guard, claimed, self.nerve, meet):
-                        cost = steps(near[n - 1]) + 0.5 * n, -fit[0].odds, meet
-                        if not best or cost < best[0]:
-                            best = cost, near[:n], fit[0].land
-                        break
-            if not best:
-                return
-            (_, _, meet), party, land = best
-            claimed.add(land)
-            way = v.paths(meet)
-            for c in party:
-                if c.unit.province == meet:
-                    self.moved.add(c.number)                        # wait for the others
-                else:
-                    self._all([c], "move", to=way[c.unit.province][1])
-            free = [c for c in free if c not in party]
+    def _worth(self, claimed: set[int]):
+        """What a land is worth to us in gold: what it pays in the months ahead, and more beside a fort, which draws on its resources."""
+        v, d, luck = self.view, self.temper.dials, {}
+        aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
+
+        def worth(t: steward.Target) -> float:
+            rival = (t.holder or 0) > 4
+            if t.land in claimed or rival and self.temper.name == "steward" and t.holder not in foes and t.land != aim:     # no war that nobody asked for
+                return 0.0
+            if t.land not in luck:
+                now = v.reports[t.land]
+                gold = d.land + d.people * d.months * (now.population or 5000) * TAX + (THRONE if t.throne else 0)
+                if any(v.reports[n].fort for n in v.near(t.land) if n in v.mine):
+                    gold += d.ring * (now.resources or 100)
+                gold *= 4 if t.land == aim else 2 if t.holder in foes else 1
+                luck[t.land] = gold * (self.temper.spite if rival else 1) * random.Random(1000 * self.seed + t.land).uniform(0.9, 1.1)
+            return luck[t.land]
+        return worth
+
+    def _carry_out(self, p: campaign.Play, parties: list[campaign.Party], claimed: set[int]) -> None:
+        """Attack, or go to where the others will be. Who is there already waits for them."""
+        claimed.add(p.land)
+        team = [c for x in parties for c in x.team]
+        if not p.months:
+            return self._attack(team, p.land, claimed)
+        way, fetch = self.view.paths(p.meet), any(x.late for x in parties)
+        for c in team:
+            if c.unit.province == p.meet or fetch and c.unit.province == self.view.home:        # home waits for the recruits
+                self.moved.add(c.number)
+            else:
+                self._all([c], "move", to=way[c.unit.province][1])
+        if fetch:
+            self.memory["massing"] = [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), self.f.turn]
 
     def _onward(self, team: list[Commander], guard: dict, claimed: set[int]) -> None:
         """Where an army goes that has nothing to attack, not even with others."""
         v, f, here, aim = self.view, self.f, team[0].unit.province, self.memory.get("aim", 0)
-        home, ready = v.home if v.home in v.mine else 0, self._ready(team)
         if here in v.mine:
             self._mass(team, guard, claimed)
         if aim and aim not in v.near(here) and (step := steward.seek(v, here, lambda p: aim in v.near(p))):
             self._all(team, "move", to=step)                # towards the place we were told to take
-        elif ready and (step := steward.seek(v, here, lambda p: any(self._fit(team, guard, claimed, self.nerve, p)))):
+        elif (step := steward.seek(v, here, lambda p: any(self._fit(team, guard, claimed, self.nerve, p)))):
             self._all(self._staffed(team), "move", to=step)         # towards the nearest place we can take
-        elif here != home and self._stuck(here) and (step := self._to_the_others(team)):
-            self._all(team, "move", to=step)
-        elif here != home and home and sum(len(f.army(c)) for c in team) < self.army * self.temper.dials.weak and (way := v.paths(home).get(here)):
-            self._all(team, "move", to=way[1])              # too few, or no way forward: go and meet the recruits
-        elif ready and (step := steward.front(v, here)) and not self._at_border(here):
+        elif self._stuck(here) and (step := self._to_the_others(team)):
+            self._all(team, "move", to=step)                # stand by a stronger one
+        elif here != v.home and (step := steward.front(v, here)) and not self._at_border(here):
             self._all(team, "move", to=step)
         elif here in v.mine and f.facts(here)["unrest"] > 20:
             self._all(team, "patrol")
@@ -482,13 +476,13 @@ class Bot:
             have = (steward.strength(v, here) if here else 0) + 8 * f.facts(fort)["defence"]
             if here and (goal := next((t for t in steward.targets(v, here, guard, dials=self.temper.dials) if t.land in close and t.odds >= self.nerve
                                        and (self.temper.name != "steward" or t.holder in self.memory.get("foes", []))), None)):
-                self._attack(here, goal, claimed)
+                self._attack(here, goal.land, claimed)
                 teams.remove(here)
                 continue
             if here:
                 here.sort(key=lambda c: steward.strength(v, [c]))
                 stay = next((here[:k] for k in range(len(here) + 1) if steward.strength(v, here[:k]) + 8 * f.facts(fort)["defence"] >= threat), here)
-                if len(stay) == len(here) and have > 2 * threat and self._goal(here, guard, claimed, self.nerve):
+                if len(stay) == len(here) and have > 2 * threat and self._fit(here, guard, claimed, self.nerve):
                     stay = []                                       # one strong army: it takes the place next door and is back in time
                 for c in stay:                                      # no more than it takes: the others have land to win
                     self.array(c)
@@ -548,24 +542,11 @@ class Bot:
                 and t.odds >= need * (1 if t.sure else self.temper.dials.unseen_care) * (0.85 if t.land == aim else 1)
                 and (self.temper.name != "steward" or (t.holder or 0) <= 4 or t.holder in foes)]    # no war that nobody asked for
 
-    def _goal(self, team: list[Commander], guard: dict, claimed: set[int], need: float):
-        aim, foes = self.memory.get("aim", 0), self.memory.get("foes", [])
-        fit = self._fit(team, guard, claimed, need)
-
-        def value(t):
-            now = self.view.reports[t.land]
-            out = min(t.odds, 2.5) + (1.2 if t.throne else 0) + self.temper.dials.people * (now.population or 0) / 40000
-            if any(self.view.reports[n].fort for n in self.view.near(t.land) if n in self.view.mine):       # a fort draws on the lands around it
-                out += self.temper.dials.ring * (now.resources or 100) / 100
-            out *= 4 if t.land == aim else 2 if t.holder in foes else 1
-            return out * (self.temper.spite if (t.holder or 0) > 4 else 1) * self.dice.uniform(0.8, 1.25)
-        return max(fit, key=value, default=None)
-
-    def _attack(self, team: list[Commander], goal, claimed: set[int]) -> None:
-        claimed.add(goal.land)
+    def _attack(self, team: list[Commander], land: int, claimed: set[int]) -> None:
+        claimed.add(land)
         for c in team:
-            self.array(c, goal.land)
-        self._all(self._staffed(team), "move", to=goal.land)
+            self.array(c, land)
+        self._all(self._staffed(team), "move", to=land)
 
     def _staffed(self, team: list[Commander]) -> list[Commander]:
         """The team with up to two mages who know something useful in battle, if enough of them stay with their books."""
@@ -587,33 +568,28 @@ class Bot:
                 self.moved.add(c.number)
 
     def array(self, c: Commander, land: int = 0) -> None:
-        """Foot soldiers in front, those who shoot behind them, riders on the wing. Lines take a commander who can lead 80.
+        """Give every sort of soldier its own squad, place and orders, as `lineup` has them. Lines take a commander who can lead 80.
 
         *land* is where they are going. Riders charge the archers there, or whoever stands at the back: a lance is wasted on a line
-        that our own infantry is already fighting. The staged fights behind this are in docs/PLAYERS.md.
+        that our own infantry is already fighting.
         """
-        f, k = self.f, gamedata.kind(c.unit.kind)
-        roles: dict[str, list] = {"line": [], "shoot": [], "ride": []}
-        for u in f.army(c):
-            kind = gamedata.kind(u.kind)
-            roles["ride" if kind.value(gamedata.MOUNT) > 0 else "shoot" if matchup.shoots(u.kind) else "line"].append(u)
-        for part in ("ride", "shoot"):
-            if len(roles[part]) < 4 and roles["line"]:                          # too few to stand alone
-                roles["line"] += roles[part]
-                roles[part] = []
-        wide = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, self.temper.dials.shape)
-        cover = len(roles["shoot"]) >= 6
+        f, leads = self.f, gamedata.kind(c.unit.kind).leads
+        parts = lineup.squads(f.army(c))
         archers = any(matchup.shoots(k) for k in steward.garrison(self.view, land)) if land else False
-        plan = {"line": ("hold and attack" if cover else self.temper.stance, "closest", wide, 5, 0),
-                "shoot": ("fire", "closest", "line", -3, 0),
-                "ride": ("attack", "archers" if archers else "rearmost", "box", 3, 9)}
-        groups = {str(u.kind): squad for squad, units in enumerate(roles.values()) for u in units}
+        plan = dict(lineup.ORDERS)
+        shape = {"raider": "skirmish", "turtle": "double line", "reveller": self.dice.choice(list(codes.FORMATIONS))}.get(self.temper.name, self.temper.dials.shape)
+        plan["line"] = plan["line"]._replace(formation=shape)
+        if len(parts["shoot"]) < 6:                                     # nobody to wait for
+            plan["line"] = plan["line"]._replace(order=self.temper.stance)
+        if archers:
+            plan["ride"] = plan["ride"]._replace(target="archers")
+        groups = {str(u.kind): squad for squad, units in enumerate(parts.values()) for u in units}
         self._do({"do": "arrange", "who": c.number, "groups": groups}, quiet=True)
-        for squad, (part, units) in enumerate(roles.items()):
+        for squad, (part, units) in enumerate(parts.items()):
             if units:
-                order, target, shape, x, y = plan[part]
-                self._do({"do": "battle plan", "who": c.number, "squad": squad, "order": order, "target": target,
-                          "formation": shape if k.leads >= 80 and len(units) >= 12 else "box", "x": x, "y": y}, quiet=True)
+                o = plan[part]
+                self._do({"do": "battle plan", "who": c.number, "squad": squad, "order": o.order, "target": o.target,
+                          "formation": o.formation if leads >= 80 and len(units) >= 12 else "box", "x": o.x, "y": o.y}, quiet=True)
         self._do({"do": "battle place", "who": c.number, "x": -10}, quiet=True)
 
     # everyone else
@@ -668,7 +644,7 @@ class Bot:
             if f.gold < spare + self.saving:
                 break
             queue, idle = f.provinces[n], len(brief.idle_troops(v, n))
-            lot = steward.levy(v, n, f.gold - self.saving - spare // 2, 0.3, foes=self._prey(n))
+            lot = steward.levy(v, n, f.gold - self.saving - spare // 2, 0.3, None, self._prey(n), self.temper.dials.tailor)
             if sum(lot.values()) + idle + len(queue.troops) < 8:
                 continue
             here = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
@@ -718,13 +694,13 @@ class Bot:
             heads = [c for c in f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= 40]
             if waiting > 60 or not v.reports[n].fort and len(f.provinces[n].troops) > 30:
                 continue
-            lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n))
+            lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n), self.temper.dials.tailor)
             if sum(lot.values()) < 5:
                 continue
             if not heads and not f.provinces[n].commanders and not v.reports[n].fort:
                 if not (lead := steward.leader(v, n)) or lead[1] > spare() - 60 or not self._do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                     continue
-                lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n))
+                lot = steward.levy(v, n, spare(), self.elite, self._means(n, False), self._prey(n), self.temper.dials.tailor)
             if lot:
                 self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})
         for step in (10, 15, 20, 25):                       # walls never march, so they come last
@@ -779,7 +755,7 @@ class Bot:
         massing = self.memory.get("massing") or [0, 0, 0]
         if self.saving:                                 # a fort is worth more than this month's soldiers, a fight nearly won is not
             purse = min(purse, max(f.gold - self.saving, int((t.dials.fort_share + (0.2 if massing[0] and massing[2] <= 25 or len(plans.forts(v)) > 1 else 0)) * plans.income(v))))
-        if troops := steward.levy(v, n, purse, self.elite, have, self._prey(n)):
+        if troops := steward.levy(v, n, purse, self.elite, have, self._prey(n), self.temper.dials.tailor):
             self._do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
         self.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
 

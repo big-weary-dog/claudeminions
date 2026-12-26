@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
 
-from . import brief, codes, gamedata, matchup
+from . import brief, clash, codes, gamedata, lineup, matchup
 from .dials import Dials
 from .orders import Commander
 
 UNSEEN = 1.2                # scouts miss some: the real garrison for each unit they report
+LEADER = 34                 # a plain Commander, for leaders that scouts do not describe
 FOE_WORTH = 36              # what one ordinary enemy unit counts for, on the scale of `worth`
 PER_HEALTH = 3.0            # the same for each point of health, which is what a lost battle tells us
 SPECIAL = {"regeneration": 0.3, "fear": 0.4, "awe": 0.4, "heat": 0.3, "cold": 0.3, "poisoncloud": 0.5, "invulnerable": 0.4,
@@ -73,8 +74,10 @@ def strength(view, team: list[Commander]) -> float:
 
 
 def bodies(view, team: list[Commander]) -> dict[int, float]:
-    """Everyone in this army by type, horses too."""
-    return matchup.riders(Counter([u.kind for c in team for u in view.orders.army(c)] + [c.unit.kind for c in team]))
+    """Everyone in this army by type, horses too. Those whose orders win fights by themselves count for more."""
+    men = Counter(u.kind for c in team for u in view.orders.army(c))
+    heads = Counter(c.unit.kind for c in team)
+    return matchup.riders({k: heads[k] + men[k] * lineup.counts(k) for k in men.keys() | heads.keys()})
 
 
 def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
@@ -125,10 +128,13 @@ def muster(view, god: bool = False, spare: int = 0, apart: set[int] = frozenset(
     return out
 
 
-def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0, dials: Dials = Dials()) -> list[Target]:
-    """What this army could attack this month, or could if it stood in *start*. Best odds first."""
-    ours, us, out = strength(view, team), bodies(view, team), []
-    men = sum(len(view.orders.army(c)) for c in team) + len(team)
+def targets(view, team: list[Commander], remembered: dict[str, float], start: int = 0, dials: Dials = Dials(),
+            more: Counter = Counter()) -> list[Target]:
+    """What this army could attack this month, or could if it stood in *start*, with *more* soldiers if you like. Best odds first."""
+    ours, us, out = strength(view, team) + sum(worth(k) * n for k, n in more.items()), Counter(bodies(view, team)), []
+    us.update(matchup.riders({k: n * lineup.counts(k) for k, n in more.items()}))
+    men = sum(len(view.orders.army(c)) for c in team) + len(team) + sum(more.values())
+    line = clash.drawn(Counter(u.kind for c in team for u in view.orders.army(c)) + more, Counter(c.unit.kind for c in team))
     for n in view.near(start or team[0].unit.province):
         holder, now = view.holders.get(n), view.reports.get(n)
         if n in view.mine or view.treaties.get(holder or 0, 0) < 0:
@@ -146,7 +152,12 @@ def targets(view, team: list[Commander], remembered: dict[str, float], start: in
         if casts:
             foes *= dials.mage_fear
         if sorts and units:                                                     # we know who they are, so we ask how we fare against them
-            odds = matchup.margin(us, garrison(view, n, units * UNSEEN * foes / max(plain, 1)))
+            crowd = units * UNSEEN * foes / max(plain, 1)
+            odds = matchup.margin(us, garrison(view, n, crowd))
+            if dials.play:
+                kinds = [k for k in seen.kinds if k not in casts]
+                theirs = [clash.wild(k, round(crowd / len(kinds), 1)) for k in kinds] + [clash.chief(LEADER, 2)]
+                odds = clash.blended(odds, clash.outlook(line, theirs).edge, dials.play)
         else:
             crowd = min(1, 2.2 * men / max(1, units * UNSEEN)) ** dials.crowding        # a handful gets surrounded, however good they are
             odds = crowd * ours / max(DUG_IN * foes, 1)
@@ -272,20 +283,21 @@ def left(view, province: int, have: Means) -> Means:
 
 
 def levy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
-         foes: matchup.Army | None = None) -> dict[int, int]:
+         foes: matchup.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
     """The strongest lot of troops this province can really raise this month: {type: number}.
 
     Gold, resources and recruitment points all limit it. So soldiers are picked one by one, each time whoever adds the most
-    strength for the share of what is left that they strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
+    strength for the share of what is left that they use up: when one of the three runs short, those who need little of it win.
     Gold spent beyond this only waits in the queue.
     *taste*, from 0 to 1, shifts it towards few and good. *foes* are who they will meet: against archers a shield is worth
-    its price, against giants a pike is. No more than half of them shoot, because somebody has to stand in front.
+    its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1. No more than half of them shoot, because somebody has to stand in front.
     """
     now = left(view, province, have or means(view, province))
     can = [(gamedata.kind(k), price) for k, price in brief.hiring(view, province)["troops"].items()
-           if gamedata.kind(k).map_move and "singlebattle" not in gamedata.kind(k).abilities]       # gladiators go home after one battle
+           if gamedata.kind(k).map_move and "poisoncloud" not in gamedata.kind(k).abilities]        # a hydra poisons whoever stands beside it
     limit = {k.number: k.value(gamedata.LIMIT) for k, _ in can}
-    good = {k.number: matchup.merit(k.number, foes) if foes else worth(k.number) for k, _ in can}
+    tailor *= bool(foes)
+    good = {k.number: worth(k.number) ** (1 - tailor) * ((lineup.counts(k.number) * matchup.merit(k.number, foes)) ** tailor if tailor else 1) for k, _ in can}
     best = max(good.values(), default=0)
     can = [x for x in can if good[x[0].number] > 0.06 * best]           # who only gets in the way
     out: dict[int, int] = {}

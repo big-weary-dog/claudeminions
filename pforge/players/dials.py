@@ -12,16 +12,19 @@ from dataclasses import dataclass, fields, replace
 @dataclass(frozen=True)
 class Dials:
     unseen_care: float = 1.25       # how much better the odds must be where no scout has looked
-    few_care: float = 1.3           # and for a small army fresh from the capital
-    split_care: float = 1.15        # and before an army splits up
     crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
     glance: float = 0.35            # how much stronger a place may be than a single report says
     unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
     mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
-    ring: float = 1.5               # worth of the land around a fort, for each 100 resources
-    people: float = 1.0             # worth of a big population
+    tailor: float = 1.0             # how far recruiting follows the enemies around: 0 buys what is good against anybody
+    months: int = 8                 # how many months of its income a land is worth
+    land: float = 400               # gold that any land is worth besides
+    blood: float = 2.0              # what a gold piece's worth of soldiers is worth: they would have taken more land
+    levy: float = 0.6               # share of the income that next month's recruits are expected to cost
+    play: float = 1.0               # how far to trust a fight played through over adding up both sides
+    ring: float = 1.5               # gold for each resource of a land beside a fort
+    people: float = 1.0             # eagerness for big populations
     gather: int = 4                 # months of marching within which small armies meet up
-    weak: float = 0.6               # an army below this share of the wanted size goes home for recruits
     fort_month: int = 7             # the second fort is saved for from this month
     fort_lands: int = 6             # or from this many lands
     fort_pace: int = 4              # months between forts after that
@@ -54,7 +57,6 @@ class Knob:
 
 KNOBS = (                           # the first ones belong to the temper
     Knob("nerve", "odds needed before attacking", 0.8, 2.0),
-    Knob("army", "soldiers to wait for before leaving home", 4, 40),
     Knob("elite", "few good soldiers rather than many", 0.0, 1.0),
     Knob("mages", "mages wanted in the first year", 1, 8),
     Knob("mercs", "eagerness to hire mercenaries", 0.0, 1.0),
@@ -63,16 +65,19 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("split", "armies split up when each is strong enough", words=(True, False)),
     Knob("stance", "orders of the infantry", words=("hold and attack", "attack")),
     Knob("unseen_care", "extra caution where nobody has looked", 1.0, 2.0),
-    Knob("few_care", "extra caution for small armies", 1.0, 2.0),
-    Knob("split_care", "extra caution before splitting up", 1.0, 2.0),
+    Knob("months", "months of income a land is worth", 2, 20),
+    Knob("land", "gold any land is worth besides", 0.0, 500.0),
+    Knob("blood", "how dearly soldiers are held", 1.0, 20.0),
+    Knob("levy", "income expected to go into the next recruits", 0.0, 1.2),
     Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
     Knob("glance", "distrust of a single scouting report", 0.0, 1.0),
     Knob("unknown", "units expected where nobody has looked", 25.0, 80.0),
     Knob("mage_fear", "respect for enemy spellcasters", 1.0, 2.6),
+    Knob("tailor", "recruiting against the enemies around", 0.0, 1.0),
+    Knob("play", "trust in fights played through", 0.0, 1.5),
     Knob("ring", "preference for land around forts", 0.0, 4.0),
     Knob("people", "preference for big populations", 0.0, 6.0),
     Knob("gather", "months of marching to meet up", 0, 7),
-    Knob("weak", "how small an army goes home for recruits", 0.1, 1.2),
     Knob("fort_month", "month to start saving for the second fort", 3, 14),
     Knob("fort_lands", "or lands to start saving at", 3, 14),
     Knob("fort_pace", "months between later forts", 2, 8),

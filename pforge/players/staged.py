@@ -16,11 +16,12 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import codes
+from . import codes, gamedata
 from .battle import TICK, Battle, read_battles
 from .match import Ground, Match
 from .orders import MOVE
@@ -43,6 +44,10 @@ class StageError(Exception):
     """A fight that could not be staged."""
 
 
+class Upset(StageError):
+    """Something happened to one army before it could march. The other fights of that month are fine."""
+
+
 @dataclass
 class Squad:
     kind: int
@@ -61,6 +66,7 @@ class Fight:
     guards: int = 0                                                     # province defence on the right
     wild: bool = False                                                  # the right side are independents, who line up in their own way
     bless: int | None = None                                            # after how many rounds (0 to 4) the squares are written down
+    chiefs: list[int] = field(default_factory=list)                     # the types of the commanders of the independents
 
 
 Who = tuple[str, int, int]                                              # "left" or "right", which squad, which man of it
@@ -94,6 +100,21 @@ class Stage:
             done = pool.map(self._month, [fights[i:i + many] for i in range(0, len(fights), many)])
             return [r for month in done for r in month]
 
+    def months(self, fights: list[Fight]) -> Iterator[list[tuple[int, Result | None]]]:
+        """The same for very many: whatever is finished comes at once, as (place in the list, result). A fight that something came
+        in the way of is tried again elsewhere, and gives None when that keeps happening. It does not stop the others."""
+        many, left = max(1, len(self.pairs)), list(range(len(fights)))
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for last in [False] * (TRIES - 1) + [True]:
+                jobs = {pool.submit(self._host, [fights[i] for i in part], False): part
+                        for part in (left[i:i + many] for i in range(0, len(left), many))}
+                left = []
+                for done in as_completed(jobs):
+                    results = list(zip(jobs[done], done.result()))
+                    left += [i for i, r in results if r is None]
+                    yield [(i, r) for i, r in results if r or last]
+                left = left[1:] + left[:1]                              # so that nobody meets the same bad place again
+
     # the place
 
     @property
@@ -107,6 +128,7 @@ class Stage:
                 view = match.view(n)
                 came = {u.province for u in view.orders.units.values() if u.owner == n and u.kind == TRIAL}
                 good |= {p: n for p in self.land if p in came and p in view.mine and (p % 2 == 1) == (n == LEFT)}
+            self._tidy(match)
             links = {p: [q for q in self.ground.links.get(p, []) if q in good] for p in good}
             self._pairs, used = [], set()
             for p in sorted(links, key=lambda p: len(links[p])):        # those with the fewest neighbours first
@@ -119,8 +141,12 @@ class Stage:
         return self._pairs
 
     @staticmethod
-    def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0) -> list[str]:
-        out = [f"#land {province}"] + ([f"#owner {nation}", f"#defence {guards}"] if nation else [])
+    def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0, chiefs: Sequence[int] = ()) -> list[str]:
+        """The map lines for one army. Independents are led by their own *chiefs*."""
+        if not nation:
+            return ([f"#land {province}"] + [f'#commander "{name}"' for name in [gamedata.kind(k).name for k in chiefs] or ["Commander"]]
+                    + [f"#units {s.count} {s.kind}" for s in squads])
+        out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for i in range(0, max(1, len(squads)), HEAD):
             out.append('#commander "Commander"')
             if bless is not None:
@@ -161,56 +187,73 @@ class Stage:
                 pass
         return self._host(fights)
 
-    def _host(self, fights: list[Fight]) -> list[Result]:
+    def _host(self, fights: list[Fight], strict: bool = True) -> list[Result | None]:
+        """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
-            lines += self._army(a, LEFT, f.left, f.bless) + self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards)
+            lines += self._army(a, LEFT, f.left, f.bless) + self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
         match = self._game(lines)
         who: dict[int, Who] = {}
         for nation, side in ((LEFT, "left"), (RIGHT, "right")):
+            if side == "right" and all(f.wild for f in fights):         # it has no army then, and perhaps nobody at all
+                continue
             view = match.view(nation)
-            orders = view.orders
-            heads = {c.unit.number for c in orders.commanders}
             for (a, b), f in places:
                 if f.wild and side == "right":
                     continue
-                here = a if side == "left" else b
-                chiefs = [c for c in orders.commanders if c.unit.province == here]
-                free = [u for u in orders.units.values() if u.province == here and u.owner == nation and u.number not in heads]
-                squads, came = getattr(f, side), 0
-                if len(chiefs) < -(-len(squads) // HEAD):
-                    raise StageError(f"The commanders for province {here} did not appear.")
-                for i, s in enumerate(squads):
-                    men = sorted((u for u in free if u.kind == s.kind), key=lambda u: u.number)[:s.count]
-                    came += len(men)
-                    if len(men) < s.count and self.exact:
-                        raise StageError(f"Only {len(men)} of {s.count} troops of type {s.kind} appeared.")
-                    if not men:
-                        continue
-                    free = [u for u in free if u not in men]
-                    chief, n = chiefs[i // HEAD], i % HEAD
-                    orders.join(chief, men, n)
-                    orders.deploy(chief, n, s.order, s.target, s.formation, s.x, s.y)
-                    who |= {u.number: (side, i, k) for k, u in enumerate(men)}
-                if 4 * came < 3 * sum(s.count for s in squads):
-                    raise StageError(f"Only {came} soldiers came to province {here}.")
-                for c in chiefs:
-                    orders.stand(c, "stay behind troops", "none", -codes.SQUAD_X, -codes.SQUAD_Y)
-                    if f.bless is not None:
-                        orders.script(c, (["hold"] * f.bless + [BLESSING] * 5)[:5])
-                    if side == "left":
-                        orders.order(c, MOVE, b)
+                try:
+                    who |= self._line_up(view.orders, f, side, a if side == "left" else b, b)
+                except Upset:
+                    if strict:
+                        raise
             match.save(view)
         hosted = match.host()
-        log = hosted.log
-        battles = {b.province: b for b in read_battles(log, {}, match.turn_file(LEFT).read_bytes(), {})}
+        battles = {b.province: b for b in read_battles(hosted.log, {}, match.turn_file(LEFT).read_bytes(), {})}
         for b in hosted.everywhere:
             if b.province in battles:
                 battles[b.province].recorded = b.recorded
         missing = [b for (_, b), _ in places if b not in battles]
-        if missing:
+        if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
-        return [_read(battles[b], who) for (_, b), _ in places]
+        self._tidy(match)
+        return [_read(battles[b], who) if b in battles else None for (_, b), _ in places]
+
+    def _tidy(self, match: Match) -> None:
+        """Throw a game away once it is read, 200 MB each. In a folder that somebody asked for, it stays."""
+        if self.folder is None:
+            shutil.rmtree(match.folder.parent, ignore_errors=True)
+
+    def _line_up(self, orders, f: Fight, side: str, here: int, there: int) -> dict[int, Who]:
+        """Give one side its places and orders, and send the left off. Nothing has been ordered when it raises Upset."""
+        heads = {c.unit.number for c in orders.commanders}
+        chiefs = [c for c in orders.commanders if c.unit.province == here]
+        free = sorted((u for u in orders.units.values() if u.province == here and u.owner == (LEFT if side == "left" else RIGHT)
+                       and u.number not in heads), key=lambda u: u.number)
+        squads, lots = getattr(f, side), []
+        if len(chiefs) < -(-len(squads) // HEAD):
+            raise Upset(f"The commanders for province {here} did not appear.")
+        for s in squads:
+            men = [u for u in free if u.kind == s.kind][:s.count]
+            if len(men) < s.count and self.exact:
+                raise Upset(f"Only {len(men)} of {s.count} troops of type {s.kind} appeared.")
+            free = [u for u in free if u not in men]
+            lots.append(men)
+        came = sum(map(len, lots))
+        if 4 * came < 3 * sum(s.count for s in squads):
+            raise Upset(f"Only {came} soldiers came to province {here}.")
+        who: dict[int, Who] = {}
+        for i, (s, men) in enumerate(zip(squads, lots)):
+            if men:
+                orders.join(chiefs[i // HEAD], men, i % HEAD)
+                orders.deploy(chiefs[i // HEAD], i % HEAD, s.order, s.target, s.formation, s.x, s.y)
+                who |= {u.number: (side, i, k) for k, u in enumerate(men)}
+        for c in chiefs:
+            orders.stand(c, "stay behind troops", "none", -codes.SQUAD_X, -codes.SQUAD_Y)
+            if f.bless is not None:
+                orders.script(c, (["hold"] * f.bless + [BLESSING] * 5)[:5])
+            if side == "left":
+                orders.order(c, MOVE, there)
+        return who
 
 
 def _read(battle: Battle, who: dict[int, Who]) -> Result:

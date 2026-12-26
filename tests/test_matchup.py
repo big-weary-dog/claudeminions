@@ -62,9 +62,10 @@ def test_the_horse_counts_too():
     assert matchup.merit(KNIGHT, {MILITIA: 10}) > matchup.value(KNIGHT, {MILITIA: 10})
 
 
-def test_gladiators_are_not_raised_for_a_year_of_fighting(monkeypatch):
-    gladiator = next(k for k in range(1, 3000) if gamedata.kind(k) and gamedata.kind(k).name == "Gladiator" and "singlebattle" in gamedata.kind(k).abilities)
-    monkeypatch.setattr(steward.brief, "hiring", lambda view, land: {"troops": {gladiator: 10, HEAVY: 10}})
+def test_nobody_raises_beasts_that_poison_their_own_side(monkeypatch):
+    hydra = 1831
+    assert "poisoncloud" in gamedata.kind(hydra).abilities
+    monkeypatch.setattr(steward.brief, "hiring", lambda view, land: {"troops": {hydra: 10, HEAVY: 10}})
     monkeypatch.setattr(steward, "left", lambda view, land, have: steward.Means(200, 200, 0))
     assert set(steward.levy(None, 1, 300, have=steward.Means(200, 200, 0), foes={ARCHER: 30})) == {HEAVY}
 

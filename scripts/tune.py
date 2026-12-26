@@ -37,6 +37,7 @@ FRESH = 100_000                 # seeds from here on are kept for the check
 NEEDS = 3.5                     # free gigabytes before another game may start: about 1.4 each, and the rest for whoever uses the computer
 STAGGER = 15                    # seconds between two starts, so that each one sees the memory that the last one took
 FIRST = 60                      # trials before the search trusts what it has learnt
+NAP = 60                        # seconds without a sign of life that mean the computer was asleep
 PATIENCE = 6                    # games in a row that may fail
 
 
@@ -65,6 +66,7 @@ class Search:
         self.home.mkdir(parents=True, exist_ok=True)
         self.file, self.halt = self.home / "games.jsonl", self.home / "stop"
         lines = self.file.read_text("utf-8").splitlines() if self.file.exists() else []
+        self.awake = 0.0                                        # seconds spent, without those when the computer slept
         self.games = [json.loads(line) for line in lines if line.endswith("}")]       # the last line may be cut off
 
     def good(self, *parts: str) -> list[dict]:
@@ -81,15 +83,17 @@ class Search:
         print(f"{time.strftime('%H:%M')} {game['part']} {game['map']} seed {game['seed']}: {told}", flush=True)
 
     def play(self, jobs, workers: int, until: float) -> None:
-        """Play what *jobs* hands out until it has no more or the time is up. Games that have begun are finished."""
+        """Play what *jobs* hands out until it has no more or we were awake for *until* seconds. Games that have begun are finished."""
         work = Path(tempfile.gettempdir()) / f"tune_{self.home.name}"          # out/ can lie too deep for the long names in a game folder
         shutil.rmtree(work, ignore_errors=True)                 # left over from a run that was cut off
         work.mkdir()
-        running, bad, last, more = set(), 0, 0.0, True
+        running, bad, last, more, seen = set(), 0, 0.0, True, time.time()
         pool = ProcessPoolExecutor(workers, max_tasks_per_child=8)
         try:
             while more or running:
-                more = more and time.time() < until and not self.halt.exists() and bad < PATIENCE
+                gap, seen = time.time() - seen, time.time()
+                self.awake += gap if gap < NAP else 0
+                more = more and self.awake < until and not self.halt.exists() and bad < PATIENCE
                 if more and len(running) < workers and time.time() - last >= STAGGER and (free() >= NEEDS or not running and free() >= NEEDS / 2):
                     job = next(jobs, None)
                     if job is None:
@@ -169,9 +173,8 @@ def run(args) -> None:
         except OSError:
             sys.exit(f"\"{args.name}\" is running already.")
     search.halt.unlink(missing_ok=True)
-    began = time.time()
-    end, turn = began + args.hours * 3600, began + args.hours * 3600 * (1 - CHECKING)
-    print(f"Searching until {time.strftime('%H:%M', time.localtime(turn))}, checking until {time.strftime('%H:%M', time.localtime(end))}. {len(search.games)} games so far.", flush=True)
+    began, end, turn = time.time(), args.hours * 3600, args.hours * 3600 * (1 - CHECKING)
+    print(f"Searching until {time.strftime('%H:%M', time.localtime(began + turn))}, checking until {time.strftime('%H:%M', time.localtime(began + end))}. {len(search.games)} games so far. Later if the computer sleeps.", flush=True)
     try:
         search.play(search.searching(worlds, args.months), args.workers, turn)
         if len(search.found("search")) >= FIRST:

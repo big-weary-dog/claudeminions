@@ -61,6 +61,11 @@ def _kinds(b, ours: bool) -> dict[str, int]:
     return dict(Counter(str(u.kind) for u in b.units if (u.owner == b.attacker) == ours))
 
 
+def _chiefs(b) -> list[int]:
+    """The types of the defender's commanders, who are in *_kinds* as well. The turn file lists commanders by themselves."""
+    return sorted(c.unit.kind for c in b.leaders if c.unit.owner != b.attacker)
+
+
 def _idle(view, bot: Bot) -> str:
     """Why nobody attacked this month."""
     free = [n for m in view.mine for n in view.near(m) if n not in view.mine and (view.holders.get(n) or 0) <= 4]
@@ -105,7 +110,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
             for b in done.battles:
                 if told := going.get((b.attacker, b.province)):
                     fights.append({"nation": b.attacker, "foe": b.defender, "won": b.winner == b.attacker, "sent": b.full_health["attacker"],
-                                   "month": done.turn - 1, "ours": _kinds(b, True), "theirs": _kinds(b, False), **told})
+                                   "month": done.turn - 1, "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b), **told})
         last = {n: len(match.view(n).mine) for n in who}
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
     return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,

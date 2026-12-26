@@ -16,6 +16,7 @@ from functools import lru_cache
 from . import gamedata
 
 SPECIAL = {"regeneration": 0.3, "fear": 0.4, "awe": 0.4, "heat": 0.3, "cold": 0.3, "poisoncloud": 0.5, "invulnerable": 0.4}
+TRODDEN = 14                    # what being walked over does to someone nearly as large, half stopped by armour
 SHAFTS = 12                     # what an ordinary archer carries
 # How many of itself each of these counts for, where 2,166 fights came out clearly better or worse than its equipment says:
 # barbarians, Wolf Tribe and Deer Tribe are easier than they look, the poison of Woodsman blowpipes is worse
@@ -34,6 +35,7 @@ class Weights:
     morale: float = 1.29
     both: float = 1.5       # extra strength behind two-handed weapons
     behind: float = 0.63    # how much of the enemy's blows reach those who shoot from behind a line
+    trample: float = 8.0    # a mammoth walks over several smaller soldiers in a round, and hardly anyone holds it up
     swarm: float = 0.3      # how much being many counts on its own: a few giants cannot face everybody at once
 
 
@@ -80,8 +82,8 @@ def _hurt(edge: float, more: float, health: int) -> float:
 
 
 @lru_cache(None)
-def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float, float, float]:
-    """Health that one soldier takes from the other sort in a round: in the melee, by lance, by throwing and by shooting.
+def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float, float, float, float]:
+    """Health that one soldier takes from the other sort in a round: in the melee, by lance, by throwing, by shooting and by walking over it.
 
     A shield does not make a blow miss. It puts its own armour in the way, which stops an arrow and hardly slows a great sword.
     """
@@ -104,12 +106,13 @@ def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float
             thrown += hurt
         else:
             shot += hurt * min(1, arm.shots / SHAFTS)
-    return melee, lance, thrown, shot
+    trod = _hurt(round(TRODDEN + a.size - b.size - armour / 2, 1), 1, b.health) if a.tramples and a.size > b.size else 0.0
+    return melee, lance, thrown, shot, trod
 
 
 def deals(who: int, whom: int, w: Weights = WEIGHTS) -> float:
-    melee, lance, thrown, shot = _blows(who, whom, w.both, w.press)
-    return max(0.02, melee + w.charge * lance + w.thrown * thrown + w.shot * shot)
+    melee, lance, thrown, shot, trod = _blows(who, whom, w.both, w.press)
+    return max(0.02, melee + w.trample * trod + w.charge * lance + w.thrown * thrown + w.shot * shot)
 
 
 @lru_cache(None)
