@@ -75,8 +75,8 @@ def month():
     """Six plain lands in a row, the first five ours, and an army of Jotuns in the first."""
     lands = row(*[0] * 6, mine=(1, 2, 3, 4, 5))
     near = lambda p: lands.links[p]                         # noqa: E731
-    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), orders=SimpleNamespace(turn=6), far=False,
-                           near=near, paths=lambda goal: ways(goal, near, lands.mine))
+    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False,
+                           orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
     return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, temper=SimpleNamespace(parts={}))
 
 

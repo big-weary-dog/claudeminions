@@ -58,7 +58,8 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
     if ground & CAVE:
         cost, skill = (7, SWAMPS) if ground & SWAMP else (6, FORESTS) if ground & FOREST else (6, WASTES) if ground & WASTE else (4, None)
     else:
-        cost, skill = next((c, s) for bit, c, s in ((SWAMP, 7, SWAMPS), (HIGHLAND, 6, MOUNTAIN), (FOREST, 5, FORESTS), (WASTE, 5, WASTES), (0, 3, None))
+        cost, skill = next((c, s) for bit, c, s in ((SWAMP, 7, SWAMPS), (HIGHLAND, 6, MOUNTAIN), (FOREST, 5, FORESTS),
+                                                             (WASTE, 5, WASTES), (0, 3, None))
                            if ground & bit or not bit)
     if skill in who.skills:
         cost = max(LEAST, cost - HELPED)

@@ -29,10 +29,12 @@ from pforge.players.staged import DROP, OTHERS                                # 
 
 KEPT = ROOT / "out" / "travel"
 SIDES = 57, 71                          # Man and Caelum: one from a mild land, one from a cold one, so that both climates occur
-GROUNDS = {0: 30, 256: 6, 128: 14, 64: 10, 16: 10, 32: 10, 1 << 23: 4, 1 << 23 | 128: 3, 4096: 6, 4096 | 128: 3, 4096 | 32: 2, 4096 | 64: 2, 4096 | 16: 3}
+GROUNDS = {0: 30, 256: 6, 128: 14, 64: 10, 16: 10, 32: 10, 1 << 23: 4, 1 << 23 | 128: 3, 4096: 6, 4096 | 128: 3, 4096 | 32: 2,
+           4096 | 64: 2, 4096 | 16: 3}
 BORDERS = {0: 58, 1: 12, 2: 12, 8: 12, 10: 3, 9: 2, 4: 1}
 # commanders and troops of every sort of skill: plain, fast, slow, riders, fliers, forest, swamp, waste, mountain, snow, water, stealth
-CHIEFS = (13, 6, 499, 19, 136, 791, 127, 204, 353, 230, 232, 162, 274, 275, 250, 1158, 81, 350, 3063, 156, 124, 126, 109, 1047, 541, 27, 2504, 106, 264, 1623)
+CHIEFS = (13, 6, 499, 19, 136, 791, 127, 204, 353, 230, 232, 162, 274, 275, 250, 1158, 81, 350, 3063, 156, 124, 126, 109, 1047,
+          541, 27, 2504, 106, 264, 1623)
 TROOPS = (18, 38, 14, 20, 137, 130, 127, 160, 278, 282, 1153, 83, 351, 124, 126, 27, 107, 3608, 1155, 228, 1626, 263, 128)
 FAR = 7                                 # points beyond its reach that an army is sent at most: one more plain land and a little
 
@@ -105,7 +107,8 @@ def play(args) -> None:
                 after = {n: {c.number: c.unit.province for c in match.view(n).orders.commanders} for n in SIDES}
                 fought = {b.province: b.sides for b in read(done, match)}
                 for c in sent:
-                    c |= {"month": done.turn - 1, "stands": after[c["nation"]].get(c["who"]), "fights": [p for p, s in fought.items() if c["nation"] in s]}
+                    c |= {"month": done.turn - 1, "stands": after[c["nation"]].get(c["who"]),
+                          "fights": [p for p, s in fought.items() if c["nation"] in s]}
                 cases.append({"seed": seed, "turn": done.turn - 1, "marches": sent, "refused": done.refused,
                               "mine": {n: sorted(v.mine) for n, v in views.items()}})
                 print(f"seed {seed} month {done.turn - 1}: {len(sent)} marches, {sum(c['stands'] == c['to'] for c in sent)} arrived, "
@@ -114,7 +117,8 @@ def play(args) -> None:
                     break
             g = match.ground
             (KEPT / f"seed_{seed}.json").write_text(json.dumps({
-                "links": g.links, "blocked": sorted(g.blocked), "borders": [[*sorted(k), v] for k, v in g.borders.items()], "terrain": g.terrain, "months": cases}))
+                "links": g.links, "blocked": sorted(g.blocked), "terrain": g.terrain, "months": cases,
+                "borders": [[*sorted(k), v] for k, v in g.borders.items()]}))
             if args.log:
                 (KEPT / f"seed_{seed}.log").write_text(match.log, "utf-8")
 
