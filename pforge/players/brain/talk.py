@@ -40,3 +40,8 @@ def talk(m: Month) -> None:
     for n, won in m.memory.pop("fought", []):
         if n in brief.others(v) and m.chance(0.6):
             m.do({"do": "letter", "nation": n, "words": t.boast if won else t.grudge}, quiet=True)
+
+
+@TALK.version("silent")
+def silent(m: Month) -> None:
+    """Writes nothing, offers and answers no peace and declares no war: for whoever does their own talking, and for a plain bot."""

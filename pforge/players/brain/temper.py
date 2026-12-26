@@ -31,6 +31,8 @@ class Temper:
     grudge: str                         # after losing to someone
     dials: Dials = Dials()              # what is the same for everybody, until somebody tunes it
     parts: dict[str, str] = field(default_factory=dict)     # parts of the brain that are not the usual version: {"plan": "alone"}
+    only_provoked: bool = False         # fights only rivals who came for us, or whose land the player picked: no war that nobody asked for
+    steady: bool = False                # nerve and taste exactly as written here, not a little different for each bot
 
 
 TEMPERS = {t.name: t for t in (
@@ -57,8 +59,10 @@ TEMPERS = {t.name: t for t in (
 
 
 # a capable, even-handed manager for a person's own nation. The adventure adjusts it with the priorities they choose.
+# A person speaks for themselves and picks their own wars, so it writes to nobody, and it does the same every time.
 STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 0.3, 4, 1, 2, 0.35, 5, 1, True, 0.0,
-                 ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "")
+                 ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "",
+                 parts={"talk": "silent"}, only_provoked=True, steady=True)
 
 
 def tuned(temper: Temper, settings: dict) -> Temper:

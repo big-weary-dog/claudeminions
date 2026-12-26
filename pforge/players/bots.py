@@ -1,6 +1,6 @@
 """Scripted rivals with minds of their own. They can play any nation that lives on land.
 
-How it thinks is in brain/, one module for each decision; this puts them in order and remembers what battles teach.
+How it thinks is in brain/, one module for each decision; this puts them in order. What battles teach is in brain/aftermath.py.
 
 A bot sees only `View` and gives only the actions in brief.py, so it knows and pays exactly what a person would.
 Its temperament sets what it values, and a few dice of its own make two bots of one temperament differ.
@@ -14,8 +14,7 @@ from __future__ import annotations
 import random
 from dataclasses import asdict
 
-from .ask import strength
-from .brain import building, errands, faith, garrisons, leading, magic, recruiting, study, talk, war
+from .brain import aftermath, building, errands, faith, garrisons, leading, magic, recruiting, study, talk, war
 from .brain.month import Month
 from .brain.temper import STEWARD, TEMPERS, Temper                 # noqa: F401  (whoever uses bots needs all of them)
 
@@ -29,7 +28,7 @@ class Bot:
         # the same temperament, but never quite the same person
         self.nerve = self.temper.nerve * dice.uniform(0.85, 1.2)
         self.elite = min(1.0, self.temper.elite * dice.uniform(0.5, 1.8))
-        if self.temper.name == "steward":               # steady, and no surprises
+        if self.temper.steady:                          # no surprises
             self.nerve, self.elite = self.temper.nerve, self.temper.elite
 
     def save(self) -> dict:
@@ -40,8 +39,7 @@ class Bot:
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, self.elite, taken, apart)
         garrisons.GARRISONS(m)
         study.STUDY(m)
-        if self.temper.name != "steward":               # a person speaks for themselves
-            talk.TALK(m)
+        talk.TALK(m)
         faith.FAITH(m)
         m.mark("faith")
         leading.LEAD(m).fill()
@@ -54,26 +52,7 @@ class Bot:
 
     def learn(self, me: int, battles: list, refused: list[str] = ()) -> None:
         """Remember who stood where, and who beat whom. A person sees the same in the battle replay."""
-        guard, fought = self.memory.setdefault("guard", {}), self.memory.setdefault("fought", [])
-        for b in battles:
-            if me not in b.sides:
-                continue
-            seen = self.memory.setdefault("seen", {})
-            seen.pop(str(b.province), None)                 # what stood there before no longer counts
-            if left := garrisons.met(b):
-                seen[str(b.province)] = left                # whom we met, less the dead
-            foe, theirs = (b.defender, "defender") if b.attacker == me else (b.attacker, "attacker")
-            if b.winner == me:
-                guard.pop(str(b.province), None)
-            else:
-                if self.temper.name == "steward" and foe > 4 and b.attacker != me and foe not in self.memory.setdefault("foes", []):
-                    self.memory["foes"].append(foe)             # they came to us
-                left = [r.health[theirs] for r in b.rounds if theirs in r.health]
-                guard[str(b.province)] = max(150, left[-1] if left else 0) * 1.15
-                if b.attacker == me and (sent := self.memory.get("sent", {}).get(str(b.province))):
-                    guard[str(b.province)] = max(guard[str(b.province)], 1.5 * sent / strength.PER_HEALTH)     # never again with so few
-            if foe > 4:
-                fought.append([foe, b.winner == me])
+        aftermath.learn(self.memory, self.temper, me, battles)
 
 
 def cast(rivals: int, seed: int) -> list[str | None]:

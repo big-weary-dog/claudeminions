@@ -39,7 +39,7 @@ class Month:
 
     @property
     def guard(self) -> dict[str, float]:
-        """The health of whoever has beaten us, by land: see `Bot.learn`."""
+        """The health of whoever has beaten us, by land: see aftermath.py."""
         return self.memory.get("guard", {})
 
     @property

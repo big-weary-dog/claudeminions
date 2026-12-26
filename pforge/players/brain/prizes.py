@@ -23,7 +23,7 @@ def worth(m: Month) -> Callable[[forecast.Target], float]:
 
     def gold_of(t: forecast.Target) -> float:
         rival = (t.holder or 0) > 4
-        if t.land in m.claimed or rival and m.temper.name == "steward" and t.holder not in foes and t.land != aim:     # no war that nobody asked for
+        if t.land in m.claimed or rival and m.temper.only_provoked and t.holder not in foes and t.land != aim:     # no war that nobody asked for
             return 0.0
         if t.land not in luck:
             now = v.reports[t.land]
