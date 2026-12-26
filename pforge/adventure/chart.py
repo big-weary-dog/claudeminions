@@ -13,7 +13,7 @@ from scipy import ndimage
 
 from ..arena.play import plane_files
 from ..players import brief, gamedata
-from ..players.brain import captains
+from ..players.ask import captains
 
 WIDTH = 1000                # pixels of the picture sent to the browser
 

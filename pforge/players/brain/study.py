@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .. import gamedata
 from ..orders import SCHOOLS
-from . import scholars
+from ..ask import scholars
 from .month import Month
 from .parts import Part
 

@@ -9,12 +9,29 @@ from typing import Callable
 
 from .. import brief, codes, gamedata
 from ..orders import Commander
-from . import building, captains
+from ..ask import captains
+from . import building
 from .month import Month
 from .parts import Part
 
 FEW = 8                         # so many soldiers are worth a captain's walk, or a captain's price
 CROWD = 12                      # so many take the builder of our forts along, if nobody else leads them
+
+def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
+    """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
+    The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
+    out = []
+    for n in sorted(view.mine):
+        idle = len(brief.idle_troops(view, n))
+        heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage
+                 and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
+        for c in sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads)):
+            room = min(gamedata.kind(c.unit.kind).leads, captains.FULL_SQUAD) - len(view.orders.army(c))
+            if idle > 0 and room > 0:
+                out.append({"do": "gather", "who": c.number})
+                idle -= room
+    return out
+
 
 LEAD = Part("leading", "how soldiers without a leader and leaders without soldiers find each other", scores="Recruiting",
             usual="fetch")
@@ -29,7 +46,7 @@ class Muster:
 
     def fill(self) -> None:
         """Before anybody marches: soldiers get the leaders who are there."""
-        self.m.do(*captains.muster(self.m.view, building.mason(self.m), {*self.m.apart, *self.m.on_site}), quiet=True)
+        self.m.do(*muster(self.m.view, building.mason(self.m), {*self.m.apart, *self.m.on_site}), quiet=True)
 
     def walk(self) -> None:
         """After the war plan: leaders without soldiers set out for some. The errands send the others home."""
@@ -59,7 +76,7 @@ class Fetch(Muster):
         m, mason = self.m, building.mason(self.m)
         crowd = lambda c: len(brief.idle_troops(m.view, c.unit.province)) >= CROWD                   # noqa: E731
         if any(c.number == mason and crowd(c) for c in m.f.commanders):
-            m.do(*[a for a in captains.muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
+            m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 
     def walk(self) -> None:
         trips, self.m.coming = fetch(self.m.view, self.m.moved, building.mason(self.m), self.squad)

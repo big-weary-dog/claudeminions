@@ -5,7 +5,7 @@ import random
 from collections import Counter
 
 from .. import brief, codes
-from . import strength
+from ..ask import strength
 from .temper import STEWARD, Temper
 
 

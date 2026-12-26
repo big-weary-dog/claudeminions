@@ -6,7 +6,8 @@ import pytest
 
 from pforge.dominions.install import find_install
 from pforge.players import codes, gamedata
-from pforge.players.brain import captains, errands, leading, recruiting
+from pforge.players.ask import captains
+from pforge.players.brain import errands, leading, recruiting
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 

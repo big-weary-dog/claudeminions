@@ -22,7 +22,7 @@ from typing import NamedTuple
 import numpy as np
 
 from . import clash, drill, gamedata, lineup, matchup, trial
-from .brain import strength
+from .ask import strength
 from .brain.forecast import PLAYED, UNSEEN
 from .brain.parts import PARTS
 from .brain.temper import STEWARD

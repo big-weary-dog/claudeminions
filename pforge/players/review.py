@@ -17,7 +17,8 @@ from pathlib import Path
 
 from . import brief, codes, gamedata, trial
 from .bots import STEWARD, Bot
-from .brain import buying, captains, forecast, strength
+from .ask import captains, strength
+from .brain import buying, forecast
 from .brain.temper import tuned
 from .match import Match
 

@@ -6,7 +6,8 @@ and local guards are the same as with "rules".
 from __future__ import annotations
 
 from .. import brief, clash, gamedata, hire, party
-from . import buying, captains, forecast, recruiting
+from ..ask import captains
+from . import buying, forecast, recruiting
 from .month import Month
 from .recruiting import RECRUIT
 

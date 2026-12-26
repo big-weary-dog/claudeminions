@@ -11,7 +11,8 @@ from pathlib import Path
 
 from . import brief, forts, gamedata, trace
 from .bots import STEWARD, Bot
-from .brain import captains, forecast
+from .ask import captains
+from .brain import forecast
 from .brain.temper import tuned
 from .match import Ground, Match
 from .orders import BUILDING_GOLD

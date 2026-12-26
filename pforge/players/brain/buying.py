@@ -6,7 +6,8 @@ from dataclasses import replace
 
 from .. import brief, gamedata, lineup, matchup
 from ..party import Means
-from . import garrisons, strength
+from ..ask import strength
+from . import garrisons
 from .month import Month
 from .parts import Part
 

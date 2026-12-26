@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 
 from ..players import brief, gamedata
 from ..players.bots import STEWARD, Bot
-from ..players.brain import captains, forecast, garrisons, marches, strength
+from ..players.ask import captains, strength
+from ..players.brain import forecast, garrisons, marches
 from ..players.brain.month import Month
 from ..players.match import Match, MatchError
 from ..players.orders import OrderError

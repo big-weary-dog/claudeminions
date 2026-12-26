@@ -5,7 +5,8 @@ from .. import brief, codes, gamedata
 from ..dials import Dials
 from ..forts import price as fort_price
 from ..orders import BUILDING_GOLD, Commander
-from . import buying, scholars
+from ..ask import scholars
+from . import buying
 from .month import Month
 from .parts import Part
 

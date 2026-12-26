@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 from pforge.players import brief, codes, dials, gamedata
 from pforge.players.bots import STEWARD
-from pforge.players.brain import buying, captains, recruiting
+from pforge.players.ask import captains
+from pforge.players.brain import buying, recruiting
 from pforge.players.brain.temper import tuned
 
 

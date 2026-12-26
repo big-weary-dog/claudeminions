@@ -16,7 +16,8 @@ from copy import deepcopy
 from dataclasses import replace
 
 from . import brief, codes, gamedata
-from .brain import captains, forecast, marches, strength, war
+from .ask import captains, strength
+from .brain import forecast, marches, war
 from .brain.month import Month
 
 LIKELY = war.SURE               # a fight this likely to be won is one that somebody should have fought

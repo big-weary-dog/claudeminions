@@ -22,7 +22,8 @@ from ..core import economy
 from ..players import brief, gamedata
 from ..players.battle import Battle, read_battles, report
 from ..players.bots import STEWARD, TEMPERS, Temper, cast
-from ..players.brain import captains, garrisons, study
+from ..players.ask import captains
+from ..players.brain import garrisons, study
 from ..players.brain.month import Month
 from ..players.film import film
 from ..players.match import RECORD, Ground, Match, MatchError

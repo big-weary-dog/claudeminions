@@ -9,7 +9,8 @@ from typing import NamedTuple
 from .. import clash, gamedata, lineup, matchup
 from ..forecast import FORECASTS, Curve, Forecast
 from ..orders import Commander
-from . import garrisons, strength
+from ..ask import strength
+from . import garrisons
 from .month import Month
 from .parts import Part
 

@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 
 from ..players import brief, codes, forts, gamedata
 from ..players.bots import Bot
-from ..players.brain import building, buying, forecast, strength
+from ..players.ask import strength
+from ..players.brain import building, buying, forecast
 from ..players.brain.month import Month
 
 FIGHT = ("arrange", "battle plan", "battle place", "battle script")     # how to fight, not what to do this month

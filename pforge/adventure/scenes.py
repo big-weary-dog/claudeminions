@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
 from ..players import brief, gamedata
-from ..players.brain import captains, forecast, strength, study
+from ..players.ask import captains, strength
+from ..players.brain import forecast, study
 from ..players.brain.month import Month
 
 LORE = {"Conjuration": "call creatures and find what lies hidden", "Alteration": "harden skin and bend matter",

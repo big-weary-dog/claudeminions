@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import gamedata
-from pforge.players.brain import forecast, strength, war
+from pforge.players.ask import strength
+from pforge.players.brain import forecast, war
 from pforge.players.brain.month import Month
 from pforge.players.brain.temper import STEWARD, tuned
 from pforge.players.brain.war import Party, Play

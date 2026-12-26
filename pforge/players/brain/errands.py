@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from .. import brief, codes, gamedata
-from . import captains, leading, magic
+from ..ask import captains
+from . import leading, magic
 from .month import Month
 from .parts import Part
 

@@ -17,7 +17,8 @@ from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata
 from pforge.players.battle import Battle, Round
 from pforge.players.bots import STEWARD, TEMPERS, Bot, cast
-from pforge.players.brain import building, buying, captains, forecast, garrisons, strength, study
+from pforge.players.ask import captains, strength
+from pforge.players.brain import building, buying, forecast, garrisons, leading, study
 from pforge.players.brain.month import Month
 from pforge.players.match import Match, MatchError
 from pforge.players.news import News
@@ -114,9 +115,9 @@ def test_the_long_view(world, tmp_path):
     assert view.home not in building.fort_sites(view) and not set(near) & set(building.fort_sites(view))     # one circle each
     assert building.forts_wanted(view, 2) == 1
     captain = next(c for c in view.orders.commanders if gamedata.kind(c.unit.kind).leads >= 40)
-    asked = {a["who"] for a in captains.muster(view)}
+    asked = {a["who"] for a in leading.muster(view)}
     assert not any(gamedata.kind(c.unit.kind).mage for c in view.orders.commanders if c.number in asked)
-    assert captain.number not in {a["who"] for a in captains.muster(view, spare=captain.number)}
+    assert captain.number not in {a["who"] for a in leading.muster(view, spare=captain.number)}
 
 
 def _realm(turn: int, gold: int, lands: int, income: int = 600):

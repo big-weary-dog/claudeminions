@@ -6,7 +6,8 @@ from typing import Callable
 
 from .. import gamedata
 from ..orders import Commander
-from . import captains, forecast, formations, strength, study
+from ..ask import captains, strength
+from . import forecast, formations, study
 from .month import Month
 from .parts import Part
 

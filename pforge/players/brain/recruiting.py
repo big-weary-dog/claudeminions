@@ -4,7 +4,8 @@ from __future__ import annotations
 from typing import Callable
 
 from .. import brief, codes, gamedata
-from . import building, buying, captains, leading, scholars, strength
+from ..ask import captains, scholars, strength
+from . import building, buying, leading
 from .month import Month
 from .parts import Part
 

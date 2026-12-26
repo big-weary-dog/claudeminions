@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import brief
-from . import captains, strength
+from ..ask import captains, strength
 from .month import Month
 from .parts import Part
 

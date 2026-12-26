@@ -15,7 +15,8 @@ from typing import Callable
 
 from .. import codes, gamedata
 from ..orders import Commander
-from . import buying, captains, forecast, marches, prizes, strength
+from ..ask import captains, strength
+from . import buying, forecast, marches, prizes
 from .month import Month
 from .parts import Part
 
