@@ -109,12 +109,12 @@ def step(lands: Lands, one: int, other: int, who: Pace) -> int:
 
 
 def reach(lands: Lands, start: int, who: Pace) -> dict[int, tuple[int, int]]:
-    """Every land this army can be in next month: land -> (points, the land before it). It crosses its own land only, but may
-    attack at the end."""
+    """Every land this army can be in next month: land -> (points, the land before it). Only an army that flies crosses land
+    of others. The rest may attack at the end."""
     out, seen, queue = {}, {start: 0}, [(0, start)]
     while queue:
         cost, at = heapq.heappop(queue)
-        if cost > seen[at] or at != start and at not in lands.mine:
+        if cost > seen[at] or at != start and at not in lands.mine and FLIES not in who.skills:
             continue
         for n in lands.links.get(at, ()):
             now = cost + step(lands, at, n, who)

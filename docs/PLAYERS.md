@@ -388,7 +388,8 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 game's own program (`Kind.march`). `scripts/travel.py play` gives random marching orders in real games and `check` compares: of 5902 marches
 in five games 98% went as forecast.
 
-- The slowest of commander and soldiers decides. One order for the far land is enough. An army crosses its own land only, and may attack at the end.
+- The slowest of commander and soldiers decides. One order for the far land is enough. Only an army whose members all fly crosses land
+  of others (1096 of 1096 marches of fliers went by this rule, 577 of them over foreign land). The rest may attack at the end.
 - The first step is always allowed, even if it costs more than a whole month has.
 - **Armour slows an army on the map**: up to 6 points for mail, nothing for shields and helmets. A commander goes 2 points farther than a
   soldier of the same type, and riders go as their mounts do. The map move in the unit's table leaves all of that out.

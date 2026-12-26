@@ -143,3 +143,10 @@ def test_a_land_supposed_to_be_won_costs_no_more_to_leave(month):
     go = MARCHING(month)
     assert 1 in go.near(jotuns(), 3)
     assert 1 not in go.near(jotuns(3))                      # standing there now, it is not ours
+
+
+def test_only_fliers_pass_over_land_of_others():
+    """In the real game 1096 marches of fliers, 577 of them over foreign land, went by this rule."""
+    lands = row(0, 0, 0, 0, mine=(1,))
+    assert set(travel.reach(lands, 1, walker(40))) == {2}
+    assert set(travel.reach(lands, 1, walker(20, travel.FLIES))) == {2, 3}
