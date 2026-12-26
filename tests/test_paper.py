@@ -30,7 +30,7 @@ def test_facts_do_not_change_the_other_draws(ground):
     assert a.need == b.need and a.luck == b.luck
 
 
-@pytest.mark.parametrize("rules", [Rules(), Older(), Rules(groups="all", regroup=True), Rules(groups="one"), Rules(locals=0, forts=False), Ahead(depth=2, tries=3, dreams=2)])
+@pytest.mark.parametrize("rules", [Rules(), Older(), Rules(groups="all", regroup=True), Rules(groups="one"), Rules(locals=0, forts=0), Ahead(depth=2, tries=3, dreams=2)])
 def test_every_sort_of_rules_plays_a_year(ground, rules):
     year = play(world(ground, 2), rules)
     assert all(a <= b for a, b in zip(year.lands, year.lands[1:]))          # nobody takes land from us on paper
@@ -110,3 +110,20 @@ def test_planning_ahead_learns_no_secrets(ground):
             rules.orders(s)
             moves.append(([(land, len(team)) for land, team, _ in s.claims], [p.land for p in s.parties]))
         assert moves[0] == moves[1]
+
+
+def test_a_perfect_model_of_fights_knows_all_but_luck(ground):
+    w = world(ground, 3, matchup=.5, orders=.4)
+    s = begin(w)
+    s.month = 2
+    paper.scout(s)
+    land = s.prey(3)[0]
+    counted, whom, all_ = (Rules(exact=True, knows=k).need(s, land) for k in (0, 1, 2))
+    assert counted == s.true_need(land) and whom == pytest.approx(counted * s.surprise(land, False)) and all_ == pytest.approx(counted * s.surprise(land))
+    assert len({counted, whom, all_}) == 3
+    assert dream(s, 1).matchup != w.matchup                                  # who plans ahead does not find out this way
+
+
+def test_forts_come_when_told(ground):
+    built = lambda **k: [r["forts"] for r in play(world(ground, 4, income=2000), Rules(**k)).rows]              # noqa: E731
+    assert not any(built(forts=0)) and any(built(forts=1, fort_month=3, fort_lands=99))

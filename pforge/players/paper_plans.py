@@ -21,10 +21,11 @@ FORT, MAGE, LOCAL = 1400, 180, 50          # a fort with its temple and laborato
 @dataclass(frozen=True)
 class Rules:
     # judging a fight
-    curve: tuple = (0.8, 2.3, 0.2)      # campaign.EVEN, STEEP and FEW
+    curve: tuple = (0.8, 2.3, 0.2)      # campaign.EVEN, STEEP and FEW as they were. scripts/paper.py --fit finds the right ones for each arm
     caution: float = 1.0                # above 1: only better odds will do
     blood: float = 2.0                  # what a gold piece of soldiers is worth
     exact: bool = False                 # garrisons are known exactly
+    knows: int = 0                      # a perfect model of fights: 1 knows who beats whom, 2 also what orders and leaders do. Luck stays
     careful: float = GLANCE             # distrust of a single report
     # what a land is worth
     land: float = 400
@@ -47,14 +48,20 @@ class Rules:
     again: int = 1                      # months between two of them
     locals: int = 2                     # conquered lands that raise soldiers
     lot: float = 8                      # and at least how many at once
+    iron: float = 40                    # and resources that such a land needs
     keep: float = 150                   # gold that has to be left for that
     mages: float = 0.5
-    forts: bool = True
+    forts: int = 9                      # how many may be built in the year, the capital aside
+    fort_month: int = 7                 # saved for from this month
+    fort_lands: int = 6                 # or from this many lands
 
     # judging
 
     def need(self, s: State, land: int) -> float:
         """How many of our soldiers would make it even, as far as we know."""
+        return self._count(s, land) * (s.surprise(land, self.knows > 1) if self.knows and (self.exact or land in s.looks) else 1)
+
+    def _count(self, s: State, land: int) -> float:
         if self.exact:
             return s.true_need(land)
         if not (seen := s.looks.get(land)):
@@ -126,7 +133,7 @@ class Rules:
         """Hire leaders and soldiers. The soldiers stand ready next month."""
         w, home, levy = s.world, s.world.home, {}
         dice, saving = random.Random(w.seed * 31 + s.month), 0
-        if self.forts and (s.month >= 7 or len(s.mine) >= 6) and s.month - s.fort_last >= 4:
+        if len(s.forts) <= self.forts and (s.month >= self.fort_month or len(s.mine) >= self.fort_lands) and s.month - s.fort_last >= 4:
             if s.gold >= FORT:
                 s.gold -= FORT
                 s.fort_last = s.month
@@ -145,17 +152,22 @@ class Rules:
             elif dice.random() < self.mages and s.gold >= MAGE and not saving and s.month > 1:
                 s.gold -= MAGE
         purse = min(s.gold, max(s.gold - saving, 0.4 * s.income)) if saving else s.gold
-        levy[home] = min(s.forge() * (1 + 0.5 * (ready - 1)), purse / w.price)
+        levy[home] = min(s.forge() * (1 + w.facts.second * (ready - 1)), purse / w.price)
         s.gold -= levy[home] * w.price
-        for n in sorted((n for n in s.mine if n != home), key=lambda n: -w.iron[n])[:self.locals]:
-            men = min(w.iron[n] / w.facts.muster, (s.gold - saving - self.keep / 2) / (w.price * w.facts.farm))
-            if s.gold < self.keep + saving or men + s.waiting.get(n, 0) < self.lot:
+        s.raised = min(levy[home], s.forge()), max(0, levy[home] - s.forge()), 0
+        heads, cost, good = w.facts.levy
+        cost /= heads                                                       # of one of them, who is worth *good* soldiers from home
+        good *= cost / w.price
+        for n in sorted((n for n in s.mine if n != home and w.iron[n] >= self.iron), key=lambda n: -w.iron[n])[:self.locals]:
+            men = min(heads * w.iron[n] / w.facts.iron[0], (s.gold - saving - self.keep / 2) / cost)
+            if s.gold < self.keep + saving or men + s.waiting.get(n, 0) / good < self.lot:
                 continue
             if not any(p.land == n for p in s.parties):
                 s.gold -= LOCAL
                 s.parties.append(Party(0, n, True))
-            levy[n] = men
-            s.gold -= men * w.price * w.facts.farm
+            levy[n] = men * good
+            s.gold -= men * cost
+            s.raised = *s.raised[:2], s.raised[2] + men * good
         object.__setattr__(self, "levy", levy)
         return levy
 
@@ -350,4 +362,5 @@ def dream(s: State, number: int):
         if n in s.guard:
             need[n] = max(need[n], s.guard[n] / 1.5 / dent)
     luck = {n: [dice.random() for _ in x] for n, x in w.luck.items()}
-    return replace(w, need=need, hidden=hidden, luck=luck, seed=w.seed * 131 + number, _near=w._near)
+    matchup, orders = {n: dice.gauss(0, f.matchup) for n in w.links}, {n: [dice.gauss(0, f.orders) for _ in x] for n, x in w.orders.items()}
+    return replace(w, need=need, hidden=hidden, luck=luck, matchup=matchup, orders=orders, seed=w.seed * 131 + number, _near=w._near)

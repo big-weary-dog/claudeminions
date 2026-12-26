@@ -10,12 +10,12 @@ compared over hundreds of years in seconds.
 | `scripts/paper.py` | `arms` compares rules, `check` compares paper with recorded games |
 
 ```
-python scripts/paper.py arms --maps nuke_a nuke_b nuke_c --runs 648 today blood=1 locals=8,lot=4 muster=36:locals=8,lot=4
+python scripts/paper.py arms --maps nuke_a nuke_b nuke_c --runs 648 today blood=1 locals=8,lot=4 levy=8/85/.7:locals=8,lot=4
 python scripts/paper.py check --maps nuke_a nuke_b nuke_c --games val_new.json --rules today
 ```
 
 An arm is a list of knobs. Facts go before a colon. All arms meet the same maps, garrisons and luck, and the second column is the difference to
-the first arm. Use multiples of 18 runs: 18 seeds see every start of three maps and every nation once.
+the first arm. With `--fit` each arm gets the win curve that suits it, as a bot would that has learned from its own fights. Use multiples of 18 runs: 18 seeds see every start of three maps and every nation once.
 
 `today` has the win curve of the `val_new` recordings. The curve in `campaign.py` now is `curve=.44/1.25/.42`.
 
@@ -23,83 +23,119 @@ the first arm. Use multiples of 18 runs: 18 seeds see every start of three maps 
 
 - Fights: 4,940 recorded attacks on independents. Strength is counted in our own soldiers, so odds are men / need.
 - Losses, scouting errors, incomes, spending and the pace of the rivals: the same recordings.
-- What could not be measured was fitted to `indies_old`, `indies_new` and `indies_tailor0`: `need`, `hidden`, `forge`, `ring`, `muster`, `stray`.
+- What could not be measured was fitted to `indies_old`, `indies_new` and `indies_tailor0`, `forge` and `ring` also to `val_new`: `need`, `hidden`,
+  `forge`, `ring`, `stray`.
 - `men` (30, not 41) was set by hand so that the first month's attacks come out about right. That used `val_new`.
+- A conquered land raises 8 men for 85 gold, worth 0.4 of the capital's gold (`levy`). How much each nation's capital can arm comes from what the 18
+  nations spent in months 2 and 3. Ten are short of resources, not gold.
+- Each further fort arms 130 gold's worth of soldiers a month: 180 games, same nation, month, lands and gold.
+
+### How much of a fight is luck
+
+9,779 recorded attacks and 3,773 staged fights. Skill is the share of the scatter that a forecast explains, tested on games it was not fitted to.
+
+| Forecast | What we scouted | True armies |
+|---|---|---|
+| `campaign.chance` | 0.11 | 0.18 |
+| with `clash` mixed in | 0.14 | 0.25 |
+| both, weights fitted | 0.14 | 0.29 |
+| with the kinds of soldiers and leaders fitted too | | 0.36 |
+| everything known but luck | | about 0.48 (0.4 to 0.55) |
+
+The last line comes from fights that were almost the same in different games. They ended differently 0.7 times as often as the best forecast expects.
+Pairs with the same forecast but different armies: 0.92 times. So about 70% of what is left is luck. The steepest win curve that luck allows is about 3.5 to 4
+(it is 2.4 to 2.9 with true armies and 1.7 with scouted ones). A curve of 10 is impossible.
+
+From 0.14 to 0.48: wrong counts 0.05, wrong idea of the mix of kinds 0.10, the rest 0.19. In staged fights the rest is 60% who beats whom, 40% orders and
+places. In `Facts` these are `blur`, `hidden`, `matchup` and `orders`.
+
+### Which kinds the fight model gets wrong
+
+Fitted corrections for our kinds lift 0.29 to 0.34, for leaders to 0.33, for the enemy's kinds only to 0.30. Won / foretold with true armies, only where the
+gap is more than two standard errors. About 280 kinds were looked at, so a few of the small ones are chance.
+
+| | |
+|---|---|
+| Ours, overrated | Hydra 39/84%, Spider Warrior 62/79, Sobek Sacred Guard 70/85, Sobek Warrior 73/85, Bekryde 74/83, Bandar Warrior 77/86, Gladiator 80/90, Dai Bakemono 82/88, Elephant Rider 78/86 |
+| Ours, underrated | Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82, Jotun Spearman 91/79, Longbowman 87/76, Abysian Infantry 88/78, Infantry of Ulm 91/82, Knight of Avalon 89/81 |
+| Garrisons, underrated | Bloodhenge Druid 59/84, six leaders or more 23/52, five 67/73, Zotz 75/86, Lion Tribe 84/89, Heavy Cavalry 76/80 |
+| Garrisons, overrated | Woodsman 98/89, Bear Tribe 92/85, Militia 85/82, Archer 87/84, Heavy Infantry 86/84 |
 
 ## How well it matches
 
 648 years on paper. The percentages are the average gap in a month.
 
-| Games | Lands after a year, game | paper | Lands | Army | Attacks | Won |
-|---|---|---|---|---|---|---|
-| fitted to these (324 years) | 10.7 | 10.6 | 3% | 8% | 14% | 3% |
-| `indies_tailor1` (108), never used | 11.1 | 10.6 | 3% | 14% | 14% | 4% |
-| `val_new` and `val_noplay` (72), partly used for spending and month 1 | 11.0 | 11.4 | 4% | 11% | 10% | 8% |
-| `val_old` (36) | 10.5 | 10.6 | 7% | 17% | 15% | 7% |
-| `val_chance` (36) | 10.3 | 12.1 | 16% | 9% | 21% | 11% |
+| Games | Lands after a year, game | paper | Lands | Attacks | Won |
+|---|---|---|---|---|---|
+| fitted to these (324 years) | 10.7 | 10.2 | 4% | 19% | 4% |
+| `indies_tailor1` (108), never used | 11.1 | 10.2 | 5% | 19% | 4% |
+| `val_new` and `val_noplay` (72), partly used | 11.0 | 10.8 | 4% | 15% | 9% |
+| `val_old` (36) | 10.5 | 10.2 | 7% | 19% | 7% |
+| `val_chance` (36) | 10.3 | 11.1 | 11% | 12% | 11% |
 
 - It puts `val_old` below `val_new`, as the games do. The games' own difference (0.5 ± 0.7) is too small to prove either.
-- **It gets `val_chance` wrong.** Paper says the bolder curve wins 0.6 lands, the games say it loses 0.7 ± 0.8. On paper the bold bot attacks 1.4 times
+- **It gets `val_chance` wrong.** Paper says the bolder curve wins 0.3 lands, the games say it loses 0.7 ± 0.8. On paper the bold bot attacks 1.4 times
   a month, in the games 1.1. So do not trust paper on how much risk to take.
 - It cannot tell `val_new` from `val_noplay`: they differ in how a fight is judged, and paper has no units.
 - Soldiers without a leader are a third too few late in the year.
-- Conquered lands supply about 40% of new soldiers late on paper. In the games 18% to 40% of attackers were not the nation's own, so paper may
-  overrate them. `muster=36` is the careful setting.
+- Armies are counted in soldiers from the capital, so a paper army is smaller than a real one with many locals.
+- At the end of the year more gold lies unspent on paper than in the games. So paper makes local troops look too good, and forts too cheap.
 
 ## What it says
 
-Against `today` (11.4 lands), 648 paired years, standard error about 0.1.
+Against `today` (10.8 lands), 648 or 1,296 paired years, standard error 0.1 or less.
 
 | Change | Lands |
 |---|---|
-| Any grouping of parties (`groups=all`), and an almost exact search (`width=300`) | 0.0 |
-| Leaders share soldiers anew each month (`regroup=1`) | 0.0 |
-| Leaders never go back for recruits (`fetch=0`; they hardly do today) | 0.0 |
-| Four or six early commanders (`captains`) | +0.2 |
+| Any grouping of parties and an almost exact search (`groups=all,width=300`) | 0.0 |
+| Leaders share soldiers anew each month (`regroup=1`) | +0.1 |
+| Six early commanders (`captains=6`) | +0.2 |
 | Only single parties | -0.2 |
-| One stack | -6.1 |
-| Best play first, no search (`width=1`) | -0.6 |
-| No marching to meet (`gather=0`) | +0.4 |
-| Count what a land opens up (`opens=200`) | +0.4 |
+| One stack | -5.4 |
+| Best play first, no search (`width=1`) | -0.4 |
+| No marching to meet (`gather=0`) | +0.3 |
+| Count what a land opens up (`opens=200`) | +0.3 |
 | Dislike waiting more (`hurry=2`) | +0.5 |
-| Try plans out 1 to 4 months ahead (`Ahead`, 216 years) | +0.2 to +0.4 ± 0.2 |
-| Accept more risk (`blood=.5`; see the warning above) | +1.1 |
-| No troops from conquered lands (`locals=0`) | -2.0 |
-| Troops from up to eight of them, four at a time (`locals=8,lot=4`) | +0.9 |
-| No forts and mages in the first year | +1.0 |
-| Both of the last two | +3.1 |
-| Garrisons known exactly (`exact=1`) | +1.2 |
+| Accept more risk (`blood=.5`; see the warning above) | +0.8 |
+| No troops from conquered lands (`locals=0`) | -0.8 |
 
-With the curve that the bot has now, `locals=8,lot=4` gains 1.3, no forts and mages 1.1, `exact=1` 0.7.
+### Better forecasts
 
-### How much there is to win
+With `--fit`, 1,296 years, ± 0.08.
 
-| Perfect in one thing | Lands more than `today` |
+| Known | Lands |
 |---|---|
-| Armies cross our lands in one month | +0.4 |
-| Leaders never die | +0.6 |
-| Twice the capital's gold | +1.1 |
-| Nobody else on the map | +2.2 |
-| No losses in fights | +3.1 |
-| Who wins is certain and known (with bolder rules) | +6.5 |
+| Exact garrisons (`exact=1`) | +0.8 |
+| Who beats whom (`knows=1`) | +0.6 |
+| Everything about a fight but luck (`knows=2`) | +1.1 |
+| Exact garrisons and who beats whom | +1.5 |
+| Exact garrisons and everything but luck | +2.0 |
 
-Certain fights, exact garrisons, every land recruiting, no forts and no mages together give 24 lands. That is the bound for deciding better.
-Part of a fight is real luck, so it cannot be reached. If a better forecast made the win curve one and a half times as steep (3.5 for 2.4),
-with garrisons known, it would be +2.7.
+With the steeper curve (4.0) these are 0.9, 1.1 for `knows=2`, and 2.1 for both.
 
-### If the facts are wrong
+### Troops from conquered lands
 
-Gain in lands from each change, when one fact is different.
+The dials are `locals_lands`, `locals_lot`, `locals_iron` and `locals_spare`. Eight lands, four at a time:
 
-| Fact | `locals=8,lot=4` | no forts, mages | `blood=.5,easy=1` |
-|---|---|---|---|
-| as fitted | 0.9 | 1.0 | 1.2 |
-| conquered lands raise half as many (`muster=36`) | 1.1 | 0.2 | 0.8 |
-| their soldiers cost half as much again (`farm=1.5`) | 0.6 | 1.0 | 1.1 |
-| garrisons a third stronger | 0.6 | 0.9 | 1.0 |
-| garrisons a quarter weaker | 1.6 | 1.2 | 1.4 |
-| half as many losses again | 0.9 | 1.0 | 1.1 |
-| capital arms 400 gold a month | 0.5 | 1.7 | 1.2 |
+| Gold there is worth, against the capital's | Lands |
+|---|---|
+| 0.25 | +0.3 |
+| 0.4, as the study of hiring found | +0.35 |
+| 0.7 | +0.55 |
+| 0.4, and no gold kept back (`keep=0`) | +0.7 |
+
+### The second fort
+
+It costs 1,400 with temple and laboratory, and is ready four months after the order. Against no second fort within the year:
+
+| Saved for from month | Ordered in about | Lands after a year | Nations short of resources | short of gold | Soldiers a month in month 12, all together |
+|---|---|---|---|---|---|
+| 3 | 5 to 6 | -1.5 | -1.2 | -1.9 | +6 |
+| 5 | 6 to 7 | -0.9 | -0.7 | -1.3 | +7 |
+| 7 | 7 to 8 | -0.5 | -0.3 | -0.8 | +5 |
+| 8 | 8 | -0.3 | -0.2 | -0.5 | +3 |
+
+Saving costs about 10 soldiers a month for three to four months. The fort itself then arms 8 a month. What its mages are worth is not in here.
 
 ## What it leaves out
 

@@ -21,15 +21,18 @@ from .captain import FROZEN, PASS, RIVER, SUMMER, WALL
 
 MONTHS = 12
 FULL = 80                       # soldiers one commander leads
-# What sort of soldiers each of the 18 nations has: how many more than average it takes to win (as a logarithm), and what one costs
-NATIONS = ((.74, 13), (.01, 20), (-.10, 23), (-.02, 20), (-.36, 16), (.21, 16), (.22, 18), (.21, 12), (-.96, 45), (.28, 19), (.20, 17), (-.01, 21),
-           (.52, 14), (.67, 12), (-.30, 20), (.10, 24), (-.55, 23), (.23, 13))
+# What sort of soldiers each of the 18 nations has: how many more than average it takes to win (as a logarithm), what one costs, and how much
+# of them the capital can arm in a month, against the average. Ten of them run out of resources before they run out of gold.
+NATIONS = ((.74, 13, 1.16), (.01, 20, 1.25), (-.10, 23, 1.45), (-.02, 20, .68), (-.36, 16, .61), (.21, 16, .62), (.22, 18, 1.23), (.21, 12, .68), (-.96, 45, .83),
+           (.28, 19, 1.03), (.20, 17, .70), (-.01, 21, 1.35), (.52, 14, .72), (.67, 12, .94), (-.30, 20, 1.08), (.10, 24, 1.35), (-.55, 23, 1.40), (.23, 13, 1.25))
 
 
 @dataclass(frozen=True)
 class Facts:
     """What a month in the game is like. Change one with `replace` to ask what it is worth."""
-    win: tuple = (0.48, 2.41, 0.27)     # logit of winning = a + b ln(men / need) + c ln(men / 30): 4,940 attacks on independents
+    win: tuple = (0.70, 3.5, 0.39)      # logit of winning = a + b ln(men / need) + c ln(men / 30), when everything else is known: the rest is luck
+    matchup: float = 0.40               # how far our count of what a garrison takes is off, even with the true armies in hand: who beats whom
+    orders: float = 0.32                # the same, but new in each fight: formation, orders, leaders. With both, the curve looks like (.48, 2.41, .27)
     bled: tuple = (0.30, 0.35)          # a won fight costs this share of the men for each point of odds, and at most that
     beaten: float = 0.62                # a lost one costs this share
     fallen: tuple = (0.12, 0.8)         # how often a leader dies in a fight won, or lost
@@ -37,17 +40,17 @@ class Facts:
     units: tuple = (82, 0.55)           # soldiers in a garrison: median and spread
     need: tuple = (-0.15, 0.74, 0.30)   # ln(need) = a + b ln(units), and how far that scatters: 4,940 garrisons
     blur: float = 0.34                  # how far one scouting report is off (as a logarithm)
-    hidden: float = 0.25                # what no number of reports shows: who beats whom
+    hidden: float = 0.25                # what no number of reports shows: how many there are of each kind
     short: float = -0.15                # reports show too few
     purse: int = 600                    # gold at the start
     income: float = 372                 # of the capital, less what goes into defence, scouts, priests and companies
     land_gold: tuple = (85, 0.6)        # of any other land, and its spread
     iron: tuple = (117, 0.45)           # resources of a land
     men: int = 30                       # soldiers at the start: 41, but the first fights are won as if there were fewer
-    forge: float = 280                  # gold's worth of soldiers that the capital can arm in a month
-    ring: float = 0.10                  # more for each resource next to it
-    muster: float = 18                  # resources of a conquered land for each soldier it raises in a month
-    farm: float = 1.0                   # what those cost, against soldiers from home
+    forge: float = 340                  # gold's worth of soldiers that the capital can arm in a month
+    ring: float = 0.15                  # more for each resource next to it
+    second: float = 0.35                # what every further fort arms, against the capital: 130 gold's worth a month in 180 recorded games
+    levy: tuple = (8, 85, 0.4)          # soldiers that a conquered land raises in a month, what they cost, and what such gold is worth against the capital's
     captain: int = 75                   # gold for a commander
     stray: float = 0.15                 # how often a party does nothing in a month: held at home, blocked, or sent on another errand
     steps: int = 1                      # lands an army crosses in a month within our borders
@@ -74,8 +77,11 @@ class World:
     iron: dict[int, float]
     hidden: dict[int, float]            # how wrong we are about each garrison, however often we look
     luck: dict[int, list[float]]
+    matchup: dict[int, float]           # how wrong the count is about each garrison, for this nation
+    orders: dict[int, list[float]]      # and in each fight there
     skill: float                        # soldiers it takes for one of an average nation
     price: float                        # of one soldier
+    arms: float                         # how much its capital can arm, against the average
     facts: Facts
     seed: int
     _near: dict = field(default_factory=dict, repr=False)
@@ -85,7 +91,7 @@ class World:
         dice = random.Random(seed)
         lands = sorted(set(ground.links) - set(ground.blocked))
         links = {n: [m for m in ground.links[n] if m not in ground.blocked] for n in lands}
-        skill, price = NATIONS[(seed + seed // 18) % len(NATIONS)]          # 18 seeds see every start of three maps and every nation
+        skill, price, arms = NATIONS[(seed + seed // 18) % len(NATIONS)]          # 18 seeds see every start of three maps and every nation
         home = starts[seed // 3 % len(starts)]
         need, gold, iron, hidden, luck = {}, {}, {}, {}, {}
         for n in lands:                                                     # the same draws in the same order, whatever the facts
@@ -96,7 +102,10 @@ class World:
             iron[n] = facts.iron[0] * math.exp(facts.iron[1] * z[3])
             hidden[n] = facts.hidden * z[4]
             luck[n] = [dice.random() for _ in range(3 * MONTHS)]
-        return cls(links, ground.borders, home, [s for s in starts if s != home], need, gold, iron, hidden, luck, math.exp(skill), price, facts, seed)
+        more = random.Random(seed * 104729 + 5)
+        matchup = {n: more.gauss(0, 1) * facts.matchup for n in lands}
+        orders = {n: [more.gauss(0, 1) * facts.orders for _ in range(MONTHS)] for n in lands}
+        return cls(links, ground.borders, home, [s for s in starts if s != home], need, gold, iron, hidden, luck, matchup, orders, math.exp(skill), price, arms, facts, seed)
 
     def near(self, land: int, month: int) -> list[int]:
         """Neighbours an army can walk to in that month (1 is the first). Rivers freeze in winter, passes open in summer."""
@@ -120,7 +129,7 @@ class Party:
 
 @dataclass
 class State:
-    """Where the campaign stands. Policies read all of it except `world.need`, `world.hidden` and `world.luck`."""
+    """Where the campaign stands. Policies read all of it except what `World` says is hidden: need, matchup, orders, luck."""
     world: World
     month: int = 1
     gold: float = 0
@@ -135,6 +144,7 @@ class State:
     forts: list[int] = field(default_factory=list)              # month in which each will be ready
     captain_last: int = -9
     fort_last: int = -9
+    raised: tuple = (0.0, 0.0, 0.0)                             # soldiers hired this month in the capital, in other forts, in conquered lands
     claims: list[tuple] = field(default_factory=list)           # this month's attacks: land, the parties
 
     def copy(self) -> "State":
@@ -163,6 +173,11 @@ class State:
     def true_need(self, land: int) -> float:
         return self.world.need[land] * self.dents.get(land, 1.0)
 
+    def surprise(self, land: int, orders: bool = True) -> float:
+        """How many times as many soldiers the next fight there really takes. Only somebody with a perfect model of fights knows."""
+        w = self.world
+        return math.exp(w.matchup[land] + (w.orders[land][min(self.tries.get(land, 0), MONTHS - 1)] if orders else 0))
+
     @property
     def men(self) -> float:
         return sum(p.men for p in self.parties)
@@ -174,7 +189,7 @@ class State:
     def forge(self) -> float:
         """Soldiers that the capital can arm this month."""
         w = self.world
-        return (w.facts.forge + w.facts.ring * sum(w.iron[n] for n in w.links[w.home] if n in self.mine)) / w.price
+        return w.arms * (w.facts.forge + w.facts.ring * sum(w.iron[n] for n in w.links[w.home] if n in self.mine)) / w.price
 
 
 @dataclass
@@ -209,9 +224,10 @@ def fight(s: State, land: int, team: list[Party], thought: float = 0.0) -> tuple
     """The *team* attacks. Winners stand in the new land, losers where they came from."""
     f, men, need = s.world.facts, sum(p.men for p in team), s.true_need(land)
     odds, a, tries = men / need, f.win, s.tries.get(land, 0)
+    really = odds / s.surprise(land)
     s.tries[land] = tries + 1
     roll, dies = s.world.luck[land][3 * min(tries, MONTHS - 1)], random.Random(s.world.luck[land][3 * min(tries, MONTHS - 1) + 1])
-    won = men > 0 and roll < 1 / (1 + math.exp(-min(50, a[0] + a[1] * math.log(odds) + a[2] * math.log(men / 30))))
+    won = men > 0 and roll < 1 / (1 + math.exp(-min(50, a[0] + a[1] * math.log(really) + a[2] * math.log(men / 30))))
     lost = min(f.bled[1], f.bled[0] / odds) if won else f.beaten
     for p in team:
         p.men *= 1 - lost
@@ -271,7 +287,7 @@ def month(s: State, rules, year: Year) -> None:
     rules.orders(s)
     fights = close(s, levy)
     year.fights += fights
-    year.rows.append(row | {"attacks": len(fights), "won": sum(x[-1] for x in fights), "gold": s.gold, "leaders": len(s.parties)})
+    year.rows.append(row | dict(zip(("capital", "forts", "locals"), s.raised)) | {"attacks": len(fights), "won": sum(x[-1] for x in fights), "gold": s.gold, "leaders": len(s.parties)})
 
 
 def close(s: State, levy: dict[int, float]) -> list[tuple]:

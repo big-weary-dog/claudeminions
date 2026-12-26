@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -21,8 +22,11 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from dataclasses import replace                                              # noqa: E402
 
+import numpy as np                                                           # noqa: E402
+
 from pforge.players import matchup, paper, paper_plans                   # noqa: E402
 from pforge.players.match import Ground                                      # noqa: E402
+from pforge.players.scores import fit                                        # noqa: E402
 
 
 @lru_cache(None)
@@ -75,12 +79,24 @@ def arms(args) -> None:
         for name in names:
             t = time.time()
             got = many(pool, args.maps, args.runs, [name], split(args.facts), args.first)[name]
+            for _ in range(3 * args.fit):                                   # until the bot expects to win as often as it does
+                got = many(pool, args.maps, args.runs, [name := fitted(name, got)], split(args.facts), args.first)[name]
             lands, f = [g["lands"][-1] for g in got], [x for g in got for x in g["fights"]]
             base = base or lands
             d = [a - b for a, b in zip(lands, base)]
             last = [g["rows"][-1] for g in got]
             print(f"{mean(lands):6.2f} ±{error(lands):4.2f} {mean(d):+8.2f} ±{error(d):4.2f} {mean(x[-1] for x in f):5.2f} {len(f) / len(got):7.1f} {mean(r['army'] for r in last):6.0f}"
                   f" {mean(r['waiting'] for r in last):4.0f} {mean(r['leaders'] for r in last):4.1f}   {name}  ({time.time() - t:.0f} s)", flush=True)
+
+
+def fitted(name: str, got: list[dict]) -> str:
+    """The same rules with the win curve that their own fights call for."""
+    f = [x for g in got for x in g["fights"] if x[1] > 0 and x[3] > 0]
+    a, b, c = fit(np.array([(1, math.log(x[3]), math.log(x[1] / 30)) for x in f]), np.array([x[4] for x in f], float))
+    b = max(b, 0.3)
+    parts = [x for x in name.split(":")[-1].split(",") if not x.startswith("curve=")]
+    own = name.split(":")[0] + ":" if ":" in name else ""
+    return f"{own}{','.join(parts)},curve={math.exp(-a / b):.3f}/{b:.2f}/{max(0.0, c / b):.2f}"
 
 
 def recorded(files: list[str]) -> dict[str, list[float]]:
@@ -150,6 +166,7 @@ def main() -> None:
             q.add_argument("--games", nargs="+", required=True)
             q.add_argument("--rules", default="today")
         else:
+            q.add_argument("--fit", action="store_true", help="give each arm the win curve that suits it")
             q.add_argument("names", nargs="+")
     args = p.parse_args()
     args.do(args)
