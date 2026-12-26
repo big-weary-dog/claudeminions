@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import brief, codes, gamedata
-from . import magic
+from . import captains, magic
 from .month import Month
 from .parts import Part
 
@@ -16,7 +16,7 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
         kind, here = gamedata.kind(c.unit.kind), c.unit.province
         if not f.why_not(c, codes.RESEARCH):
             out.append({"do": "research", "who": c.number})
-        elif kind.stealthy and not kind.mage and not kind.assassin and view.near(here):
+        elif captains.scouting(kind) and view.near(here):
             fresh = [n for n in view.near(here) if n not in view.mine]
             if here in view.mine and not fresh:
                 fresh = view.near(here)
@@ -24,6 +24,8 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
                 out.append({"do": "sneak", "who": c.number, "to": min(fresh, key=lambda n: (wandered.get(str(n), 0), n))})
             elif here not in view.mine:
                 out.append({"do": "hide", "who": c.number})
+        elif kind.stealthy and kind.leads >= captains.CAPTAIN and not kind.mage and here != view.home and f.levels(c).get("holy", 0) < 3:
+            continue                                        # nobody to lead here: `errands` sends them to where soldiers are
         elif not f.why_not(c, codes.PREACH) and here in view.mine and c.unit.kind not in view.silent:
             out.append({"do": "preach", "who": c.number})
     return out

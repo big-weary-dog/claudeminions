@@ -8,6 +8,7 @@ from .month import Month
 from .parts import Part
 
 FULL_SQUAD = 80
+CAPTAIN = 40                # who leads this many is a captain
 
 LEAD = Part("leading", "which commander takes the soldiers without a leader, as actions", scores="Recruiting")
 
@@ -43,6 +44,11 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     return out
 
 
+def scouting(kind: gamedata.Kind) -> bool:
+    """Whether somebody is there to look around. Many captains can hide as well: whoever leads a company belongs to the soldiers."""
+    return kind.stealthy and not kind.mage and not kind.assassin and kind.leads < CAPTAIN
+
+
 def leader(view, province: int) -> tuple[int, int] | None:
-    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items() if gamedata.kind(k).leads >= 40]
+    can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items() if gamedata.kind(k).leads >= CAPTAIN]
     return min(can, key=lambda x: (x[1] / min(gamedata.kind(x[0]).leads, FULL_SQUAD), x[1]), default=None)

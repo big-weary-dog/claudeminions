@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
-from ..players import brief, gamedata, plans
+from ..players import brief, gamedata
 from ..players.brain import captains, forecast, strength, study
 from ..players.brain.month import Month
 

@@ -10,13 +10,14 @@ from .parts import Part
 def scout(view, province: int, plain: bool = False) -> tuple[int, int] | None:
     """The cheapest who can hide. *plain* asks for real scouts, who lead nobody and cast nothing."""
     can = [(k, price) for k, price in brief.hiring(view, province)["commanders"].items()
-           if gamedata.kind(k).stealthy and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
+           if gamedata.kind(k).stealthy and gamedata.kind(k).leads < captains.CAPTAIN
+           and not (plain and (gamedata.kind(k).leads or gamedata.kind(k).mage or gamedata.kind(k).assassin))]
     return min(can, key=lambda x: x[1], default=None)
 
 
 def spies(m: Month) -> int:
-    """How many of ours can hide and lead nobody."""
-    return sum(k.stealthy and not k.leads for c in m.f.commanders for k in [gamedata.kind(c.unit.kind)])
+    """How many of ours look around: scouts, and assassins."""
+    return sum(captains.scouting(k) or k.assassin for c in m.f.commanders for k in [gamedata.kind(c.unit.kind)])
 
 
 def scouts(m: Month) -> None:

@@ -10,7 +10,7 @@ from pforge.players.brain import errands
 @pytest.fixture
 def scout(monkeypatch):
     """Land 1 is ours, 2 and 3 beside it are not. Gives what a scout in *land* does who had *order* last month."""
-    monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(mage=False, stealthy=True, assassin=False))
+    monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(mage=False, stealthy=True, assassin=False, leads=0))
 
     def ask(land, order, wandered):
         c = SimpleNamespace(number=9, order=order, unit=SimpleNamespace(province=land, kind=1))

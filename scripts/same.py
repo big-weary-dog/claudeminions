@@ -2,6 +2,7 @@
 
     python scripts/same.py record --maps out/mapnuke/nuke_a out/mapnuke/nuke_b      # once: plays a game on each map and keeps every month
     python scripts/same.py check 47484d6                                            # the bot of that commit against the one here
+    python scripts/same.py check 47484d6 --now '{"plan": "alone"}'                  # what another version of a part changes
 
 Both bots get the same turn files and the same memory, month by month, and also as other tempers, with commanders who are taken and with
 errands from a player. Every order, note, order file and memory has to be the same.
@@ -37,6 +38,7 @@ except ImportError:                                           # the bot from bef
     from pforge.players.dials import tuned
 
 KEPT = ROOT / "out" / "same"
+SET = json.loads(os.environ.get("BOT_SET", "{}"))              # settings on top of all others
 SEATS = ("steward", "raider", "steward", "schemer", "turtle", "reveller", "zealot", "sage")
 OTHER = {"nerve": 0.9, "split": False, "gather": 2, "tailor": 0.5, "play": 0.5, "shape": "box", "fort_month": 3, "unseen_care": 1.0}
 
@@ -103,7 +105,7 @@ def replay(args) -> None:
                         view.home, view.silent = turn["home"], set(turn["silent"])
                         return view
                     for i, (who, seed, memory, taken, apart) in enumerate(ways(turn, look())):
-                        view, bot = look(), Bot(who, seed, json.loads(json.dumps(memory)))
+                        view, bot = look(), Bot(tuned(who, SET), seed, json.loads(json.dumps(memory)))
                         began = time.perf_counter()
                         notes = bot.turn(view, set(taken), set(apart))
                         seconds += time.perf_counter() - began
@@ -121,9 +123,9 @@ def check(args) -> None:
         old = Path(place) / "old"
         tar = subprocess.run(["git", "-C", str(ROOT), "archive", args.commit, "pforge"], capture_output=True, check=True).stdout
         tarfile.open(fileobj=io.BytesIO(tar)).extractall(old, filter="data")
-        for code in (old, ROOT):
+        for code, settings in ((old, args.was), (ROOT, args.now)):
             to = Path(place) / "out.json"
-            subprocess.run([sys.executable, __file__, "replay", str(to)], env=os.environ | {"BOT_CODE": str(code)}, check=True)
+            subprocess.run([sys.executable, __file__, "replay", str(to)], env=os.environ | {"BOT_CODE": str(code), "BOT_SET": json.dumps(settings)}, check=True)
             results.append(json.loads(to.read_text("utf-8")))
     before, now = results
     wrong = [(k, part) for k, had in before["months"].items() for part, x in had.items() if now["months"].get(k, {}).get(part) != x]
@@ -156,6 +158,8 @@ def main() -> None:
     p = sub.add_parser("check")
     p.add_argument("commit")
     p.add_argument("--show", type=int, default=5, help="how many differences to print")
+    p.add_argument("--was", type=json.loads, default={}, help='settings for the bot of that commit, like {"nerve": 1.0}')
+    p.add_argument("--now", type=json.loads, default={}, help="settings for the bot here")
     p.set_defaults(run=check)
     p = sub.add_parser("replay")
     p.add_argument("out")
