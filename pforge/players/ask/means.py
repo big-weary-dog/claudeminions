@@ -11,22 +11,36 @@ HOME_FORT, BUILT_FORT = 2.0, 1.5        # what a fort makes of the points: 1.75 
 DRAWN = 0.3                             # the share of a neighbour's resources that a fort draws in
 
 
+def scale(view, province: int, key: str) -> int:
+    return (view.reports[province].scales or {}).get(key, 0)
+
+
+def iron(view, province: int, unknown: float = 0) -> float:
+    """The resources that a land has this month, after its scales and unrest. *unknown* stands in where no report has counted them."""
+    now = view.reports[province]
+    return ((now.resources or unknown) * (1 - 0.15 * scale(view, province, "sloth")) * (1 - 0.03 * scale(view, province, "turmoil"))
+            * 100 / (100 + (now.unrest or 0)))
+
+
+def drawn(view, fort: int, land: int, unknown: float = 0) -> float:
+    """What a fort draws from a land beside it, once that is ours. Nothing from another fort."""
+    if not view.reports[fort].fort or land not in view.links.get(fort, []) or view.reports[land].fort:
+        return 0.0
+    return DRAWN * iron(view, land, unknown)
+
+
 def means(view, province: int) -> Means:
     """The month's resources and recruitment points, by the rules we could confirm by hosting."""
     now = view.reports[province]
-    scale = lambda n, key: ((view.reports[n].scales or {}).get(key, 0))                             # noqa: E731
-    def iron(n: int) -> float:
-        return ((view.reports[n].resources or 0) * (1 - 0.15 * scale(n, "sloth")) * (1 - 0.03 * scale(n, "turmoil"))
-                * 100 / (100 + (view.reports[n].unrest or 0)))
     people, points, low = now.population or 0, 20.0, 0
     for top, each in PEOPLE:
         points += max(0, min(people, top) - low) / each
         low = top
-    points *= 1 - 0.1 * scale(province, "turmoil")
-    arms = iron(province)
+    points *= 1 - 0.1 * scale(view, province, "turmoil")
+    arms = iron(view, province)
     if now.fort:
         points *= HOME_FORT if province == view.home else BUILT_FORT
-        arms += DRAWN * sum(iron(n) for n in view.links.get(province, []) if n in view.mine and not view.reports[n].fort)
+        arms += sum(drawn(view, province, n) for n in view.links.get(province, []) if n in view.mine)
     else:
         arms /= 2
     if (now.unrest or 0) >= 100:
