@@ -113,6 +113,13 @@ def test_moving_an_army():
         f.assign(chief, [f.units[60]])
 
 
+def test_a_list_of_nobody_but_the_dead_is_not_the_map():
+    real, ghosts = order_file(), unit(70, 67, 3) + o.END + commander(8, "Ghost", 0) + o.END
+    at = real.index(unit(50, 114, 3))
+    (units, chiefs), = o.armies(real[:at] + ghosts + real[at:], only_map=True)
+    assert {u.number for u in units} == {50, 51, 52, 60} and [c.name for c in chiefs] == ["Götvid"]
+
+
 def test_no_two_nations_ever_use_the_same_squad_number():
     ours, theirs = o.OrderFile(order_file()), o.OrderFile(order_file())
     theirs.nation = 61
