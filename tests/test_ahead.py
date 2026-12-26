@@ -25,7 +25,7 @@ def realm(monkeypatch):
     monkeypatch.setitem(forecast.FORECAST.versions, "taught", lambda m, us, foe: forecast.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
     view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, holders={}, treaties={},
                            reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)},
-                           orders=SimpleNamespace(turn=6, commanders=[], army=lambda c: [SimpleNamespace(kind=7)] * c.men))
+                           orders=SimpleNamespace(turn=6, commanders=[], army=lambda c: [SimpleNamespace(kind=7, number=n) for n in range(c.men)]))
     return view, guards
 
 

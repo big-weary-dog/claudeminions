@@ -65,6 +65,11 @@ def price(view, party: Party) -> float:
         gamedata.gold(k) * n for k, n in party.recruits.items())
 
 
+def makeup(view, team: list[Commander], more: Counter) -> tuple:
+    """Exactly who is in an army: whatever we forecast for it holds for the same people in another plan of this month."""
+    return frozenset(c.number for c in team), frozenset(u.number for c in team for u in view.orders.army(c)), frozenset(more.items())
+
+
 GROUPS = Part("groups", "which parties may attack together: sets of those near enough to meet, nearest first", scores="Choosing moves", usual="nearest")
 
 
@@ -92,6 +97,7 @@ PLAN = Part("plan", "what the armies could do: the lands each party can take alo
 def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], float]) -> list[Play]:
     """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch."""
     view, dials, out = m.view, m.dials, {}
+    recall = getattr(m, "recall", {})                               # forecasts that other plans of this month have asked for: see dealing.py
     prices = [price(view, p) for p in parties]
     might = [strength.army(view, list(p.team)) for p in parties]
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
@@ -108,7 +114,10 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             more = sum((parties[i].recruits for i in group), Counter())
             men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
-            for t in forecast.targets(m, team, meet, more):
+            asked = makeup(view, team, more), meet
+            if asked not in recall:
+                recall[asked] = forecast.targets(m, team, meet, more)
+            for t in recall[asked]:
                 land, nation = worth_of(t), (t.holder or 0) > 4
                 odds = dared(m, t)
                 worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
@@ -172,6 +181,22 @@ def next_levy(m: Month) -> Counter:
     return Counter(buying.BUYER(m, v.home, int(m.dials.levy * means.income(v)), m.elite))
 
 
+def gathered(m: Month, teams: list[list[Commander]], levy: Counter) -> list[Party]:
+    """The parties that these teams make, and next month's recruits."""
+    out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
+    return out + [Party((), m.view.home, levy)] if levy else out
+
+
+DEALING = Part("dealing", "whether soldiers change hands before the armies leave: gives the teams that the war plan then has",
+               scores="Choosing moves", usual="stand")
+
+
+@DEALING.version("stand")
+def stand(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
+    """Everybody keeps the soldiers they have."""
+    return teams
+
+
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     """Attack, or go to where the others will be. Who is there already waits for them."""
     m.claimed.add(p.land)
@@ -201,9 +226,8 @@ def war(m: Month) -> None:
     m.mark("guard")
     teams = [t for team in captains.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
-    m.parties = parties = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
-    if levy := next_levy(m):
-        parties.append(Party((), v.home, levy))
+    teams = DEALING(m, teams)
+    m.parties = parties = gathered(m, teams, next_levy(m))
     m.chosen = best(PLAN(m, parties, prizes.PRIZE(m)))
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])

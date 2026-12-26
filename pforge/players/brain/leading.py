@@ -103,17 +103,20 @@ class Bands(Fetch):
 
     def fill(self) -> None:
         super().fill()
-        m, mason = self.m, building.mason(self.m)
-        for n in sorted(m.view.mine):
-            heads = [c for c in m.f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= captains.CAPTAIN
-                     and not gamedata.kind(c.unit.kind).mage and c.name != m.view.gods.get(m.f.nation)
-                     and c.number not in {mason, *m.apart, *m.moved}]
-            m.do(*share([(c, m.f.army(c)) for c in heads], m.dials.band), quiet=True)
+        for n in sorted(self.m.view.mine):
+            self.m.do(*share([(c, self.m.f.army(c)) for c in heads(self.m, n)], self.m.dials.band), quiet=True)
 
     def squad(self, c: Commander) -> int:
         men = self.m.f.army(c) or situation.idle_troops(self.m.view, c.unit.province)
         each = sum(gamedata.gold(u.kind) for u in men) / len(men) if men else 11
         return max(FEW, min(room(c), round(self.m.dials.band / max(each, 1))))
+
+
+def heads(m: Month, n: int) -> list[Commander]:
+    """The captains in this land who may be given other soldiers: no mages, not the god, not the builder of forts, and nobody who has orders."""
+    busy = {building.mason(m), *m.apart, *m.moved}
+    return [c for c in m.f.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads >= captains.CAPTAIN
+            and not gamedata.kind(c.unit.kind).mage and c.name != m.view.gods.get(m.f.nation) and c.number not in busy]
 
 
 def share(armies: list[tuple[Commander, list]], band: float) -> list[dict]:

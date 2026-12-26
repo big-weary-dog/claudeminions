@@ -157,6 +157,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `prize` | what a land is worth, 0 for one we must not touch | `income` | `prizes.py` |
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
 | `groups` | which parties the plan considers together | `nearest` each alone, or the nearest two, three and so on; `choosy` also any two or three of the nearest six, and a crowd without one of its members | `war.py` |
+| `dealing` | whether soldiers change hands before the armies leave | `stand` everybody keeps theirs; `weighed` in each land of ours a few other deals among the captains there are tried, and the one whose war plan is worth most is made: all with one, even shares, or two or three to one | `war.py`, `dealing.py` |
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand | `leading.py` |

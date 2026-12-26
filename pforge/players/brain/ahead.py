@@ -32,7 +32,7 @@ class Band:
         self.army = fights.Army.of(m.view, team, more)
         self.men = sum(len(m.view.orders.army(c)) for c in team) + sum(more.values())
         self.cost = sum(war.price(m.view, p) for p in parties)
-        self.known: dict[int, tuple | None] = {}
+        self.known: dict[int, tuple | None] = getattr(m, "recall", {}).setdefault(war.makeup(m.view, team, more), {})
 
     def against(self, land: int) -> tuple | None:
         """(gold it is worth, odds, curve, whether it is a nation's), or None if we must not or cannot go there."""
