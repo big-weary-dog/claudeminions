@@ -210,7 +210,7 @@ class Range:
                     self.short += bool(result.missing.get("left"))
                     fell = result.battle.fallen()
                     dead = sum(min(n, fell[game_tables.kind(k).name, "attacker"]) * game_tables.gold(k) for k, n in _counts(army).items())
-                    self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / army.gold, 3))
+                    self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / max(1, army.gold), 3))
                     out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost}) + "\n")
                 out.flush()
 
