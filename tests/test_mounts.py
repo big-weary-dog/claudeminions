@@ -7,10 +7,10 @@ import pytest
 from test_players import needs_game, order_file, unit
 
 from pforge.dominions.install import find_install
-from pforge.players import brief, gamedata
+from pforge.players import brief, gamedata, lineup, matchup
 from pforge.players import orders as o
-from pforge.players.ask import captains, companies, options, situation
-from pforge.players.brain import dealing, leading
+from pforge.players.ask import captains, companies, options, situation, strength
+from pforge.players.brain import buying, dealing, leading
 
 KNIGHT, MAMMOTH, SPEARMAN, CHIEF = 19, 419, 18, 34
 HORSE = gamedata.kind(KNIGHT).rides.number if find_install() else 0
@@ -132,3 +132,14 @@ def test_soldiers_on_foot_are_counted_as_ever():
     tell(view, brief._gather)
     assert len(view.orders.army(c)) == len(situation.led(view, c)) == 50
     assert situation.saddled(men := situation.idle_troops(view, 3), men) == men
+
+
+def test_a_rider_is_bought_for_the_beast_and_its_crew_too():
+    """Before anybody has looked around, recruiting saw only the man on the mammoth, who is worth a sixth of all of them."""
+    prices, foes = {MAMMOTH: 120, SPEARMAN: 10}, {SPEARMAN: 30.0}
+    everybody = sum(strength.worth(k) for k in crew(MAMMOTH))
+    assert everybody > 3 * strength.worth(MAMMOTH)
+    assert buying.liked(prices)[1][MAMMOTH] == pytest.approx(everybody)
+    known = lineup.counts(MAMMOTH) * matchup.merit(MAMMOTH, foes)           # this has all of them in it already, so they are not added again
+    assert buying.liked(prices, foes)[1][MAMMOTH] == pytest.approx(known)
+    assert buying.liked(prices, foes, 0.5)[1][MAMMOTH] == pytest.approx((everybody * known) ** 0.5)

@@ -21,7 +21,7 @@ def land(resources=100, fort=0, holder=None):
 def realm(monkeypatch):
     """A function that makes a month: our fort 1, with land 2 beside it, and land 3 that nobody has counted."""
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(
-        number=k, map_move=16, abilities={}, arms=10, points=1, holy=0, value=lambda x: 0))
+        number=k, map_move=16, abilities={}, arms=10, points=1, holy=0, rides=0, crew=(), value=lambda x: 0))
     monkeypatch.setattr(matchup, "shoots", lambda k: False)
     monkeypatch.setattr(strength, "worth", lambda k: 10.0)
     monkeypatch.setattr(hiring, "hiring", lambda view, n: {"troops": {MAN: 10}, "commanders": {}})
@@ -49,7 +49,7 @@ def test_nothing_where_something_else_runs_out(realm):
 
 def test_the_best_basket_beats_picking_one_by_one(monkeypatch):
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(
-        number=k, map_move=16, abilities={}, arms={1: 60, 2: 50}[k], points=1, holy=0, value=lambda x: 0))
+        number=k, map_move=16, abilities={}, arms={1: 60, 2: 50}[k], points=1, holy=0, rides=0, crew=(), value=lambda x: 0))
     monkeypatch.setattr(matchup, "shoots", lambda k: False)
     monkeypatch.setattr(strength, "worth", {1: 13.0, 2: 10.0}.get)
     prices, have = {1: 1, 2: 1}, Means(100, 100, 0)                 # the better one leaves room for no second

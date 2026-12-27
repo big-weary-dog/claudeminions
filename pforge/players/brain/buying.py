@@ -27,11 +27,12 @@ def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | No
 
 def liked(prices: dict[int, int], foes: matchup.Army | None = None, tailor: float = 1.0) -> tuple[list, dict[int, float]]:
     """Whom it is worth raising from *prices*, as (kind, gold), and how much each is liked. *foes* are who they will meet: against
-    archers a shield is worth its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1."""
+    archers a shield is worth its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1. Whoever rides counts
+    with the beast and the rest of its crew either way: `mounted` and `merit` both have them in."""
     can = [(gamedata.kind(k), price) for k, price in prices.items()
            if gamedata.kind(k).map_move and "poisoncloud" not in gamedata.kind(k).abilities]        # a hydra poisons whoever stands beside it
     tailor *= bool(foes)
-    good = {k.number: strength.worth(k.number) ** (1 - tailor) * ((lineup.counts(k.number) * matchup.merit(k.number, foes)) ** tailor if tailor else 1) for k, _ in can}
+    good = {k.number: strength.mounted(k.number) ** (1 - tailor) * ((lineup.counts(k.number) * matchup.merit(k.number, foes)) ** tailor if tailor else 1) for k, _ in can}
     best = max(good.values(), default=0)
     return [x for x in can if good[x[0].number] > 0.06 * best], good         # who only gets in the way is left out
 
