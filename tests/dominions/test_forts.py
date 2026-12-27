@@ -51,19 +51,54 @@ def test_every_commander_takes_as_long_as_it_did(months):
 FRIAR, SMITH = 148, 325             # one place, and two
 
 
-@pytest.mark.parametrize("fort, heads, picks, hired", [
-    (3, 1, [FRIAR] * 3, 1), (3, 3, [FRIAR] * 3, 2), (4, 3, [FRIAR] * 3, 3), (1, 3, [FRIAR] * 3, 1),
-    (3, 3, [SMITH] * 3, 1), (1, 3, [SMITH] * 3, 1), (4, 3, [SMITH, FRIAR], 2)])
-def test_a_fort_hires_as_many_as_it_has_places_for(monkeypatch, fort, heads, picks, hired):
-    queue = []
-    f = SimpleNamespace(gold=5000, turn=3, provinces={1: SimpleNamespace(commanders=queue)})
-    m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), dials=SimpleNamespace(heads=heads), memory={},
-                        do=lambda a: queue.extend((int(k), 1) for k in a["commanders"]))
-    monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
-    monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks[len(queue):]])
-    hire_commanders.commander(m, 1)
-    assert len(queue) == hired
-    assert land_production.places(m.view, 1) == fort_types.kind(fort).places - sum(game_tables.kind(k).place for k, _ in queue)
+def fort_month(monkeypatch, fort):
+    """A function that lets a fort hire whoever is wanted, month after month. It gives who was ordered, and the game raises them as we saw it."""
+    queue, memory = [], {}
+
+    def month(*picks, gold=5000):
+        f = SimpleNamespace(gold=gold, turn=3, provinces={1: SimpleNamespace(commanders=queue)})
+        ordered = []
+
+        def do(a):
+            new = [int(k) for k in a["commanders"]]
+            queue.extend((k, 1) for k in new)
+            ordered.extend(new)
+            f.gold -= 100
+            return True
+        m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory=memory, do=do)
+        monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
+        monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks[len(ordered):]])
+        hire_commanders.commander(m, 1)
+        return ordered
+    return month, queue, memory
+
+
+@pytest.mark.parametrize("fort, picks, hired", [
+    (3, [FRIAR] * 3, 2), (4, [FRIAR] * 3, 3), (1, [FRIAR] * 3, 1), (3, [SMITH] * 3, 1), (1, [SMITH] * 3, 1), (4, [SMITH] * 3, 2), (3, [FRIAR, SMITH], 2)])
+def test_a_fort_hires_until_its_places_are_used(monkeypatch, fort, picks, hired):
+    month, _, memory = fort_month(monkeypatch, fort)
+    assert month(*picks) == picks[:hired]
+    assert memory["begun"]["1"] == max(0, sum(game_tables.kind(k).place for k in picks[:hired]) - fort_types.kind(fort).places)
+
+
+def test_who_was_begun_takes_only_what_is_missing(monkeypatch):
+    """Seen in a hosted game: a captain and a mage ordered together, another captain the month after, and in the third month all three were there."""
+    month, queue, memory = fort_month(monkeypatch, 3)
+    assert month(FRIAR, SMITH) == [FRIAR, SMITH]
+    del queue[0]                                                            # the captain has come
+    assert month(FRIAR, FRIAR) == [FRIAR] and not memory["begun"]["1"]
+    queue.clear()
+    assert month(SMITH, FRIAR) == [SMITH]
+
+
+def test_a_palisade_raises_a_mage_in_two_months(monkeypatch):
+    month, _, _ = fort_month(monkeypatch, 1)
+    assert month(SMITH, SMITH) == [SMITH] and month(SMITH) == []
+
+
+def test_nobody_is_hired_without_gold(monkeypatch):
+    month, _, memory = fort_month(monkeypatch, 4)
+    assert month(FRIAR, FRIAR, FRIAR, gold=110) == [FRIAR] and not memory["begun"]["1"]
 
 
 # what the game charged in staged months: a laboratory, a temple, a temple in a forest, a new fort and raising a palisade
