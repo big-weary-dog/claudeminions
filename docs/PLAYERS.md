@@ -208,7 +208,9 @@ The steward and the rivals share these habits. The numbers were measured by host
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. What each kind of fort multiplies, draws from the lands next door and has places for is read from the game's own table (`forts.py`):
   15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel. Commanders in the queue and the crews of mammoths
-  and chariots take resources too: counted so, 127 of 176 recorded deliveries come out right, and 58 without them.
+  and chariots take resources too: counted so, 127 of 176 recorded deliveries come out right, and 58 without them. The game equips the queue in order,
+  commanders first, and stops at the first soldier for whom something lacks (48 of 48 first months). So whoever has to wait is put behind those who
+  need not. What a fort can spend is what these rules say, without a share learned from month to month.
 - **Commanders.** A palisade has one place a month, a fortress or castle two, a citadel three. Plain leaders, scouts and small priests take
   one place, mages, high priests and leaders of 150 take two, and those who are slow to recruit four. What does not fit waits for the next month. The dial
   `heads` says how many a fort may hire in a month, one unless it is changed.

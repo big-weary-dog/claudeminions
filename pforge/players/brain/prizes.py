@@ -49,13 +49,12 @@ def worth(m: Month) -> Callable[[forecast.Target], float]:
     return priced(m, lambda land: m.dials.ring * (m.view.reports[land].resources or UNCOUNTED) if beside(m, land) else 0.0)
 
 
-def shops(m: Month) -> list[tuple[int, dict[int, int], Means, float, dict[int, float]]]:
-    """Our forts as a month's levy sees them, the capital first: (land, whom it raises, what it can spend, how much better than
-    the rules it does, who they will meet). The third number is what `buying.measured` found, read without writing it."""
+def shops(m: Month) -> list[tuple[int, dict[int, int], Means, dict[int, float]]]:
+    """Our forts as a month's levy sees them, the capital first: (land, whom it raises, what it can spend, who they will meet)."""
     if "shops" not in m.__dict__:
-        v, better = m.view, m.memory.get("better", {})
+        v = m.view
         ours = sorted((n for n in v.mine if v.reports[n].fort and v.reports[n].fort_holder == m.f.nation), key=lambda n: (n != v.home, n))
-        m.shops = [(n, hiring.hiring(v, n)["troops"], means.means(v, n), better.get(str(n), 1.05), buying.prey(m, n)) for n in ours]
+        m.shops = [(n, hiring.hiring(v, n)["troops"], means.means(v, n), buying.prey(m, n)) for n in ours]
     return m.shops
 
 
@@ -64,8 +63,8 @@ def raised(m: Month, land: int = 0) -> tuple[float, float]:
     the gold that next month's recruits are expected to cost (`levy` of the income), so no land counts for gold we do not have. The
     best basket, not the one bought one by one: that one gains and loses by chance when resources change (`buying.fullest`)."""
     ours = shops(m)
-    stalls = [(prices, Means((have.arms + (means.drawn(m.view, n, land, UNCOUNTED) if land else 0)) * better, have.points * better, have.holy), foes)
-              for n, prices, have, better, foes in ours]
+    stalls = [(prices, Means(have.arms + (means.drawn(m.view, n, land, UNCOUNTED) if land else 0), have.points, have.holy), foes)
+              for n, prices, have, foes in ours]
     purse = m.dials.levy * (means.income(m.view) or UNPAID)
     lots, liking = buying.fullest(stalls, purse, m.elite, m.dials.tailor)
     return liking, sum(ours[at][1][k] * many for at, lot in enumerate(lots) for k, many in lot.items())

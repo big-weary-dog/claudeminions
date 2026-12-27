@@ -20,7 +20,7 @@ def recruit(m: Month, n: int) -> None:
 
 
 RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
-               scores="Recruiting", keeps=("led", "queued", "better", "no mercs"))
+               scores="Recruiting", keeps=("led", "queued", "no mercs"))
 
 
 @RECRUIT.version("rules")

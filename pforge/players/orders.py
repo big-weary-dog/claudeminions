@@ -399,6 +399,19 @@ class OrderFile(Actions):
                                  + record[counts + 4:at] + entries + record[after:])
         self._read()
 
+    def line_up(self, province: int, troops: list[int]) -> None:
+        """The same soldiers in the queue of a province, in this order: the game equips them one after another."""
+        old = self.provinces[province]
+        left, new = list(old.troops), []
+        for k in troops:
+            entry = next((e for e in left if e[0] == k), None)
+            if not entry:
+                raise OrderError(f"There is no {gamedata.kind(k).name} in the queue of {old.name}.")
+            left.remove(entry)
+            new.append(entry)
+        if new != old.troops:
+            self._queue(province, old.commanders, new + left)
+
     def unhire(self, province: int, commanders: list[int] = (), troops: list[int] = ()) -> int:
         """Take these monster types out of a province's queue again, and get back what was paid."""
         old = self.provinces[province]
