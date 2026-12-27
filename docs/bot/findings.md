@@ -17,7 +17,7 @@ Each change against the bot without it, in the same games, 54 nations each time:
 
 - The ±0.5 in the first two rows is one standard error; the 95% margin is about ±1.0.
 - Looking ahead took no more land but lost 104 armies instead of 165 for the same, so it is the default.
-- All together, on three big maps with three seeds: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89% of attacks won instead of 83%.
+- All together, on three big maps with three seeds: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89% of the attacks that the bot chose won instead of 83%.
 - Sharing big armies among captains is not the default: parties have 20 soldiers on average and a typical land asks for 45.
 
 What helps early: a prophet and second captain in month 1; troops by what is scarce (a capital's resources run out first); the lands around the capital first; always a captain at home; parties that meet beside a place none can take alone.
@@ -36,7 +36,7 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
-- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: staged fights show its stated chances to be wrong for many troop types.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: its [stated chances are wrong](#is-the-stated-chance-honest) for many troop types.
 
 ## Battle orders
 
@@ -141,7 +141,18 @@ What reports tell, from 10,883 monthly looks in nine starts, against the garriso
 
 ### Is the stated chance honest?
 
-Yes. Attacks on independents in games of 27 December; ± is two standard errors by start:
+No. This section used to say yes, from the attacks in the table below. The bot had chosen those itself, and about 90% of them were easy. An average that fits such attacks proves nothing.
+
+1,917 staged fights, spread evenly over the stated chances, show what the forecast is worth:
+
+- Skill is 0.23. The side called likelier won 71%.
+- By main troop, 27 of the 92 types with 8 or more fights are off by more than 15 points and by more than two standard errors.
+- Riders win 22 ± 5 points more often than said, archers 13 ± 8 points less.
+- Such errors go both ways and cancel in the averages. That is why the averages looked right.
+
+The cause is not known; the forecast is being rebuilt. Until then, every chance in these documents is what the bot believed, not how often it would win.
+
+**Do not take this table as proof that the forecast is right.** Attacks on independents in games of 27 December, all chosen by the bot; ± is two standard errors by start:
 
 | Maps | Attacks | `taught` said | Won | Skill | Average gap |
 |---|---|---|---|---|---|
@@ -149,7 +160,7 @@ Yes. Attacks on independents in games of 27 December; ± is two standard errors 
 | bench_c | 2,477 | 90.2% | 90.9% | 0.208 | 1.2% |
 | MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
 
-Small parties too: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
 
 ### What the scouted garrison costs, and why more scouts would not pay
 
