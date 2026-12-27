@@ -102,3 +102,18 @@ Each against today's bot, 12 starts, on MapNuke maps made with our standard sett
 | 3 | `buyer=party` | `--win lands=0.7 --keep armies=0.3` |
 | 4 | `groups=choosy` | `--win lands=0.7 --keep armies=0.3` |
 | 5 | needs a new setting for the 1,200 gold rule in `building.py`, then that at 2,500 with `fort_month=10 fort_lands=12` | `--win lands=0.7 --keep mages=1` |
+
+### Fixed before playing: a lower floor for early attacks
+
+`--b sure=0.6 --win lands=0.7 --keep armies=0.3`, all six nations, `nuke_a` to `nuke_f` with seeds 1 to 4 (24 starts), stopping early by the rule. Months 3 and 6, Caelum and Jotunheim are shown but do not decide.
+
+Until month 3 today's plan refuses every attack below 80% (`sure`). In 36 recorded games with six nations each, 58 times a nation stayed home in month 2 or 3 because it had only such fights to choose from. Why 60%:
+
+| Stated chance | Refused in months 2 and 3 | Won when fought in months 4 to 7 (60 games) |
+|---|---|---|
+| 70 to 80% | 28 | 65% of 84 |
+| 60 to 70% | 16 | 70% of 53 |
+| 50 to 60% | 6 | 39% of 33 |
+| below 50% | 8 | 7 of 21 |
+
+From 60% up, 43 of the 44 refused fights were worth more gold than they were expected to cost; below, 6 of 14. A lost fight at 60 to 80% cost about 60% of the army, some 300 gold, a won one 25%.
