@@ -24,6 +24,20 @@ What helps early: a prophet and second captain in month 1; troops by what is sca
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
 
+### Caelum: long flights, separate fliers, less waiting
+
+24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
+
+| Change, for all nations | Caelum before | Caelum after | Difference | The other five | Verdict |
+|---|---|---|---|---|---|
+| As far as the slowest can go (`marching=full`) | 10.5 | 11.0 | +0.5 ± 1.5 | 0.0 ± 0.6 | cannot be told: at most about 2 lands |
+| Fast and slow soldiers sorted (`leading=paced`), both sides with `marching=full` | 10.9 | 11.3 | +0.5 ± 1.2 | +0.2 ± 0.6 | cannot be told: at most about 1.5 lands |
+| A strong army goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
+
+- The first two were played before the bot knew which rivers are frozen, the third after.
+- With `waiting=go` all six nations together gained 0.4 ± 0.3. That was not the measure chosen beforehand, so it is a hint and no more.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games: its best fight then has a middle chance of 78%, the others' 94%. In 12 of the 18 the chance was below the 80% that the plan asks for until month 3, so waiting less cannot help there.
+
 ## Battle orders
 
 960 staged fights with the same soldiers. The result runs from -1 (we are wiped out) to +1 (they are), over eight sorts of enemy, give or take 0.07.
