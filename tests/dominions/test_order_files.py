@@ -244,6 +244,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     game = hosted_game.Match(tmp_path, {"seats": [60], "map": "isle", "saved": {"60": fresh.turn}})
     game.order_file(60).parent.mkdir(parents=True)
     fresh.write(game.order_file(60))
+    game.turn_file(60).write_bytes(b"")                      # still in the game
     again = game.view(60).orders
     assert again is not fresh and again.forests == {3}
 
