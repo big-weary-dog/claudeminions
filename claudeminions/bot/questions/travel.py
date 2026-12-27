@@ -4,8 +4,8 @@ An army goes as far as its worst member: the commander and everyone under them, 
 they wear (`Kind.march`). Each step costs points, half for leaving a land and half for entering the next, and a month has as many points as
 the slowest member can march. What the ground costs is in the manual of Dominions 6 (chapter 5.1) and was checked in the real game with
 scripts/measure_marching.py, which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
-passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the dominion's
-cold in our own lands only and take others for mild.
+passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the
+dominion's cold in our own lands, in those next to them or to our people, and under our own faith (`Report.cold`), and take the rest for mild.
 """
 from __future__ import annotations
 
@@ -106,6 +106,11 @@ def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
         return True
     ends = chill(lands, one), chill(lands, other)
     return (not border & PASS or MOUNTAIN in who.skills or max(ends) < 0) and (not border & RIVER or who.wades or min(ends) > 0)
+
+
+def beside(lands: Lands, start: int, who: Pace) -> list[int]:
+    """The neighbours this army can enter. Unlike `View.near`, which is for an ordinary one, it knows who swims, flies or climbs."""
+    return [n for n in lands.links.get(start, ()) if n not in lands.blocked and crossable(lands, start, n, who)]
 
 
 def step(lands: Lands, one: int, other: int, who: Pace) -> int:

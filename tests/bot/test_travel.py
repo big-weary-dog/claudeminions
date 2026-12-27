@@ -48,24 +48,53 @@ def test_every_army_waits_for_rivers_to_freeze_on_both_sides():
     """Also one that goes a land a month. In 206 recorded marches it took every river for frozen in winter, and stood still."""
     view = View.__new__(View)
     report = lambda cold: SimpleNamespace(cold=cold)        # noqa: E731
-    view.links, view.blocked, view.borders, view.terrain, view.closed = {1: [2]}, set(), {frozenset((1, 2)): 2}, {}, set()
+    view.links, view.blocked, view.borders, view.terrain = {1: [2]}, set(), {frozenset((1, 2)): 2}, {}
     view.reports, view.orders = {1: report(0), 2: report(0)}, SimpleNamespace(turn=9)
     assert view.near(1) == [2]
     view.reports[2] = report(-1)
     assert view.near(1) == []
     view.reports, view.orders.turn = {1: report(2), 2: report(1)}, 1
     assert view.near(1) == [2]
-    view.closed = {frozenset((1, 2))}
-    assert view.near(1) == []
 
 
-def test_a_march_that_did_not_happen_is_not_ordered_again_the_next_month(month):
-    bot, who = Bot(seed=1), lambda n, at: SimpleNamespace(number=n, unit=SimpleNamespace(province=at))      # noqa: E731
-    bot.memory["marches"] = {"1": [1, 3], "2": [4, 5]}
-    month.view.closed = bot.unmoved(SimpleNamespace(commanders=[who(1, 1), who(2, 5), who(3, 4)]))
-    assert month.view.closed == {frozenset((1, 3))}
-    month.temper.parts["marching"] = "full"
-    assert MARCHING(month).near(jotuns()) == [2]
+def stands(*places):
+    """Commanders 1, 2, 3 ... in these lands."""
+    return SimpleNamespace(commanders=[SimpleNamespace(number=n, unit=SimpleNamespace(province=at)) for n, at in enumerate(places, 1)])
+
+
+@pytest.mark.parametrize("version", ["step", "full"])
+def test_a_march_that_did_not_happen_is_not_ordered_again_the_next_month(month, version):
+    bot = Bot(seed=1)
+    bot.memory["marches"] = {"1": [2, 1], "2": [4, 5]}
+    month.closed = bot.unmoved(stands(2, 5, 4))
+    assert month.closed == {(2, 1)}
+    month.temper.parts["marching"] = version
+    go = MARCHING(month)
+    assert 1 not in go.near(jotuns(2)) and 2 in go.near(jotuns())           # only this way, not the way back
+    assert 2 not in go.paths(1, jotuns()) or go.paths(1, jotuns())[2][0] > 1
+    assert month.view.near(2) == [1, 3]                                     # who may come for us is another question
+
+
+def test_who_lost_a_battle_and_came_back_has_marched():
+    bot = Bot(seed=1)
+    bot.memory["marches"] = {"1": [1, 2], "2": [3, 4], "3": [5, 6]}
+    unseen = SimpleNamespace(province=9, sides=(70, 71))
+    bot.learn(60, [unseen])
+    assert bot.memory["fields"] == []
+    bot.memory["fields"] = [2, 3]
+    assert bot.unmoved(stands(1, 3, 5)) == {(5, 6)}
+    bot.learn(60, [])
+    assert bot.unmoved(stands(1, 3, 5)) == {(1, 2), (3, 4), (5, 6)}
+
+
+def test_who_swims_crosses_a_river_all_year_also_a_land_a_month(month):
+    swimmer = next(k for k in range(1, 4000) if known(k) and travel.pace([k], [k]).wades)
+    month.view.borders = {frozenset((1, 2)): 2}
+    go = MARCHING(month)
+    assert go.near(jotuns(leader=swimmer)) == []                            # not with soldiers who don't
+    alone = jotuns(leader=swimmer)
+    alone[0].army = []
+    assert go.near(alone) == [2] and go.paths(5, alone)[1] == (4, 2) and go.paths(5, jotuns()).get(1) is None
 
 
 def test_the_first_step_is_always_allowed():
@@ -131,9 +160,9 @@ def month():
     """Six plain lands in a row, the first five ours, and an army of Jotuns in the first."""
     lands = row(*[0] * 6, mine=(1, 2, 3, 4, 5))
     near = lambda p: lands.links[p]                         # noqa: E731
-    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), closed=set(), far=False, reports={},
+    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False, reports={},
                            orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
-    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, temper=SimpleNamespace(parts={}))
+    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, closed=set(), temper=SimpleNamespace(parts={}))
 
 
 def jotuns(land=1, leader=JOTUN):

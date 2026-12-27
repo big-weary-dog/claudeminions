@@ -23,7 +23,7 @@ def month(monkeypatch):
     monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
     land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True)                      # noqa: E731
     f = SimpleNamespace(nation=5, turn=12, gold=300, commanders=[], army=lambda c: [], levels=lambda c: {})
-    view = SimpleNamespace(mine=[1, 2, 3], home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
+    view = SimpleNamespace(mine=[1, 2, 3], borders={}, near=LINKS.get, home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
                            paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in LINKS})
 
     def people(*them):

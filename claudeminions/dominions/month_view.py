@@ -57,7 +57,6 @@ class View:
         self.terrain = terrain or {}                        # the kind of ground, as the bits of a map file
         self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
         self.far = False                                    # whether orders may name a land more than one step away: see decisions/march_range.py
-        self.closed: set[frozenset] = set()                 # pairs of lands: a march between them was not carried out last month; from `Bot`
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)
         # the scores are month by month, and the rivals' only if the game shows them
@@ -76,8 +75,7 @@ class View:
 
     def open(self, one: int, other: int) -> bool:
         """Whether the border can be crossed: rivers while both sides are frozen, mountain passes while both are warm."""
-        pair = frozenset((one, other))
-        return pair not in self.closed and passable(self.borders.get(pair, 0), self.chill(one), self.chill(other))
+        return passable(self.borders.get(frozenset((one, other)), 0), self.chill(one), self.chill(other))
 
     def chill(self, land: int) -> int:
         """How cold a land is this month. One that we know nothing of is taken for mild."""

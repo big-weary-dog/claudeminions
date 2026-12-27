@@ -40,7 +40,7 @@ class Bot:
     def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset()) -> list[str]:
         """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us."""
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, self.elite, taken, apart)
-        view.closed = self.unmoved(m.f)
+        m.closed = self.unmoved(m.f)
         remembered_garrisons.GARRISONS(m)
         research.STUDY(m)
         diplomacy.TALK(m)
@@ -56,10 +56,12 @@ class Bot:
         self.memory["marches"] = {str(c.number): [c.unit.province, c.target] for c in m.f.commanders if c.order == order_codes.MOVE}
         return m.notes
 
-    def unmoved(self, f) -> set[frozenset]:
-        """The ways that somebody was sent last month who still stands where they were. Whatever stopped them, nobody tries it again this month."""
-        sent = self.memory.get("marches", {})
-        return {frozenset(sent[str(c.number)]) for c in f.commanders if sent.get(str(c.number), [0])[0] == c.unit.province}
+    def unmoved(self, f) -> set[tuple[int, int]]:
+        """(from, to): the ways that somebody was sent last month who still stands where they were. Whatever stopped them, nobody is sent that way
+        this month. Not if there was a battle at either end: they may have lost it and come back, or been held up at home."""
+        sent, fields = self.memory.get("marches", {}), set(self.memory.get("fields", ()))
+        ways = [(c, sent[str(c.number)]) for c in f.commanders if str(c.number) in sent]
+        return {(start, goal) for c, (start, goal) in ways if start == c.unit.province and not fields & {start, goal}}
 
     def learn(self, me: int, battles: list, refused: list[str] = ()) -> None:
         """Remember who stood where, and who beat whom. A person sees the same in the battle replay."""
