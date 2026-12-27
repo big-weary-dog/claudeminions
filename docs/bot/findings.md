@@ -66,6 +66,18 @@ The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md).
 - **Brave and timid do share a squad.** In the line of 50 to 90% of the attacks of Abysia, Arcoscephale, C'tis, Jotunheim, Ashdod, Ulm, Shinuyama, Marignon, Bandar Log and Pangaea somebody stands beside another type at least 3 points braver. Pythium does it in 30%, Pyrène in 6%.
 - **Being undisciplined costs a squad no morale**, so mixing them with others costs only what their own lower morale does. It is common for Nidavangr, Shinuyama, Arcoscephale, Abysia (66 to 71%), Pangaea (46%) and Pyrène (33%), and rare for Machaka, Bandar Log and Pythium (0 to 3%).
 
+### Every squad's own morale in the forecast
+
+The forecast takes each squad's morale from `squad_morale.py`: leader, number of squads, neighbours in the squad, mounts, home and dominion. Before, it took the type's morale -0.8, or -2.0 for the undisciplined. Nothing is fitted to a result. The curve and the blends were fitted to attacks as they usually are, so `usual` in `quick_battle.py` takes off what the new morale gives us in the usual attack. It is worked out from the 12 recorded games on bench maps, from the armies and scout reports alone.
+
+The rule, written before anybody looked:
+
+- Judged on the 998 attacks of "Attacks that the bot refused", from games on MapNuke maps, each fought once with our dominion and once without. No number of the forecast was fitted to them.
+- The chance is what `TAUGHT` says to the bot's scout report. The new forecast is told whose dominion the land has, as the bot would see it.
+- **BETTER** if the log loss of all these fights falls by more than its margin, and the spread over nations is no larger. The margin is two standard errors of the difference in the same fights, drawn by recorded game. The spread is the root mean square of won minus said over nations with 20 attacks or more.
+- **WORSE** if the log loss rises by more than its margin. Otherwise it **CANNOT BE TOLD**.
+- Told besides, but without a vote: `KNOWN` against the true garrison, each nation, and the fights under a Chief against those under a Herse.
+
 ### All of a fort's places for commanders
 
 A fort hired one commander a month and let its other places lapse. Now the usual way of recruiting (`rules`) hires until a month's places are all used, and who needs more than is left is begun now and finished next month. Places left over from earlier months are not counted on. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
