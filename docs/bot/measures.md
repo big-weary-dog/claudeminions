@@ -46,6 +46,16 @@ Broad sorts have no say: errors of single types cancel in them. In throws of dic
 
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 
+### The bot's own armies, and the attacks it refused
+
+```
+python scripts/check_real_armies.py draw out/expansion/some_games.json      1,000 fights from recorded games, half of them attacks that the bot passed over
+python scripts/check_real_armies.py fight --now 300                         so many of them in the real game; again: goes on where it stopped
+python scripts/check_real_armies.py judge                                   plays nothing
+```
+
+The check above asks `KNOWN` about armies of one or two types. This one takes armies as the bot had them and keeps two chances apart: **the bot's chance**, which it saw from its scout report, and **the true-garrison chance**, which `KNOWN` gives and the bot never saw. `bot_lab/real_armies.py` has the rule and says how an army and a garrison are known. Lands that nobody ever attacked are missing, and so are lands across rivers and passes, thrones, and commanders' experience and items.
+
 ## Losses, staged
 
 How far the foretold share of gold lost is from the real one.
