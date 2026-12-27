@@ -35,9 +35,9 @@ python scripts/check_forecast.py judge --book out/forecast_check/seed_2.jsonl   
 
 **Run it before merging any change to the forecast**, with a new seed and book, and **after every update of Dominions**. Attacks in recorded games cannot replace it: the bot picks easy ones.
 
-Armies come from what nations can hire, garrisons from those met in games. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. A fight counts only if exactly those ordered took part.
+Armies come from what nations can hire, garrisons from those met in games, half of them in other numbers. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. `Stage` refuses a fight that strangers joined or that somebody missed, and stages it again.
 
-**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against one garrison counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
+**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
 
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 

@@ -26,9 +26,13 @@ from claudeminions.dominions import game_tables  # noqa: E402
 def show(book: Path) -> int:
     lot = forecast_check.read(book) if book.exists() else []
     lines, right = forecast_check.judge(lot)
-    print(f"{len(lot)} fights. Won minus said, in points, ± two standard errors by garrison:")
+    print(f"{len(lot)} fights. Won minus said, in points, ± two standard errors by types of garrison:")
     for x in lines:
         print(f"{x}   {x.verdict}")
+    if lines:
+        print("Garrisons as met in games, and the same types in other numbers, without a say:")
+        for x in forecast_check.lines([j for j in lot if not forecast_check.casters(j.foe)], forecast_check.origin):
+            print(x)
     if magic := [j for j in lot if forecast_check.casters(j.foe)]:
         print("Garrisons with a mage or priest, without a say:")
         for x in forecast_check.lines(magic, forecast_check.tenth):
@@ -58,6 +62,9 @@ def main() -> None:
             place.meet(left[:args.now])
         except (army_drills.DrillError, staged_battles.StageError, game_tables.DataError, OSError) as e:
             sys.exit(str(e))
+        refused = place.stage.refused
+        print(f"Refused, and most of them fought again: {len(refused)}, {sum(any(r.strangers.values()) for r in refused)} with strangers, "
+              f"{sum(any(r.missing.values()) for r in refused)} with somebody missing.")
         print(f"{place.failed} fights could not be staged and are left out. {max(0, len(left) - (args.now or len(left)))} are still to be fought.")
     sys.exit(show(args.book))
 

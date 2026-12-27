@@ -144,8 +144,9 @@ def test_soldiers_who_stayed_out_of_a_fight_are_missed():
     unit = lambda number, kind, owner: SimpleNamespace(number=number, kind=kind, owner=owner)      # noqa: E731
     units = [unit(1, 34, 61), *(unit(n, 39, 61) for n in range(2, 52)), unit(60, 35, 0), unit(61, 30, 0)]
     battle = SimpleNamespace(certain=True, attacker=61, units=units, leaders=[SimpleNamespace(unit=units[0]), SimpleNamespace(unit=units[-2])])
-    fought, missing = staged_battles._took_part(battle, staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 1)], wild=True))
-    assert missing == {"left": Counter({39: 10}), "right": Counter()}
+    fight = staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 1)], wild=True, chiefs=[35])
+    fought, missing, strangers = staged_battles._took_part(battle, fight)
+    assert missing == {"left": Counter({39: 10}), "right": Counter()} and not any(strangers.values())
     assert fought == {"left": Counter({39: 50, 34: 1}), "right": Counter({30: 1, 35: 1})}
 
 
@@ -190,8 +191,19 @@ def test_a_map_without_one_of_its_pictures_is_not_played(tmp_path, monkeypatch):
         hosted_game.Match.create(tmp_path / "game", world)
 
 
-def test_strangers_in_place_of_the_staged_garrison_are_noticed():
-    fight = staged_battles.Fight([staged_battles.Squad(131, 5)], [staged_battles.Squad(139, 20)], wild=True)
-    battle = lambda name, n: type("B", (), {"start": {"defender": Counter({name: n, "Commander": 1})}})()
-    assert staged_battles._expected(battle(game_tables.kind(139).name, 20), fight)
-    assert not staged_battles._expected(battle(game_tables.kind(139).name, 12), fight) and not staged_battles._expected(battle("Wolf", 20), fight)
+def test_a_fight_with_strangers_or_without_some_of_those_ordered_is_refused(tmp_path):
+    stage = staged_battles.Stage(tmp_path / "world", tmp_path, exact=False, pairs=[(1, 2)])
+    fight = staged_battles.Fight([staged_battles.Squad(39, 20)], [staged_battles.Squad(30, 5)])         # against a nation as well
+
+    def fine(left, right, of=fight, attacker=61):
+        units = [SimpleNamespace(number=0, kind=k, owner=o) for o, army in ((61, left), (57, right)) for k, n in army.items() for _ in range(n)]
+        battle = SimpleNamespace(certain=True, attacker=attacker, units=units, leaders=[])
+        return stage._as_ordered(staged_battles.Result(battle, [], [], *staged_battles._took_part(battle, of)), of)
+    ours, theirs = {39: 20, 34: 1}, {30: 5, 34: 1}
+    assert fine(ours, theirs)
+    assert not fine(ours | {17: 1}, theirs) and not fine(ours, theirs | {17: 1})
+    assert not fine(ours | {39: 19}, theirs) and not fine(ours, theirs | {30: 4}) and not fine({39: 20}, theirs)
+    many = staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 5)])
+    assert fine({39: 50, 34: 1}, theirs, many) and not fine({39: 49, 34: 1}, theirs, many)
+    stage.exact = True
+    assert not fine({39: 50, 34: 1}, theirs, many)

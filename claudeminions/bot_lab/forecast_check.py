@@ -8,7 +8,7 @@ Attacks in recorded games cannot tell: the bot only makes those it likes. Here e
 troops as many armies, and every kind of garrison as many visits. Types go by number all the way, from the staged army to the forecast.
 
 The rule: a tenth, or a sort of troops, is off if won and said are more than `ALLOWED` apart even after taking away the margin of two standard
-errors. Fights against one garrison count as one group. Garrisons with a mage or priest are shown apart and have no say.
+errors. Fights against garrisons of the same types count as one group. Garrisons with a mage or priest are shown apart and have no say.
 
 The book keeps armies and garrisons, not what was said, so a changed forecast can be judged on fights that are already there.
 """
@@ -18,7 +18,7 @@ import json
 import random
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -41,6 +41,8 @@ BIG = 4                         # size from which somebody on foot is called big
 LEADERS = 1, 1, 2, 3
 CAN_LEAD = 50                   # what a commander of ours leads at least
 DRILLED = 80, 12                # so good a leader and so many men stand in a line, as in decisions/formations.py
+VARIED = 0.5                    # so many garrisons get other numbers than those met, for few kinds were met more than once
+NUMBERS = 0.6, 1.5              # and that is how many times as many of each type
 MOST = 150                      # soldiers in an army
 TRIES = 40                      # armies tried against a garrison before another of its kind is taken
 
@@ -154,6 +156,16 @@ def main_soldier(foe: Garrison) -> int:
     return max(foe.troops, key=lambda t: t[1] * game_tables.gold(t[0]))[0]
 
 
+def varied(dice: random.Random, foe: Garrison) -> Garrison:
+    """The same types in other numbers."""
+    return replace(foe, troops=tuple((k, max(1, round(n * dice.uniform(*NUMBERS)))) for k, n in foe.troops))
+
+
+def makeup(foe: Garrison) -> str:
+    """What garrisons share that differ only in numbers."""
+    return f"{sorted(set(foe.chiefs))} {sorted(k for k, _ in foe.troops)}"
+
+
 def draw(dice: random.Random, many: int, magic: bool = False, foes: Iterable[Garrison] | None = None) -> list[tuple[Army, Garrison]]:
     """Different pairs, spread evenly over tenths of stated chance, sorts of troops and kinds of garrison. With *magic*, garrisons with casters."""
     lots = defaultdict(list)
@@ -166,6 +178,7 @@ def draw(dice: random.Random, many: int, magic: bool = False, foes: Iterable[Gar
         tenth, which = cells[len(out) % len(cells)]
         queue = queue or dice.sample(list(lots), len(lots))
         foe = dice.choice(lots[queue.pop()])
+        foe = varied(dice, foe) if dice.random() < VARIED else foe
         army = next((a for _ in range(TRIES) if (a := _army(dice, which, foe, tenth)) and (a.key, foe.key) not in out), None)
         fruitless = 0 if army else fruitless + 1
         if fruitless > 20 * len(lots):
@@ -190,7 +203,7 @@ def read(book: Path, by: Forecaster = KNOWN) -> list[Judged]:
 
 def lines(lot: Sequence[Judged], group) -> list[Line]:
     """Won against said for each group that *group* puts the fights into, in order."""
-    c = Cases(j.foe.key for j in lot)
+    c = Cases(makeup(j.foe) for j in lot)
     names, p, y = np.array([group(j) for j in lot]), np.array([j.said for j in lot]), np.array([float(j.won) for j in lot])
     out = []
     for name in sorted(set(names), key=lambda n: (SORTS.index(n) if n in SORTS else 0, n)):
@@ -198,6 +211,15 @@ def lines(lot: Sequence[Judged], group) -> list[Line]:
         margin = c.row("", "", average(y - p), among=of).unsure
         out.append(Line(str(name), int(of.sum()), float(p[of].mean()), float(y[of].mean()), margin))
     return out
+
+
+@lru_cache(None)
+def _met() -> frozenset[str]:
+    return frozenset(g.key for g in garrisons())
+
+
+def origin(j: Judged) -> str:
+    return "garrison met" if j.foe.key in _met() else "other numbers"
 
 
 def tenth(j: Judged) -> str:

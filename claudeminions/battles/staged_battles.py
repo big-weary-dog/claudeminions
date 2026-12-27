@@ -82,7 +82,8 @@ class Result:
     squares: list[tuple[Who, int, int, int]] = field(default_factory=list)       # who, moment, x, y
     distances: list[tuple[Who, Who, int, int]] = field(default_factory=list)     # who, whom, moment, how far the game says it is
     fought: dict[str, Counter] = field(default_factory=dict)            # "left" and "right": how many of each type took part, leaders too
-    missing: dict[str, Counter] = field(default_factory=dict)           # and how many soldiers of each type were ordered and did not
+    missing: dict[str, Counter] = field(default_factory=dict)           # who was ordered and did not
+    strangers: dict[str, Counter] = field(default_factory=dict)         # who was not ordered and did
 
 
 def bare(world: Path, new: Path) -> Path:
@@ -105,8 +106,9 @@ def bare(world: Path, new: Path) -> Path:
 
 class Stage:
     def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None):
-        """With *exact*, a fight in which a soldier is missing is refused. Without, it goes on as long as most of a side came. *pairs* is
-        what an earlier stage on the same map found out, which saves it doing that again."""
+        """A fight that others joined, or that somebody missed, is refused. Without *exact*, those whom our commanders cannot lead may stay
+        away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again."""
+        self.refused: list[Result] = []
         self.world, self.folder, self.exact = Path(world), folder, exact
         self.ground = Ground.read(self.world)
         self.map = next(self.world.glob("*.map"))
@@ -236,11 +238,20 @@ class Stage:
         missing = [b for (_, b), _ in places if b not in battles]
         if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
-        strange = [b for (_, b), f in places if b in battles and not _expected(battles[b], f)]
-        if strange and strict:
-            raise StageError(f"Others than those staged defended {strange}.")
+        results = [_read(battles[b], who, f) if b in battles else None for (_, b), f in places]
         self._tidy(match)
-        return [_read(battles[b], who, f) if b in battles and b not in strange else None for (_, b), f in places]
+        for i, (r, f) in enumerate(zip(results, fights)):
+            if r and not self._as_ordered(r, f):
+                self.refused.append(r)
+                results[i] = None
+        if strict and None in results:
+            raise StageError("Others than those ordered fought, or not all of them.")
+        return results
+
+    def _as_ordered(self, r: Result, f: Fight) -> bool:
+        if not r.fought or any(r.strangers.values()) or r.missing["right"]:
+            return False
+        return r.missing["left"].total() <= (0 if self.exact else _unled(f))
 
     def _tidy(self, match: Match) -> None:
         """Throw a game away once it is read, 200 MB each. In a folder that somebody asked for, it stays."""
@@ -281,37 +292,37 @@ class Stage:
         return who
 
 
-def _expected(battle: Battle, f: Fight) -> bool:
-    """Are the independents those that were staged? Now and then the game puts another garrison in their place."""
-    if not f.wild:
-        return True
-    want: Counter = Counter()
-    for s in f.right:
-        want[game_tables.kind(s.kind).name] += s.count
-    there = battle.start.get("defender", Counter())
-    return all(there[name] >= n for name, n in want.items())
+def _led_by(f: Fight, side: str) -> list[int]:
+    """The commanders that `Stage._army` puts there."""
+    if side == "right" and f.wild:
+        return list(f.chiefs) or [CAPTAIN]
+    own, least = (f.captains, f.leaders) if side == "left" else (f.chiefs, 1)
+    return [*own, *[CAPTAIN] * (max(least, len(own), -(-len(getattr(f, side)) // HEAD)) - len(own))]
 
 
-def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], dict[str, Counter]]:
-    """Who fought on each side, and which of the soldiers that were ordered did not. Known only from a turn file, and without province defence."""
+def _unled(f: Fight) -> int:
+    """How many soldiers on the left are more than their commander can lead, shared out as `Stage._line_up` does it."""
+    heads = _led_by(f, "left")
+    return sum(max(0, sum(s.count for s in f.left[i::len(heads)]) - game_tables.kind(k).leads) for i, k in enumerate(heads))
+
+
+def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
+    """Who fought on each side, who of those ordered did not, and who else did. Leaders too, but not province defence. Known only from a turn file."""
     if not battle.certain:
-        return {}, {}
-    heads = {c.unit.number for c in battle.leaders}
-    fought, missing = {}, {}
-    for side, own in (("left", True), ("right", False)):
-        units = [u for u in battle.units if (u.owner == battle.attacker) == own]
-        men = Counter(matchups.dismounted(Counter(u.kind for u in units if u.number not in heads)))
-        led = Counter(matchups.dismounted(Counter(u.kind for u in units if u.number in heads)))
-        want: Counter = Counter()
+        return {}, {}, {}
+    fought, missing, strangers = {}, {}, {}
+    for side in ("left", "right"):
+        there = Counter(matchups.dismounted(Counter(u.kind for u in battle.units if (u.owner == LEFT) == (side == "left"))))
+        want = Counter(_led_by(f, side))
         for s in getattr(f, side):
             want[s.kind] += s.count
-        fought[side], missing[side] = men + led, want - men
-    return fought, missing
+        fought[side], missing[side], strangers[side] = there, want - there, there - want
+    return fought, missing, strangers
 
 
 def _read(battle: Battle, who: dict[int, Who], f: Fight) -> Result:
     out, moment, far = Result(battle), 0, None
-    out.fought, out.missing = _took_part(battle, f)
+    out.fought, out.missing, out.strangers = _took_part(battle, f)
     for line in battle.lines:
         if TICK.match(line):
             moment, far = moment + 1, None
