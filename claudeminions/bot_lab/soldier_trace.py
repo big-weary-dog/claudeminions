@@ -18,7 +18,7 @@ from dataclasses import replace
 from ..bot.decisions import army_moves, choose_attacks, win_chances
 from ..bot.decisions.march_range import MARCHING
 from ..bot.decisions.month import Month
-from ..bot.questions import commander_skills, situation, unit_strength
+from ..bot.questions import commander_skills, situation, travel, unit_strength
 from ..dominions import game_tables, order_codes
 from .month_facts import sight
 
@@ -133,6 +133,7 @@ class Watch:
             row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
                    "worth": round(sum(unit_strength.worth(u.kind) for u in army)), "why": why, "to": c.target if c.order == order_codes.MOVE else 0, "goal": goal, "months": months, "meet": meet,
                    "free": sum(n not in view.mine and (view.holders.get(n) or 0) <= 4 for n in view.near(here)),
+                   "reach": _reach(view, here, i, options), "slow": _slowest(c, army),
                    "now": _likeliest([p for p in options if not p.months]), "best": _likeliest(options), "passed": _passed(m, options, i, used)}
             if why == "attack" and what_if:
                 row["half"] = _half(m, c, goal, used.get(i))
@@ -174,6 +175,20 @@ def _weighed(m: Month) -> list[tuple[int, float]]:
         if not p.months:
             out[p.land] = max(out.get(p.land, 0.0), round(p.win, 2))
     return sorted(out.items())
+
+
+def _reach(view, here: int, i: int | None, options: list[choose_attacks.Play]) -> list[int]:
+    """The lands that party *i* could attack alone this month: next door, of these likely won, farther away, of these likely won."""
+    alone = {p.land: p.win >= LIKELY for p in options if p.prize and not p.months and p.party == {i} and p.meet == here}
+    beside = {n: won for n, won in alone.items() if n in view.near(here)}
+    return [len(beside), sum(beside.values()), len(alone) - len(beside), sum(alone.values()) - sum(beside.values())]
+
+
+def _slowest(c, army: list) -> list:
+    """Whoever holds the army up most, and whether that one flies."""
+    march = {k: game_tables.kind(k).march() for k in {u.kind for u in army}} | {c.unit.kind: game_tables.kind(c.unit.kind).march(True)}
+    kind = min(march, key=lambda k: (travel.flies(k), march[k], k))
+    return [game_tables.kind(kind).name, travel.flies(kind)]
 
 
 def _likeliest(options: list[choose_attacks.Play]) -> list:

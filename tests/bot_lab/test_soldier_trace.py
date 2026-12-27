@@ -34,6 +34,12 @@ def test_the_best_chance_for_each_land_that_was_weighed():
     assert soldier_trace._weighed(m) == [(4, 0.45), (6, 0.3)]
 
 
+def test_which_lands_an_army_could_attack_alone_next_door_and_beyond():
+    play = lambda land, win, meet=3, party=(0,), prize=600: Play(land, meet, frozenset(party), 0, 1.0, 9, win, prize)        # noqa: E731
+    options = [play(4, 0.9), play(5, 0.2), play(8, 0.8), play(9, 0.8), play(9, 0.9, party=(0, 1)), play(10, 0.9, meet=4), play(11, 0.9, prize=0)]
+    assert soldier_trace._reach(SimpleNamespace(near=lambda n: [4, 5]), 3, 0, options) == [2, 1, 2, 2]
+
+
 def test_another_army_for_somebody_changes_only_that():
     view = SimpleNamespace(home=7, orders=SimpleNamespace(turn=3, army=lambda who: ["real"]))
     seen, joe, ann = soldier_trace.eyes(view, {1: ["other"]}), SimpleNamespace(number=1), SimpleNamespace(number=2)

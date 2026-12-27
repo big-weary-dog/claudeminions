@@ -17,7 +17,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `groups` | which parties are considered together | **`nearest`**: each alone, or the nearest few. `choosy`: more combinations |
 | `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first |
 | `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
-| `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much |
+| `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much. `joined`: so do armies that can win now only together |
 | `marching` | how far an army gets in a month | **`step`**: one land. `full`: as far as the slowest can go |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |

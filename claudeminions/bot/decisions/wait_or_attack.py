@@ -12,19 +12,19 @@ from .month import Month
 MORE = 1.0                      # waiting has to bring so much more than going, in shares of what the fight now and those after it are worth
 
 
-def ready(m: Month, i: int, options: list[choose_attacks.Play]) -> bool:
-    """Whether party *i* has a fight now that it is likely to win alone."""
-    return any(not p.months and p.party == {i} and p.win >= m.dials.sure for p in options)
+def ready(m: Month, i: int, options: list[choose_attacks.Play], joined: bool = False) -> bool:
+    """Whether party *i* has a fight now that it is likely to win alone, or *joined* by others who can be there this month as well."""
+    return any(not p.months and (p.party == {i} or joined and i in p.party) and p.win >= m.dials.sure for p in options)
 
 
 @choose_attacks.WAITING.version("go")
-def go(m: Month, options: list[choose_attacks.Play]) -> list[choose_attacks.Play]:
+def go(m: Month, options: list[choose_attacks.Play], joined: bool = False) -> list[choose_attacks.Play]:
     """Whoever is ready goes, one after another, and the plan is made again without their waiting. The recruits then belong to whoever is still at
     home. An army goes on waiting if it would find no fight, since others take that land, or if waiting is worth clearly more."""
     plan, stay = choose_attacks.best(options), set()
     while late := sorted({i for p in plan if p.months for i in p.party} - stay):
         i = late[0]
-        if ready(m, i, options):
+        if ready(m, i, options, joined):
             others = [p for p in options if not p.months or i not in p.party]
             instead = choose_attacks.best(others)
             mine = next((p for p in instead if i in p.party), None)
@@ -33,3 +33,9 @@ def go(m: Month, options: list[choose_attacks.Play]) -> list[choose_attacks.Play
                 continue
         stay.add(i)
     return plan
+
+
+@choose_attacks.WAITING.version("joined")
+def joined(m: Month, options: list[choose_attacks.Play]) -> list[choose_attacks.Play]:
+    """Like "go", but armies that are likely to win now only together count as ready too."""
+    return go(m, options, joined=True)

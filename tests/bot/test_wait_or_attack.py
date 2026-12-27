@@ -43,3 +43,12 @@ def test_who_would_find_no_land_waits_and_the_others_still_get_the_recruits():
     one_land = play(HERE, {A}, 100), play(HERE, {B}, 90), play(NEXT, {B, LEVY}, 95, 1)
     assert told(*one_land) == {(HERE, A), (NEXT, B, LEVY)}
     assert told(play(HERE, {A}, 100), play(NEXT, {A, B, LEVY}, 150, 1), play(NEXT, {B, LEVY}, 60, 1)) == {(HERE, A), (NEXT, B, LEVY)}
+
+
+def test_two_who_can_win_now_only_together_go_together():
+    """B would go home for the recruits, and A would then find nothing. Both stay if waiting is worth clearly more."""
+    now = play(HERE, {A, B}, 100)
+    assert told(now, play(NEXT, {A, B, LEVY}, 120, 1)) == {(NEXT, A, B, LEVY)}
+    assert told(now, play(NEXT, {A, B, LEVY}, 120, 1), version="joined") == {(HERE, A, B)}
+    assert told(now, play(NEXT, {B, LEVY}, 60, 1), play(FAR, {A, LEVY}, 60, 1), version="joined") == {(HERE, A, B)}
+    assert told(now, play(NEXT, {A, B, LEVY}, 250, 1), version="joined") == {(NEXT, A, B, LEVY)}
