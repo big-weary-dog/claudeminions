@@ -26,6 +26,7 @@ class Month:
         self.coming: Counter = Counter()                                # room for soldiers that comes marching: {land: how many}
         self.moved = set(taken) | self.on_site                                    # commanders who have their orders
         self.given: list[dict] = []                                     # the orders, as they were given
+        self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
         self.reaches: dict = {}                                         # who gets where in a month, for marching.py: the same all month
@@ -60,6 +61,7 @@ class Month:
         """Give orders. True if the first went through."""
         results = brief.apply(self.view, list(actions))
         self.given += [r["do"] for r in results if r["ok"]]
+        self.built += sum(r["paid"] for r in results if r["ok"] and r["do"]["do"].startswith("build"))
         sent = self.memory.setdefault("sent", {})           # how strong whoever marches somewhere is, for when they do not come back
         for r in results:
             if r["ok"] and r["do"]["do"] == "move" and r["do"]["to"] not in self.view.mine:

@@ -7,6 +7,7 @@ from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 
+from ..dominions.constants import FOREST
 from . import orders as o
 from .news import read_news
 from .sight import companies, enchantments, gods, hall_of_fame, look, scores, treaties
@@ -48,6 +49,7 @@ class View:
         self.links, self.blocked, self.names = links, blocked, names
         self.borders = borders or {}                        # pairs of provinces with a river, a pass or a wall between them
         self.terrain = terrain or {}                        # the kind of ground, as the bits of a map file
+        self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
         self.far = False                                    # whether orders may name a land more than one step away: see brain/marching.py
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)

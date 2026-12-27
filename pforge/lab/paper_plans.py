@@ -17,7 +17,7 @@ from .paper import FULL, Party, State
 from ..players.ask.fights import UNSEEN
 
 UNKNOWN = 34                    # soldiers of an average nation to match a garrison that nobody has seen, care included
-FORT, MAGE, LOCAL = 1400, 180, 50          # a fort with its temple and laboratory
+FORT, MAGE, LOCAL = 2200, 180, 50          # a fort with its temple and laboratory
 COMMANDER = 75                  # what a leader is worth when an attack is weighed
 RECRUITS = -1                   # stands for next month's recruits among the numbers of the parties
 

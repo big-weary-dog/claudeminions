@@ -14,14 +14,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..dominions import game
-from ..players import forts, gamedata, pretender
+from ..players import gamedata, pretender
 from ..players.battle import SCENERY, Battle
 from ..players.bots import Bot
 from ..players.ask import captains, hiring, means, situation
 from ..players.brain import forecast
 from ..players.brain.temper import STEWARD, tuned
 from ..players.match import Ground, Match
-from ..players.orders import BUILDING_GOLD
 from . import trace
 
 # Middle Age nations on land that recruit their armies, a third of them in each game
@@ -39,8 +38,8 @@ def nations(world: Path, seed: int) -> list[int]:
     return NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)][:Ground.read(world).starts]
 
 
-def spent(given: list[dict], fort: int = forts.FORT_GOLD) -> dict[str, int]:
-    """Where a month's gold went. What was called off again counts as well, so it can be a little too much. *fort* is the price of one."""
+def spent(given: list[dict], built: int = 0) -> dict[str, int]:
+    """Where a month's gold went. What was called off again counts as well, so it can be a little too much. *built* is the gold for buildings."""
     out = dict.fromkeys(("soldiers", "captains", "mages", "mercenaries", "buildings"), 0)
     for a in given:
         if a["do"] == "hire":
@@ -49,9 +48,7 @@ def spent(given: list[dict], fort: int = forts.FORT_GOLD) -> dict[str, int]:
                 out["mages" if gamedata.kind(int(k)).mage else "captains"] += gamedata.gold(int(k), True) * n
         elif a["do"] == "bid":
             out["mercenaries"] += a["gold"]
-        elif a["do"].startswith("build"):
-            out["buildings"] += fort if a["do"] == "build fort" else BUILDING_GOLD
-    return out
+    return out | {"buildings": built}
 
 
 def _attacks(view, bot: Bot) -> dict[int, dict]:
@@ -198,7 +195,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 going |= {(n, land): told for land, told in sent.items()}
                 armies = [len(f.army(c)) for c in f.commanders if f.army(c)]
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
-                             "attacks": len(sent), **spent(bot.month.given, forts.price(n)), "gold": gold, "left": f.gold,
+                             "attacks": len(sent), **spent(bot.month.given, bot.month.built), "gold": gold, "left": f.gold,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
                              "silent forts": len(hiring.silent_forts(view)),
                              "forts done": sum(bool(view.reports[x].fort) for x in view.mine),

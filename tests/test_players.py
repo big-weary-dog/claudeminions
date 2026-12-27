@@ -232,10 +232,25 @@ def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
         o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], codes.FORT)
 
 
+def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypatch):
+    """Some nations build cheaper there, also when the month's orders were saved before."""
+    from pforge.players import match
+    fresh = o.OrderFile(order_file())
+    fresh.forests = frozenset({3})
+    ground = type("G", (), dict.fromkeys(("links", "blocked", "names", "borders", "terrain")))()
+    monkeypatch.setattr(match.Ground, "read", lambda _: ground)
+    monkeypatch.setattr(match, "View", lambda *_: type("V", (), {"orders": fresh})())
+    game = match.Match(tmp_path, {"seats": [60], "map": "isle", "saved": {"60": fresh.turn}})
+    game.order_file(60).parent.mkdir(parents=True)
+    fresh.write(game.order_file(60))
+    again = game.view(60).orders
+    assert again is not fresh and again.forests == {3}
+
+
 @needs_game
 def test_forts_cost_more_in_early_pangaea_and_middle_asphodel(monkeypatch):
     assert [forts.price(n) for n in (60, 7, 53)] == [1000, 1500, 1500]
-    monkeypatch.setattr(o.forts, "price", lambda nation: 1500)
+    monkeypatch.setattr(o.forts, "price", lambda nation, standing=0: 1500)
     f = o.OrderFile(order_file(gold=1600))
     assert f.build(f.commanders[0], codes.FORT) == 1500 and f.gold == 100
     f = o.OrderFile(order_file(gold=1400))

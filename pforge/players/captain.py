@@ -88,7 +88,7 @@ class Captain:
                     notes.append(f"{c.name} builds clockwork soldiers for {paid} earth gems.")
                 elif here.lab:
                     f.order(c, codes.RESEARCH)
-                elif here.fort_holder == f.nation and f.gold >= o.BUILDING_GOLD:    # it can burn down
+                elif here.fort_holder == f.nation and f.gold >= f.bill(c.unit.province, codes.LAB):    # it can burn down
                     here.lab = True
                     f.build(c, codes.LAB)
                     notes.append(f"{c.name} builds a laboratory in {view.names.get(c.unit.province)}.")

@@ -4,7 +4,8 @@ from __future__ import annotations
 from .. import gamedata
 from ..dials import Dials
 from ..forts import price as fort_price
-from ..orders import BUILDING_GOLD, Commander
+from ..codes import LAB
+from ..orders import Commander
 from ..ask import buildings, hiring, means
 from ..ask.buildings import fort_sites, forts, unfinished
 from .marching import MARCHING
@@ -83,8 +84,9 @@ def next_lab(m: Month) -> int | None:
     f, v = m.f, m.view
     extra = sum(bool(v.reports[n].lab and not v.reports[n].fort) for n in v.mine)
     for site in buildings.lab_sites(v):
-        if not v.reports[site].fort and (f.turn < 6 or extra > f.turn // 7 or f.gold < BUILDING_GOLD + 150
-                                         or len(forts(v)) < 2 and f.gold < fort_price(f.nation) + BUILDING_GOLD):
+        cost = f.bill(site, LAB)
+        if not v.reports[site].fort and (f.turn < 6 or extra > f.turn // 7 or f.gold < cost + 150
+                                         or len(forts(v)) < 2 and f.gold < fort_price(f.nation) + cost):
             continue                                    # the second fort comes before shamans
         return site
     return None
@@ -101,9 +103,10 @@ def laboratory(m: Month, free: list[Commander]) -> None:
     if len(mages) < 2 and not fort:
         return
     here = send(m, mages, site)
-    if fort and f.gold < BUILDING_GOLD:
-        m.saving = BUILDING_GOLD
-    if here and f.gold >= BUILDING_GOLD:
+    cost = f.bill(site, LAB)
+    if fort and f.gold < cost:
+        m.saving = cost
+    if here and f.gold >= cost:
         m.do({"do": "build lab", "who": here.number})
 
 

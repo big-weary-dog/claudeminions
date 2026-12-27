@@ -1,4 +1,4 @@
-"""What a new fort costs, and what each kind of fort does for its land."""
+"""What forts, laboratories and temples cost, and what each kind of fort does for its land."""
 from __future__ import annotations
 
 import struct
@@ -7,8 +7,11 @@ from functools import lru_cache
 
 from . import gamedata
 
-FORT_GOLD = 1000
-DEARER = 352            # the nation value that says by how many hundredths its forts cost more
+FORT_GOLD, HOUSE_GOLD = 1000, 600                   # a new fort, and a laboratory or a temple, for most nations
+DEARER = 352                                        # the nation value that says by how many hundredths its forts cost more
+HEIGHT = 351                                        # and how often they can be raised, where that is not the usual for the era
+MASON = 594                                         # the value of commanders who can raise a fort once more than others
+OWN = {"lab": (134, 387), "temple": (133, 388)}     # and those with its own price of a laboratory or temple: anywhere, and in forests
 
 ROW, FIRST = 40, struct.pack("<6h", 5, 1000, 1, 50, 15, 200)       # a palisade: months, gold, places, more recruits, share drawn, defence
 KINDS = 39                                                          # we have hired in the first 32, and the rest are like the last of those
@@ -21,6 +24,7 @@ class Fort:
     places: int             # what its commanders of one month may take together: see Kind.place
     recruits: float         # what it makes of the recruitment points of its land
     draws: float            # the share of the resources next door that it draws in
+    grows: int = 0          # the kind that it can be raised to, 0 if none
 
 
 OPEN = Fort(0, 0, 1, 1.0, 0.0)
@@ -36,10 +40,35 @@ def kind(number: int) -> Fort:
     if start < 0 or not 0 < number <= KINDS:
         raise gamedata.DataError(f"There is no fort {number}, or the game's table of forts was not found.")
     months, gold, places, more, share = struct.unpack_from("<5h", d, start + (number - 1) * ROW)
-    return Fort(months, gold, places, 1 + more / 100, share / 100)
+    grows, = struct.unpack_from("<h", d, start + (number - 1) * ROW + 16)
+    return Fort(months, gold, places, 1 + more / 100, share / 100, grows)
 
 
-def price(nation: int) -> int:
-    """1,000 gold, and half as much again for early Pangaea and middle Asphodel, the only two with such a value in the game's tables.
-    In recorded games 52 forts of other nations at 1,000 never upset the game's cheat check; both of Asphodel's did, by exactly 500."""
-    return FORT_GOLD * (100 + sum(v for k, v in gamedata.nation(nation).values if k == DEARER)) // 100
+@lru_cache(None)
+def _raised(number: int) -> int:
+    """How often a palisade was raised to get this kind of fort."""
+    below = next((n for n in range(1, KINDS + 1) if n != number and kind(n).grows == number), 0)
+    return 1 + _raised(below) if below else 0
+
+
+def after(nation: int, standing: int, builder: int = 0) -> int:
+    """The kind of fort that comes next where *standing* is, 0 if the nation can build no higher. A fortress is as high as most go in the early
+    era, a castle in the middle one, a citadel in the late one. In games staged for it, the game refused the step above. That a mason as
+    *builder* gets one step further is from the manual only."""
+    if not standing:
+        return 1
+    who = gamedata.nation(nation)
+    height = next((v for k, v in who.values if k == HEIGHT), who.era) + (gamedata.kind(builder).value(MASON) > 0 if builder else 0)
+    return kind(standing).grows if _raised(standing) < height else 0
+
+
+def price(nation: int, standing: int = 0) -> int:
+    """The gold for a new fort, or for the next step of the kind that stands. Half as much again for early Pangaea and middle Asphodel, the
+    only two with such a value. In games staged for it the program charged exactly this."""
+    return kind(kind(standing).grows if standing else 1).gold * (100 + sum(v for k, v in gamedata.nation(nation).values if k == DEARER)) // 100
+
+
+def house(nation: int, what: str, forest: bool = False) -> int:
+    """The gold for a "lab" or a "temple". Arcoscephale has cheap laboratories, Man cheap temples, Pangaea cheap temples in forests, and so on."""
+    own, anywhere = dict(gamedata.nation(nation).values), OWN[what]
+    return min([own[k] for k in anywhere[:1 + forest] if k in own], default=HOUSE_GOLD)

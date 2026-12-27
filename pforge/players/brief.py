@@ -409,7 +409,7 @@ def apply(view, actions: list[dict]) -> list[dict]:
 
 
 def _one(view, a) -> dict:
-    kept = bytes(view.orders.body), view.orders._sent
+    kept, gold = (bytes(view.orders.body), view.orders._sent), view.orders.gold
     try:
         if not isinstance(a, dict) or a.get("do") not in ACTIONS:
             name = a.get("do") if isinstance(a, dict) else a
@@ -423,7 +423,8 @@ def _one(view, a) -> dict:
         for k, v in given.items():
             if reason := _wrong(FIELDS[k], v):
                 raise BadAction(f"{k} {reason}.")
-        return {"ok": True, "do": a, "said": action.run(Desk(view), **given)}
+        said = action.run(Desk(view), **given)
+        return {"ok": True, "do": a, "said": said, "paid": gold - view.orders.gold}
     except (BadAction, o.OrderError, DataError, KeyError, ValueError) as exc:
         view.orders.body[:], view.orders._sent = kept
         view.orders._read()

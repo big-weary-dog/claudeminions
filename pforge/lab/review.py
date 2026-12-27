@@ -88,7 +88,7 @@ def snapshot(view, bot: Bot, gold: int, before: dict[str, int]) -> dict:
     rows = view.scores.get(f.nation)
     return {"month": f.turn, "gold": gold, "left": f.gold, "saving": bot.month.saving, "income": means.income(view), "score": asdict(rows[-1]) if rows else {},
             "gems": dict(before), "gems left": dict(f.gems), "research": dict(f.research), "studying": f.studying, "goal": goal,
-            "spent": trial.spent(bot.month.given), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
+            "spent": trial.spent(bot.month.given, bot.month.built), "home": view.home, "lands": lands(view), "beside": beside(view, bot), "heads": heads(view),
             "attacks": {str(k): v for k, v in trial._attacks(view, bot).items()}, "idle": trial._idle(view, bot), "notes": list(bot.month.notes),
             "claimed": list(bot.memory.get("claimed", [])), "foes": list(bot.memory.get("foes", [])), "prophet": bot.memory.get("prophet", 0),
             "news": [[x.sort, x.province, x.text[:300]] for x in view.news if x.sort not in (5,)], "items": list(f.treasury), "battles": [], "refused": []}

@@ -45,7 +45,7 @@ def errands(m: Month) -> None:
                and not f.army(c)]
     for c in priests:                                   # those who love temples build them away from home
         here = v.reports[c.unit.province]
-        if m.temper.priests > 2 and not here.temple and f.gold > 900 and m.do({"do": "build temple", "who": c.number}):
+        if m.temper.priests > 2 and not here.temple and f.gold > f.bill(c.unit.province, codes.TEMPLE) + 300 and m.do({"do": "build temple", "who": c.number}):
             m.moved.add(c.number)
     for a in household(v, wandered):
         if a["who"] in m.moved:

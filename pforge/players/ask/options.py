@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from .. import codes, forts, gamedata
 from .. import orders as o
-from ..commander_orders import COMMANDS
+from ..commander_orders import BUILDING, COMMANDS
 from ..gamedata import PATHS
 from .hiring import hiring
 from .situation import idle_troops, kind_name, kinds_of, leads, offers, others
@@ -50,8 +50,7 @@ def commander_options(view, c: o.Commander) -> dict:
                 cannot[name] = reason
                 continue
             if name.startswith("build"):
-                row["gold"] = 0 if view.reports[here].building else forts.price(f.nation) if name == "build fort" and not view.reports[here].fort \
-                    else o.BUILDING_GOLD
+                row["gold"] = f.bill(here, code)
         elif code in RAISING and f.levels(c).get("holy", 0) and not _raises(view):
             cannot[name] = "belongs to a nation that does not raise the dead"
             continue
@@ -107,10 +106,10 @@ def _here(view, c, name: str) -> str:
             return "cannot build while someone else holds the fort"
         if name == "build lab" and now.lab or name == "build temple" and now.temple:
             return "stands where there is one already"
-        if name == "build fort" and (now.fort or 0) >= o.CASTLE:
+        if name == "build fort" and not now.building and not forts.after(f.nation, now.fort or 0, c.unit.kind):
             return "stands in a fort that cannot grow"
-        price = forts.price(f.nation) if name == "build fort" and not now.fort else o.BUILDING_GOLD
-        if f.gold < price and not (name == "build fort" and now.building):
+        price = f.bill(here, BUILDING[name][0])
+        if f.gold < price:
             return f"would need {price} gold"
     return ""
 

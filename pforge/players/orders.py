@@ -38,10 +38,6 @@ GOAL = 48                       # from the school levels: what is being studied
 QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
 
-# The game reports gold out of nowhere to the exact coin, which is how these were found.
-BUILDING_GOLD = 600         # a laboratory, a temple or a fort's next step. For a new fort see forts.py
-CASTLE = 3
-
 SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood")
 GEMS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood")
 SCALES = ("turmoil", "sloth", "cold", "death", "misfortune", "drain")       # below zero is the opposite
@@ -289,6 +285,7 @@ def facts(record: bytes) -> dict:
 
 class OrderFile(Actions):
     def __init__(self, data: bytes):
+        self.forests: frozenset[int] = frozenset()      # View fills this in from the map. Some nations build cheaper there
         self.body = bytearray(_opened(data))
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
@@ -445,11 +442,18 @@ class OrderFile(Actions):
         self.body[start + _names_end(bytes(self.body[start:stop])) + DEFENCE] = level
         return bill
 
+    def bill(self, province: int, what: int) -> int:
+        """What a LAB, a TEMPLE or the next step of a FORT costs there. Nothing for a fort that is begun and paid for."""
+        if what != FORT:
+            return forts.house(self.nation, "lab" if what == LAB else "temple", province in self.forests)
+        now = self.facts(province)
+        return 0 if now["building"] else forts.price(self.nation, now["fort"])
+
     def build(self, who: Commander, what: int) -> int:
         """Have *who* build a LAB, a TEMPLE or a FORT where they stand. Returns the price paid.
 
         A fort takes months, and the builder has to stay: the order carries over by itself. Where a fort
-        already stands it is raised one step, up to a castle. Only ordinary land forts are known.
+        already stands it is raised one step, if that kind can be.
         """
         here = who.unit.province
         now = self.facts(here)
@@ -462,23 +466,23 @@ class OrderFile(Actions):
                 raise OrderError("There is one already.")
             if any(c.order == what and c.unit.province == here for c in self.commanders):
                 raise OrderError("Someone is already building it.")
-            self._pay(BUILDING_GOLD)
+            self._pay(bill := self.bill(here, what))
             self.order(who, what)
-            return BUILDING_GOLD
+            return bill
         if what != FORT:
             raise OrderError("Only a laboratory, a temple or a fort can be built.")
         if now["building"]:                                 # begun and paid for already
             self.order(who, FORT, now["building"])
             return 0
-        if now["fort"] >= CASTLE:
+        grows = forts.after(self.nation, now["fort"], who.unit.kind)
+        if not grows:
             raise OrderError("That fort cannot be made any bigger.")
-        bill = BUILDING_GOLD if now["fort"] else forts.price(self.nation)
-        self._pay(bill)
+        self._pay(bill := self.bill(here, FORT))
         start, stop = self._land[here]
         counts, at = _queue_spot(bytes(self.body[start:stop]))
         after = start + at + 4 * sum(struct.unpack_from("<2H", self.body, start + counts))
-        self.body[after + BUILDING] = now["fort"] + 1
-        self.order(who, FORT, now["fort"] + 1)
+        self.body[after + BUILDING] = grows
+        self.order(who, FORT, grows)
         return bill
 
     def preach(self, who: Commander) -> None:

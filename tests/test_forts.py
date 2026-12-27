@@ -36,7 +36,7 @@ def test_forts_draw_no_less_than_we_saw():
 
 def test_the_forts_everybody_builds():
     """As the manual has them on page 25."""
-    assert forts.kind(1) == forts.Fort(5, 1000, 1, 1.5, 0.15)
+    assert forts.kind(1) == forts.Fort(5, 1000, 1, 1.5, 0.15, grows=2)
     assert [(f.months, f.gold, f.places, f.recruits, f.draws) for f in map(forts.kind, (2, 3, 4))] == [
         (3, 600, 2, 1.75, 0.3), (3, 600, 2, 2.0, 0.45), (3, 600, 3, 2.25, 0.6)]
     with pytest.raises(gamedata.DataError):
@@ -64,3 +64,27 @@ def test_a_fort_hires_as_many_as_it_has_places_for(monkeypatch, fort, heads, pic
     commanders.commander(m, 1)
     assert len(queue) == hired
     assert means.places(m.view, 1) == forts.kind(fort).places - sum(gamedata.kind(k).place for k, _ in queue)
+
+
+# what the game charged in staged months: a laboratory, a temple, a temple in a forest, a new fort and raising a palisade
+CHARGED = {60: (600, 600, 600, 1000, 600), 50: (300, 600, 600, 1000, 600), 57: (600, 300, 300, 1000, 600), 81: (600, 300, 300, 1000, 600),
+           52: (600, 600, 300, 1000, 600), 53: (600, 600, 300, 1500, 900)}
+
+
+@pytest.mark.parametrize("nation", CHARGED)
+def test_buildings_cost_what_the_game_charged(nation):
+    assert (forts.house(nation, "lab"), forts.house(nation, "temple"), forts.house(nation, "temple", forest=True), forts.price(nation),
+            forts.price(nation, 1)) == CHARGED[nation]
+    assert forts.house(53, "lab", forest=True) == 300
+
+
+def test_forts_grow_as_high_as_the_game_let_them():
+    assert [n for n in (60, 50, 52, 53, 70, 71) if not forts.after(n, 1)] == [53]
+    assert [n for n in (60, 57, 50, 71, 52, 53, 70) if not forts.after(n, 2)] == [52, 53, 70]
+    assert not any(forts.after(n, 3) for n in (60, 57, 50, 61, 81, 71))
+
+
+def test_a_mason_builds_one_step_higher():
+    """From the manual. We have not seen it in the game."""
+    mason = next(k for k in gamedata.nation(61).home_commanders if gamedata.kind(k).value(forts.MASON))
+    assert forts.after(61, 3) == 0 and forts.after(61, 3, mason) == 4

@@ -200,7 +200,8 @@ class Match:
         view.home = self.about.get("homes", {}).get(str(view.orders.nation), 0)
         file = self.order_file(nation)
         if file.exists() and self.about.get("saved", {}).get(str(view.orders.nation)) == view.orders.turn:
-            view.orders = OrderFile.read(file)
+            forests, view.orders = view.orders.forests, OrderFile.read(file)
+            view.orders.forests = forests
         return view
 
     def save(self, view: View) -> None:
