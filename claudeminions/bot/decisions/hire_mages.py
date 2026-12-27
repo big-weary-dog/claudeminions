@@ -20,12 +20,6 @@ def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) 
     return (best[0].number, best[1]) if best else None
 
 
-def behind(m: Month) -> bool:
-    """Whether we have fewer mages than the settings want by now, so that the next one goes before a captain and a fort."""
-    d = m.dials
-    return bool(d.mage_pace) and m.f.turn >= d.mage_month and commander_skills.ours(m.view, lambda k: k.mage) < 1 + d.mage_pace * m.f.turn
-
-
 def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
     """The priest and the mage we would like to have from here, whoever is needed more first."""
     f, v, t, wants = m.f, m.view, m.temper, []
@@ -34,7 +28,7 @@ def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] |
         wants.append(commander_skills.cheapest(can, lambda k: k.priest and not k.mage))
     # for the second fort a mage can wait a month, but not for the ones after it: mages are what forts are for
     near = forts < 2 and m.saving and f.gold < m.saving <= f.gold + 0.9 * income(v)
-    if (not near or behind(m)) and f.turn >= m.dials.mage_month and commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts:
+    if not near and f.turn >= m.dials.mage_month and commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts:
         goal = m.memory.get("goal") or [""]
         needs = next((s.needs for s in game_tables.spells() if s.name == goal[0]), {})
         wants.append(mage(v, n, f.gold, needs))

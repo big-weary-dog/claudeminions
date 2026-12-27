@@ -81,7 +81,7 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     lead = assign_leaders.LEAD(m)
     waiting = lead.waiting(n)
     wants = []
-    if building := fort and m.builder and f.turn > 2:
+    if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False
     elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn - lead.pause(waiting)) and OFFICERS(m, n, waiting):
@@ -89,9 +89,7 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]
         wants.append((sly[0], can[sly[0]]) if sly and t.scouts > 2 and m.chance(0.6) else commander_skills.scout(v, n))
-    learned = hire_mages.specialists(m, n, can)
-    first = len(wants) if not hire_mages.behind(m) else int(building)
-    return wants[:first] + learned + wants[first:]
+    return wants + hire_mages.specialists(m, n, can)
 
 
 def commander(m: Month, n: int) -> None:
