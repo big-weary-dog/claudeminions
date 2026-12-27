@@ -18,7 +18,7 @@ def spies_wanted(m: Month, local: bool) -> int:
 
 
 def scouts(m: Month) -> None:
-    """Hire scouts away from the forts, whose one commander a month is better spent on a mage or a captain."""
+    """Hire scouts away from the forts, whose places for commanders are better spent on mages and captains."""
     f, v = m.f, m.view
     m.local_scouts = False
     for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (-front(v, n), n)):
@@ -50,7 +50,7 @@ OFFICERS = Part("officers", "whether a fort hires another captain before its nex
 def crowd(m: Month, n: int, waiting: int) -> bool:
     """For a crowd without a leader, and until there are as many captains as the first half-year wants."""
     return waiting >= m.dials.captain_for and room(m, n) < waiting or m.f.turn < 6 and commander_skills.ours(
-        m.view, lambda k: k.leads >= 40 and not k.mage) + len(queued(m, n)) < m.dials.captains
+        m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
 
 
 @OFFICERS.version("winning")
@@ -92,17 +92,24 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     return wants + hire_mages.specialists(m, n, can)
 
 
+def taken(queue: list[int], begun: int) -> int:
+    """How many of the month's places a queue takes, by what each in it takes and what was still missing when last month ended. The first in
+    it is then the one who was begun."""
+    return min(sum(queue), begun + sum(queue[1:])) if begun else sum(queue)
+
+
 def commander(m: Month, n: int) -> None:
-    """The commanders of a month in a fort or laboratory, mages unless something else is needed more. The first may take longer than
-    the month, others only what is left of it. Whoever has waited since last month comes first."""
-    f, can = m.f, recruitable_units.hiring(m.view, n)["commanders"]
-    if f.provinces[n].commanders:
-        return
-    for turn in range(m.dials.heads):
-        free = land_production.places(m.view, n)
-        pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold and (not turn or game_tables.kind(w[0]).place <= free)), None)
-        if f.gold <= 40 or not pick:
-            return
-        m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
-        if game_tables.kind(pick[0]).leads >= 40 and not game_tables.kind(pick[0]).mage:
+    """The commanders of a month in a fort or laboratory, mages unless something else is needed more. A month's places are all used: who takes
+    more than are left begins now and comes next month, and only what is still missing then is taken there. Whoever else was ordered here,
+    by another part or by a person, takes places too."""
+    f, can, begun = m.f, recruitable_units.hiring(m.view, n)["commanders"], m.memory.setdefault("begun", {})
+    free = land_production.places(m.view, n) - taken([game_tables.kind(k).place for k, _ in f.provinces[n].commanders], begun.get(str(n), 0))
+    while free > 0 and f.gold > 40:
+        pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold), None)
+        if not pick or not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}}):
+            break
+        kind = game_tables.kind(pick[0])
+        free -= kind.place
+        if kind.leads >= 40 and not kind.mage:
             m.memory.setdefault("led", {})[str(n)] = f.turn
+    begun[str(n)] = max(0, -free)
