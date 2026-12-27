@@ -163,6 +163,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `watch` | which armies stay with a threatened fort | `enough` | `marches.py` |
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand; `paced` like `fetch`, but captains who stand together sort their soldiers so that slow ones do not hold up fast ones | `leading.py`, `paced.py` |
+| `officers` | whether a fort hires another captain before its next mage | `crowd` for 8 soldiers without a leader, and until there are two captains; `winning` also for fewer, if they would likely win a land that no army of ours goes for, every other month at most | `commanders.py` |
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
 | `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers; `party` this month's share of the party that takes the most land, whole parties being fought out beforehand | `buying.py`, `ask/parties.py` |
