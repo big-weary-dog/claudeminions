@@ -23,7 +23,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `leading` | who leads whom | **`fetch`**: leaders walk to soldiers next door. `muster`: no walking. `bands`: big armies are shared out. `paced`: fast and slow soldiers are sorted |
 | `officers` | captain before the next mage? | **`crowd`**: when soldiers lack a leader, or captains are few. `winning`: also for fewer who would likely win a land |
-| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads. `throwing`: against barbarians and tribes, the line attacks at once and its javelin men throw from beside it |
+| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads. `throwing`: against barbarians and tribes, the line attacks at once and its javelin men throw from beside it, if the leader can lead one squad more |
 | `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land. `hire`: all lands in one plan. `monthly`: one plan, best party against the garrisons ahead |
 | `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket, unless one much like it takes clearly more land for the gold and iron of its dead. `party`: this month's share of the party that takes the most land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |

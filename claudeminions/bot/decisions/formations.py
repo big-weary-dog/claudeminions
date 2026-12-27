@@ -65,13 +65,15 @@ def shared(m: Month, c: Commander, land: int = 0) -> list[dict]:
             *(plan | {"squad": s, "y": plan["y"] + i} for i, s in enumerate(several)), place]
 
 
-def worth_throwing(men: Mapping[int, float], foes: Iterable[int]) -> bool:
-    """Whether `throwing` gives one leader's soldiers other orders than usual, against independents of those types. The staged fights were
-    against barbarians and tribes, with a line of javelin men and others, and hardly an archer, for whom the line would have to wait."""
+def worth_throwing(men: Mapping[int, float], leads: int, foes: Iterable[int]) -> bool:
+    """Whether `throwing` gives other orders than usual to the soldiers of one leader, who leads so many, against independents of those types.
+    The staged fights were against barbarians and tribes, with a line of javelin men and others, and hardly an archer, for whom the line would
+    have to wait. The squad more must not cost the men heart."""
     parts = unit_roles.parts(men)
     line = parts["line"]
     throw = sum(n for k, n in line.items() if matchups.throws(k))
-    return JAVELINS["least"] <= throw < sum(line.values()) and sum(parts["shoot"].values()) < JAVELINS["archers"] and not all(parts.values()) \
+    return JAVELINS["least"] <= throw < sum(line.values()) and sum(parts["shoot"].values()) < JAVELINS["archers"] \
+        and sum(map(bool, parts.values())) < unit_roles.easy(leads) \
         and any("Barbarian" in name or " Tribe " in name for name in (game_tables.kind(k).name for k in foes))
 
 
@@ -85,7 +87,8 @@ def throwing(m: Month, c: Commander, land: int = 0) -> list[dict]:
     parts = unit_roles.squads(situation.counted(m.f.army(c)))
     at = list(unit_roles.ORDERS).index("line")
     if (m.view.holders.get(land) or 0) > 4 or \
-            not worth_throwing(Counter(u.kind for units in parts.values() for u in units), garrisons.garrison(m.view, land)):
+            not worth_throwing(Counter(u.kind for units in parts.values() for u in units), game_tables.kind(c.unit.kind).leads,
+                               garrisons.garrison(m.view, land)):
         return usual
     men = [u for u in parts["line"] if matchups.throws(u.kind)]
     free = next(s for s in range(5) if s not in {p["squad"] for p in plans})

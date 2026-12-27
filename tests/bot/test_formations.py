@@ -83,7 +83,7 @@ def test_javelin_men_throw_from_beside_the_line_while_it_attacks(foe):
 
 
 @pytest.mark.parametrize("change", [{"foe": MILITIA}, {"holder": 71}, {"army": {HEAVY: 20, JAVELIN: 4}}, {"army": {JAVELIN: 30}}, {"army": {HEAVY: 30}},
-                                    {"army": {HEAVY: 20, JAVELIN: 10, ARCHER: 8}}])
+                                    {"army": {HEAVY: 20, JAVELIN: 10, ARCHER: 8}}, {"army": {HEAVY: 20, JAVELIN: 10, ARCHER: 4}, "leads": 50}])
 def test_everybody_else_keeps_the_usual_orders(change):
     case = {"foe": BARBARIAN, "army": {HEAVY: 20, JAVELIN: 10}, **change}
     assert against(**case) == against(**case, version="sorted")

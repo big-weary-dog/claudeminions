@@ -147,13 +147,15 @@ def squads(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
 def javelins(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
     """More for a line with javelin men against barbarians and tribes, as `formation=throwing` draws them up. This does not look whether that
     version is on. The men count as shared out evenly among the captains."""
-    captains = sum(g.count for g in us.line if g.chief)
+    heads = [g for g in us.line if g.chief]
+    captains = sum(g.count for g in heads)
     if (m.view.holders.get(foe.land) or 0) > 4 or not captains:
         return 1.0
+    leads = min(game_tables.kind(g.kind).leads for g in heads)
     each: Counter = Counter()
     for g in us.line:
         each[g.kind] += 0 if g.chief else g.count / captains
-    return math.exp(THROWING / curve.steep) if formations.worth_throwing(each, foe.share) else 1.0
+    return math.exp(THROWING / curve.steep) if formations.worth_throwing(each, leads, foe.share) else 1.0
 
 
 def care(m: Month, t: Target) -> float:
