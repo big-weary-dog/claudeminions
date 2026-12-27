@@ -167,3 +167,17 @@ def test_the_usual_rules_keep_every_type_in_its_own_squad():
     ours = [Squad(HEAVY, 10, "line"), Squad(ARCHER, 10, "line")]
     usual, joined = (soldier_battle.judge(ours, 1, {HEAVY: 15}, [LEADER], 5, joined=j) for j in (None, [0, 0]))
     assert usual == joined
+
+
+def test_who_dies_by_an_arrow_of_his_own_crew_does_nothing_more(monkeypatch):
+    chariot = next(n for n in range(1, 3000) if body(n).crew and body(n).tramples)
+    plan = [((body(chariot), 0, "attack", "commanders", False, 0, False), [(40, 25)]),
+            ((body(HEAVY), 1, "attack", "closest", False, 0, False), [(41, 25)]),
+            ((body(LEADER), 1, "stay behind troops", "closest", True, 0, False), [(50, 25)])]
+    field = Field(plan, Dice(1), RULES)
+    man, beside = field.squads[0].men[0], field.squads[1].men[0]
+    man.health = [0, man.health[1], *[0] * (len(man.health) - 3), 1]                    # the last of the crew is left
+    monkeypatch.setattr(field, "_shoot", lambda *_: field._wound(man, len(man.health) - 1, 5))      # it aims far away, and the arrow falls here
+    field._act(man)
+    assert not man.up and (40, 25) not in field.grid
+    assert beside.health == [h.health for h in body(HEAVY).halves] and (beside.x, beside.y) == (41, 25)

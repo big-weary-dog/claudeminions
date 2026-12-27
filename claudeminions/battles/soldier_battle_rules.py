@@ -117,6 +117,8 @@ class Field:
         stays = squad.stays
         if body.crew and self.now >= man.threw + BLOW:
             self._throw(man)
+            if not man.up:                      # an arrow of his own crew fell on him
+                return BLOW
         if body.tramples and man.health[1 if len(man.health) > 1 else 0] > 0 and not stays:
             waits = squad.order == "hold and attack" and self.now < GO and man.foe is not None
             if not waits and (prey := self._beside(man, body.size)):
