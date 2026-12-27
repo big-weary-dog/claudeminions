@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import choose_attacks, win_chances
+from claudeminions.bot.decisions import army_moves, choose_attacks, win_chances
 from claudeminions.bot.decisions.choose_attacks import Party, Play
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, tuned
@@ -19,13 +19,14 @@ def realm(monkeypatch):
     """Every soldier is worth one, costs 10 gold, and the odds are about what quick_battle.py makes of plain infantry against *guards*."""
     guards = {4: 30, 5: 60}
 
-    def targets(m, team, start, more=Counter()):
-        men = sum(c.men for c in team) + sum(more.values())
-        return [win_chances.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fight_outcome.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
-    monkeypatch.setattr(win_chances, "targets", targets)
+    def met(men, lands):
+        return [win_chances.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fight_outcome.PLAYED.curve, 0, True, False) for n in lands if n in guards]
+    monkeypatch.setattr(win_chances, "targets", lambda m, team, start, more=Counter(): met(sum(c.men for c in team) + sum(more.values()), LINKS[start]))
+    monkeypatch.setattr(win_chances, "joined", lambda m, teams: met(sum(c.men for team in teams for c in team),
+                                                                    set.intersection(*(set(LINKS[team[0].unit.province]) for team in teams))))
     monkeypatch.setattr(unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 
@@ -50,6 +51,14 @@ def test_the_weak_support_another_party(realm):
     view, _ = realm
     p, = choose(view, [party(1, 3, 22), party(2, 2, 15)])
     assert (p.land, p.meet, p.months, p.party) == (4, 3, 1, {0, 1})
+
+
+def test_two_parties_take_a_land_between_them_without_meeting_first(realm, monkeypatch):
+    """Neither 22 nor 15 can take land 4 alone. It lies beside both, so they go at once and fight there as one army."""
+    view, _ = realm
+    monkeypatch.setitem(LINKS, 1, [2, 4, 5])
+    p, = choose(view, [party(1, 3, 22), party(2, 1, 15)])
+    assert (p.land, p.meet, p.months, p.party) == (4, 4, 0, {0, 1})
 
 
 def test_strong_parties_split_up(realm):
@@ -130,3 +139,17 @@ def test_a_crowd_can_spare_one_of_its_parties():
     near = [4, 7, 1, 9]
     assert (4, 1) not in choose_attacks.nearest(None, near) and (4, 1) in choose_attacks.choosy(None, near) and (4, 1, 9) in choose_attacks.choosy(None, near)
     assert choose_attacks.nearest(None, near) <= choose_attacks.choosy(None, near)
+
+
+def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
+    """Army 1 stands in land 1 with no mage beside it, army 2 in the capital with three. The two best at fighting go along, and four stay at home."""
+    magic = {3: 9, 4: 7, 5: 8, 6: 0, 7: 0, 8: 0}
+    people = [SimpleNamespace(number=n, name=str(n), unit=SimpleNamespace(province=1 if n == 1 else 2, kind=n)) for n in (1, 2, *magic)]
+    monkeypatch.setattr(game_tables, "kind", lambda kind: SimpleNamespace(mage=kind in magic))
+    monkeypatch.setattr(army_moves.situation, "led", lambda view, c: [0] * 15)
+    monkeypatch.setattr(army_moves.research, "battle_magic", lambda view, c: magic[c.number])
+    monkeypatch.setattr(army_moves, "MARCHING", lambda m: SimpleNamespace(near=lambda team: [4]))
+    orders = SimpleNamespace(nation=5, commanders=people, army=lambda c: [1] if c.number < 3 else [])
+    view = SimpleNamespace(orders=orders, mine={1, 2}, gods={}, reports={1: SimpleNamespace(lab=False), 2: SimpleNamespace(lab=True)})
+    m = SimpleNamespace(f=orders, view=view, moved=set(), do=lambda *a, **k: True)
+    assert [c.number for c in army_moves.staffed(m, people[:2], 4)] == [1, 2, 3, 5]

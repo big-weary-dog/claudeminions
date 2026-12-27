@@ -2,7 +2,8 @@
 
     best(PLAN(m, parties, worth))           # who goes where, with whom, and when
 
-A `Play` is a land, the parties that take it together, the place next to it where they meet, and how many months that takes. Its worth is
+A `Play` is a land, the parties that take it together, the place next to it where they meet, and how many months that takes. Parties in different
+lands that all reach it this month need no such place: they meet in the land itself, for the game fights all of them there as one army. Its worth is
 in gold: the land if we win, less the soldiers we expect to lose, for each month it keeps them busy. There is no smallest army. A party too
 weak for anything alone is worth most beside another, and next month's recruits count as a party that has not left yet.
 """
@@ -23,6 +24,7 @@ from .swappable_parts import Part
 
 SURE = 0.7                      # chance to win of an attack that we call likely
 CLOSE = 6                       # of so many parties near a place every pair and trio is considered
+TOGETHER = -1                   # to `recalled`: each from where it stands. look_ahead.py uses 0
 WIDTH = 40                      # how many half-made plans are kept while looking for the best
 
 
@@ -101,6 +103,16 @@ def led(go, team: list[Commander], more: Counter, meet: int, fetch: int) -> int:
     return go.paths(meet, heads, more).get(fetch, (99,))[0] + 1
 
 
+def crossing(m: Month, parties: list[Party], might: list[float]) -> set[tuple[int, ...]]:
+    """Which parties from different lands may attack one land this month, each from where it stands."""
+    beside: dict[int, list[int]] = {}
+    for i in sorted((i for i, p in enumerate(parties) if p.team), key=lambda i: -might[i]):
+        for n in MARCHING(m).near(parties[i].team):
+            if win_chances.open_to_us(m, n):
+                beside.setdefault(n, []).append(i)
+    return {tuple(sorted(group)) for near in beside.values() for group in GROUPS(m, near) if len({parties[i].land for i in group}) > 1}
+
+
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
             scores="Choosing moves", usual="ahead")
 
@@ -112,6 +124,21 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
     prices = [price(view, p) for p in parties]
     might = [unit_strength.army(view, list(p.team)) for p in parties]
     soldiers = [unit_strength.men(view, p.team, p.recruits) for p in parties]
+
+    def weigh(group: tuple[int, ...], meet: int, months: int, found: list[win_chances.Target]) -> None:
+        men, cost = sum(soldiers[i] for i in group), sum(prices[i] for i in group)
+        for t in found:
+            land, nation = worth_of(t), (t.holder or 0) > 4
+            odds = dared(m, t)
+            worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
+            key = t.land, frozenset(group)
+            m.tried.append(play := Play(t.land, meet or t.land, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
+            if land and worth > 0 and (key not in out or worth > out[key].worth):
+                out[key] = play
+
+    for group in sorted(crossing(m, parties, might)):
+        teams = [parties[i].team for i in group]
+        weigh(group, 0, 0, recalled(m, [c for team in teams for c in team], Counter(), TOGETHER, lambda: win_chances.joined(m, teams)))              # noqa: B023
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
     for meet in sorted(meets):
         steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
@@ -123,18 +150,10 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
             if not team or fetch and meet != fetch and all(c.unit.province != fetch for c in team):
                 continue                                        # nobody would lead the recruits there
             more = sum((parties[i].recruits for i in group), Counter())
-            men = sum(soldiers[i] for i in group)
-            months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
+            months = max(steps[i] for i in group)
             if fetch and (months := max(months, led(go, team, more, meet, fetch))) > dials.gather:
                 continue
-            for t in recalled(m, team, more, meet, lambda: win_chances.targets(m, team, meet, more)):              # noqa: B023
-                land, nation = worth_of(t), (t.holder or 0) > 4
-                odds = dared(m, t)
-                worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
-                key = t.land, frozenset(group)
-                m.tried.append(play := Play(t.land, meet, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
-                if land and worth > 0 and (key not in out or worth > out[key].worth):
-                    out[key] = play
+            weigh(group, meet, months, recalled(m, team, more, meet, lambda: win_chances.targets(m, team, meet, more)))              # noqa: B023
     return sorted(out.values(), key=lambda p: (-p.worth, p.land, sorted(p.party)))
 
 
