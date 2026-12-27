@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production
+from claudeminions.bot.questions import commander_skills, land_production, recruitable_units
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -34,6 +34,37 @@ def test_a_captain_who_can_hide_is_no_scout(nation, captain):
     assert kind.stealthy and kind.leads >= 40
     view = realm(someone(1, captain, 4), nation=nation)
     assert idle_commanders.household(view, {}) == []                    # and so _errands sends them for soldiers
+
+
+@pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])
+def test_a_captain_who_lives_is_worth_his_price(nation, captain, monkeypatch):
+    """A Jotun Herse, not the cheaper Chief who is shot or cut down, and then everybody runs. The same for three other nations."""
+    mine, view = game_tables.nation(nation), realm(nation=nation)
+    view.orders.provinces[1].troops = []
+    can = {k: game_tables.gold(k, True) for k in mine.open_commanders + mine.commanders + mine.home_commanders}
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": can, "troops": {}})
+    assert commander_skills.leader(view, 1) == (captain, can[captain])
+
+
+@pytest.mark.parametrize("gold", [70, 104])
+def test_who_cannot_pay_for_the_better_captain_takes_the_other(monkeypatch, gold):
+    view = realm(nation=80)
+    view.orders.provinces[1].troops, view.orders.gold = [], gold
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {283: 65, 437: 105}, "troops": {}})
+    assert commander_skills.leader(view, 1) == (283, 65)
+    view.orders.gold = 200
+    assert commander_skills.leader(view, 1) == (437, 105) and commander_skills.leader(view, 1, purse=80) == (283, 65)
+
+
+def test_a_captain_does_not_hold_up_the_soldiers_who_wait(monkeypatch):
+    """C'tis: the Lizard Lord marches 8 and leads best, the Commander of C'tis marches 10. Soldiers who march 10 wait here."""
+    view = realm(nation=75)
+    view.orders.provinces[1].troops = []
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {162: 95, 163: 55}, "troops": {}})
+    assert commander_skills.leader(view, 1)[0] == 162
+    kind = next(k for k in game_tables.nation(75).troops if game_tables.kind(k).march() == 10)
+    view.orders.provinces[1].troops = [(kind, 1)]
+    assert commander_skills.leader(view, 1)[0] == 163
 
 
 @pytest.mark.parametrize("scout", [430, 426, 1963, 786])

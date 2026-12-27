@@ -32,6 +32,30 @@ Jotunheim, made to attack two lands in month 2, had more land for a month and no
 - **What it changed:** 6 starts on MapNuke maps, each twice, nobody else giving orders. Attacks in month 3 rose from 0.25 to 0.92, all of them won. Lands after five months were 5.1 instead of 4.4 and mages 2.2 instead of 3.0, but month 2 went differently in each game, so neither is proven.
 - **What was not the cause:** the bar of 80% until month 3. The same 12 turns planned again without it had 0.42 attacks instead of 0.25. It is uneven, though: a plan that waits into month 4 escapes it, and one that goes now does not.
 
+### The captain decides the fight
+
+Staged fights: the same soldiers against the same garrison, taken from recorded attacks with stated odds of 0.8 to 2.5, and only the captain changed. If the captain died, his army lost: 553 of 571 times. Margins are 95%, over pairs of the same fight.
+
+| Nation | Hired before | Won | Another | Won | Difference |
+|---|---|---|---|---|---|
+| Jotunheim | Chief, 65 gold | 68% | Jotun Herse, 105 | 85% | +17 ± 6 |
+| T'ien Ch'i | Eunuch, 45 | 68% | General, 110 | 88% | +19 ± 8 |
+| Shinuyama | Bakemono Chief, 60 | 72% and 75% | Bakemono General, 115 | 86% and 92% | +15 ± 9 and +17 ± 8 |
+| Bandar Log | Vanara Captain, 50 | 59% | Bandar Commander, 105 | 77% | +18 ± 9 |
+| C'tis | Taskmaster, 40 | 63% | Commander of C'tis, 55 | 92% | +28 ± 9 |
+| C'tis | Taskmaster, 40 | 63% | Lizard Lord, 95 | 92% | +28 ± 9 |
+| Machaka | Machaka Chief, 55 | 62% | Machaka Commander, 95 | 92% | +29 ± 9 |
+| Marignon | Friar, 60 | 73% | Paladin, 215 | 90% | +17 ± 9 |
+| Pangaea | Satyr Commander, 60 | 81% | Centaur Commander, 105 | 81% | +2 ± 8 |
+| Pyrène | Castellan, 70 | 72% | Marquess, 140 | 81% | +9 ± 10 |
+| Nidavangr | Nidajarl, 95 | 78% | Nidherse, 60 | 70% | -9 ± 5 |
+
+- **Armour first.** 4,519 fights with 26 captains: what predicts who wins is his armour, up to about 20 resources' worth, and whether he leads 100 men or 50, which steadies them. That also held for nations left out of the fit. Health helped a little in the fit (0.42 ± 0.30 on the log) and nothing for a nation left out, so it is not used.
+- **His place does not matter.** The Chief at x -10, at the back or in the far corner: he died in 19%, 22% and 20% of the fights, and 68%, 71% and 68% were won. Three soldiers told to guard him made it worse (-13 ± 12): they are missing in the line.
+- **Speed is no reason for the Chief.** On his wolf he marches 22 and the Herse 14, but the giants march 12 to 16.
+- **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
+- **Still open:** the stated chance to win does not know who leads.
+
 ### Caelum: long flights, separate fliers, less waiting
 
 24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
