@@ -29,10 +29,9 @@ from ..dominions.map_writer import write_tga
 from ..map_maker.world import land_value
 from ..map_maker.world.model import World
 from .game_log import GameLog, Tracker, read_scores
-from .save_file import SaveError, read_save
+from .save_file import ARENA_GAME, SaveError, read_save
 
 Progress = Callable[[float, str], None]
-SAVE = "claudearena"
 SEAT_NATION = {"ulm": 60}                    # nation id of the pretender file we can seat, by file name
 AI_LEVELS = {"easy": "easyai", "normal": "normai", "difficult": "diffai", "mighty": "mightyai",
              "master": "masterai", "impossible": "impai"}
@@ -195,12 +194,12 @@ def play_war(map_dir: str | Path, nations: Sequence[int] | None = None, turns: i
         table = land_value.nations()
         names = {n: table[n]["name"] for n in nations}
         ids = {label: n for n, label in names.items()}
-        save = profile / "savedgames" / SAVE
+        save = profile / "savedgames" / ARENA_GAME
         save.mkdir()
         shutil.copy2(file, save / seat_file)
         new = run_game.run_game(["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{source.name}.map",
                              *[a for n in nations for a in (f"--{AI_LEVELS[level]}", str(n))],
-                             "--conqall", "--noundercaves", "--eventrarity", "2", "--nonewai", "--newgame", SAVE],
+                             "--conqall", "--noundercaves", "--eventrarity", "2", "--nonewai", "--newgame", ARENA_GAME],
                             profile, turn_timeout, tick=lambda: say(0.0, "Setting up the game"))
         stage, reason = run_game.diagnose(new.text, (save / "ftherlnd").exists())
         if stage != "created":
@@ -229,7 +228,7 @@ def play_war(map_dir: str | Path, nations: Sequence[int] | None = None, turns: i
                 best = max(log.turns[-1].stats.items(), key=lambda kv: kv[1]["provinces"])
                 text += f": {names[best[0]]} leads with {best[1]['provinces']} provinces"
             say(k / turns, text)
-            run = run_game.run_game(["-d", "--nomods", "--scoredump", "--nonewai", "--host", SAVE], profile, turn_timeout,
+            run = run_game.run_game(["-d", "--nomods", "--scoredump", "--nonewai", "--host", ARENA_GAME], profile, turn_timeout,
                                 tick=lambda: say(k / turns, text))
             page = save / "scores.html"
             if "Game Over!" in run.log:
