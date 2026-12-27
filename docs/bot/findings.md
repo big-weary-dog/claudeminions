@@ -103,7 +103,7 @@ Small parties too: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 8
 
 ### What the scouted garrison costs, and why more scouts would not pay
 
-- With the true garrison, skill on bench_a and bench_b rises from 0.150 to 0.299 (rules and lessons refitted). Of that gap, types nobody named are 44%, leaders 26%, the number of men 19%, the shares of the two named types 13%. Scouts never tell the first, second or fourth.
+- With the true garrison, skill on bench_a and bench_b rises from 0.150 to 0.299. Both were refitted on these attacks alone and judged on starts held out, so 0.150 is lower than the 0.185 above, which is `taught` with the tables it ships with. Of the gain, types nobody named make 0.065, leaders 0.038, the number of men 0.028 and the shares of the two named types 0.019 (they add to 0.149 before rounding). Scouts never tell the first, second or fourth.
 - Had every number been exact in the 24 MapNuke games (144 nations, 190 attacks lost), 29 attacks would have fallen below a chance of 0.7: 13 lost and 16 won. One more report from a scout inside does nearly the same. The whole garrison: 24 lost and 17 won.
 - Of 1,188 times that a party passed over a scouted land at under 0.7, the true number would have lifted 14 to 0.7 or more, on 10 lands; the same nation took 9 of them anyway, two months later on average. This covers the 61% of options where a later fight showed the garrison.
 
@@ -111,7 +111,7 @@ Small parties too: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 8
 
 Gains in log-likelihood on starts held out, ± two standard errors:
 
-- Averaging over the garrisons that reports allow, half and half with `taught`: +0.0050 ± 0.0032 on bench_a and bench_b, but +0.0017 ± 0.0034 on bench_c and +0.0022 ± 0.0028 on MapNuke maps. Among the tenth of attacks it liked least were 73 of the 190 lost ones; with `taught`, 76.
+- Half `taught`, half `parted` (which averages over the garrisons that reports allow), against `taught` alone: +0.0050 ± 0.0032 on bench_a and bench_b, but +0.0017 ± 0.0034 on bench_c and +0.0022 ± 0.0028 on MapNuke maps. Among the tenth of attacks it liked least were 73 of the 190 lost ones; with `taught`, 76.
 - Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength, squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
 - Not tried: pursuit of the routed.
 
