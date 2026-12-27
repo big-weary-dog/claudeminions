@@ -37,6 +37,17 @@ def attack(m: Month, team: list[Commander], land: int) -> None:
     m.all(staffed(m, team, land), "move", to=land)
 
 
+def slip(m: Month, team: list[Commander], land: int) -> None:
+    """Commanders without soldiers attack a land that nobody defends in earnest, and keep to the back. Who hides there comes out."""
+    m.claimed.add(land)
+    for c in team:
+        m.do({"do": "battle place", "who": c.number, "order": "stay behind troops", "x": -19}, quiet=True)
+        if c.unit.province == land:
+            m.all([c], "attack here")
+        else:
+            m.all([c], "move", to=land)
+
+
 def fit(m: Month, team: list[Commander], need: float, start: int = 0) -> list[forecast.Target]:
     """What this army dares to attack from where it stands, or from *start*."""
     aim, foes = m.memory.get("aim", 0), m.memory.get("foes", [])

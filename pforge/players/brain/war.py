@@ -207,12 +207,22 @@ def stand(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
     return teams
 
 
+FOLLOW = Part("follow", "who goes after a garrison whose leaders all fell when it beat us: gives the parties and the plays with theirs added",
+              scores="Choosing moves", usual="none")
+
+
+@FOLLOW.version("none")
+def nobody(m: Month, parties: list[Party], options: list[Play], worth_of: Callable[[forecast.Target], float]) -> tuple[list[Party], list[Play]]:
+    """Such a land is like any other."""
+    return parties, options
+
+
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     """Attack, or go to where the others will be. Who is there already waits for them."""
     m.claimed.add(p.land)
     team = [c for x in parties for c in x.team]
     if not p.months:
-        return marches.attack(m, team, p.land)
+        return (marches.attack if any(m.f.army(c) for c in team) else marches.slip)(m, team, p.land)
     go, fetch = MARCHING(m), any(x.late for x in parties)
     for x in parties:
         way = go.paths(p.meet, x.team, x.recruits)
@@ -239,8 +249,10 @@ def war(m: Month) -> None:
     teams = [t for team in captains.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
     teams = DEALING(m, teams)
-    m.parties = parties = gathered(m, teams, next_levy(m))
-    m.chosen = best(PLAN(m, parties, prizes.PRIZE(m)))
+    parties, worth_of = gathered(m, teams, next_levy(m)), prizes.PRIZE(m)
+    parties, options = FOLLOW(m, parties, PLAN(m, parties, worth_of), worth_of)
+    m.parties = parties
+    m.chosen = best(options)
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")
