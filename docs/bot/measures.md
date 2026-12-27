@@ -56,6 +56,7 @@ How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stage
 python scripts/check_real_armies.py draw out/expansion/some_games.json      1,000 fights from recorded games, half of them attacks that the bot passed over
 python scripts/check_real_armies.py fight --now 300                         so many of them in the real game; again: goes on where it stopped
 python scripts/check_real_armies.py judge                                   plays nothing
+python scripts/check_real_armies.py again out/expansion/some_games.json --name dominion --wait 4     the attacks made, as the bot draws them up and in our dominion
 ```
 
 The check above asks `KNOWN` about armies of one or two types. This one takes armies as the bot had them and keeps two chances apart: **the bot's chance**, which it saw from its scout report, and **the true-garrison chance**, which `KNOWN` gives and the bot never saw. `bot_lab/real_armies.py` has the rule and says how an army and a garrison are known. Lands that nobody ever attacked are missing, and so are lands across rivers and passes, thrones, and commanders' experience and items.

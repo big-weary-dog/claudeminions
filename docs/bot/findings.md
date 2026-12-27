@@ -156,7 +156,7 @@ It was badly wrong for some of its attacks, on independents and on other nations
 
 **Attacks that the bot refused are untested.** If it says too little for some armies, it stays home and no game shows it. That is the next thing to stage.
 
-**On staged armies of one sort both forecasts are poor.** `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
+**On staged armies of one sort both forecasts are poor.** These fights were too hard for us, [as found later](#why-staged-fights-were-harder-than-the-same-fights-in-games). `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
 
 | Forecast | Skill | Main troop types off, of 92 with 8 or more fights |
 |---|---|---|
@@ -174,6 +174,27 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 | MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+
+### Why staged fights were harder than the same fights in games
+
+**Mostly because no land on the stage had our dominion.** 500 attacks that the bot made in 24 recorded games were staged again with the same soldiers, leaders and garrisons. The rule was set before the fights: `bot_lab/real_armies.py`. ± is two standard errors.
+
+| The stage | Won | Minus the record (82%) |
+|---|---|---|
+| as it was | 74% | -8.4 ± 5.3 |
+| with squads, places and orders as the bot gives them | 73% | -8.8 ± 4.2 |
+| and with a squad for each leader of the garrison, as in games | 73% | -9.4 ± 4.6 |
+| and after four months, with our dominion in the land | 83% | +0.6 ± 2.8 |
+
+- The last step made up 10.0 ± 4.4 points. It also gives both sides four months of experience, and the two were not told apart. Dominion is the likelier part: friendly dominion gives +1 morale and takes 1 from the enemy, and in 110 battles of real games garrisons had a point less where it was known.
+- Of those 110, 90 were known to be in friendly dominion. Our squads had 2.2 more morale than their types there, and 0.2 on the old stage.
+- Not a cause: items, gems and scripts (hardly any in those battles), hit points, numbers, distance.
+- A known fault, now mended: the first leader of a staged garrison had up to four squads, which cost it about a point of morale.
+- Real soldiers have more experience still (12 on average, against 4), real garrisons about the same.
+
+**What it means for earlier staged fights.** All of them were fought without dominion. So the 1,917 fights above, and the 500 attacks that the bot refused (won 43%, 8 ± 4 points less than it said), are no proof that the forecast says too much. They have to be fought in our dominion first (`Stage(wait=4)`). Comparisons of two orders or armies on the same stage are less touched, though the balance of morale was not that of a game.
+
+The tables behind the forecast come from recorded attacks, so the usual dominion is built into them. The bot does not ask whether a land has it. Whether it says too much where it is missing has not been tried.
 
 ### What the scouted garrison costs, and why more scouts would not pay
 

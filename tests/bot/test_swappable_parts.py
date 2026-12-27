@@ -19,7 +19,7 @@ from claudeminions.bot_lab import measured_game
 from claudeminions.dominions.month_view import View
 
 MONTHS = sorted((Path(__file__).parents[2] / "out" / "same_orders").glob("*.pickle"))           # from scripts/check_same_orders.py record
-SHARED = {"sent", "aim", "bold", "foes"}                                                    # written by Month and by whoever gives us errands
+SHARED = {"sent", "aim", "bold", "foes", "marches"}                                         # written by Month, by Bot and by whoever gives us errands
 
 
 def test_nothing_set_changes_nothing():
