@@ -46,16 +46,71 @@ Read in the game program:
 - Several weapons lose attack by the sum of their lengths, less the skill with two hands. Extra ones such as claws and bites do not count.
 - Weapons without magic miss the ethereal three times in four.
 
+A lance hits harder on each soldier's first blow, whichever round that falls in. Measured over 1,988 logs: an Ice Lance or light lance does about 4
+damage more, a heavy lance (a single charge) about 9.5 more than spears do. An Ice Spear stays the same from round to round. The log shows the
+damage only for blows that land on a shield (`hitunit2: shielddmg`).
+
+## Fliers
+
+- Told to fly and attack, they take off at once and first land and strike at about tick 7,600 to 8,500, whatever the distance or formation.
+  Told to hold and attack, they strike at about 23,000. Told to attack, they fly in box or skirmish and walk in line, double line or sparse line.
+- The whole squad goes at one commander and comes down at the same tick in the 5 x 5 squares round him, two to a square, on random squares:
+  8 to 16 of the 16 places next to him, then most of the rest one ring further out, and further only where the garrison holds the squares.
+  Then they wait 250 to 500 ticks. (From 12 recorded fights.)
+- Only about half to two thirds strike in the round they land, the rest in the next. Why is not settled; probably those in the outer ring,
+  or whose target is already dead, have used up the round.
+- Garrison soldiers turn on fliers that have landed.
+
+## Independent commanders
+
+- All start at (76, 25), the middle of their side, with their soldiers round them. (From recordings.)
+- They first step at about tick 2,000 to 2,900, then follow their advancing soldiers at an ordinary pace, just behind or among a squad,
+  reaching about 68 to 73 along the field by tick 7,000 to 8,000. Casters stay where they started.
+
+## Crewed mounts
+
+The rider, the mount and any others riding it are separate soldiers in one group. Mammoth riders and elephant riders have such crews.
+
+- Each square trampled costs a delay of 1,805 ticks straight, mostly a step and 0.625 of one.
+- While trampling, once a round the rider, both crew and the mount each strike a neighbour. The crew also shoots while the beast moves.
+- Of the blows a mammoth group received, 93% hit the mammoth, 4.5% the crew and 2.8% the rider.
+- If the mount dies, the rider and crew fight on foot in that square. If the rider dies, the crew and mount fight on.
+
 ## Morale and rout
 
-Measured in 360 staged fights, whose logs hold 1,879 checks of squads.
+The formula was measured in 360 staged fights, whose logs hold 1,879 checks of squads; every one came out this way. Each round the log prints
+`Squad N (kind) has P morale problems (ss left/started, limit L, sm M) round r`.
 
-- A squad's check: its morale, plus 5 x the share of its men still there (rounded, halves up), plus dice, against 14 plus dice. It breaks only if it
-  is lower. The dice are two open-ended sixes. (Checked: all 1,879 came out this way.)
-- The squad's morale is on average 0.8 under that of its unit type, and about 2 under for undisciplined independents.
-- Checks begin once at least 20% of the squad's starting men are gone, and nearly always come in rounds when someone died. Groups of four or fewer check whenever they are hit.
-- An army with less than half its health left: everyone checks every round, commanders too. With less than a quarter, the whole army runs.
-- When the last leader is dead or has run, the army runs as well. Of the independents who lost, 113 ran after losing their leaders and 87 after falling below a quarter.
+- P is 100 for each soldier who died this round and 1 for each one wounded. L is half the number left, rounded down. M is the squad's morale.
+- A squad with more than four left is checked only if P is above L and it has lost enough of its starting men: 5% for each point of M above 5,
+  at least 10% and at most 40% (morale 7 or less 10%, 10 gives 25%, 13 or more 40%).
+- A squad of four or fewer is checked when P reaches L, or 1 if L is nothing. A single commander is likewise checked whenever hurt.
+- The check: M, plus 5 x the share of its men still there (rounded, halves up), plus dice, against 14 plus dice. It breaks only if it is lower.
+  The dice are two open-ended sixes.
+
+A squad's morale M starts from that of its unit type, give or take 1:
+
+| Commander's leadership | By the number of squads |
+|---|---|
+| 10 | -1, and -1 more for each squad beyond one |
+| 50 | 0 for up to two, then -1 for each more |
+| 100 | +1 for up to three, then -1 for each above three |
+| 150 | +2 for up to four, -1 for all with a fifth |
+| 200 | +3 for all five |
+
+Sparse line and skirmish take 1 more. Undisciplined units always count as skirmish, and one of them makes the whole squad undisciplined.
+Friendly dominion and the home province add 1 each, a standard or an inspiring commander adds its own bonus. Independent garrisons run about
+half a point above their type's morale with one or two kinds in them, 0.5 to 1 below with three, 1.2 to 1.5 below with four, and undisciplined
+ones about 1.5 to 2 lower still. Commanders have their type's morale or 1 more.
+
+The army as a whole:
+
+- The log's `teamhp X max Y` counts the health of those still fighting. Those who fled count as lost, and mounts count 25%.
+- Under half its health, everyone checks every round (`autobreak`), commanders too. A man alone who fails runs: at morale 10, about 40% of
+  the time.
+- With less than a quarter left, the whole army runs.
+- When the last leader is dead or has run, the army runs at once. Of the independents who lost, 113 ran after losing their leaders and 87
+  after falling below a quarter.
 
 ## Arrows
 
@@ -75,4 +130,5 @@ From 14,595 logged shots, at about 25 foes.
 
 Followed action by action, 981 of 1,037 actions were predicted exactly over the first four rounds of three simple fights. In 25 mixed
 fights it was 2,571 of 3,089 in the first round, and another 4,803 were not matched to a soldier. Known gaps: the target a squad has before its first logged order, telling similar
-squads apart, blows, routs, spells and flyers.
+squads apart, blows, routs, spells and flyers. The sections on fliers, commanders, mounts, lances and morale come from logs and
+recordings, not from this step-by-step check.
