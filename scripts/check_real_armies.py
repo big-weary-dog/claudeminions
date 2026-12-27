@@ -86,15 +86,15 @@ def main() -> None:
     p.add_argument("--world", type=Path, default=Path("out/Forge_Test"))
     p.add_argument("--workers", type=int, default=2, help="games side by side")
     args = p.parse_args()
-    book, again = args.list.with_name("fights.jsonl"), args.list.with_name("repeat_40.jsonl")
+    book, repeats = args.list.with_name("fights.jsonl"), args.list.with_name("repeat_40.jsonl")
     if args.what == "draw":
         dice = random.Random(args.seed)
         lot, left_out = real_armies.pool(args.games, args.maps)
         some = real_armies.draw(dice, lot, args.fights)
         real_armies.save(some, args.list)
-        real_armies.save(real_armies.repeated(dice, some), again)
+        real_armies.save(real_armies.repeated(dice, some), repeats)
         print(f"{len(lot)} attacks to draw from. Left out: {dict(left_out)}")
-        for name, part in (("to draw from", lot), ("drawn", some), ("to repeat", real_armies.read(again))):
+        for name, part in (("to draw from", lot), ("drawn", some), ("to repeat", real_armies.read(repeats))):
             for side in (real_armies.MADE, real_armies.REFUSED):
                 of = [a for a in part if a.side == side]
                 for chance in CHANCES:
