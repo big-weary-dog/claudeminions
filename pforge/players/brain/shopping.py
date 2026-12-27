@@ -8,7 +8,7 @@ from __future__ import annotations
 from .. import clash, gamedata, hire, party
 from ..ask import captains, hiring, means, situation
 from ..party import Means
-from . import buying, commanders, defences, forecast, mages, purse, recruiting, soldiers
+from . import buying, commanders, defences, forecast, mages, mercenaries, purse, recruiting, soldiers
 from .month import Month
 from .recruiting import RECRUIT
 
@@ -62,6 +62,7 @@ def cost(picks: dict[int, tuple[int, int]]) -> int:
 def shop(m: Month, choose: hire.Choice) -> None:
     """The whole month. Gold for the priest or mage that a fort should have is set aside first; they come where no captain or scout took the place."""
     f, v = m.f, m.view
+    mercenaries.MERCS(m).first()
     offices = recruiting.offices(m)
     measured = {n: buying.measured(m, n) for n in offices if v.reports[n].fort}
     for n, have in measured.items():
@@ -90,7 +91,7 @@ def shop(m: Month, choose: hire.Choice) -> None:
             m.do({"do": "hire", "at": n, "commanders": {str(kind): 1}})
     for n, have in measured.items():
         soldiers.note_queue(m, n, have)
-    soldiers.mercenaries(m)
+    mercenaries.MERCS(m).last()
     defences.guards(m)
     defences.walls(m)
 

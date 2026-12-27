@@ -66,6 +66,9 @@ class Company:
     troop: int                  # unit type
     troops: int | None          # how many, where the file lists them
     leader: int | None
+    men: int = 0                # how many soldiers by the company's own count, without horses and crews
+    price: int = 0              # the gold they ask of us, as the window for hiring shows it: half while they work for us
+    chief: int = 0              # the number of their commander, while they work for us
 
 
 @dataclass
@@ -116,9 +119,16 @@ def _after_map(b: bytes) -> int:
     return max(c.at for c in o._rolls(b, True)[0][1]) + o.AFTER_NAME
 
 
+def _asked(rest: list[int], employer: int, nation: int) -> int:
+    """What a company asks of this nation. It can have a price of its own for a few nations, in percent, and some nations pay more to all."""
+    own = {rest[k]: rest[k + 1] for k in range(1, 15, 2) if rest[k] > 0}
+    price = rest[0] * max(10, own.get(nation) or 100 + gamedata.nation(nation).surcharge) // 100
+    return price // 2 if employer == nation else price
+
+
 def _company_list(b: bytes) -> tuple[list[Company], int]:
     units, commanders = o._rolls(b, True)[0]
-    by = {c.number: c for c in commanders}
+    by, me = {c.number: c for c in commanders}, int.from_bytes(b[26:30], "little")
     start = re.compile(rb"\xff{4}(?=" + _COMPANY.pattern + rb")", re.S).search(b, _after_map(b))
     out, at = [], start.end() if start else 0
     while start and (m := _COMPANY.match(b, at)):
@@ -126,7 +136,8 @@ def _company_list(b: bytes) -> tuple[list[Company], int]:
         lead = by.get(chief)
         squads = {n for n in struct.unpack_from("<5i", b, lead.at + SQUADS) if n >= 0} if lead else set()
         out.append(Company(m[1][0], o.readable(bytes(c ^ o.MASK for c in m[2])), employer, max(0, rest[16]), rest[18],
-                           sum(u.squad in squads for u in units) if lead else None, lead and lead.unit.kind))
+                           sum(u.squad in squads for u in units) if lead else None, lead and lead.unit.kind,
+                           rest[19], _asked(rest, employer, me), chief if employer == me else 0))
         at = m.end()
     return out, at
 

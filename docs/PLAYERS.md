@@ -166,6 +166,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
 | `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers; `party` this month's share of the party that takes the most land, whole parties being fought out beforehand | `buying.py`, `ask/parties.py` |
+| `mercenaries` | which companies are hired, for how much, and whether before or after our own soldiers | `leftover` last of all, now and then, for what such soldiers cost elsewhere; `worth` first of all, whoever is likely to win more land in three months than the price they ask, compared with the soldiers it would have bought, and such a company gets none of our own soldiers, so it is one more party for the war plan, and may be kept for half the price | `mercenaries.py`, `ask/hired.py` |
 | `build` | forts, laboratories, who builds and what to save | `circles` | `building.py` |
 | `study` | which spell or item the research is for | `liked` | `study.py` |
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |

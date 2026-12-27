@@ -732,6 +732,11 @@ class Nation:
     values: tuple = field(repr=False, default=())
 
     @property
+    def surcharge(self) -> int:
+        """How much more mercenaries ask of it than of others, in percent."""
+        return sum(v for k, v in self.values if k == 271)
+
+    @property
     def lives_on_sacrifice(self) -> bool:
         """Early and late Mictlan: their faith spreads by blood sacrifice. Others with the gift (704) can do without."""
         return any(k == 703 for k, _ in self.values)

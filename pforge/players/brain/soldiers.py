@@ -1,8 +1,7 @@
-"""The soldiers of the forts, whatever gold is left over, and mercenaries."""
+"""The soldiers of the forts, and whatever gold is left over."""
 from __future__ import annotations
 
-from .. import gamedata
-from ..ask import captains, situation, strength
+from ..ask import captains, situation
 from ..ask.borders import front, quiet
 from ..ask.means import late
 from ..party import Means
@@ -29,17 +28,6 @@ def garrison(m: Month, n: int) -> None:
     if troops := buying.BUYER(m, n, allowance(m), m.elite, have):
         m.do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
     note_queue(m, n, have)
-
-
-def mercenaries(m: Month) -> None:
-    f, v = m.f, m.view
-    free = [c for c in v.companies if c.employer < 0 and c.troop and c.troops and c.number not in f.bids]
-    if free and v.home in v.mine and f.turn >= m.memory.get("no mercs", 0) and m.chance(
-            max(m.temper.mercs, 0.95 if f.gold - m.saving > 400 or f.turn < 5 and f.gold > 400 else 0)):
-        best = max(free, key=lambda c: c.troops * strength.worth(c.troop))
-        price = int(best.troops * max(9, gamedata.gold(best.troop)) * m.dice.uniform(0.8, 1.3))
-        if price < f.gold - 100 - m.saving:
-            m.do({"do": "bid", "company": best.number, "gold": price, "at": v.home})
 
 
 def leftovers(m: Month) -> None:
