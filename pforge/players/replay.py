@@ -48,7 +48,7 @@ def _units(notes: list, sides: dict[int, str]) -> dict[int, _Unit]:
                 u.steps.append((tick, x, y, 0))
                 waits[k], healths[k] = (tick, wait), health
                 continue
-            if u.fell is not None:
+            if u.fell is not None or owner < 0:                 # owned by nobody: the table was emptied after the battle; the dead keep their owner
                 continue
             if health < healths[k]:
                 u.hurt.append(tick)

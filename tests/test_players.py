@@ -755,6 +755,22 @@ def test_a_recording_is_read_the_way_the_game_means_it(tmp_path):
     assert fights[0].recorded is None and fights[1].recorded is notes
 
 
+@needs_game
+def test_only_those_who_died_are_counted_as_fallen_at_the_last_look():
+    def emptied(*units):
+        return [(u, -1, -1, 0, -1, 0) for u in units]           # how the game leaves its table behind: no health, and no owner either
+    start = [(u, 20 + u, 25, 10, 50, 0) for u in range(1, 7)]
+    notes = _notes((0, *start), (500, (1, 21, 25, -3, 50, 0)), (600, (2, -1, -1, 10, 50, 0)), (700, (6, 26, 25, 4, 50, 0)),
+                   (900, (3, -1, -1, -2, 50, 0), (4, -1, -1, 10, 50, 0), (6, -1, -1, 4, 50, 0)),
+                   (900, *emptied(1, 2, 3, 4, 5, 6)))           # nobody saw 5 being taken off before the table was emptied
+    units = _units(notes, {50: "attacker", 51: "defender"})
+    assert {k: u.fell for k, u in units.items() if u.fell is not None} == {1: 500, 3: 900}
+    assert {k: u.left for k, u in units.items() if u.left is not None} == {2: 600}
+    assert [units[k].hurt for k in (4, 5, 6)] == [[], [], [700]]
+    dies_last = _units(_notes((0, *start), (900, (3, 23, 25, 0, 50, 0))), {50: "attacker"})
+    assert [k for k, u in dies_last.items() if u.fell is not None] == [3]
+
+
 def test_the_recorder_can_only_read(monkeypatch):
     assert READ | ASK == 0x0410                                 # to read and to ask: no right to write, to stop it or to start anything in it
     monkeypatch.setattr("pforge.players.recorder.find_install", lambda: SimpleNamespace(build="another"))
