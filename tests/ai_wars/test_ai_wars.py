@@ -12,7 +12,7 @@ from PIL import Image
 
 from claudeminions.ai_wars import GameLog, Turn, analyse, compare, latin_square, play, ready, play_war, war_replay
 from claudeminions.ai_wars.game_log import Event, Tracker, read_scores
-from claudeminions.ai_wars.save_file import ARENA_GAME, LINKS, MAGIC, OWNED, OWNER, POPULATION, VERSION, SaveError, read_save
+from claudeminions.ai_wars.save_file import ARENA_GAME, LINKS, MAGIC, OWNED, OWNER, POPULATION, VERSION, SaveError, game_name, read_save
 from claudeminions.dominions import export, run_game
 from claudeminions.map_maker.make_map import forge_one
 from claudeminions.map_maker.world.config import MapConfig
@@ -128,7 +128,7 @@ def test_losing_everything_is_said_once(tracker):
 LINKED = {1: [2, 3], 2: [1, 3], 3: [1, 2, 4], 4: [3]}
 
 
-def make_save(owners, *, queue=None, name=ARENA_GAME, version=VERSION):
+def make_save(owners, *, queue=None, name=game_name(ARENA_GAME), version=VERSION):
     """A made-up file with the same skeleton as a save; not one the game would load."""
     out = bytearray(MAGIC + bytes(4) + struct.pack("<II", version, 7)).ljust(38, b"\0") + name + bytes(200)
     for n, row in LINKED.items():

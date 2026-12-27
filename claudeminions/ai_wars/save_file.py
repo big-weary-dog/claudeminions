@@ -20,7 +20,7 @@ from pathlib import Path
 
 VERSION = 641                                   # the stamp in saves written by game version 6.40
 MAGIC = b"\x01\x02\x04DOM"
-ARENA_GAME = bytes.fromhex("3f29203d282a2e3d2a212e4f")   # how a save header stores the arena's game name
+ARENA_GAME = "claudearena"                      # what the arena calls every game it makes; a save header carries it
 NAME_AT = 38
 MASK = 0x4F                                     # the header stores the name with every byte flipped by this
 LINKS = 20                                      # neighbour list, relative to the terrain field
@@ -67,7 +67,7 @@ def read_save(path: str | Path, neighbours: dict[int, list[int]], nations: set[i
     data = path.read_bytes()
     if data[:6] != MAGIC:
         raise SaveError("This is not a Dominions save.")
-    wanted = game_name(game) if game else ARENA_GAME
+    wanted = game_name(game or ARENA_GAME)
     if data[NAME_AT:NAME_AT + len(wanted)] != wanted:
         raise SaveError(f"This is not the game called {game}, so it stays closed." if game else
                         "This game was not made by the arena, so it stays closed.")
