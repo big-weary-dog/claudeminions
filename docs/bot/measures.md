@@ -26,6 +26,25 @@ The same scores on attacks in recorded games. **The bot's chance** is what the d
 
 Skill, and wins foretold for each one won. There are few such fights.
 
+## Is the stated chance right? Fight and see
+
+```
+python scripts/check_forecast.py fight --seed 2 --book out/forecast_check/seed_2.jsonl      4,000 fights in the real game; again: goes on where it stopped
+python scripts/check_forecast.py judge --book out/forecast_check/seed_2.jsonl               the same fights with today's forecast, plays nothing
+```
+
+**Run it before merging any change to the forecast**, with a new seed and book, and **after every update of Dominions**. Attacks in recorded games cannot replace it: the bot picks easy ones.
+
+Armies come from what nations can hire, garrisons from those met in games, half of them in other numbers. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. `Stage` refuses a fight that strangers joined or that somebody missed, and stages it again.
+
+**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
+
+Known limit: of 147 Moose Riders under three leaders only 99 or 124 come, and nobody knows why; 98 under two leaders all come. `Stage` refuses such fights.
+
+Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
+
+How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stages each fight of a list 50 times and keeps every single result.
+
 ## Losses, staged
 
 How far the foretold share of gold lost is from the real one.

@@ -23,13 +23,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from claudeminions.battles.staged_battles import DROP, OTHERS  # noqa: E402
+from claudeminions.battles.staged_battles import DROP  # noqa: E402
 from claudeminions.bot.questions import travel  # noqa: E402
 from claudeminions.dominions import game_tables, order_codes  # noqa: E402
 from claudeminions.dominions.hosted_game import Ground, Match  # noqa: E402
 
 KEPT = ROOT / "out" / "marching"
 SIDES = 57, 71                          # Man and Caelum: one from a mild land, one from a cold one, so that both climates occur
+OTHERS = 50, 51                         # they get the other starting places
 GROUNDS = {0: 30, 256: 6, 128: 14, 64: 10, 16: 10, 32: 10, 1 << 23: 4, 1 << 23 | 128: 3, 4096: 6, 4096 | 128: 3, 4096 | 32: 2,
            4096 | 64: 2, 4096 | 16: 3}
 BORDERS = {0: 58, 1: 12, 2: 12, 8: 12, 10: 3, 9: 2, 4: 1}

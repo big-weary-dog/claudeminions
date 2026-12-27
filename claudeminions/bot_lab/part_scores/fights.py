@@ -18,13 +18,14 @@ FEW = 3                         # a kind of leader that is there more often than
 
 def squads(text: str) -> list[army_drills.Squad]:
     """The other way round from `army_drills.Army.key`."""
-    return army_drills.squads(text)
+    return list(army_drills.Army.read("", text).squads)
 
 
 def sides(d: dict) -> tuple[list[quick_battle.Group], list[quick_battle.Group]]:
     """Both armies of a staged fight."""
     ours = [quick_battle.Group(s.kind, s.count, s.x, s.order, s.target) for s in squads(d["army"])]
-    ours.append(quick_battle.chief(unit_strength.LEADER, 1 + (len(ours) - 1) // 5))
+    led = army_drills.Army.read("", d["army"]).leaders
+    ours += [quick_battle.chief(k, n) for k, n in Counter(led).items()] or [quick_battle.chief(unit_strength.LEADER, 1 + (len(ours) - 1) // 5)]
     head, troops = d["foe"].split(": ")
     theirs = [quick_battle.wild(*map(int, t.split("x"))) for t in troops.split()]
     return ours, theirs + [quick_battle.chief(k, n) for k, n in Counter(map(int, head.split("+"))).items()]

@@ -1,9 +1,9 @@
 """Stage a fight in the real Dominions 6, with no window, and see who wins and where everyone stood.
 
-    python scripts/stage_battle.py "40 Militia" "15 Heavy Infantry" --times 20
-    python scripts/stage_battle.py "20 Warden of Avalon line" "8 Jotun Herse box 5 0" --bless 2
+    python scripts/stage_battle.py "40 30" "15 39" --times 20
+    python scripts/stage_battle.py "20 Warden of Avalon line" "8 437 box 5 0" --bless 2
 
-An army is one or more squads with commas between them: how many, which troops (a name or a number), and then, if you like, the formation,
+An army is one or more squads with commas between them: how many, which troops (a number, or a name that only one type has), and then, if you like, the formation,
 how far ahead, how far sideways, the order and the target: "20 Militia line 3 -4 hold and attack/closest".
 --times repeats the fight and counts who wins. --bless shows where everyone stood after that many rounds (sacred troops only).
 """
@@ -34,11 +34,15 @@ def main() -> None:
     try:
         with tempfile.TemporaryDirectory(prefix="stage_", ignore_cleanup_errors=True) as folder:
             fight = Fight(squads(args.left), squads(args.right), args.guards, args.bless)
-            results = Stage(args.world, Path(folder)).fight([fight] * args.times)
+            results = Stage(args.world, Path(folder), exact=False).fight([fight] * args.times)
     except (DrillError, StageError, game_tables.DataError, OSError) as e:
         sys.exit(str(e))
     won = Counter("left" if r.battle.winner == LEFT else "right" for r in results)
     print(f"The left wins {won['left']} and the right {won['right']} of {len(results)}.")
+    for side in ("left", "right"):
+        if short := [r.missing[side] for r in results if r.missing.get(side)]:
+            print(f"In {len(short)} of them fewer fought on the {side} than were ordered. Missing in the first: "
+                  + ", ".join(f"{n} {game_tables.kind(k).name} ({k})" for k, n in short[0].items()))
     if args.bless is not None:
         print(picture(results[0]))
 

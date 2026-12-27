@@ -1,8 +1,8 @@
 """Works out a fight under any conditions: how likely we win, what it costs, and whether the scouting or the battle leaves us in doubt.
 
-    ours = army("25 Heavy Infantry, 1 Commander", nation=5)
+    ours = army("25 39, 1 34")                                      # numbers of types, or names that fit only one
     foe = enemy("about 50, 70: Militia, Archer")                    # two months of reports, 50% off at most. "about 50 +-10: ..." from a spy
-    foe = enemy("40 Militia, 10 Archer, 2 Commander")               # or everybody, to a man
+    foe = enemy("40 30, 10 17, 2 34")                               # or everybody, to a man
     foe = enemy("nobody looked")
     for x in grid([ours], [foe], sizes=(10, 20, 30)): print(x)
 
@@ -37,6 +37,10 @@ class Ours:
     def men(self) -> float:
         return sum(g.count for g in self.line if not g.chief)
 
+    @property
+    def types(self) -> list[int]:
+        return list(dict.fromkeys(g.kind for g in self.line))
+
     def of(self, men: int) -> Ours:
         """The same mixture with so many soldiers."""
         return replace(self, line=tuple(g if g.chief else g._replace(count=g.count * men / self.men) for g in self.line))
@@ -56,6 +60,11 @@ class Enemy:
     name: str
     lot: tuple[scouting.Garrison, ...]          # all that could be there, equally likely
     known: scouting.Known | None = None         # what we were told, or None if we know them to a man
+
+    @property
+    def types(self) -> list[int]:
+        """Of an enemy known to a man. Scouts tell only names."""
+        return [] if self.known else [k for k, _ in (*self.lot[0].troops, *self.lot[0].chiefs)]
 
 
 class Line(NamedTuple):
@@ -86,12 +95,20 @@ def enemy(text: str) -> Enemy:
         margin = int(m[2]) if m[2] else scouting.NEXT_DOOR
         if not m[3]:
             raise army_drills.DrillError(f'"{text}" names nobody. A scout always names one or two types: "{text.strip()}: Militia, Archer".')
-        names = [game_tables.kind(s.kind).name for part in m[3].split(",") if part.strip() for s in army_drills.squads(f"1 {part.strip()}")]
+        names = [_reported(part.strip()) for part in m[3].split(",") if part.strip()]
         k = scouting.told([(int(x), margin) for x in re.findall(r"\d+", m[1])], names)
         return Enemy(text, scouting.possible(k), k)
     lot = army_drills.squads(text)
     heads, men = apart(lot)
     return Enemy(text, (scouting.Garrison(tuple(heads.items()) or ((unit_strength.LEADER, 2),), tuple(men.items())),))
+
+
+def _reported(name: str) -> str:
+    """A scout tells a name and not which of the types that share it."""
+    fits = [int(name)] if name.isdigit() else army_drills.named(name)
+    if not fits:
+        raise army_drills.DrillError(f"No troops are called {name}.")
+    return game_tables.kind(fits[0]).name
 
 
 def apart(lot: Iterable[army_drills.Squad]) -> tuple[Counter, Counter]:

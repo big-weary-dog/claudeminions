@@ -1,13 +1,13 @@
 """How likely does an army win, under any conditions you like? Plays nothing: a whole table takes seconds.
 
-    python scripts/battle_odds.py "25 Heavy Infantry, 1 Commander" "40 Militia, 10 Archer"                  # both sides known to a man
-    python scripts/battle_odds.py "25 Heavy Infantry" "about 50: Militia, Archer" "about 50, 70, 60: Militia, Archer" "nobody looked"
-    python scripts/battle_odds.py "25 Heavy Infantry" "about 50 +-10: Militia, Archer" --sizes 10 20 30 40 50 60 --leaders 1 3
-    python scripts/battle_odds.py "25 Heavy Infantry" "about 50: Militia" --orders all --against "30 Light Infantry"
+    python scripts/battle_odds.py "25 39, 1 34" "40 30, 10 17"                  # both sides known to a man
+    python scripts/battle_odds.py "25 39" "about 50: Militia, Archer" "about 50, 70, 60: Militia, Archer" "nobody looked"
+    python scripts/battle_odds.py "25 39" "about 50 +-10: Militia, Archer" --sizes 10 20 30 40 50 60 --leaders 1 3
+    python scripts/battle_odds.py "25 39" "about 50: Militia" --orders all --against "30 28"
 
 The first is ours, all others are enemies. "about" takes one scout's report for each month, then the types the scout named. Reports from next door
-are up to 50% off, from a scout inside 30%, from a spy 10%. An army can say how far ahead a squad stands and its order: "20 Militia line 5 0
-hold and attack/closest". The shape of a formation and the terrain are not known to the forecast and change nothing.
+are up to 50% off, from a scout inside 30%, from a spy 10%. An army can say how far ahead a squad stands and its order: "20 30 line 5 0
+hold and attack/closest". Troops are written as the number of their type, or as a name if only one type has it; the types used are printed first. The shape of a formation and the terrain are not known to the forecast and change nothing.
 
 The table: the chance to win, the share of our gold that dies, and why we are not sure. "who is there" is doubt that scouts can take away, "the dice"
 is doubt that stays if we knew everybody. Both are the spread of the outcome in points: 50 is a toss-up. They add up as squares.
@@ -44,6 +44,9 @@ def main() -> None:
         lines = odds_calculator.grid(armies, foes, args.sizes, args.leaders, odds_calculator.ORDERS if args.orders == ["all"] else args.orders)
     except (army_drills.DrillError, ValueError) as e:
         p.error(str(e))
+    print("Types:", *(army_drills.described(k) for k in dict.fromkeys(k for side in (*armies, *foes) for k in side.types)), sep="\n  ")
+    if any(f.known for f in foes):
+        print("  A scout names types without a number: every garrison that fits the names is reckoned with.")
     print(f"{'men':>4} {'led by':>6}  {'win':>4} {'lost':>5}  {'who is there':>12} {'the dice':>8}  one more look")
     last = None
     for x in lines:
