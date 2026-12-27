@@ -289,13 +289,14 @@ def _half(m: Month, c, land: int, play: choose_attacks.Play | None) -> float:
 
 def settle(months: list[dict], battles: list, views: dict) -> None:
     """Add how each attack ended, once the month was hosted, and who attacked us. The view of a nation that is gone is None."""
-    fights = {(b.attacker, b.province): b for b in battles}
+    # two armies that meet in a free land: the battle is on record as the attack of one of them
+    fights = {(b.defender, b.province): b for b in battles} | {(b.attacker, b.province): b for b in battles}
     for m in months:
         m["raids"] = [{"at": b.province, "foe": b.attacker, "held": b.winner == b.defender, "lost": b.lost("defender"), "slain": b.lost("attacker")} for b in battles if b.defender == m["nation"]]
         for p in m["parties"]:
             if p["why"] == "attack":
                 b = fights.get((m["nation"], p["to"]))
-                p["end"] = ("won" if b.winner == b.attacker else "lost") if b else "walked in" if (view := views[m["nation"]]) and p["to"] in view.mine else "never arrived"
+                p["end"] = ("won" if b.winner == m["nation"] else "lost") if b else "walked in" if (view := views[m["nation"]]) and p["to"] in view.mine else "never arrived"
 
 
 # the report
