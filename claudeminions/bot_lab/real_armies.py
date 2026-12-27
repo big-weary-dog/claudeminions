@@ -150,8 +150,8 @@ def by_the_bot(a: Attack, scouted: Iterable[int]) -> Attack:
 
 def scouted(files: Iterable[Path], lot: Iterable[Attack]) -> list[tuple[int, ...]]:
     """The types that a scout had named to the bot before each of these attacks."""
-    said = {(f"{Path(file).stem} {g['map']} {g['seed']}", f["nation"], f["month"], f["land"]): f["kinds"]
-            for file in files for g in json.loads(Path(file).read_text("utf-8"))["games"] for f in g["fights"]}
+    said = {(f"{Path(file).stem} {g['map']} {g['seed']}", t["nation"], t["month"], int(land)): s["kinds"]
+            for file in files for g in json.loads(Path(file).read_text("utf-8"))["games"] for t in g["trace"] for land, s in t["sight"]["near"].items()}
     return [tuple(k for name in said[a.game, a.nation, a.month, a.land] if (k := fights._by_name().get(name))) for a in lot]
 
 
