@@ -95,6 +95,26 @@ def test_size_and_kind_decide_what_a_soldier_costs():
 
 
 @hosted
+def test_commander_points_go_down_the_queue_and_idle_ones_are_lost(world, tmp_path):
+    """docs/dominions/recruiting.md. The capital has 3 points: 4 and then 2 are done after two months, but 4 after an idle month take two as well."""
+    match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
+    orders, came = {1: [4, 2], 4: [4]}, {}
+    for month in range(1, 7):
+        view = match.view()
+        home, can = view.home, recruitable_units.hiring(view, view.home)["commanders"]
+        came[month] = len(view.orders.commanders)
+        assert land_production.fort_types.kind(view.reports[home].fort).places == 3
+        for place in orders.get(month, []):
+            price, kind = min((price, k) for k, price in can.items() if game_tables.kind(k).place == place)
+            before = view.orders.gold
+            view.orders.hire(home, [kind])
+            assert view.orders.gold == before - price                           # all of it at once
+        match.save(view)
+        match.host()
+    assert [came[month] - came[1] for month in range(1, 7)] == [0, 0, 2, 2, 2, 3]
+
+
+@hosted
 def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()

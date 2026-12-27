@@ -49,10 +49,13 @@ class Play:
     win: float = 0              # the chance to win
     prize: float = 0            # gold for the land itself, 0 if we must not touch it
     then: tuple[tuple[int, float], ...] = ()        # the lands they could take after it, and the gold each adds: see look_ahead.py
+    helped: tuple[tuple[int, float], ...] = ()      # the same if the coming recruits join them on the way
+    late: bool = False          # they wait for the recruits
+    again: Callable[[Play, Play, bool], dict[int, float]] | None = field(default=None, compare=False, repr=False)   # and if two armies meet again
 
     @property
     def total(self) -> float:
-        return self.worth + sum(gold for _, gold in self.then)
+        return self.worth + max(sum(gold for _, gold in way) for way in (self.then, self.helped))
 
 
 def dared(m: Month, t: win_chances.Target) -> float:
@@ -152,13 +155,32 @@ def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Targ
 
 
 def altogether(chosen: tuple[Play, ...]) -> float:
-    """What these plays bring. A land that several could take later counts for the one who gains most by it."""
-    now, later = {p.land for p in chosen}, {}
-    for p in chosen:
-        for land, gold in p.then:
-            if land not in now:
-                later[land] = max(gold, later.get(land, 0))
-    return sum(p.worth for p in chosen) + sum(later.values())
+    """What these plays bring. A land that several could take later counts for the one who gains most by it. If the plan says so, the coming
+    recruits may join one of the armies, the one that waits for them if there is one, and armies that part now may meet again."""
+    now = {p.land for p in chosen}
+    ways = [(dict(p.then), dict(p.helped)) for p in chosen]         # of each army, or two that meet again: without the recruits, and with them
+    waits = next((i for i, p in enumerate(chosen) if p.late), None)
+    top, single = _later(ways, now, waits), set(range(len(chosen)))
+    for i, j in combinations(range(len(chosen)), 2):
+        if (again := chosen[i].again) and {i, j} <= single:
+            met = again(chosen[i], chosen[j], False), again(chosen[i], chosen[j], True)
+            if (gold := _later(some := [({}, {}) if k == j else met if k == i else way for k, way in enumerate(ways)], now, i if waits == j else waits)) > top:
+                top, ways, single, waits = gold, some, single - {i, j}, i if waits == j else waits
+    return sum(p.worth for p in chosen) + top
+
+
+def _later(ways: list[tuple[dict[int, float], dict[int, float]]], now: set[int], waits: int | None) -> float:
+    """The gold in lands to be taken later, with the recruits where they bring most, or with the army that *waits* for them."""
+    def gold(taken: list[dict[int, float]]) -> float:
+        most: dict[int, float] = {}
+        for way in taken:
+            for land, worth in way.items():
+                if land not in now:
+                    most[land] = max(worth, most.get(land, 0))
+        return sum(most.values())
+
+    alone = [way for way, _ in ways]
+    return max([gold(alone)] + [gold(alone[:i] + [helped] + alone[i + 1:]) for i, (_, helped) in enumerate(ways) if helped and waits in (None, i)])
 
 
 def best(options: list[Play]) -> list[Play]:

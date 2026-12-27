@@ -151,3 +151,23 @@ def test_a_few_good_soldiers_get_a_captain_if_they_could_win_a_land(monkeypatch)
     assert not fort(monkeypatch, room=40)                       # a captain at home has room for them
     assert not fort(monkeypatch, sent={"1": 5})                 # last month's place went to a captain already, now it is a mage's turn
     assert fort(monkeypatch, sent={"1": 4})
+
+
+@pytest.mark.parametrize("alone, along, sure", [(1000, 1500, True), (1000, 1100, False), (1000, 1000, False)])
+def test_another_captain_has_to_bring_more_than_they_cost(monkeypatch, alone, along, sure):
+    """90 gold, 48 of upkeep in eight months, half a month of a mage's work, against what the plan is worth with them and without."""
+    from claudeminions.bot.decisions import choose_attacks, extra_captain, hire_commanders
+    from claudeminions.bot.decisions.month import Month
+    from claudeminions.bot.decisions.temperament import STEWARD, tuned
+    view = realm(someone(1, 34, 1), nation=71)
+    view.orders.provinces[1], view.reports[1].fort, view.reports[1].building = SimpleNamespace(commanders=[], troops=[]), 3, 0
+    monkeypatch.setattr(commander_skills, "leader", lambda view, n: (34, 90))
+    monkeypatch.setattr(extra_captain.building, "mason", lambda m: 0)
+    monkeypatch.setattr(extra_captain, "recruits", lambda m, n, price: Counter({38: 9 if price else 12}))
+    monkeypatch.setattr(choose_attacks, "next_levy", lambda m: Counter())
+    monkeypatch.setattr(extra_captain.hire_mages, "mage", lambda view, n, purse: (325, 160))
+    asked = []
+    monkeypatch.setattr(extra_captain, "best_plan", lambda m, n, heads, men, levy: asked.append((len(heads), len(men))) or (along if len(heads) > 1 else alone))
+    m = Month(view, tuned(STEWARD, {"officers": "valued"}))
+    assert hire_commanders.OFFICERS(m, 1, waiting=0) == sure and asked == [(2, 9), (1, 12)]
+    assert extra_captain.cost(m, 1, (34, 90)) == pytest.approx(90 + 48 + 10)

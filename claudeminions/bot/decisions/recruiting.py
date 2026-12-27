@@ -13,8 +13,8 @@ def offices(m: Month) -> list[int]:
 
 
 def recruit(m: Month, n: int) -> None:
-    """The commander of the month, then soldiers where there is a fort."""
-    hire_commanders.commander(m, n)
+    """The commanders of the month, then soldiers where there is a fort."""
+    hire_commanders.RAISING(m, n)
     if m.view.reports[n].fort:
         fort_soldiers.garrison(m, n)
 
