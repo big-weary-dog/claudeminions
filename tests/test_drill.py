@@ -7,7 +7,7 @@ import pytest
 
 from pforge.lab import drill, trial
 from pforge.lab.drill import Army, Bout, Garrison
-from pforge.players import gamedata, staged
+from pforge.players import gamedata, match, staged
 
 try:
     gamedata.kind(18)
@@ -131,6 +131,33 @@ def test_purchases_stay_within_the_scarcest_means():
 def test_only_flyers_are_told_to_fly():
     count = lambda kind: sum("fly" in s.order for a in drill.tactics(army(kind)) for s in a.squads)  # noqa: E731
     assert count(131) == 2 and count(39) == 0
+
+
+def test_a_bare_copy_keeps_every_plane_with_its_picture(tmp_path):
+    """A cave whose picture was not found lost its lands, and its rock walls stood in the lands above: orders to go there were refused."""
+    old = tmp_path / "Two_Floors"
+    old.mkdir()
+    for name in ("Two_Floors", "Two_Floors_plane2"):
+        (old / f"{name}.tga").write_bytes(b"")
+    (old / "Two_Floors.map").write_text("#imagefile Two_Floors.tga\n#terrain 1 32\n#terrain 2 4\n#neighbour 1 2\n#gate 1 1\n#start 1\n")
+    (old / "Two_Floors_plane2.map").write_text(
+        "#imagefile Two_Floors_plane2.tga\n#terrain 1 4096\n#terrain 2 68719480832\n#gate 1 1\n#land 1\n#units 5 30\n")
+    new = staged.bare(old, tmp_path / "Staged")
+    assert match.lost_pictures(old) == match.lost_pictures(new) == []
+    top, cave = ((new / f"{name}.map").read_text() for name in ("Staged", "Staged_plane2"))
+    assert "#terrain 1 0\n#terrain 2 4\n#neighbour 1 2" in top and "#terrain 2 68719480832" in cave
+    assert not any(word in top + cave for word in ("Two_Floors", "#gate", "#land", "#units"))
+
+
+def test_a_map_without_one_of_its_pictures_is_not_played(tmp_path, monkeypatch):
+    world = tmp_path / "Lost"
+    world.mkdir()
+    (world / "Lost.tga").write_bytes(b"")
+    (world / "Lost.map").write_text("#imagefile Lost.tga\n#terrain 1 0\n#start 1\n")
+    (world / "Lost_plane2.map").write_text("#imagefile Other_plane2.tga\n#terrain 1 4096\n")
+    monkeypatch.setattr(match, "_seat", lambda: (world / "Lost.map", 0, 0, 60))
+    with pytest.raises(match.MatchError, match="Other_plane2.tga"):
+        match.Match.create(tmp_path / "game", world)
 
 
 def test_strangers_in_place_of_the_staged_garrison_are_noticed():

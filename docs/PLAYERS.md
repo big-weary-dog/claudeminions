@@ -573,6 +573,9 @@ The second one prints where everyone stood after one round. That needs sacred tr
 square of each. Twenty fights take about 15 seconds. From Python, `Stage.fight` in `pforge/players/staged.py` also gives the whole battle, every
 square and every distance. The map needs neighbouring provinces without guards of their own; `out/Forge_Test` has five pairs.
 
+Until 27 December 2026 the copy lost the pictures of the cave planes, and the game laid the ground of the caves over the low-numbered lands above.
+Moves into the rock walls among them were refused. Fights staged before that on a map with caves may have stood on such ground.
+
 ### The army tester
 
 `scripts/drill.py` tries whole armies against the same 191 garrisons that our bots met in recorded games, led by the commanders they really had.

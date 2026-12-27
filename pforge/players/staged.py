@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..arena.play import plane_files
 from . import codes, gamedata
 from .battle import TICK, Battle, read_battles
 from .match import Ground, Match
@@ -77,6 +78,24 @@ class Result:
     battle: Battle
     squares: list[tuple[Who, int, int, int]] = field(default_factory=list)       # who, moment, x, y
     distances: list[tuple[Who, Who, int, int]] = field(default_factory=list)     # who, whom, moment, how far the game says it is
+
+
+def bare(world: Path, new: Path) -> Path:
+    """A copy of a map under the name of the folder *new*, with nobody and nothing in it. Its main plane is all plains and sea.
+
+    Every plane's file has to name its picture anew. A plane whose picture is missing gets no lands, and the game then lays its ground,
+    rock walls and all, over the lands of the main plane, where nobody can go any more."""
+    old = plane_files(world)[0].stem
+    shutil.copytree(world, new)
+    for file in list(new.iterdir()):
+        file.rename(file.with_name(file.name.replace(old, new.name)))
+    for i, file in enumerate(plane_files(new)):
+        text = file.read_text("utf-8").replace(old, new.name)
+        text = "\n".join(line for line in text.split("\n") if not (line.startswith("#") and line[1:].split(" ")[0] in DROP))
+        if not i:
+            text = re.sub(r"^#terrain (\d+) (\d+)", lambda m: f"#terrain {m[1]} {int(m[2]) & 4}", text, flags=re.M)
+        file.write_text(text, "utf-8")
+    return new
 
 
 class Stage:
@@ -161,13 +180,8 @@ class Stage:
     def _game(self, lines: list[str]) -> Match:
         """A new game on a bare copy of the map: nothing in it but what *lines* put there."""
         root = Path(tempfile.mkdtemp(prefix="staged_", dir=self.folder))
-        old, new = self.map.stem, root / "Staged"
-        shutil.copytree(self.world, new)
-        for file in list(new.iterdir()):
-            file.rename(file.with_name(file.name.replace(old, "Staged")))
-        text = (new / "Staged.map").read_text("utf-8").replace(old, "Staged")
-        text = "\n".join(line for line in text.split("\n") if not (line.startswith("#") and line[1:].split(" ")[0] in DROP))
-        text = re.sub(r"^#terrain (\d+) (\d+)", lambda m: f"#terrain {m[1]} {int(m[2]) & 4}", text, flags=re.M)
+        new = bare(self.world, root / "Staged")
+        text = (new / "Staged.map").read_text("utf-8")
         homes = [f"#specstart {n} {p}" for n, p in zip((LEFT, RIGHT, *OTHERS), self.starts)]
         (new / "Staged.map").write_text("\n".join([text, *homes, "", *lines, ""]), "utf-8")
         match = Match.create(root / "game", new, seats=[LEFT, RIGHT], level="easy", seed=3)
