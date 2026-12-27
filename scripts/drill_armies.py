@@ -8,7 +8,7 @@
 
 The number is the nation's. An army is squads with commas between them: how many, which troops (a number, or a name that
 only one of the nation's types has, or else only one of all), and then, if you like,
-the formation, how far ahead, how far sideways, and order/target. *tactics* tries every way to use the first squad.
+the formation, how far ahead, how far sideways, and order/target. At the end it may say who leads: "25 39 line led by 35+35". *tactics* tries every way to use the first squad.
 All armies meet the same garrisons of independents. The first figure of each line is the share of their own gold that armies brought
 through on average, counting a lost battle as nothing. Fights are kept in out/drills, so that asking again, or for more, is cheap.
 """
@@ -68,6 +68,8 @@ def main() -> None:
             print(f"{game_tables.nation(args.nation).name}: {purse.gold} gold, {purse.means.arms:.0f} resources, {purse.means.points:.0f} recruitment points a month")
             for s in army_drills.race(place, army_drills.purchases(purse, args.months, not args.alone), args.first, args.fights):
                 print(s)
+        if place.short:
+            print(f"In {place.short} fights fewer of ours fought than were ordered: a commander leads only so many.")
         if place.failed:
             print(f"{place.failed} fights could not be staged and are left out.")
     except (army_drills.DrillError, staged_battles.StageError, game_tables.DataError, OSError) as e:

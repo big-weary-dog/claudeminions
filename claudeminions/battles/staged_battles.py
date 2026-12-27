@@ -24,10 +24,12 @@ from pathlib import Path
 from ..ai_wars.play import plane_files
 from ..dominions import game_tables, order_codes
 from ..dominions.hosted_game import Ground, Match
+from . import matchups
 from .battle_log import TICK, Battle, read_battles
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight; any two would do
 OTHERS = 50, 51                         # they get the other starting places, so that nobody starts among the armies
+CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
 TRIAL = 30                              # militia, to try a province out
 HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
@@ -68,6 +70,7 @@ class Fight:
     bless: int | None = None                                            # after how many rounds (0 to 4) the squares are written down
     chiefs: list[int] = field(default_factory=list)                     # the types of the commanders of the independents
     leaders: int = 1                                                    # commanders on the left, more if its squads need them
+    captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
 
 
 Who = tuple[str, int, int]                                              # "left" or "right", which squad, which man of it
@@ -78,6 +81,8 @@ class Result:
     battle: Battle
     squares: list[tuple[Who, int, int, int]] = field(default_factory=list)       # who, moment, x, y
     distances: list[tuple[Who, Who, int, int]] = field(default_factory=list)     # who, whom, moment, how far the game says it is
+    fought: dict[str, Counter] = field(default_factory=dict)            # "left" and "right": how many of each type took part, leaders too
+    missing: dict[str, Counter] = field(default_factory=dict)           # and how many soldiers of each type were ordered and did not
 
 
 def bare(world: Path, new: Path) -> Path:
@@ -162,13 +167,13 @@ class Stage:
     @staticmethod
     def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0,
               chiefs: Sequence[int] = (), leaders: int = 1) -> list[str]:
-        """The map lines for one army. Independents are led by their own *chiefs*."""
+        """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
-            return ([f"#land {province}"] + [f'#commander "{name}"' for name in [game_tables.kind(k).name for k in chiefs] or ["Commander"]]
+            return ([f"#land {province}"] + [f"#commander {k}" for k in chiefs or [CAPTAIN]]
                     + [f"#units {s.count} {s.kind}" for s in squads])
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
-        for i in range(0, max(leaders * HEAD - HEAD + 1, len(squads)), HEAD):
-            out.append('#commander "Commander"')
+        for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
+            out.append(f"#commander {chiefs[n] if n < len(chiefs) else CAPTAIN}")
             if bless is not None:
                 out.append(f"#mag_priest {PRIEST}")
             kinds: Counter = Counter()
@@ -206,7 +211,7 @@ class Stage:
         """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
-            lines += self._army(a, LEFT, f.left, f.bless, leaders=f.leaders)
+            lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
             lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
         match = self._game(lines)
         who: dict[int, Who] = {}
@@ -235,7 +240,7 @@ class Stage:
         if strange and strict:
             raise StageError(f"Others than those staged defended {strange}.")
         self._tidy(match)
-        return [_read(battles[b], who) if b in battles and b not in strange else None for (_, b), _ in places]
+        return [_read(battles[b], who, f) if b in battles and b not in strange else None for (_, b), f in places]
 
     def _tidy(self, match: Match) -> None:
         """Throw a game away once it is read, 200 MB each. In a folder that somebody asked for, it stays."""
@@ -287,8 +292,26 @@ def _expected(battle: Battle, f: Fight) -> bool:
     return all(there[name] >= n for name, n in want.items())
 
 
-def _read(battle: Battle, who: dict[int, Who]) -> Result:
+def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], dict[str, Counter]]:
+    """Who fought on each side, and which of the soldiers that were ordered did not. Known only from a turn file, and without province defence."""
+    if not battle.certain:
+        return {}, {}
+    heads = {c.unit.number for c in battle.leaders}
+    fought, missing = {}, {}
+    for side, own in (("left", True), ("right", False)):
+        units = [u for u in battle.units if (u.owner == battle.attacker) == own]
+        men = Counter(matchups.dismounted(Counter(u.kind for u in units if u.number not in heads)))
+        led = Counter(matchups.dismounted(Counter(u.kind for u in units if u.number in heads)))
+        want: Counter = Counter()
+        for s in getattr(f, side):
+            want[s.kind] += s.count
+        fought[side], missing[side] = men + led, want - men
+    return fought, missing
+
+
+def _read(battle: Battle, who: dict[int, Who], f: Fight) -> Result:
     out, moment, far = Result(battle), 0, None
+    out.fought, out.missing = _took_part(battle, f)
     for line in battle.lines:
         if TICK.match(line):
             moment, far = moment + 1, None

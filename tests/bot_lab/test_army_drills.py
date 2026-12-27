@@ -42,7 +42,7 @@ def place(tmp_path, results=None):
             name = game_tables.kind(f.left[0].kind).name
             fell = {(name, "attacker"): lost * f.left[0].count}
             battle = SimpleNamespace(winner=staged_battles.LEFT if won else 0, fallen=lambda fell=fell: _Zero(fell))
-            yield [(i, SimpleNamespace(battle=battle))]
+            yield [(i, SimpleNamespace(battle=battle, missing={}))]
     out.stage = SimpleNamespace(months=months)
     return out
 
@@ -65,6 +65,24 @@ def test_an_army_is_read_from_words():
     for wrong in ("many Militia", "20 Unheard Of"):
         with pytest.raises(army_drills.DrillError):
             Army.read("wrong", wrong)
+
+
+def test_an_army_and_a_garrison_are_read_back_from_the_book():
+    a = Army.read("", "12 39 line 5 0 hold and attack/closest, 3 419 led by 35+437")
+    assert a.leaders == (35, 437) and Army.read("", a.key) == a
+    assert a.against(FOES[0]).captains == [35, 437]
+    assert all(Garrison.read(g.key) == g for g in army_drills.garrisons())
+    with pytest.raises(army_drills.DrillError):
+        Army.read("", "12 39 led by somebody")
+
+
+def test_a_fight_of_others_than_those_ordered_stops_an_exact_range():
+    a, foe = Army.read("", "12 39 led by 35"), Garrison((34,), ((30, 5),))
+    fought = {"left": Counter({39: 12, 35: 1}), "right": Counter({30: 5, 34: 1})}
+    army_drills._same(fought, a.against(foe))
+    for side, kind in (("left", 39), ("right", 34)):
+        with pytest.raises(army_drills.DrillError):
+            army_drills._same(fought | {side: fought[side] - Counter({kind: 1})}, a.against(foe))
 
 
 def test_fights_that_are_known_are_not_fought_again(tmp_path):
@@ -116,8 +134,19 @@ def test_the_commanders_of_a_battle_come_from_the_turn_file():
 def test_independents_are_staged_with_their_own_commanders(tmp_path):
     stage = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2)])
     lines = stage._army(2, None, [staged_battles.Squad(30, 12)], None, 0, [141, 34])
-    assert [line for line in lines if line.startswith("#commander")] == [f'#commander "{game_tables.kind(k).name}"' for k in (141, 34)]
+    assert [line for line in lines if line.startswith("#commander")] == ["#commander 141", "#commander 34"]
     assert "#units 12 30" in lines
+    ours = stage._army(1, 61, [staged_battles.Squad(30, 12)] * 5, None, chiefs=[35])
+    assert [line for line in ours if line.startswith("#commander")] == ["#commander 35", "#commander 34"]
+
+
+def test_soldiers_who_stayed_out_of_a_fight_are_missed():
+    unit = lambda number, kind, owner: SimpleNamespace(number=number, kind=kind, owner=owner)      # noqa: E731
+    units = [unit(1, 34, 61), *(unit(n, 39, 61) for n in range(2, 52)), unit(60, 35, 0), unit(61, 30, 0)]
+    battle = SimpleNamespace(certain=True, attacker=61, units=units, leaders=[SimpleNamespace(unit=units[0]), SimpleNamespace(unit=units[-2])])
+    fought, missing = staged_battles._took_part(battle, staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 1)], wild=True))
+    assert missing == {"left": Counter({39: 10}), "right": Counter()}
+    assert fought == {"left": Counter({39: 50, 34: 1}), "right": Counter({30: 1, 35: 1})}
 
 
 def test_purchases_stay_within_the_scarcest_means():

@@ -39,6 +39,10 @@ def main() -> None:
         sys.exit(str(e))
     won = Counter("left" if r.battle.winner == LEFT else "right" for r in results)
     print(f"The left wins {won['left']} and the right {won['right']} of {len(results)}.")
+    for side in ("left", "right"):
+        if short := [r.missing[side] for r in results if r.missing.get(side)]:
+            print(f"In {len(short)} of them fewer fought on the {side} than were ordered. Missing in the first: "
+                  + ", ".join(f"{n} {game_tables.kind(k).name} ({k})" for k, n in short[0].items()))
     if args.bless is not None:
         print(picture(results[0]))
 

@@ -37,6 +37,9 @@ SPLITS = (0.5,)                         # how a mixed purchase divides the money
 KEEP = 0.5                              # of the armies in a race, how many go on to the next round
 
 
+LED_BY = " led by "
+
+
 class DrillError(Exception):
     """An army or a drill that makes no sense."""
 
@@ -86,21 +89,30 @@ def troops_of(nation: int) -> tuple[int, ...]:
 class Army:
     name: str
     squads: tuple[Squad, ...]
+    leaders: tuple[int, ...] = ()       # the types of its commanders; without any, plain ones lead
 
     @classmethod
     def read(cls, name: str, text: str, nation: int = 0) -> Army:
-        return cls(name, tuple(squads(text, troops_of(nation) if nation else ())))
+        """Squads, and then perhaps who leads them, by number: "25 39 line led by 35+35"."""
+        men, _, heads = text.partition(LED_BY)
+        if heads and not all(h.strip().isdigit() for h in heads.split("+")):
+            raise DrillError(f'"{heads}" are no numbers of commanders. Write for example "25 39 led by 35+35".')
+        return cls(name, tuple(squads(men, troops_of(nation) if nation else ())), tuple(int(h) for h in heads.split("+")) if heads else ())
 
     @property
     def key(self) -> str:
-        return ", ".join(f"{s.count} {s.kind} {s.formation} {s.x} {s.y} {s.order}/{s.target}" for s in self.squads)
+        men = ", ".join(f"{s.count} {s.kind} {s.formation} {s.x} {s.y} {s.order}/{s.target}" for s in self.squads)
+        return men + (LED_BY + "+".join(map(str, self.leaders)) if self.leaders else "")
+
+    def against(self, foe: Garrison) -> Fight:
+        return Fight(list(self.squads), [Squad(k, n) for k, n in foe.troops], wild=True, chiefs=list(foe.chiefs), captains=list(self.leaders))
 
     @cached_property
     def gold(self) -> int:
         return sum(s.count * game_tables.gold(s.kind) for s in self.squads)
 
     def __add__(self, other: Army) -> Army:
-        return Army(f"{self.name} + {other.name}", self.squads + other.squads)
+        return Army(f"{self.name} + {other.name}", self.squads + other.squads, self.leaders + other.leaders)
 
 
 # foes
@@ -109,6 +121,11 @@ class Army:
 class Garrison:
     chiefs: tuple[int, ...]             # the types of the commanders
     troops: tuple[tuple[int, int], ...] # (type, number)
+
+    @classmethod
+    def read(cls, key: str) -> Garrison:
+        chiefs, _, men = key.partition(": ")
+        return cls(tuple(map(int, chiefs.split("+"))), tuple((int(k), int(n)) for k, n in (part.split("x") for part in men.split())))
 
     @property
     def key(self) -> str:
@@ -157,12 +174,13 @@ class Bout:
 class Range:
     """A place to fight, and everything that was fought there."""
 
-    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None):
+    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None, exact: bool = False):
+        """With *exact*, a fight counts only if everybody who was ordered took part and nobody else."""
         self.book, self.foes = Path(book), foes or garrisons()
         self.known: dict[tuple[str, str], Bout] = {}
-        self.failed = 0
+        self.failed, self.short, self.exact = 0, 0, exact
         places = self.book.with_suffix(f".{Path(world).name}.places")
-        self.stage = Stage(world, folder, exact=False, pairs=json.loads(places.read_text()) if places.exists() else None)
+        self.stage = Stage(world, folder, exact=exact, pairs=json.loads(places.read_text()) if places.exists() else None)
         self.book.parent.mkdir(parents=True, exist_ok=True)
         if not places.exists():
             places.write_text(json.dumps(self.stage.pairs))
@@ -174,16 +192,22 @@ class Range:
     def fight(self, armies: Iterable[Army], foes: Iterable[int]) -> None:
         """Every army against each of these foes (their places in the list), leaving out what is known."""
         foes = list(foes)
-        jobs = {(a.key, self.foes[f].key): (a, self.foes[f]) for f in foes for a in armies}
+        self.meet((a, self.foes[f]) for f in foes for a in armies)
+
+    def meet(self, pairs: Iterable[tuple[Army, Garrison]]) -> None:
+        """Each of these armies against its own foe, leaving out what is known."""
+        jobs = {(a.key, g.key): (a, g) for a, g in pairs}
         jobs = [(key, *job) for key, job in jobs.items() if key not in self.known]
         with self.book.open("a", encoding="utf-8") as out:
-            for results in self.stage.months([Fight(list(a.squads), [Squad(k, n) for k, n in g.troops], wild=True, chiefs=list(g.chiefs))
-                                              for _, a, g in jobs]):
+            for results in self.stage.months([a.against(g) for _, a, g in jobs]):
                 for i, result in results:
                     if result is None:
                         self.failed += 1
                         continue
-                    key, army, _ = jobs[i]
+                    key, army, foe = jobs[i]
+                    if self.exact:
+                        _same(result.fought, army.against(foe))
+                    self.short += bool(result.missing.get("left"))
                     fell = result.battle.fallen()
                     dead = sum(min(n, fell[game_tables.kind(k).name, "attacker"]) * game_tables.gold(k) for k, n in _counts(army).items())
                     self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / army.gold, 3))
@@ -193,6 +217,15 @@ class Range:
     def bouts(self, army: Army, foes: Iterable[int] | None = None) -> dict[int, Bout]:
         which = range(len(self.foes)) if foes is None else foes
         return {f: self.known[key] for f in which if (key := (army.key, self.foes[f].key)) in self.known}
+
+
+def _same(fought: dict[str, Counter], ordered: Fight) -> None:
+    for side, squads_, heads in (("left", ordered.left, ordered.captains), ("right", ordered.right, ordered.chiefs)):
+        want = Counter(heads)
+        for s in squads_:
+            want[s.kind] += s.count
+        if fought.get(side) != want:
+            raise DrillError(f"Others fought on the {side} than were ordered. Ordered: {dict(want)}. Fought: {dict(fought.get(side, {}))}.")
 
 
 def _counts(army: Army) -> Counter:
