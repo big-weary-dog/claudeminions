@@ -52,3 +52,19 @@ def test_a_method_is_cut_out_whole():
     assert "n = 1;" in cut and "two" not in cut and cut.count("{") == cut.count("}")
     with pytest.raises(SystemExit, match="three"):
         maker.cut_out(text, ("three",))
+
+
+def test_a_stopped_run_leaves_no_half_folder(tmp_path, monkeypatch):
+    made, there = tmp_path / "made", tmp_path / "there"
+    made.mkdir()
+    (made / "a").write_text("a")
+
+    def stopped(made, to):
+        Path(to).mkdir()
+        raise KeyboardInterrupt
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        m.setattr(maker.shutil, "copytree", stopped)
+        maker.keep(made, there)
+    assert not there.exists()
+    maker.keep(made, there)
+    assert (there / "a").read_text() == "a" and sorted(p.name for p in tmp_path.iterdir()) == ["made", "there"]

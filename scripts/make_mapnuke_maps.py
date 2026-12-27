@@ -43,8 +43,19 @@ def fetched(home: Path) -> Path:
             for command in (["init", "-q"], ["remote", "add", "origin", SOURCE], ["sparse-checkout", "set", "--no-cone", *WANTED],
                             ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", VERSION], ["checkout", "-q", VERSION]):
                 subprocess.run(["git", "-C", place, *command], check=True)
-            shutil.copytree(place, source)
+            keep(Path(place), source)
     return source / "Assets"
+
+
+def keep(made: Path, there: Path) -> None:
+    """Puts a finished folder in its place in one step, so that a run that was stopped leaves no half of one behind."""
+    with tempfile.TemporaryDirectory(dir=there.parent) as place:
+        whole = shutil.copytree(made, Path(place) / "whole")
+        try:
+            whole.rename(there)
+        except OSError:
+            if not there.exists():                  # otherwise another run was quicker; then theirs is the one
+                raise
 
 
 def cut_out(text: str, names: tuple[str, ...] = CUT) -> str:
@@ -74,7 +85,7 @@ def built(home: Path, assets: Path, dotnet: str) -> Path:
                                   f"-p:MapNuke={(assets / 'Scripts').resolve()}"], capture_output=True, text=True, env=quiet())
             if run.returncode:
                 raise SystemExit("The build failed:\n" + "\n".join(sorted({line for line in run.stdout.splitlines() if "error" in line})[:20]))
-            shutil.copytree(Path(place) / "program", program)
+            keep(Path(place) / "program", program)
     return program / "mapnuke.dll"
 
 
