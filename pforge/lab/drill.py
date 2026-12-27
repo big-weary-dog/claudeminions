@@ -24,7 +24,7 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean, stdev
 
-from ..players import codes, gamedata, lineup
+from ..players import codes, gamedata, lineup, matchup
 from ..players.match import Match
 from ..players.staged import LEFT, Fight, Squad, Stage, StageError
 from ..players.ask import hiring, means
@@ -113,8 +113,7 @@ def collect(files: Iterable[Path], months: int = 8, most: int = 200) -> list[Gar
         for game in json.loads(Path(file).read_text("utf-8"))["games"]:
             for f in game["fights"]:
                 if f["foe"] == 0 and f["month"] <= months:
-                    here = Counter({int(k): n for k, n in f["theirs"].items()})
-                    here -= Counter(m for k in list(here) for m in [gamedata.kind(k).value(gamedata.MOUNT)] * here[k])
+                    here = Counter(matchup.dismounted({int(k): n for k, n in f["theirs"].items()}))
                     g = Garrison(tuple(f["chiefs"]), tuple(sorted((here - Counter(f["chiefs"])).items())))
                     if g.troops and g.chiefs:
                         met[g.key] = g

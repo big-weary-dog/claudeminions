@@ -46,6 +46,12 @@ def test_horses_do_not_make_a_small_party_larger_but_elephants_do():
     assert party.body({MAMMOTH: 2}) > 2 * gamedata.kind(MAMMOTH).health
 
 
+def test_the_crew_of_a_mammoth_counts_as_well():
+    beast = gamedata.kind(MAMMOTH)
+    assert beast.crew
+    assert party.body({MAMMOTH: 2}) == 2 * sum(min(40, x.health) for x in (beast, beast.rides, *beast.crew))
+
+
 def test_a_local_leader_beats_a_better_one_who_takes_the_place_of_a_mage():
     here, there = hire.Offer(7, COMMANDER, 55, False), hire.Offer(1, COMMANDER, 45, True)
     assert hire.captain([there, here], 30) == here

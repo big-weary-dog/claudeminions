@@ -56,3 +56,21 @@ def test_odds_are_corrected_as_far_as_we_ask():
 def test_berserkers_hold_longer():
     wild = next(k for k in map(gamedata.kind, range(1, 3000)) if k.abilities.get("berserk", 0) > 0 and not k.rides)
     assert clash._facts(wild.number).courage == wild.morale + clash.FURY
+
+
+def test_the_archers_on_a_mammoth_count_and_shoot_on_the_way(monkeypatch):
+    MAMMOTH, ours = 419, [troops(419, 6), chief(LEADER)]
+    assert clash.men([troops(MAMMOTH, 6), troops(HEAVY, 10), chief(LEADER)]) == 28
+    full, bare = [], []
+    clash.play(ours, army(HEAVY, 60), tale=full)
+    cached = clash._facts, clash._strikes
+    try:
+        monkeypatch.setattr(clash, "_crew", lambda kind: ())
+        for f in cached:
+            f.cache_clear()
+        clash.play(ours, army(HEAVY, 60), tale=bare)
+    finally:
+        for f in cached:
+            f.cache_clear()
+    assert len(full) < len(bare)                    # over sooner, and further on in every round until then
+    assert all(a[0] >= b[0] and a[1] <= b[1] for a, b in zip(full, bare)) and full[1][1] < bare[1][1]

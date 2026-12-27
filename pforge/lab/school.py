@@ -55,7 +55,7 @@ def cases(games: Iterable[dict], nations: bool = False) -> list[Case]:
             if (f["foe"] > 4) != nations or not f["ours"] or not f["theirs"]:
                 continue
             a = scores.met(f)
-            men = round(sum(x.count for x in a.ours if not x.chief))
+            men = round(clash.men(a.ours))
             if a.truth and a.guess and men:
                 key = scores.start(g), f["month"], f["nation"], str(sorted(f["ours"].items())), str(sorted(f["theirs"].items()))
                 out[key] = Case(a.ours, a.truth, a.guess, men, bool(f["won"]), scores.start(g), f["nation"])

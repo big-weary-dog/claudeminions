@@ -132,3 +132,62 @@ def test_the_heat_of_a_body_counts_though_no_word_names_it():
     hot = next(k for k in map(gamedata.kind, range(1, 3000)) if matchup.HEAT in k.flags and "heat" not in k.abilities)
     assert matchup._spirit(hot.number, 0.0) >= 1.3 * 0.74                   # even if they are undisciplined
     assert any(matchup.HEAT in gamedata.kind(n).flags for n in (82, 90))    # Abysians
+
+
+def test_a_mammoth_brings_its_rider_and_both_archers_and_they_are_counted_once():
+    rider = gamedata.kind(419)
+    whole = matchup.riders({419: 6, KNIGHT: 4})
+    assert whole[rider.rides.number] == 6 and whole[rider.crew[0].number] == 12 and whole[gamedata.kind(KNIGHT).rides.number] == 4
+    assert matchup.dismounted(whole) == {419: 6, KNIGHT: 4}
+    assert matchup.dismounted(matchup.riders({419: 6}) | {rider.crew[0].number: 15}) == {419: 6, rider.crew[0].number: 3}
+
+
+def test_an_order_file_lists_horses_and_crews_but_an_army_has_them_once():
+    from collections import Counter
+
+    from pforge.players.ask import fights, strength
+    whole = matchup.riders({419: 6, KNIGHT: 4, MILITIA: 10})
+    captain = SimpleNamespace(unit=SimpleNamespace(kind=44))                                        # a Mounted Commander, whose horse is listed too
+    units = [SimpleNamespace(kind=k) for k, n in whole.items() for _ in range(n)] + [SimpleNamespace(kind=gamedata.kind(44).rides.number)]
+    view = SimpleNamespace(orders=SimpleNamespace(army=lambda c: units))
+    assert strength.soldiers(view, [captain]) == Counter({419: 6, KNIGHT: 4, MILITIA: 10})
+    us = fights.Army.of(view, [captain])
+    assert {g.kind: g.count for g in us.line} == {419: 6, KNIGHT: 4, MILITIA: 10, 44: 1}
+    assert us.bodies[gamedata.kind(419).rides.number] == 6 and us.men == 18 + 4 + 10 + 1
+
+
+def test_men_are_counted_without_horses_and_with_the_archers_on_a_mammoth():
+    from collections import Counter
+
+    from pforge.players.ask import fights, strength
+    units = [SimpleNamespace(kind=k) for k, n in matchup.riders({419: 6, KNIGHT: 4, MILITIA: 10}).items() for _ in range(n)]
+    team = [SimpleNamespace(unit=SimpleNamespace(kind=34))]
+    view = SimpleNamespace(orders=SimpleNamespace(army=lambda c: units))
+    assert strength.men(view, team) == 3 * 6 + 4 + 10 and strength.men(view, team, Counter({KNIGHT: 5})) == 37
+    assert fights.Army.of(view, team).men == strength.men(view, team) + 1
+    assert fights.wanted(view, team, SimpleNamespace(odds=1.0), 2.0) == 20             # as many riders and men on foot as there are
+
+
+def test_a_recorded_army_names_each_rider_once_also_where_two_kinds_ride_the_same_horse():
+    from pforge.lab import scores_board_obs, scores_fights
+    heavy, chief = 19, 45                                                               # a Heavy Cavalry and a commander on the same horse
+    horse = gamedata.kind(heavy).rides.number
+    assert gamedata.kind(chief).rides.number == horse
+    listed = {str(k): n for k, n in matchup.riders({heavy: 7, chief: 3, 419: 6, MILITIA: 10}).items()}
+    assert scores_fights._dismounted(listed) == {heavy: 7, chief: 3, 419: 6, MILITIA: 10}
+    archer = gamedata.kind(419).crew[0]
+    assert scores_board_obs.fallen_gold({gamedata.kind(419).name: 1, archer.name: 2}) == gamedata.gold(419)
+
+
+def test_no_table_of_garrisons_lists_horses_or_crews():
+    import json
+
+    from pforge.lab import drill
+    from pforge.players.ask import scouting
+    rows = [g for r in json.loads(scouting.TABLE.read_text("utf-8"))["named"] for g in r["garrisons"]]
+    lots = [(g["chiefs"], g["troops"]) for g in rows] + [([[k, 1] for k in g.chiefs], g.troops) for g in drill.garrisons()]
+    for chiefs, troops in lots:
+        whole = dict(map(tuple, chiefs))
+        for k, n in troops:
+            whole[k] = whole.get(k, 0) + n
+        assert matchup.dismounted(whole) == whole

@@ -50,9 +50,11 @@ def single_use(kind: int) -> bool:
 
 def body(men: Men) -> int:
     """Hit points of all of them, none counted for more than 40: a giant is still only one man to surround. Mounts count only if
-    they trample. Horses did not help a small party in the staged fights, elephants, mammoths and chariots did."""
+    they trample. Horses did not help a small party in the staged fights, elephants, mammoths and chariots did. So does the crew
+    behind the rider: they fight on when he is dead."""
     kinds = [(gamedata.kind(k), n) for k, n in men.items()]
-    return sum((min(k.health, 40) + (min(k.rides.health, 40) if k.rides and k.rides.tramples else 0)) * n for k, n in kinds)
+    return sum((min(k.health, 40) + (min(k.rides.health, 40) if k.rides and k.rides.tramples else 0)
+                + sum(min(c.health, 40) for c in k.crew)) * n for k, n in kinds)
 
 
 def worth(men: Men, chief: int, foes: list[clash.Force]) -> float:

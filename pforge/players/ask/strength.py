@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from functools import lru_cache
 
-from .. import gamedata, lineup, matchup
+from .. import clash, gamedata, lineup, matchup
 from ..orders import Commander
 
 LEADER = 34                 # a plain Commander, for leaders that scouts do not describe
@@ -42,17 +42,28 @@ def worth(kind: int) -> float:
 
 
 def mounted(kind: int) -> float:
-    """The worth of a rider together with the horse, which fights and dies on its own. Scouts report only the rider."""
-    mount = gamedata.kind(kind).value(gamedata.MOUNT)
-    return worth(kind) + (worth(mount) if mount > 0 else 0)
+    """The worth of a rider together with the horse and the rest of the crew, who fight and die on their own. Scouts report only the rider."""
+    return sum(worth(k) * n for k, n in matchup.riders({kind: 1}).items())
 
 
 def army(view, team: list[Commander]) -> float:
     return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(c.unit.kind) for c in team)
 
 
+def soldiers(view, team: list[Commander]) -> Counter:
+    """Their soldiers by type, riders counted once: an order file lists horses and crews as units of their own, those of the leaders too."""
+    heads = Counter(c.unit.kind for c in team)
+    return Counter(matchup.dismounted(heads + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
+
+
+def men(view, team: list[Commander], more: Counter = Counter()) -> int:
+    """How many soldiers a forecast counts in an army, with *more* if you like: `soldiers`, and everybody else on a mammoth's back. No beasts,
+    no leaders."""
+    return round(clash.men([clash.troops(k, n) for k, n in (soldiers(view, team) + more).items()]))
+
+
 def bodies(view, team: list[Commander]) -> dict[int, float]:
     """Everyone in this army by type, horses too. Those whose orders win fights by themselves count for more."""
-    men = Counter(u.kind for c in team for u in view.orders.army(c))
+    men = soldiers(view, team)
     heads = Counter(c.unit.kind for c in team)
     return matchup.riders({k: heads[k] + men[k] * lineup.counts(k) for k in men.keys() | heads.keys()})

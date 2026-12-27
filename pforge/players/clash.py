@@ -110,6 +110,11 @@ def drawn(men: dict[int, float], chiefs: dict[int, int]) -> list[Group]:
     return out + [chief(k, n) for k, n in sorted(chiefs.items())]
 
 
+def men(army: Force) -> float:
+    """How many soldiers that is: everybody on a mammoth's back, but no beasts and no leaders."""
+    return sum(g.count * (1 + len(_crew(g.kind))) for g in army if not g.chief)
+
+
 class Blows(NamedTuple):
     """Health that one soldier takes from another in a round."""
     melee: float
@@ -122,7 +127,7 @@ class Blows(NamedTuple):
 @lru_cache(None)
 def _strikes(who: int, whom: int, press: float) -> Blows:
     """What one soldier of a type does to one of another, horses and all: `matchup._blows` for both halves of a rider."""
-    ours, theirs = _halves(who), _halves(whom)
+    ours, theirs = _halves(who) + _crew(who), _halves(whom)
     out = [0.0] * 5
     for a in ours:
         for b in theirs:
@@ -135,6 +140,12 @@ def _strikes(who: int, whom: int, press: float) -> Blows:
 def _halves(kind: int) -> tuple[int, ...]:
     mount = gamedata.kind(kind).rides
     return (kind, mount.number) if mount else (kind,)
+
+
+@lru_cache(None)
+def _crew(kind: int) -> tuple[int, ...]:
+    """The others on a beast's back. They strike as the rider does and shoot on the way. Counting their health as well made no forecast better."""
+    return tuple(k.number for k in gamedata.kind(kind).crew)
 
 
 @lru_cache(None)
@@ -160,6 +171,7 @@ class Facts(NamedTuple):
     burden: float
     flies: bool
     volleys: int
+    aboard: int                 # volleys of those who shoot from a beast's back
     rough: bool                 # undisciplined
     calm: bool                  # never runs
     passes: bool                # rides or tramples, and is struck at less
@@ -170,22 +182,23 @@ def _facts(kind: int) -> Facts:
     k = gamedata.kind(kind)
     halves = [gamedata.kind(n) for n in _halves(kind)]
     many = len(halves)
+    aboard = max((a.shots for n in _crew(kind) for a in gamedata.kind(n).arsenal if a.far and a.shots > 3), default=0)
     return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
                  courage=k.morale + FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
-                 volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), rough="undisciplined" in k.abilities, calm=k.morale >= 30,
+                 volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, rough="undisciplined" in k.abilities, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
 
 
 class _Squad:
     """A group as the fight goes on."""
-    __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "calm", "passes",
+    __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
                  "courage", "alive", "stay", "fresh", "tired", "at", "whole")
 
     def __init__(self, g: Group, t: Tuning):
         f = _facts(g.kind)
         self.kind, self.count, self.order, self.target, self.chief = g.kind, g.count, g.order, g.target, g.chief
         self.health, self.size, self.pace, self.burden, self.flies = f.health, f.size, f.pace, f.burden, f.flies
-        self.volleys, self.calm, self.passes = f.volleys, f.calm, f.passes
+        self.volleys, self.aboard, self.calm, self.passes = f.volleys, f.aboard, f.calm, f.passes
         self.courage = f.courage + (t.rough if f.rough else t.nerve if not g.chief else 0)
         self.alive = self.stay = self.fresh = 1.0                       # shares: not dead, not running, lance unused
         self.at, self.tired = float(g.x), 0.0
@@ -236,6 +249,8 @@ def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float
         elif s.order == "fire" and s.volleys > 0 and not met:
             _shoot(s, aims, t, gap, hits)
         elif not s.order.startswith("hold") or now >= WAIT or met:
+            if s.aboard > 0:
+                _loose(s, aims, t, gap, hits)
             _fight(now, s, aims, them, t, gap, busy, hits)
 
 
@@ -249,6 +264,16 @@ def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], t: Tuning, gap: float, h
     s.volleys -= 1
     for f, part in aims:
         force = landing(precision, gap - s.at - f.at, f.men) * _strikes(s.kind, f.kind, 0).shot
+        hits[id(f)] = hits.get(id(f), 0) + part * s.men * t.arrow * force
+
+
+def _loose(s: _Squad, aims: list[tuple[_Squad, float]], t: Tuning, gap: float, hits: dict[int, float]) -> None:
+    """What the crew of a beast shoots while it walks or tramples."""
+    precision, reach = _bow(_crew(s.kind)[0])
+    near = [(f, part) for f, part in aims if gap - s.at - f.at <= reach]
+    s.aboard -= bool(near)
+    for f, part in near:
+        force = landing(precision, max(0, gap - s.at - f.at), f.men) * _strikes(s.kind, f.kind, 0).shot
         hits[id(f)] = hits.get(id(f), 0) + part * s.men * t.arrow * force
 
 

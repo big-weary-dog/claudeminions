@@ -95,7 +95,7 @@ class Forecast:
         return clash.blended(math.exp(added), edge, self.play, self.blend) * math.exp(self.lessons(ours, theirs) if self.lessons else 0)
 
     def __call__(self, ours: clash.Force, theirs: clash.Force, ground: Ground = Ground()) -> Outcome:
-        odds, men = self.odds(ours, theirs), sum(g.count for g in ours if not g.chief)
+        odds, men = self.odds(ours, theirs), clash.men(ours)
         return Outcome(self.curve.chance(odds, ground.nation, men), self.curve.losses(odds, ground.nation, men), odds)
 
 

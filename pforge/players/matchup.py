@@ -163,13 +163,29 @@ def value(kind: int, foes: Army, w: Weights = WEIGHTS, line: float = 1.0) -> flo
 
 
 def riders(army: Army) -> dict[int, float]:
-    """The same army with the horses, which fight and die on their own. Scouts and rosters name only the rider."""
+    """The same army with the horses and with the others on a beast's back, who all fight and die on their own. Scouts and rosters name only
+    the rider."""
     out = dict(army)
     for kind, n in army.items():
-        mount = gamedata.kind(kind).value(gamedata.MOUNT)
-        if mount > 0:
-            out[mount] = out.get(mount, 0) + n
+        for other in _with(kind):
+            out[other] = out.get(other, 0) + n
     return out
+
+
+def dismounted(army: Army) -> dict[int, float]:
+    """The other way round, for turn and order files, which list a mammoth, its rider and both archers one by one. Archers beyond those stay."""
+    out = dict(army)
+    for kind, n in army.items():
+        for other in _with(kind):
+            out[other] = out.get(other, 0) - n
+    return {k: n for k, n in out.items() if n > 0}
+
+
+@lru_cache(None)
+def _with(rider: int) -> tuple[int, ...]:
+    """Whom the game lists beside a rider: the mount and the rest of the crew."""
+    k = gamedata.kind(rider)
+    return tuple(x.number for x in ((k.rides,) if k.rides else ()) + k.crew)
 
 
 def merit(kind: int, foes: Army, w: Weights = WEIGHTS) -> float:

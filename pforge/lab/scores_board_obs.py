@@ -64,7 +64,7 @@ def nth_attack(g: dict, nth: int) -> list[Ob]:
 
 
 def party(ours: dict) -> int:
-    """Soldiers in an attack, without their leaders and mounts."""
+    """Soldiers in an attack, without their leaders, each rider once."""
     men = _dismounted(ours)
     return sum((men - _heads(men)).values())
 
@@ -84,14 +84,15 @@ def attacks(g: dict, months: int = YEAR, rivals: bool = False) -> list[Ob]:
 
 
 @lru_cache(None)
-def mounts() -> frozenset[int]:
-    return frozenset(m for k in gamedata.kinds() if (m := k.value(gamedata.MOUNT)) > 0)
+def unpaid() -> frozenset[int]:
+    """Horses, and the crews of mammoths and chariots: bought with their rider."""
+    return frozenset(x.number for k in gamedata.kinds() for x in (k.rides, *k.crew) if x)
 
 
 def fallen_gold(fell: dict[str, int]) -> int:
-    """What the attacker's dead soldiers cost. Commanders are written by their own names, which are no type, and a dead mount was paid for
-    with its rider."""
-    return sum(gamedata.gold(k) * n for name, n in fell.items() if (k := _by_name().get(name)) and k not in mounts())
+    """What the attacker's dead soldiers cost. Commanders are written by their own names, which are no type, and a dead horse or archer on
+    a mammoth was paid for with the rider."""
+    return sum(gamedata.gold(k) * n for name, n in fell.items() if (k := _by_name().get(name)) and k not in unpaid())
 
 
 def price(g: dict) -> list[Ob]:

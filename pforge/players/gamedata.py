@@ -176,6 +176,7 @@ class Arm:
     cuts: float = 0
     both: int = 0                               # the strength behind a weapon that takes both hands
     reach: int = 0                              # squares it flies
+    charges: bool = False                       # a lance of any sort: the first blow does more
 
     @property
     def far(self) -> bool:
@@ -235,6 +236,12 @@ class Kind:
     def rides(self) -> Kind | None:
         mount = self.value(MOUNT)
         return kind(mount) if mount > 0 and mount != self.number else None
+
+    @property
+    def crew(self) -> tuple["Kind", ...]:
+        """Who else sits on the mount, such as the two archers on a mammoth."""
+        more = self.abilities.get("coridermnr", 0)
+        return (kind(more),) * (self.abilities.get("nofriders", 1) - 1) if more else ()
 
     @property
     def pace(self) -> int:
@@ -361,7 +368,7 @@ class Kind:
                                times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
                                not far and ammo == 1, bool(bits & 64), bool(bits & 128),
                                *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0,
-                               row[10] if row[10] >= 0 else self.strength // -row[10]))
+                               row[10] if row[10] >= 0 else self.strength // -row[10], bool(bits >> 31 & 1)))
                 held.append(not far and not bits >> 27 & 1)             # no hoof, bite or lance: those come on top
         if sum(held) > 1:                                               # two weapons get in each other's way, by how long they are
             hinder = max(0, sum(a.length for a, h in zip(out, held) if h) - self.abilities.get("ambidextrous", 0))

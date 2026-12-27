@@ -34,9 +34,8 @@ class Army:
         """These commanders with their soldiers, and *more* if you like."""
         bodies = Counter(strength.bodies(view, team))
         bodies.update(matchup.riders({k: n * lineup.counts(k) for k, n in more.items()}))
-        troops = Counter(u.kind for c in team for u in view.orders.army(c)) + more
-        return cls(strength.army(view, team) + sum(strength.worth(k) * n for k, n in more.items()), bodies,
-                   clash.drawn(troops, Counter(c.unit.kind for c in team)), sum(len(view.orders.army(c)) for c in team) + len(team) + sum(more.values()))
+        line = clash.drawn(strength.soldiers(view, team) + more, Counter(c.unit.kind for c in team))
+        return cls(strength.army(view, team) + sum(strength.mounted(k) * n for k, n in more.items()), bodies, line, strength.men(view, team, more) + len(team))
 
 
 @dataclass
@@ -94,7 +93,7 @@ def by_strength(us: Army, foe: Foe, crowding: float) -> float:
 
 def wanted(view, team: list[Commander], t, odds: float) -> int:
     """How many more soldiers like the ones we have it takes to attack *t* at these odds. 0 if there are enough."""
-    men = sum(len(view.orders.army(c)) for c in team)
+    men = sum(strength.soldiers(view, team).values())
     return max(0, math.ceil(men * (odds / max(t.odds, 0.01) - 1)))
 
 

@@ -5,7 +5,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import NamedTuple
 
-from ..players import clash, gamedata
+from ..players import clash, gamedata, matchup
 from ..players.ask import strength
 from ..players.ask.fights import UNSEEN
 from ..players.dials import Dials
@@ -30,10 +30,8 @@ def sides(d: dict) -> tuple[list[clash.Group], list[clash.Group]]:
 
 
 def _dismounted(army: dict) -> Counter:
-    """The turn file lists horses as units of their own. Everything else here names only the rider."""
-    out = Counter({int(k): n for k, n in army.items()})
-    out -= Counter({m: n for k, n in list(out.items()) if (m := gamedata.kind(k).value(gamedata.MOUNT)) > 0})
-    return out
+    """The turn file lists horses and crews as units of their own. Everything else here names only the rider."""
+    return Counter(matchup.dismounted({int(k): n for k, n in army.items()}))
 
 
 @lru_cache(None)

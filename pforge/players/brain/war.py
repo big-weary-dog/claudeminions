@@ -111,6 +111,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
     view, dials, go, out = m.view, m.dials, MARCHING(m), {}
     prices = [price(view, p) for p in parties]
     might = [strength.army(view, list(p.team)) for p in parties]
+    soldiers = [strength.men(view, p.team, p.recruits) for p in parties]
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
     for meet in sorted(meets):
         steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
@@ -122,7 +123,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[forecast.Target], 
             if not team or fetch and meet != fetch and all(c.unit.province != fetch for c in team):
                 continue                                        # nobody would lead the recruits there
             more = sum((parties[i].recruits for i in group), Counter())
-            men = sum(len(view.orders.army(c)) for c in team) + sum(more.values())
+            men = sum(soldiers[i] for i in group)
             months, cost = max(steps[i] for i in group), sum(prices[i] for i in group)
             if fetch and (months := max(months, led(go, team, more, meet, fetch))) > dials.gather:
                 continue
@@ -244,6 +245,6 @@ def war(m: Month) -> None:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")
     for team in teams:
-        if sum(len(m.f.army(c)) for c in team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
+        if strength.men(m.view, team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
             marches.ONWARD(m, team)
     m.mark("onward")

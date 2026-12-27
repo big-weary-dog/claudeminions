@@ -63,7 +63,7 @@ def met(battle) -> dict | None:
     left = [u.kind for u in battle.units if u.owner == foe and u.number not in gone]
     side = "attacker" if battle.attacker == foe else "defender"
     mounts = {gamedata.kind(k).value(gamedata.MOUNT) for k in {u.kind for u in battle.units}}
-    kinds = Counter(k for k in left if k not in mounts)
+    kinds = Counter({k: n for k, n in matchup.dismounted(Counter(left)).items() if k not in mounts})
     names = {gamedata.kind(k).name: k for k in kinds}
     for (name, whose), many in battle.ran.items():          # independents who run away never come back
         if whose == side and (k := names.get(name) or names.get(name.split(" the ")[-1])):
