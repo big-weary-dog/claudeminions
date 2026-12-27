@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from claudeminions.dominions import constants as K, export, install, lint, map_writer, run_game
+from claudeminions.dominions.hosted_game import Ground
 from claudeminions.dominions.map_reader import read_map, read_tga
 from claudeminions.map_maker.make_map import forge_one
 from claudeminions.map_maker.world.config import MapConfig
@@ -121,6 +122,7 @@ def test_specstart_uses_global_numbers_for_the_underworld(tmp_path):
     assert set(spec) == {60, 50, 59}
     pi, prov = w.starts()[2]
     assert pi == 1 and spec[59] == len(w.planes[0].provinces) + r.numbers[1][prov]
+    assert Ground.read(r.folder).starts == 3        # each start stands in the file twice, as #start and as #specstart
 
 
 @pytest.mark.parametrize("code,edit", [

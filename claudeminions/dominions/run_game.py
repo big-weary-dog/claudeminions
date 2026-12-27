@@ -207,6 +207,11 @@ def rivals(era: int, own_file: str, count: int, table: dict[int, tuple[int, str]
     return pool[:count]
 
 
+def start_lands(text: str) -> list[int]:
+    """The lands where nations begin, in the order of the map file. A map may name a land in #start, in #specstart or in both."""
+    return list(dict.fromkeys(int(n) for n in re.findall(r"^#(?:start|specstart \d+) (\d+)", text, re.M)))
+
+
 def check_in_game(map_dir: str | Path, *, turns: int = 0, players: int | None = None, timeout: float = 180,
                   profile: str | Path | None = None, pretender: str | Path | None = None) -> GameCheck:
     """Have the real game create a game on this map, then optionally host *turns* turns against its AI.
@@ -233,7 +238,7 @@ def check_in_game(map_dir: str | Path, *, turns: int = 0, players: int | None = 
     save.mkdir(parents=True)
     shutil.copy2(gods[0], save / seat)
     main = (src / f"{src.name}.map").read_text("latin-1")
-    players = players or max(2, len(re.findall(r"^#start ", main, re.M)))
+    players = players or max(2, len(start_lands(main)))
     ai = [a for i in rivals(era, seat, players - 1, list_nations()) for a in ("--normai", str(i))]
     run = run_game(["-d", "-d", "--nomods", "--noundercaves", "--era", str(era), "--mapfile", f"{src.name}.map", *ai,
                     "--newgame", "claudecheck"], profile, timeout)

@@ -1,0 +1,21 @@
+<!-- Builds MapNuke's own C# files, unchanged, with our stand-ins for Unity. scripts/make_mapnuke_maps.py gives the two folders. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- no question to git about the folder it is built in -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UseAppHost>false</UseAppHost>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>CS0108;CS0162;CS0169;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(MapNuke)/WorldGen/*.cs" />
+    <Compile Include="$(MapNuke)/Data/*.cs" />
+    <Compile Include="$(MapNuke)/Enum.cs;$(MapNuke)/List.cs;$(MapNuke)/Util.cs" />
+    <Compile Include="$(MapNuke)/Interactive/ElementManager.cs" />
+    <Compile Include="$(MapNuke)/Output/MapFileWriter.cs" />
+  </ItemGroup>
+</Project>
