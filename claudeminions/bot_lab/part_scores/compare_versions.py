@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import NormalDist, mean, stdev
 
@@ -113,7 +114,7 @@ def hopeless(gains: list[float], wanted: float, left: int) -> bool:
     return NormalDist().cdf(-short / (max(LEAST_SPREAD, stdev(gains)) * left ** 0.5)) < HOPELESS
 
 
-def stop_after(rule: dict, played: list[tuple[dict, dict] | None], planned: int) -> int | None:
+def stop_after(rule: dict, played: list[Sequence[dict] | None], planned: int) -> int | None:
     """After how many starts the comparison is hopeless by its win rule. *played* are the first starts of the plan, None for one that does not count."""
     (name, wanted), = rule["win"].items()
     gains: list[float] = []

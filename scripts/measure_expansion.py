@@ -171,7 +171,7 @@ def ab(args) -> None:
             for lot, game in zip((one, two), both):
                 lot.append(game)
             if not any(spoiled(x, args.months + 1) for x in both):
-                settled[start] = both
+                settled[start] = [to_the_end(x, args.months + 1) for x in both]
         if rule and not args.play_all and not stopped:
             first = [settled[s] for s in takewhile(settled.__contains__, plan)]             # in the order planned: quick games must not decide
             if after := table.stop_after(rule, first, len(plan)):
@@ -179,6 +179,8 @@ def ab(args) -> None:
                 enough.set()
                 print(f"Stopped after {after} of {len(plan)} starts: the gain wanted is out of reach. The running games are played to their end.", flush=True)
         kept()
+    lost += [{"map": g["map"], "seed": g["seed"], "why": g.get("failed") or "stopped before its second game"} for g in waiting.values()]
+    kept()
     versus(tags)
 
 
@@ -189,6 +191,11 @@ def spoiled(g: dict, months: int) -> tuple[str, str] | None:
     if g.get("stopped") or max(map(len, g["curves"].values())) < months:
         return "ended early", g.get("stopped") or "no reason noted"
     return None
+
+
+def to_the_end(g: dict, months: int) -> dict:
+    """The game with every curve *months* long: who was wiped out has nothing from then on."""
+    return g | {"curves": {n: c + [0] * (months - len(c)) for n, c in g["curves"].items()}}
 
 
 def counted(tags: list[str]) -> tuple[list[dict], list[list[dict]], list[str]]:
@@ -208,11 +215,7 @@ def counted(tags: list[str]) -> tuple[list[dict], list[list[dict]], list[str]]:
             missing = len(starts - set(p) - set(lot))
             notes.append(f"  {t}: " + ", ".join(kinds) + (f", not played {missing}" if missing else ""))
             notes += [f"    {k[0]} seed {k[1]}: {why}" for k, (_, why) in sorted(lot.items(), key=str)]
-    for p in played:
-        for g in p.values():
-            for c in g["curves"].values():
-                c += [0] * (months - len(c))                    # who was wiped out has nothing
-    return runs, [[p[k] for k in same] for p in played], notes
+    return runs, [[to_the_end(p[k], months) for k in same] for p in played], notes
 
 
 def versus(tags: list[str]) -> None:
