@@ -42,6 +42,8 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 - Attacking at once and aiming bows at archers made no clear difference. The screen that guides suggest did harm.
 - At equal gold, a militia wall paid for with fewer infantry mostly did not pay: against 14 Heavy Cavalry, 32 infantry won 12 of 12, 24 behind 11 militia won 3 of 12. Against 9 Knights: 1 of 12 and 3 of 12. Adding militia to an unchanged army was not tested.
 - Flyers in several squads find several commanders. Against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two, 0.86 in three; 23 of them 0.46, 0.60, 0.69. A fourth squad added nothing. No whole game has been played with `formation=shared`.
+- Javelin men beside the line, told to fire, while the line attacks at once: `formation=throwing`. Armies that the bot had sent at barbarians and tribes were staged again. As they were, today's orders won 94% and nothing did clearly better (43 armies). At 65% of their size, so that fights were close, they won 64% and the new orders 74% (+10 points, give or take 6, 63 armies), and a sixth less gold died. The gain came from armies with fewer than 6 archers (+16, give or take 7; with archers -1, give or take 10). How much of it is the throwing and how much the line not waiting is open. No whole game has been played with it.
+- In 24 recorded games, 35% of the attacks on barbarians and tribes had five or more javelin men. Of these, 91% were won already.
 - Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
 
 ## Matchups and forecasts

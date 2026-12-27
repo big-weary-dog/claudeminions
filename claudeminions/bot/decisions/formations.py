@@ -8,6 +8,8 @@ from ..questions import garrisons, situation
 from .month import Month
 from .swappable_parts import Part
 
+JAVELINS = {"least": 5, "archers": 6, "y": -12}        # so many who throw are worth a squad; with so many archers the line had better wait
+
 FORMATION = Part("formation", "the squads, places and orders of a commander's soldiers, as actions", scores="Orders")
 
 
@@ -58,3 +60,33 @@ def shared(m: Month, c: Commander, land: int = 0) -> list[dict]:
     kinds = groups["groups"] | {str(u.kind): several for u in men}
     return [groups | {"groups": kinds}, *(p for p in plans if p is not plan),
             *(plan | {"squad": s, "y": plan["y"] + i} for i, s in enumerate(several)), place]
+
+
+def lightly_armoured(view, land: int) -> bool:
+    """Whether scouts name barbarians or a tribe there. The staged fights were against those."""
+    names = [game_tables.kind(k).name for k in garrisons.garrison(view, land)] if (view.holders.get(land) or 0) <= 4 else []
+    return any("Barbarian" in name or " Tribe " in name for name in names)
+
+
+@FORMATION.version("throwing")
+def throwing(m: Month, c: Commander, land: int = 0) -> list[dict]:
+    """The same, but against barbarians and tribes javelin men stand beside the line in a squad of their own and throw, while the line attacks at
+    once. Told to hold and attack they hardly ever throw. Only without archers, whom the line has to wait for, and if a squad is free.
+    """
+    usual = array(m, c, land)
+    groups, *plans, place = usual
+    parts = unit_roles.squads(situation.counted(m.f.army(c)))
+    at = list(unit_roles.ORDERS).index("line")
+    men = [u for u in parts["line"] if matchups.throws(u.kind)]
+    free = next((s for s in range(5) if s not in {p["squad"] for p in plans}), None)
+    if free is None or not JAVELINS["least"] <= len(men) < len(parts["line"]) or len(parts["shoot"]) >= JAVELINS["archers"] \
+            or not lightly_armoured(m.view, land):
+        return usual
+    wide = game_tables.kind(c.unit.kind).leads >= 80
+    line = next(p for p in plans if p["squad"] == at)
+
+    def shape(many: int) -> str:
+        return line["formation"] if wide and many >= 12 else "box"
+    return [groups | {"groups": groups["groups"] | {str(u.kind): free for u in men}}, *(p for p in plans if p is not line),
+            line | {"order": "attack", "formation": shape(len(parts["line"]) - len(men))},
+            line | {"squad": free, "order": "fire", "formation": shape(len(men)), "y": JAVELINS["y"]}, place]

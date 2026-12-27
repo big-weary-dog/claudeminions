@@ -144,6 +144,12 @@ def shoots(kind: int) -> bool:
     return any(a.far and a.shots > 3 for a in game_tables.kind(kind).arsenal)
 
 
+@lru_cache(None)
+def throws(kind: int) -> bool:
+    """Whether it has a javelin or the like for its first rounds, and fights hand to hand after that."""
+    return not shoots(kind) and any(a.far for a in game_tables.kind(kind).arsenal)
+
+
 def lined(army: Army) -> float:
     """How well the others can keep the enemy off those who shoot: 1 with as many in front as behind."""
     back = sum(n for k, n in army.items() if shoots(k))

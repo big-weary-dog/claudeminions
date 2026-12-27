@@ -15,7 +15,8 @@ try:
 except Exception:                                                                                   # noqa: BLE001
     pytest.skip("needs Dominions 6", allow_module_level=True)
 
-HEAVY, ARCHER, FLYER, MAMMOTH, CREW = 40, 17, 131, 419, 4015
+HEAVY, JAVELIN, ARCHER, FLYER, MAMMOTH, CREW = 40, 29, 17, 131, 419, 4015
+BARBARIAN, TRIBESMAN, MILITIA = 139, 1600, 30
 LEADS = {n: next(k for k in range(1, 3000) if game_tables.kind(k).leads == n) for n in (50, 100, 150)}
 
 
@@ -62,6 +63,30 @@ def test_the_crews_on_mammoths_are_no_archers(version):
     groups, plans = stand({FLYER: 28, HEAVY: 12, MAMMOTH: 8}, version=version)
     assert str(CREW) not in groups and not any(p["order"] == "fire" for p in plans)
     assert {x for s in groups.values() for x in (s if isinstance(s, list) else [s])} == {p["squad"] for p in plans}
+
+
+def against(foe, army, leads=100, version="throwing", holder=0):
+    m, c = month(army, leads, formation=version)
+    m.view = SimpleNamespace(holders={9: holder}, averages={}, counted={}, reports={9: SimpleNamespace(scouted=SimpleNamespace(kinds=[foe], units=40))})
+    groups, *plans, _ = formations.FORMATION(m, c, 9)
+    return groups["groups"], {p["squad"]: p for p in plans}
+
+
+@pytest.mark.parametrize("foe", [BARBARIAN, TRIBESMAN])
+def test_javelin_men_throw_from_beside_the_line_while_it_attacks(foe):
+    groups, plans = against(foe, {HEAVY: 20, JAVELIN: 10})
+    line, thrown = plans[groups[str(HEAVY)]], plans[groups[str(JAVELIN)]]
+    assert (line["order"], line["y"], line["formation"]) == ("attack", 0, "line")
+    assert (thrown["order"], thrown["x"], thrown["formation"]) == ("fire", line["x"], "box") and thrown["y"] < 0
+    assert against(foe, {HEAVY: 20, JAVELIN: 20}, 50)[1][1]["formation"] == "box"
+    assert against(foe, {HEAVY: 10, JAVELIN: 20})[1][1]["formation"] == "line"
+
+
+@pytest.mark.parametrize("change", [{"foe": MILITIA}, {"holder": 71}, {"army": {HEAVY: 20, JAVELIN: 4}}, {"army": {JAVELIN: 30}}, {"army": {HEAVY: 30}},
+                                    {"army": {HEAVY: 20, JAVELIN: 10, ARCHER: 8}}])
+def test_everybody_else_keeps_the_usual_orders(change):
+    case = {"foe": BARBARIAN, "army": {HEAVY: 20, JAVELIN: 10}, **change}
+    assert against(**case) == against(**case, version="sorted")
 
 
 def test_a_list_of_squads_shares_soldiers_out_evenly_and_horses_go_along():
