@@ -136,7 +136,7 @@ def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
         c.unit.province *= -1
     for a, b, _, _, fight, rounds in plan:
         try:
-            stage._line_up(view.orders, fight, "left", a, b)
+            stage._line_up(view, fight, "left", a, b)
         except Upset as e:
             print(e)
             continue

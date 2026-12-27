@@ -19,14 +19,17 @@ import tempfile
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import combinations
 from pathlib import Path
+from types import SimpleNamespace
 from statistics import mean, stdev
 
 from ..battles import matchups, unit_roles
-from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by
+from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by, same_stage
 from ..bot.best_party import Means
+from ..bot.decisions import formations
+from ..bot.decisions.month import Month
 from ..bot.questions import land_production, recruitable_units
 from ..dominions import game_tables, order_codes
 from ..dominions.hosted_game import Match
@@ -38,6 +41,7 @@ KEEP = 0.5                              # of the armies in a race, how many go o
 
 
 LED_BY = " led by "
+AS_THE_BOT = " as our bot orders against "
 
 
 class DrillError(Exception):
@@ -90,22 +94,27 @@ class Army:
     name: str
     squads: tuple[Squad, ...]
     leaders: tuple[int, ...] = ()       # the types of its commanders; without any, plain ones lead
+    scouted: tuple[int, ...] | None = None      # if given, the bot's own code draws it up, against these types that a scout named. Squads then only say who is there
 
     @classmethod
     def read(cls, name: str, text: str, nation: int = 0) -> Army:
         """Squads, and then perhaps who leads them, by number: "25 39 line led by 35+35"."""
+        text, bot, seen = text.partition(AS_THE_BOT)
         men, _, heads = text.partition(LED_BY)
         if heads and not all(h.strip().isdigit() for h in heads.split("+")):
             raise DrillError(f'"{heads}" are no numbers of commanders. Write for example "25 39 led by 35+35".')
-        return cls(name, tuple(squads(men, troops_of(nation) if nation else ())), tuple(int(h) for h in heads.split("+")) if heads else ())
+        return cls(name, tuple(squads(men, troops_of(nation) if nation else ())), tuple(int(h) for h in heads.split("+")) if heads else (),
+                   tuple(map(int, filter(None, seen.split("+")))) if bot else None)
 
     @property
     def key(self) -> str:
         men = ", ".join(f"{s.count} {s.kind} {s.formation} {s.x} {s.y} {s.order}/{s.target}" for s in self.squads)
-        return men + (LED_BY + "+".join(map(str, self.leaders)) if self.leaders else "")
+        return (men + (LED_BY + "+".join(map(str, self.leaders)) if self.leaders else "")
+                + (AS_THE_BOT + "+".join(map(str, self.scouted)) if self.scouted is not None else ""))
 
     def against(self, foe: Garrison) -> Fight:
-        return Fight(list(self.squads), [Squad(k, n) for k, n in foe.troops], wild=True, chiefs=list(foe.chiefs), captains=list(self.leaders))
+        return Fight(list(self.squads), [Squad(k, n) for k, n in foe.troops], wild=True, chiefs=list(foe.chiefs), captains=list(self.leaders),
+                     told=None if self.scouted is None else partial(drawn_up_by_the_bot, self.scouted))
 
     @cached_property
     def gold(self) -> int:
@@ -113,6 +122,24 @@ class Army:
 
     def __add__(self, other: Army) -> Army:
         return Army(f"{self.name} + {other.name}", self.squads + other.squads, self.leaders + other.leaders)
+
+
+class _Told:
+    """What a player knows, but of one land only what a scout said."""
+
+    def __init__(self, view, land: int, scouted: tuple[int, ...]):
+        self._view, self.averages, self.counted = view, {}, {}
+        self.reports = {**view.reports, land: SimpleNamespace(scouted=SimpleNamespace(kinds=scouted, units=len(scouted)))}
+
+    def __getattr__(self, name: str):
+        return getattr(self._view, name)
+
+
+def drawn_up_by_the_bot(scouted: tuple[int, ...], view, leader, land: int) -> None:
+    """The squads, places and orders that our bot gives this commander's men on the way to *land*."""
+    m = Month(_Told(view, land, scouted))
+    if not m.do(*formations.FORMATION(m, leader, land), quiet=True):
+        raise StageError(f"The bot could not draw up the men of {leader.name}.")
 
 
 # foes
@@ -174,19 +201,20 @@ class Bout:
 class Range:
     """A place to fight, and everything that was fought there."""
 
-    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None, exact: bool = False):
-        """With *exact*, a fight counts only if everybody who was ordered took part and nobody else."""
+    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None, exact: bool = False, dominion: bool = True):
+        """With *exact*, a fight counts only if everybody who was ordered took part and nobody else. For *dominion* see `Stage`. A book keeps to one of the two."""
         self.book, self.foes = Path(book), foes or garrisons()
         self.known: dict[tuple[str, str], Bout] = {}
         self.failed, self.short, self.exact = 0, 0, exact
         places = self.book.with_suffix(f".{Path(world).name}.places")
-        self.stage = Stage(world, folder, exact=exact, pairs=json.loads(places.read_text()) if places.exists() else None)
+        self.stage = Stage(world, folder, exact=exact, dominion=dominion, pairs=json.loads(places.read_text()) if places.exists() else None)
         self.book.parent.mkdir(parents=True, exist_ok=True)
         if not places.exists():
             places.write_text(json.dumps(self.stage.pairs))
         if self.book.exists():
-            for line in self.book.read_text("utf-8").splitlines():
-                d = json.loads(line)
+            rows = [json.loads(line) for line in self.book.read_text("utf-8").splitlines()]
+            same_stage(rows, dominion)
+            for d in rows:
                 self.known[d["army"], d["foe"]] = Bout(d["won"], d["lost"])
 
     def fight(self, armies: Iterable[Army], foes: Iterable[int]) -> None:
@@ -210,8 +238,8 @@ class Range:
                     self.short += bool(result.missing.get("left"))
                     fell = result.battle.fallen()
                     dead = sum(min(n, fell[game_tables.kind(k).name, "attacker"]) * game_tables.gold(k) for k, n in _counts(army).items())
-                    self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / army.gold, 3))
-                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost}) + "\n")
+                    self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / max(1, army.gold), 3))
+                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost, "dominion": self.stage.dominion}) + "\n")
                 out.flush()
 
     def bouts(self, army: Army, foes: Iterable[int] | None = None) -> dict[int, Bout]:

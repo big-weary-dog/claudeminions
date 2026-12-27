@@ -2,19 +2,22 @@
 
     pairs = draw(random.Random(1), 4000)                                            # (Army, Garrison), as many in each tenth of stated chance
     army_drills.Range(Path("out/Forge_Test"), book, exact=True).meet(pairs)         # the game fights them
-    for line in judge(read(book)): print(line)
+    judge(read(book)).right                                                         # False if it is off anywhere, None with too few fights
 
 Attacks in recorded games cannot tell: the bot only makes those it likes. Here every tenth of stated chance gets as many fights, every sort of
 troops as many armies, and every kind of garrison as many visits. Types go by number all the way, from the staged army to the forecast.
 
-The rule: a tenth, or a sort of troops, is off if won and said are more than `ALLOWED` apart even after taking away the margin of two standard
-errors. Fights against garrisons of the same types count as one group. Garrisons with a mage or priest are shown apart and have no say.
+The rule looks at every tenth of stated chance, every type of soldier of ours, and every sort of ours against every sort of garrison, because
+errors one way and the other cancel in anything broader. A group is off if won and said are more than `ALLOWED` apart even after taking away the
+margin of two standard errors. And the typical error of types and of matchups, less what luck alone makes of it, has to be under `TYPICAL`.
+Garrisons with a mage or priest are shown apart and have no say.
 
 The book keeps armies and garrisons, not what was said, so a changed forecast can be judged on fights that are already there.
 """
 from __future__ import annotations
 
 import json
+import math
 import random
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
@@ -26,14 +29,17 @@ import numpy as np
 
 from ..battles import matchups, quick_battle, unit_roles
 from ..battles.battle_forecast import KNOWN, Forecaster
-from ..battles.staged_battles import Squad
+from ..battles.staged_battles import Squad, same_stage
 from ..dominions import game_tables
 from .army_drills import Army, Garrison, garrisons
 from .part_scores.stats import Cases, average
 from .random_battles import NATIONS, soldiers
 
 ALLOWED = 0.10                  # a group is off when it misses by more than this and its margin together
-ENOUGH = 100                    # fights without which nothing is said about a group
+ENOUGH = 100                    # fights without which nothing is said about a tenth
+FEW = 20                        # the same for a type and for a matchup
+TYPICAL = 0.05                  # the error that types, or matchups, may have on average beyond luck
+SOME = 8                        # fights from which a type or matchup counts for that average
 TENTHS = 10
 SORTS = "heavy infantry", "light infantry", "archers", "riders", "big units"
 HEAVY = 11                      # protection from which infantry is called heavy
@@ -62,6 +68,7 @@ class Line:
     said: float
     won: float
     margin: float                       # two standard errors of won minus said
+    least: int = ENOUGH
 
     @property
     def gap(self) -> float:
@@ -69,12 +76,12 @@ class Line:
 
     @property
     def verdict(self) -> str:
-        if self.fights < ENOUGH or not self.margin < 1:
+        if self.fights < self.least or not self.margin < 1:
             return "too few"
-        return "OFF" if abs(self.gap) > ALLOWED + self.margin else "right"
+        return "OFF" if abs(self.gap) > ALLOWED + self.margin else "not proven off"
 
     def __str__(self) -> str:
-        return f"{self.group:<16}{self.fights:6}   said {self.said:4.0%}   won {self.won:4.0%}   {100 * self.gap:+4.0f} ± {100 * self.margin:.0f}"
+        return f"{self.group:<34}{self.fights:6}   said {self.said:4.0%}   won {self.won:4.0%}   {100 * self.gap:+4.0f} ± {100 * self.margin:.0f}"
 
 
 def sort(kind: int) -> str | None:
@@ -193,9 +200,9 @@ def draw(dice: random.Random, many: int, magic: bool = False, foes: Iterable[Gar
 # what came of it
 
 def read(book: Path, by: Forecaster = KNOWN) -> list[Judged]:
-    out = []
-    for line in book.read_text("utf-8").splitlines():
-        d = json.loads(line)
+    out, rows = [], [json.loads(line) for line in book.read_text("utf-8").splitlines()]
+    same_stage(rows)
+    for d in rows:
         army, foe = Army.read("", d["army"]), Garrison.read(d["foe"])
         out.append(Judged(army, foe, said(army, foe, by), d["won"]))
     return out
@@ -227,10 +234,79 @@ def tenth(j: Judged) -> str:
     return f"{t * 10:2} to {t * 10 + 10}%"
 
 
-def judge(lot: Sequence[Judged]) -> tuple[list[Line], bool]:
-    """Every tenth and every sort of troops, and whether the forecast passes: all of them there, and none off. Without casters only."""
+def _groups(lot: Sequence[Judged], group, least: int) -> dict[str, list[Judged]]:
+    out = defaultdict(list)
+    for j in lot:
+        out[group(j)].append(j)
+    return {name: q for name, q in out.items() if len(q) >= least}
+
+
+def _luck(q: Sequence[Judged]) -> float:
+    """The variance that dice alone give to won minus said, if what was said is right."""
+    return sum(j.said * (1 - j.said) for j in q) / len(q) ** 2
+
+
+def _gap(q: Sequence[Judged]) -> float:
+    return sum(j.won - j.said for j in q) / len(q)
+
+
+def soldier(j: Judged) -> str:
+    """The type that most of our gold went into."""
+    gold: Counter = Counter()
+    for s in j.army.squads:
+        gold[s.kind] += s.count * max(1, game_tables.gold(s.kind))
+    kind = max(gold, key=gold.get)
+    return f"{kind} {game_tables.kind(kind).name}"
+
+
+def matchup(j: Judged) -> str:
+    return f"{sort(j.army.squads[0].kind)} on {sort(main_soldier(j.foe)) or 'flyers'}"
+
+
+def finer(lot: Sequence[Judged], group) -> list[Line]:
+    """Types or matchups with enough fights, those furthest off first. The margin is that of the dice."""
+    out = [Line(name, len(q), sum(j.said for j in q) / len(q), sum(j.won for j in q) / len(q), 2 * math.sqrt(_luck(q)), FEW)
+           for name, q in _groups(lot, group, FEW).items()]
+    return sorted(out, key=lambda x: -abs(x.gap))
+
+
+def typical(lot: Sequence[Judged], group) -> float:
+    """How far off a group usually is, less what luck alone would show. Below 0 if they are closer than luck lets one expect."""
+    lots = _groups(lot, group, SOME).values()
+    if not lots:
+        return math.nan
+    beyond = sum(_gap(q) ** 2 - _luck(q) for q in lots) / len(lots)
+    return math.copysign(math.sqrt(abs(beyond)), beyond)
+
+
+def skill(lot: Sequence[Judged]) -> float:
+    """1 foretells every fight, 0 is no better than saying the same of all. Luck allows far less than 1."""
+    won = sum(j.won for j in lot) / len(lot)
+    return 1 - sum((j.said - j.won) ** 2 for j in lot) / max(1e-9, len(lot) * won * (1 - won))
+
+
+@dataclass(frozen=True)
+class Verdict:
+    tenths: list[Line]
+    types: list[Line]
+    matchups: list[Line]
+    by_type: float                      # the typical error beyond luck
+    by_matchup: float
+
+    @property
+    def off(self) -> list[str]:
+        out = [x.group.strip() for x in self.tenths + self.types + self.matchups if x.verdict == "OFF"]
+        return out + [f"typical error by {name}" for name, x in (("type", self.by_type), ("matchup", self.by_matchup)) if x >= TYPICAL]
+
+    @property
+    def right(self) -> bool | None:
+        """Whether the forecast passes. None while there are too few fights to say."""
+        if len(self.tenths) < TENTHS or not self.types or not self.matchups or any(x.verdict == "too few" for x in self.tenths):
+            return None
+        return not self.off
+
+
+def judge(lot: Sequence[Judged]) -> Verdict:
+    """Without garrisons that have casters."""
     plain = [j for j in lot if not casters(j.foe)]
-    if not plain:
-        return [], False
-    out = lines(plain, tenth) + lines(plain, lambda j: sort(j.army.squads[0].kind))
-    return out, len(out) == TENTHS + len(SORTS) and all(x.verdict == "right" for x in out)
+    return Verdict(lines(plain, tenth) if plain else [], finer(plain, soldier), finer(plain, matchup), typical(plain, soldier), typical(plain, matchup))
