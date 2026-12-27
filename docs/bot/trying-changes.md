@@ -119,6 +119,7 @@ Three games of six bots each were played on to month 150, on small `bench` maps 
 |---|---|
 | Did a refactoring change any order? | `python scripts/check_same_orders.py record --maps ...` once, then `check COMMIT` |
 | What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change dealing=weighed --tag deals`, then `show deals` |
+| Should an army go that could win now, but waits? | `python scripts/go_or_wait.py play --maps out/mapnuke/nuke_? --seeds 1 2 3`, then `show`. Its rule is in the script |
 | What did the soldiers do all year? | `measure_expansion.py play ... --trace`, then `idle TAG` (`--nation`, `--who` for a diary) |
 | What looks like a blunder? | `python scripts/review_game.py play --maps out/mapnuke/nuke_a --tag mine`, then `warn mine` or `read mine --nation 60` |
 | What happened in a game? | `python scripts/write_game_report.py write TAG --best 3` |
