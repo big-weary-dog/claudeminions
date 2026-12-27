@@ -128,7 +128,7 @@ def month():
     near = lambda p: lands.links[p]                         # noqa: E731
     view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False, reports={},
                            orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
-    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, temper=SimpleNamespace(parts={}))
+    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army, afflictions=lambda u: []), reaches={}, temper=SimpleNamespace(parts={}))
 
 
 def jotuns(land=1, leader=JOTUN):
@@ -148,6 +148,14 @@ def test_full_goes_straight_to_the_far_land(month):
     assert go.near(jotuns()) == [2, 3]
     assert go.paths(5, jotuns())[1] == (2, 3) and go.seek(jotuns(), lambda p: p == 5) == 3
     assert month.view.far
+
+
+def test_a_lame_commander_holds_the_army_up(month):
+    month.temper.parts["marching"] = "full"
+    plain = game_tables.kind(JOTUN).march(True)
+    assert (travel.lamed(JOTUN, []), travel.lamed(JOTUN, ["limp"]), travel.lamed(JOTUN, ["crippled", "blind"])) == (plain, plain - 4, plain // 4)
+    month.f.afflictions = lambda u: ["crippled"]
+    assert MARCHING(month).near(jotuns()) == [2]
 
 
 def test_recruits_go_no_faster_than_the_leader_who_waits_for_them(month):

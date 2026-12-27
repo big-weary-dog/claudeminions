@@ -24,6 +24,7 @@ SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, FLOATS, SNOWS))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
 FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
 HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
+LIMP = 4                                                    # points that a limping commander loses; a crippled one loses three quarters
 SNOW = 1                                                    # more where it is cold
 WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the months, counted within a year of twelve, that are a degree warmer or colder
 
@@ -72,6 +73,12 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
     if all(k.stealthy for k in heads + rest):      # riders hide by their own skill, whatever they sit on
         skills |= {STEALTHY}
     return Pace(points, skills, all(WET & set(k.flags) for k in feet))
+
+
+def lamed(kind: int, wounds: Iterable[str]) -> int:
+    """The points of a commander with these wounds, by the manual (chapter on afflictions). Lame soldiers go as far as others."""
+    points = game_tables.kind(kind).march(True) - LIMP * ("limp" in wounds)
+    return max(LEAST, points // 4 if "crippled" in wounds else points)
 
 
 def chill(lands: Lands, land: int) -> int:

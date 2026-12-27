@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, deque
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 
 from ...dominions.order_file import Commander
 from ..questions import travel
@@ -70,7 +71,8 @@ class Full(Step):
     def pace(self, team: Team, more: Counter = Counter()) -> travel.Pace:
         team = list(team)
         heads = {c.number for c in team}                    # each is in a squad of their own army as well
-        return travel.pace([c.unit.kind for c in team], [*(u.kind for c in team for u in self.m.f.army(c) if u.number not in heads), *more])
+        who = travel.pace([c.unit.kind for c in team], [*(u.kind for c in team for u in self.m.f.army(c) if u.number not in heads), *more])
+        return replace(who, points=min([who.points, *(travel.lamed(c.unit.kind, self.m.f.afflictions(c.unit)) for c in team)]))
 
     def reach(self, start: int, who: travel.Pace, won: bool = False) -> list[int]:
         """The nearest first. *won*: suppose that *start* is ours by then."""

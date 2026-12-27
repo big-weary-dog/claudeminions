@@ -133,7 +133,7 @@ class Watch:
             row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
                    "worth": round(sum(unit_strength.worth(u.kind) for u in army)), "why": why, "to": c.target if c.order == order_codes.MOVE else 0, "goal": goal, "months": months, "meet": meet,
                    "free": sum(n not in view.mine and (view.holders.get(n) or 0) <= 4 for n in view.near(here)),
-                   "reach": _reach(view, here, i, options), "slow": _slowest(c, army),
+                   "reach": _reach(view, here, i, options), "slow": _slowest(c, army), "wounds": f.afflictions(c.unit),
                    "now": _likeliest([p for p in options if not p.months]), "best": _likeliest(options), "passed": _passed(m, options, i, used)}
             if why == "attack" and what_if:
                 row["half"] = _half(m, c, goal, used.get(i))
