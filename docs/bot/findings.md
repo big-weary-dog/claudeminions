@@ -35,7 +35,7 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 | A strong army goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
-- With `waiting=go` all six nations together gained 0.4 ± 0.3. That was not the measure chosen beforehand, so it is a hint and no more.
+- With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
 - **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games: its best fight then has a middle chance of 78%, the others' 94%. In 12 of the 18 the chance was below the 80% that the plan asks for until month 3, so waiting less cannot help there.
 
 ## Battle orders
