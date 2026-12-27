@@ -84,6 +84,20 @@ Measured on 8 cores with 16 threads and 30 GB, twelve months with six nations ea
 - A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 8 games, 9 GB for 12.
 - Do not compare times taken while other programs work hard. Lands and losses do not depend on it.
 
+## Use a second computer
+
+A comparison can be played as a whole on another Linux computer, so that several need not wait for one place:
+
+```
+scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=bold --win top=1.0
+```
+
+HOST is a name that `ssh` knows. What follows it goes to `measure_expansion.py`. The script gives that computer a folder of its own with this very commit, which has to be pushed, sets it up, copies the maps, and starts nothing unless code and maps are the same there. The results come back into `out/expansion`, for `versus`, `show` and `idle`.
+
+- It needs git, [uv](https://docs.astral.sh/uv/) and a Dominions 6 of its own that was started once. Nothing of the game is copied, its licence key least of all.
+- `RUN_WITH='...'` puts a job queue in front of the program there.
+- Never play one side of a comparison here and the other there.
+
 ## Other tools
 
 | Question | Command |
