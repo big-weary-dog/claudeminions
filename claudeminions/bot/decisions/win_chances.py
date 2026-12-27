@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
@@ -164,6 +165,13 @@ def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Cou
     us = Army.of(m.view, team, more)
     out = [against(m, us, Foe.of(m, n)) for n in MARCHING(m).near(team, start, more) if open_to_us(m, n)]
     return sorted(out, key=lambda t: -t.odds)
+
+
+def joined(m: Month, teams: Sequence[Sequence[Commander]]) -> list[Target]:
+    """What several armies in different lands could attack together this month. Each goes its own way, and all fight there as one."""
+    us = Army.of(m.view, [c for team in teams for c in team])
+    lands = set.intersection(*(set(MARCHING(m).near(team)) for team in teams))
+    return sorted((against(m, us, Foe.of(m, n)) for n in sorted(lands) if open_to_us(m, n)), key=lambda t: -t.odds)
 
 
 def target(m: Month, team: list[Commander], land: int, start: int = 0) -> Target | None:

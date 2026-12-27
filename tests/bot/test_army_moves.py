@@ -19,13 +19,14 @@ def realm(monkeypatch):
     """Every soldier is worth one, costs 10 gold, and the odds are about what quick_battle.py makes of plain infantry against *guards*."""
     guards = {4: 30, 5: 60}
 
-    def targets(m, team, start, more=Counter()):
-        men = sum(c.men for c in team) + sum(more.values())
-        return [win_chances.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fight_outcome.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
-    monkeypatch.setattr(win_chances, "targets", targets)
+    def met(men, lands):
+        return [win_chances.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fight_outcome.PLAYED.curve, 0, True, False) for n in lands if n in guards]
+    monkeypatch.setattr(win_chances, "targets", lambda m, team, start, more=Counter(): met(sum(c.men for c in team) + sum(more.values()), LINKS[start]))
+    monkeypatch.setattr(win_chances, "joined", lambda m, teams: met(sum(c.men for team in teams for c in team),
+                                                                    set.intersection(*(set(LINKS[team[0].unit.province]) for team in teams))))
     monkeypatch.setattr(unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 
@@ -50,6 +51,14 @@ def test_the_weak_support_another_party(realm):
     view, _ = realm
     p, = choose(view, [party(1, 3, 22), party(2, 2, 15)])
     assert (p.land, p.meet, p.months, p.party) == (4, 3, 1, {0, 1})
+
+
+def test_two_parties_take_a_land_between_them_without_meeting_first(realm, monkeypatch):
+    """Neither 22 nor 15 can take land 4 alone. It lies beside both, so they go at once and fight there as one army."""
+    view, _ = realm
+    monkeypatch.setitem(LINKS, 1, [2, 4, 5])
+    p, = choose(view, [party(1, 3, 22), party(2, 1, 15)])
+    assert (p.land, p.meet, p.months, p.party) == (4, 4, 0, {0, 1})
 
 
 def test_strong_parties_split_up(realm):
