@@ -63,7 +63,7 @@ def _asks(by: Forecast):
     """A version that asks this forecaster of battles/battle_forecast.py, and adds up strength where nobody has looked."""
     def version(m: Month, us: Army, foe: Foe) -> Guess:
         known = foe.share and foe.units
-        return Guess(replace(by, play=m.dials.play).odds(us.line, foe.line()) if known else fight_outcome.by_strength(us, foe, m.dials.crowding), by.curve)
+        return Guess(replace(by, play=m.dials.play).odds(us.line, foe.line(), foe.ground) if known else fight_outcome.by_strength(us, foe, m.dials.crowding), by.curve)
     return version
 
 
@@ -76,16 +76,16 @@ def parted(m: Month, us: Army, foe: Foe) -> Guess:
     """Scouting and battle apart: the average chance against all garrisons that the reports allow, each as if known to a man. No dial for doubt."""
     now, row = m.view.reports.get(foe.land), m.memory.get("seen", {}).get(str(foe.land))
     if not (now and now.scouted):                           # `spread` asks again about each garrison that could be there
-        return Guess(KNOWN.odds(us.line, foe.line()), KNOWN.curve) if foe.share else spread(m, us, foe)
+        return Guess(KNOWN.odds(us.line, foe.line(), foe.ground), KNOWN.curve) if foe.share else spread(m, us, foe)
     if not isinstance(row, dict) or (row["holder"] or 0) > 4 or not foe.share:
         return _asks(TAUGHT)(m, us, foe)                    # what we learned about garrisons says nothing about the armies of nations
     known, plain = scouting.remembered(row, now.scouted.kinds), fight_outcome.Foe.of(m.view, foe.land, 0, 0, 1, m.guard.get(str(foe.land)))
     times = plain.crowd / max(1, plain.units * fight_outcome.UNSEEN)               # more than 1 on a throne, or if they beat us once
     asked = m.__dict__.setdefault("parted", {})             # a month asks about the same army and land many times
-    key = tuple(us.line), us.men, known, round(times, 2)
+    key = tuple(us.line), us.men, known, round(times, 2), foe.ground
     if key not in asked:
         lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in scouting.possible(known)]
-        asked[key] = Guess(*attack_odds.spread(us.line, lot, us.men))
+        asked[key] = Guess(*attack_odds.spread(us.line, lot, us.men, ground=foe.ground))
     return asked[key]
 
 
@@ -105,9 +105,9 @@ def spread(m: Month, us: Army, foe: Foe) -> Guess:
     throne = bool(now and now.throne and m.view.holders.get(foe.land) == 0)
     beaten = m.guard.get(str(foe.land))
     known = m.__dict__.setdefault("spreads", {})          # the same army meets the same garrisons in every unseen land
-    key = tuple(us.line), us.might, us.men, tuple(sorted(us.bodies.items())), throne, beaten
+    key = tuple(us.line), us.might, us.men, tuple(sorted(us.bodies.items())), throne, beaten, foe.ground
     if key not in known:
-        lot = unscouted_lands.foes(foe.land, throne, m.dials.mage_fear, beaten)
+        lot = [replace(x, ground=foe.ground) for x in unscouted_lands.foes(foe.land, throne, m.dials.mage_fear, beaten)]
         guesses = [FORECAST(m, us, x) for x in lot]
         units = sum(x.units for x in lot) / len(lot)
         known[key] = Guess(*unscouted_lands.averaged(guesses[0].curve, [g.odds for g in guesses], units, us.men))

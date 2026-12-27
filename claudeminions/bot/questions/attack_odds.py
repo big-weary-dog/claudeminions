@@ -44,9 +44,10 @@ def mixed(lot: Sequence[tuple[float, float, float]]) -> Chance:
     return Chance(win, sum(x * w for _, x, w in lot), sum((p - win) ** 2 * w for p, _, w in lot), sum(p * (1 - p) * w for p, _, w in lot))
 
 
-def spread(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, by: Forecast = KNOWN) -> tuple[float, Curve]:
+def spread(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, by: Forecast = KNOWN,
+           ground: quick_battle.Ground = quick_battle.GROUND) -> tuple[float, Curve]:
     """The same as odds and a curve, for a bot that asks both."""
-    odds = [by.odds(ours, g.line()) for g in lot]
+    odds = [by.odds(ours, g.line(), ground) for g in lot]
     return unscouted_lands.averaged(by.curve, odds, sum(g.units for g in lot) / len(lot), men)
 
 

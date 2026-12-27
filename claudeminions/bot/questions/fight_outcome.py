@@ -11,12 +11,14 @@ from dataclasses import dataclass
 
 from ...battles import matchups, quick_battle, unit_roles
 from ...battles.battle_forecast import Curve, Forecast
+from ...battles.quick_battle import Ground
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from . import garrisons, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
+INDEPENDENTS = 4            # a holder with a higher number is a nation
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 # What "played" makes of a fight: 8,829 attacks on independents, and for nations only 61, so that is a rough guess
 PLAYED = Forecast(blend=quick_battle.Blend(0.72, 0.39, -0.38), curve=Curve(even=0.44, steep=1.25, few=0.42, nations=0.3))
@@ -39,6 +41,15 @@ class Army:
         return cls(unit_strength.army(view, team) + sum(unit_strength.mounted(k) * n for k, n in more.items()), bodies, line, unit_strength.men(view, team, more) + len(team))
 
 
+def ground(view, land: int) -> Ground:
+    """Whose dominion a land has. Our own always shows; another god's only to our priests, so elsewhere it counts as nobody's."""
+    now, holder = view.reports.get(land), view.holders.get(land) or 0
+    if not now:
+        return Ground(holder > INDEPENDENTS)
+    ours = "dominion" in now.seen or now.faith == view.orders.nation and bool(now.strength)
+    return Ground(holder > INDEPENDENTS, 1 if ours else -1 if now.faith and now.strength else 0)
+
+
 @dataclass
 class Foe:
     """Whoever stands in a land, as far as we know."""
@@ -47,6 +58,7 @@ class Foe:
     might: float                # by `unit_strength.worth`, and more for what we could not see or have learnt the hard way
     crowd: float                # as many of them as that strength amounts to
     share: dict[int, float]     # the types among them, mages left out. Empty if nobody has looked
+    ground: Ground = quick_battle.GROUND
 
     @classmethod
     def of(cls, view, land: int, unknown: float, glance: float, mage_fear: float, beaten: float | None = None) -> Foe:
@@ -68,7 +80,7 @@ class Foe:
             foes *= THRONE_GUARD
         if casts:
             foes *= mage_fear
-        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share)
+        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share, ground(view, land))
 
     def line(self) -> list[quick_battle.Group]:
         """They as `clash` wants them, with two leaders."""
@@ -82,7 +94,7 @@ def by_types(view, us: Army, foe: Foe, play: float) -> float:
         there = matchups.riders({k: foe.crowd * x * matchups.KNOWN.get(k, 1) for k, x in foe.share.items()})
     odds = matchups.margin(us.bodies, there)
     if play:
-        odds = quick_battle.blended(odds, quick_battle.outlook(us.line, foe.line()).edge, play, PLAYED.blend)
+        odds = quick_battle.blended(odds, quick_battle.outlook(us.line, foe.line(), ground=foe.ground).edge, play, PLAYED.blend)
     return odds
 
 

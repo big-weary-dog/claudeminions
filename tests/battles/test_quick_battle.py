@@ -24,7 +24,7 @@ def test_fewer_arrows_land_from_afar_and_more_from_a_steady_hand():
 
 
 def test_archers_walk_up_until_they_are_in_range_and_then_shoot():
-    archers, foes = (quick_battle._Squad(g, TUNING) for g in (troops(ARCHER, 20, order="fire"), troops(HEAVY, 20)))
+    archers, foes = (quick_battle._Squad(g, 10) for g in (troops(ARCHER, 20, order="fire"), troops(HEAVY, 20)))
     reach, hits, rounds = quick_battle._bow(ARCHER)[1], {}, 0
     while not hits:
         before, rounds = archers.at, rounds + 1
@@ -56,22 +56,46 @@ def test_odds_are_corrected_as_far_as_we_ask():
 
 def test_berserkers_hold_longer():
     wild = next(k for k in map(game_tables.kind, range(1, 3000)) if k.abilities.get("berserk", 0) > 0 and not k.rides)
-    assert quick_battle._facts(wild.number).courage == wild.morale + quick_battle.FURY
+    assert quick_battle._facts(wild.number).fury == quick_battle.FURY
 
 
 def test_the_archers_on_a_mammoth_count_and_shoot_on_the_way(monkeypatch):
     MAMMOTH, ours = 419, [troops(419, 6), chief(LEADER)]
     assert quick_battle.men([troops(MAMMOTH, 6), troops(HEAVY, 10), chief(LEADER)]) == 28
     full, bare = [], []
-    quick_battle.play(ours, army(HEAVY, 60), tale=full)
+    quick_battle.play(ours, army(HEAVY, 80), tale=full)
     cached = quick_battle._facts, quick_battle._strikes
     try:
         monkeypatch.setattr(quick_battle, "_crew", lambda kind: ())
         for f in cached:
             f.cache_clear()
-        quick_battle.play(ours, army(HEAVY, 60), tale=bare)
+        quick_battle.play(ours, army(HEAVY, 80), tale=bare)
     finally:
         for f in cached:
             f.cache_clear()
     assert len(full) < len(bare)                    # over sooner, and further on in every round until then
     assert all(a[0] >= b[0] and a[1] <= b[1] for a, b in zip(full, bare)) and full[1][1] < bare[1][1]
+
+
+@pytest.mark.parametrize("kind", (22, 40, 173))
+def test_our_dominion_makes_us_braver_and_independents_less_so(kind):
+    side = army(kind, 20)
+    (here, there), (us, them) = ([quick_battle.morale(side, quick_battle.Ground(dominion=d), foes)[kind, False] for d in (0, 1)] for foes in (False, True))
+    assert there == here + 1 and them == us - 1
+
+
+def test_a_leader_of_a_hundred_gives_more_than_one_of_fifty():
+    fifty, hundred = (quick_battle.morale([troops(HEAVY, 20), chief(k)]) for k in (LEADER, 162))
+    assert hundred[HEAVY, False] == fifty[HEAVY, False] + 1
+
+
+def test_each_captain_leads_his_share_of_every_type():
+    men = [troops(HEAVY, 20), troops(ARCHER, 20), troops(22, 20)]                       # three squads are one too many for a leader of fifty
+    alone, two = (quick_battle.morale([*men, chief(LEADER, n)])[HEAVY, False] for n in (1, 2))
+    assert alone == two == quick_battle.morale([*men[:2], chief(LEADER)])[HEAVY, False] - 1
+
+
+def test_a_garrison_of_many_types_under_one_chief_is_timid():
+    kinds = [troops(k, 10) for k in (HEAVY, ARCHER, LIGHT, 22)]
+    one, two = (quick_battle.morale([*kinds, chief(LEADER, n)], defending=True)[HEAVY, False] for n in (1, 2))
+    assert one == two - 2

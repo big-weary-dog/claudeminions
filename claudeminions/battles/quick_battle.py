@@ -6,7 +6,8 @@
 
 No dice are thrown: every round takes the average of what the dice would give. Soldiers walk up, shoot, use up their lances on whoever they
 meet first, tire, lose heart and run, by the rules in docs/dominions/battle-rules.md. An army is beaten when three quarters of it are dead or gone, or
-when no commander is left. The few numbers in `Tuning` were fitted to staged fights. Mages are left out.
+when no commander is left. How brave a squad is says
+squad_morale.py. The few numbers in `Tuning` were fitted to staged fights. Mages are left out.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from ..dominions import game_tables
-from . import matchups, unit_roles
+from . import matchups, squad_morale, unit_roles
 
 HARD = 14                       # what courage has to beat, dice on both sides
 CHEER = 5                       # what a whole squad adds to its courage, less as it shrinks
@@ -52,8 +53,6 @@ class Tuning:
     crowd: float = 0.03         # how much harder it is to parry for each attacker more
     tire: float = 0.04          # how fast armour tires
     test: float = 0.33          # how often a squad that lost men this round is tested
-    nerve: float = -0.8         # courage on top of what the type has
-    rough: float = -2.0         # the same for the undisciplined
     around: float = 0.36        # how many of those on foot or horseback get past the line to whoever they were sent for
     over: float = 0.05          # the same for flyers
     lead: float = 2.13          # commanders it takes to be sure that somebody still leads
@@ -76,6 +75,15 @@ class Group(NamedTuple):
 
 
 Force = Sequence[Group]
+
+
+class Ground(NamedTuple):
+    """Where the fight is. Terrain is not in here, because nobody has measured yet what it does."""
+    nation: bool = False        # the land of another nation, and not of independents
+    dominion: int = 1           # 1 our god's, as usual where a bot attacks, 0 nobody's, -1 another god's
+
+
+GROUND = Ground()
 
 
 @dataclass(frozen=True)
@@ -168,12 +176,11 @@ class Facts(NamedTuple):
     health: float
     size: int
     pace: float                 # squares in a round
-    courage: int
+    fury: int
     burden: float
     flies: bool
     volleys: int
     aboard: int                 # volleys of those who shoot from a beast's back
-    rough: bool                 # undisciplined
     calm: bool                  # never runs
     passes: bool                # rides or tramples, and is struck at less
 
@@ -185,9 +192,49 @@ def _facts(kind: int) -> Facts:
     many = len(halves)
     aboard = max((a.shots for n in _crew(kind) for a in game_tables.kind(n).arsenal if a.far and a.shots > 3), default=0)
     return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
-                 courage=k.morale + FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
-                 volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, rough="undisciplined" in k.abilities, calm=k.morale >= 30,
+                 fury=FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
+                 volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
+
+
+LEADER = 34                     # an ordinary Commander, who leads 50, for soldiers who come without anybody
+
+
+def morale(side: Force, ground: Ground = GROUND, defending: bool = False) -> dict[tuple[int, bool], float]:
+    """The morale of each type, and of each type of commander: {(type, whether a commander): M}. Our captains have an equal share of every type,
+    drawn up as decisions/formations.py does it. Independents stand one squad to a type, shared out among their chiefs."""
+    men, chiefs = {}, {}
+    for g in side:
+        lot = chiefs if g.chief else men
+        lot[g.kind] = lot.get(g.kind, 0) + g.count
+    return _morale(tuple(men.items()), tuple(chiefs.items()), ground, defending)
+
+
+@lru_cache(20_000)
+def _morale(men: tuple, chiefs: tuple, ground: Ground, defending: bool) -> dict[tuple[int, bool], float]:
+    here = ground.dominion
+    if defending:                                                           # what another god's dominion does to independents nobody has measured
+        here = 1 - (ground.dominion if ground.nation else max(0, ground.dominion))
+    leaders = [(k, n) for k, n in chiefs if n > 0] or [(LEADER, 1)]
+    heads = sum(n for _, n in leaders)
+    out = {(k, True): squad_morale.alone(k, here) for k, _ in chiefs}
+    if defending and not ground.nation:
+        each, more = divmod(len(men), max(1, round(heads)))
+        split = [(each, max(1, round(heads)) - more), (each + 1, more)]     # so many squads, and how many chiefs have them
+        lots = [({k: n}, squads, squads * many / len(men)) for k, n in men for squads, many in split if squads and many]
+    else:
+        parts = [kinds for kinds in unit_roles.parts({k: n / heads for k, n in men}).values() if kinds]
+        lots = [(kinds, len(parts), 1.0) for kinds in parts]
+    for kinds, squads, weight in lots:
+        m = sum(n * squad_morale.morale(kinds, k, squads, garrison=defending and not ground.nation, ground=here) for k, n in leaders) / heads
+        for k in kinds:
+            out[k, False] = out.get((k, False), 0) + weight * m
+    return out
+
+
+def _squads(side: Force, ground: Ground, defending: bool = False) -> list[_Squad]:
+    brave = morale(side, ground, defending)
+    return [_Squad(g, brave[g.kind, g.chief]) for g in side if g.count > 0]
 
 
 class _Squad:
@@ -195,12 +242,12 @@ class _Squad:
     __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
                  "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men")
 
-    def __init__(self, g: Group, t: Tuning):
+    def __init__(self, g: Group, courage: float):
         f = _facts(g.kind)
         self.kind, self.count, self.order, self.target, self.chief = g.kind, g.count, g.order, g.target, g.chief
         self.health, self.size, self.pace, self.burden, self.flies = f.health, f.size, f.pace, f.burden, f.flies
         self.volleys, self.aboard, self.calm, self.passes = f.volleys, f.aboard, f.calm, f.passes
-        self.courage = f.courage + (t.rough if f.rough else t.nerve if not g.chief else 0)
+        self.courage = courage + f.fury
         self.alive = self.stay = self.fresh = 1.0                       # shares: not dead, not running, lance unused
         self.at, self.tired = float(g.x), 0.0
         self.whole = self.count * self.health
@@ -331,9 +378,9 @@ def _left(side: list[_Squad], whole: float, t: Tuning) -> tuple[float, float]:
     return share, min(1.0, sum(chiefs) / t.lead) if chiefs else 1.0
 
 
-def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = None) -> tuple[float, float, int]:
+def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = None, ground: Ground = GROUND) -> tuple[float, float, int]:
     """Fight it out: (edge, share of our gold that died, rounds). What stands on both sides after each round goes into *tale*."""
-    us, them = [_Squad(g, t) for g in ours if g.count > 0], [_Squad(g, t) for g in theirs if g.count > 0]
+    us, them = _squads(ours, ground), _squads(theirs, ground, True)
     if not us or not them:
         return (math.log(1 / LAST) * (bool(us) - bool(them)), float(not us), 0)
     our_whole, their_whole = sum(s.whole for s in us), sum(s.whole for s in them)
@@ -356,14 +403,14 @@ def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = Non
 
 
 @lru_cache(20_000)
-def _outlook(ours: tuple[Group, ...], theirs: tuple[Group, ...], t: Tuning) -> Outlook:
-    edge, lost, rounds = play(ours, theirs, t)
+def _outlook(ours: tuple[Group, ...], theirs: tuple[Group, ...], t: Tuning, ground: Ground) -> Outlook:
+    edge, lost, rounds = play(ours, theirs, t, ground=ground)
     return Outlook(1 / (1 + math.exp(-(t.favour + t.steep * edge))), edge, lost, rounds)
 
 
-def outlook(ours: Force, theirs: Force, t: Tuning = TUNING) -> Outlook:
+def outlook(ours: Force, theirs: Force, t: Tuning = TUNING, ground: Ground = GROUND) -> Outlook:
     """How the first army, the attacker, would fare. The answers are kept: a bot asks for the same fight from several places."""
-    return _outlook(tuple(ours), tuple(theirs), t)
+    return _outlook(tuple(ours), tuple(theirs), t, ground)
 
 
 class Blend(NamedTuple):

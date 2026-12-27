@@ -68,7 +68,7 @@ The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md).
 
 ### Every squad's own morale in the forecast
 
-The forecast takes each squad's morale from `squad_morale.py`: leader, number of squads, neighbours in the squad, mounts, home and dominion. Before, it took the type's morale -0.8, or -2.0 for the undisciplined. Nothing is fitted to a result. The curve and the blends were fitted to attacks as they usually are, so `usual` in `quick_battle.py` takes off what the new morale gives us in the usual attack. It is worked out from the 12 recorded games on bench maps, from the armies and scout reports alone.
+The forecast takes each squad's morale from `squad_morale.py`: leader, number of squads, neighbours in the squad, mounts, home and dominion. Before, it took the type's morale -0.8, or -2.0 for the undisciplined. Nothing is fitted to a result. Nor does any number have to make up for it: over 463 attacks of the 12 recorded games on bench maps the edge of a fight played through moves by +0.02 on average (sd 0.21), so the curve and the blends stay as they are.
 
 The rule, written before anybody looked:
 
