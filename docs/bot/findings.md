@@ -32,11 +32,11 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 |---|---|---|---|---|---|
 | As far as the slowest can go (`marching=full`) | 10.5 | 11.0 | +0.5 ± 1.5 | 0.0 ± 0.6 | cannot be told: at most about 2 lands |
 | Fast and slow soldiers sorted (`leading=paced`), both sides with `marching=full` | 10.9 | 11.3 | +0.5 ± 1.2 | +0.2 ± 0.6 | cannot be told: at most about 1.5 lands |
-| A strong army goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
+| An army that the bot believes strong enough goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
-- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games: its best fight then has a middle chance of 78%, the others' 94%. In 12 of the 18 the chance was below the 80% that the plan asks for until month 3, so waiting less cannot help there.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: staged fights show its stated chances to be wrong for many troop types.
 
 ## Battle orders
 
