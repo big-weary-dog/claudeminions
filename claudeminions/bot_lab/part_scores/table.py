@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import army_drills
-from .compare_versions import MEASURES, Pair, compare, paired, reading, rows, side_by_side, verdict
+from .compare_versions import MEASURES, Pair, compare, paired, reading, rows, side_by_side, stop_after, verdict
 from .drills import orders, purchases
 from .fights import Met, attack, met, sides, squads
 from .games import LEAST, STRONG, YEAR, bot, current, group, whole

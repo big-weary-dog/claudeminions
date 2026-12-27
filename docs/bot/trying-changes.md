@@ -58,6 +58,7 @@ python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --t
 Both versions play in the same games, half the nations each, and swap in a second game from the same start. The margins are two standard errors, paired game by game. `versus bold_a bold_b` prints the result again.
 
 - **Say the win rule before playing.** `--win top=1.0`: the gain for the top half is at least 1 and larger than its margin. `--keep mages=0.5`: mages get worse by 0.5 at most. The verdict is MET, NOT MET or CANNOT BE TOLD YET. Under 5 games nothing is told.
+- **A hopeless comparison stops by itself.** With `--win`, `ab` asks after each start from the 6th on, in the order planned: if the version truly gained what is wanted, could the average over all starts still get there? When the chance is under 5%, no new games begin and the verdict is NOT MET, "stopped after 8 of 24 starts, by the rule". It never ends in MET. This costs a version that truly gains one land 1 to 2 of its about 50 chances in 100 to be MET. With 12 games side by side, a version that gains nothing plays about 11 of 12 starts, 14 of 24, or 17 of 48. `--play-all` plays every start.
 - **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
 - A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=bold`, the same without `--set`, then `versus`.
 - The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ.
