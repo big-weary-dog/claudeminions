@@ -19,7 +19,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +36,7 @@ PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the s
 TRIAL = 30                              # militia, to try a province out
 HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 TRIES = 3
+TAXPAYERS = 30000                       # in the land of an army that waits
 AT_ONCE = 5                             # games side by side
 SQUARE = re.compile(r"\(unr (\d+), hp -?\d+, lnr -?\d+ \[(\d+),(\d+)\]\)")
 CLOSEST = re.compile(r"Closest enemy \(for .+, w -?\d+\) = .+, dist (\d+),")
@@ -73,6 +74,8 @@ class Fight:
     chiefs: list[int] = field(default_factory=list)                     # the types of the commanders of the independents
     leaders: int = 1                                                    # commanders on the left, more if its squads need them
     captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
+    told: Callable | None = None                                        # (view, commander, land) -> None: sorts his men and orders them, in place of
+                                                                        # what the squads on the left say. Squad i goes to captain i modulo their number
 
     def __post_init__(self) -> None:
         if self.wild and len(self.right) > (room := HEAD * max(1, len(self.chiefs))):
@@ -121,9 +124,12 @@ def bare(world: Path, new: Path, joined: Iterable[tuple[int, int]] = ()) -> Path
 
 
 class Stage:
-    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None):
+    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None, wait: int = 0):
         """A fight that others joined, or that somebody missed, is refused. Without *exact*, those whom our commanders cannot lead may stay
-        away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again."""
+        away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again. In a new game no land has any dominion.
+        Armies that *wait* so many months first attack in their own: +1 morale, as in most attacks of a real game.
+        After 2 months 16 of 21 lands had it, and a fight at one of the others is tried again elsewhere."""
+        self.wait = wait
         self.refused: list[Result] = []
         self.world, self.folder, self.exact = Path(world), folder, exact
         self.ground = Ground.read(self.world)
@@ -228,8 +234,12 @@ class Stage:
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
             lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
+            if self.wait:                                               # temples spread dominion, and people pay the soldiers who wait
+                lines += ["#temple", f"#population {TAXPAYERS}"]
             lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
-        match = self._game(lines)
+        match = self._game([f"#dominionstr {LEFT} 10", *lines] if self.wait else lines)
+        for _ in range(self.wait):
+            match.host(replays=False)
         who: dict[int, Who] = {}
         for nation, side in ((LEFT, "left"), (RIGHT, "right")):
             if side == "right" and all(f.wild for f in fights):         # it has no army then, and perhaps nobody at all
@@ -239,7 +249,9 @@ class Stage:
                 if f.wild and side == "right":
                     continue
                 try:
-                    who |= self._line_up(view.orders, f, side, a if side == "left" else b, b)
+                    if self.wait and side == "left" and "dominion" not in view.reports[b].seen:
+                        raise Upset(f"Our dominion has not reached province {b}.")
+                    who |= self._line_up(view, f, side, a if side == "left" else b, b)
                 except Upset:
                     if strict:
                         raise
@@ -272,8 +284,9 @@ class Stage:
         if self.folder is None:
             shutil.rmtree(match.folder.parent, ignore_errors=True)
 
-    def _line_up(self, orders, f: Fight, side: str, here: int, there: int) -> dict[int, Who]:
+    def _line_up(self, view, f: Fight, side: str, here: int, there: int) -> dict[int, Who]:
         """Give one side its places and orders, and send the left off. Nothing has been ordered when it raises Upset."""
+        orders = view.orders
         heads = {c.unit.number for c in orders.commanders}
         due, chiefs = Counter(led_by(f, side)), []
         for c in orders.commanders:                                     # only those we put there, not one who walked in
@@ -295,13 +308,24 @@ class Stage:
         if 4 * came < 3 * sum(s.count for s in squads):
             raise Upset(f"Only {came} soldiers came to province {here}.")
         who: dict[int, Who] = {}
-        for i, (s, men) in enumerate(zip(squads, lots)):
+        if f.told:
+            left = list(chiefs)
+            heads = [left.pop(next(i for i, c in enumerate(left) if c.unit.kind == k)) for k in led_by(f, side)]
+            for i, chief in enumerate(heads):
+                men = {u.number for lot in lots[i::len(heads)] for u in lot}
+                orders.join(chief, [u for u in orders.units.values() if u.number in men or u.rider in men])
+            who = {u.number: (side, i, k) for i, men in enumerate(lots) for k, u in enumerate(men)}
+        for i, (s, men) in enumerate(zip(squads, lots) if not f.told else ()):
             if men:
                 chief, place = chiefs[i % len(chiefs)], i // len(chiefs)        # shared out, for each can lead only so many
                 orders.join(chief, men, place)
                 orders.deploy(chief, place, s.order, s.target, s.formation, s.x, s.y)
                 who |= {u.number: (side, i, k) for k, u in enumerate(men)}
         for c in chiefs:
+            if f.told:
+                f.told(view, c, there)
+                orders.order(c, order_codes.MOVE, there)
+                continue
             orders.stand(c, "stay behind troops", "none", -order_codes.SQUAD_X, -order_codes.SQUAD_Y)
             if f.bless is not None:
                 orders.script(c, (["hold"] * f.bless + [BLESSING] * 5)[:5])
@@ -314,6 +338,8 @@ def led_by(f: Fight, side: str) -> list[int]:
     """The commanders that `Stage._army` puts there."""
     if side == "right" and f.wild:
         return list(f.chiefs) or [CAPTAIN]
+    if side == "left" and f.told:                                       # further types are brought by captains who stay at home
+        return list(f.captains) or [CAPTAIN]
     own, least = (f.captains, f.leaders) if side == "left" else (f.chiefs, 1)
     return [*own, *[CAPTAIN] * (max(least, len(own), -(-len(getattr(f, side)) // HEAD)) - len(own))]
 

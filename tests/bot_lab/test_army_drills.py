@@ -232,10 +232,11 @@ def test_only_the_commanders_who_were_ordered_lead_a_staged_fight(tmp_path):
     fight = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 5)])
     note = lambda what: lambda c, *_: done.append((what, c.unit.number))                                         # noqa: E731
     orders = SimpleNamespace(commanders=[head(1, 4), head(2, 34)], units=men, **{w: note(w) for w in ("join", "deploy", "stand", "script", "order")})
-    assert len(stage._line_up(orders, fight, "left", 1, 2)) == 5 and {number for _, number in done} == {2}
+    view = SimpleNamespace(orders=orders)
+    assert len(stage._line_up(view, fight, "left", 1, 2)) == 5 and {number for _, number in done} == {2}
     orders.commanders.pop()
     with pytest.raises(staged_battles.Upset):
-        stage._line_up(orders, fight, "left", 1, 2)
+        stage._line_up(view, fight, "left", 1, 2)
 
 
 def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch):

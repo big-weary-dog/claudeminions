@@ -15,6 +15,13 @@ out lands that nobody ever attacked. Independents hardly ever change before that
 The rule, set before the first fight, for made and refused apart and for each of the two chances: a tenth of stated chance with 40 fights or more, and
 a main type of ours, a main type of the garrison or a nation with 20 or more, is OFF if won minus said is more than 10 points beyond its margin of two
 standard errors. Fights of one recorded game are drawn together for that margin.
+
+The attacks made were won 8 points less often on the stage than in the records. What the stage did otherwise is changed in two rounds, in this order,
+and the same attacks are fought again each time: `by_the_bot`, squads, places and orders as the bot gives them; then also a stage that waits until
+our dominion has come. The rule, set before these fights, for won staged minus won in the record, attack by attack, margin two standard errors:
+FOUND if what is left is less than 4 points and less than its margin, and the changes together made up more than their margin. STILL THERE if
+what is left is more than its margin. Otherwise it CANNOT BE TOLD. The change of a round counts as a cause of its own only beyond its own margin.
+These attacks look for a cause. They no longer judge a forecast.
 """
 from __future__ import annotations
 
@@ -23,7 +30,7 @@ import random
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -65,15 +72,15 @@ class Attack:
     won_then: bool | None       # how it ended in the game, if it was made
 
 
-def laid_out(men: dict[int, int], leaders: Sequence[int]) -> Army | None:
+def laid_out(men: dict[int, int], leaders: Sequence[int], types: int = HEAD) -> Army | None:
     """The orders of our bot, with each squad under somebody who can lead it: squad *i* goes to leader *i* modulo their number, as the stage
-    shares them out. None if they cannot lead so many, or so many types."""
+    shares them out. None if they cannot lead so many, or so many *types* each."""
     places = {k: unit_roles.ORDERS[part] for part, kinds in unit_roles.parts(men).items() for k in kinds}
     room = [game_tables.kind(k).leads for k in leaders]
     under: list[list[list[int]]] = [[] for _ in leaders]                            # for each leader [type, men]
     for kind, n in sorted(men.items(), key=lambda x: -x[1]):
         while n:
-            free = [i for i in range(len(leaders)) if room[i] > 0 and len(under[i]) < HEAD]
+            free = [i for i in range(len(leaders)) if room[i] > 0 and len(under[i]) < types]
             if not free:
                 return None
             i = max(free, key=lambda i: (room[i] >= n, -len(under[i]), room[i]))
@@ -107,6 +114,25 @@ def _staged(ours: list[quick_battle.Group]) -> tuple[Army | None, int]:
         if army := laid_out(men, heads + [CAPTAIN] * more):
             return army, more
     return None, 0
+
+
+def by_the_bot(a: Attack, scouted: Iterable[int]) -> Attack:
+    """The same attack, but drawn up by the bot's own code, and without the captains whom only the stage needed."""
+    army, men = Army.read("", a.army), Counter()
+    for s in army.squads:
+        men[s.kind] += s.count
+    heads = sorted(army.leaders, key=lambda k: k != CAPTAIN)[a.helpers:]
+    for more in range(HELPERS + 1):
+        if again := laid_out(men, heads + [CAPTAIN] * more, types=len(men)):
+            return replace(a, army=replace(again, scouted=tuple(scouted)).key, helpers=more)
+    raise ValueError(f"Nobody can lead {a.army}.")
+
+
+def scouted(files: Iterable[Path], lot: Iterable[Attack]) -> list[tuple[int, ...]]:
+    """The types that a scout had named to the bot before each of these attacks."""
+    said = {(f"{Path(file).stem} {g['map']} {g['seed']}", f["nation"], f["month"], f["land"]): f["kinds"]
+            for file in files for g in json.loads(Path(file).read_text("utf-8"))["games"] for f in g["fights"]}
+    return [tuple(k for name in said[a.game, a.nation, a.month, a.land] if (k := fights._by_name().get(name))) for a in lot]
 
 
 def _summed(side: list[quick_battle.Group], chiefs: bool) -> list[quick_battle.Group]:
@@ -301,6 +327,15 @@ GROUPS = {
 @dataclass(frozen=True)
 class _Judged:
     army: Army
+
+
+def gap(lot: Sequence[Fought], before: Sequence[Fought] | None = None) -> tuple[int, float, float]:
+    """How many attacks, how much more often they were won than in the record, and the margin. With *before*, than in those fights of the same."""
+    of = lambda a: (a.game, a.nation, a.month, a.land)                                                  # noqa: E731
+    then = {of(x.attack): x.won if before else x.attack.won_then for x in before or lot}
+    some = [x for x in lot if of(x.attack) in then and x.attack.won_then is not None]
+    apart = np.array([float(x.won) - float(then[of(x.attack)]) for x in some])
+    return len(some), float(apart.mean()), Cases(x.attack.game for x in some).row("", "", average(apart)).unsure
 
 
 def table(lot: Sequence[Fought], chance: str, group: str) -> list[Line]:
