@@ -1,11 +1,11 @@
-"""Who may use whom: see docs/MODULES.md."""
+"""Who may use whom: see docs/bot/modules.md."""
 import ast
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-PLAYERS = ROOT / "pforge" / "players"
+BOT = ROOT / "claudeminions" / "bot"
 
 
 def uses(file: Path) -> set[str]:
@@ -21,17 +21,17 @@ def uses(file: Path) -> set[str]:
 
 
 @pytest.mark.parametrize("folder, never", [
-    ("ask", ("pforge.players.brain", "pforge.players.bots", "pforge.players.dials", "pforge.lab")),
-    ("brain", ("pforge.players.bots", "pforge.lab")),
-    (".", ("pforge.lab",)),
+    ("questions", ("claudeminions.bot.decisions", "claudeminions.bot.bot_player", "claudeminions.bot.bot_settings", "claudeminions.bot_lab")),
+    ("decisions", ("claudeminions.bot.bot_player", "claudeminions.bot_lab")),
+    (".", ("claudeminions.bot_lab",)),
 ])
 def test_a_layer_uses_only_those_below(folder, never):
-    wrong = {f"{file.name} uses {used}" for file in (PLAYERS / folder).glob("*.py") for used in uses(file)
+    wrong = {f"{file.name} uses {used}" for file in (BOT / folder).glob("*.py") for used in uses(file)
              if any(used == n or used.startswith(n + ".") for n in never)}
     assert not wrong
 
 
-@pytest.mark.parametrize("folder", [PLAYERS / "ask", PLAYERS / "brain", ROOT / "pforge" / "lab"], ids=lambda f: f.name)
+@pytest.mark.parametrize("folder", [BOT / "questions", BOT / "decisions", ROOT / "claudeminions" / "bot_lab"], ids=lambda f: f.name)
 def test_every_module_is_on_the_map(folder):
-    told = (ROOT / "docs" / "MODULES.md").read_text(encoding="utf8")
+    told = (ROOT / "docs" / "bot" / "modules.md").read_text(encoding="utf8")
     assert not [f.name for f in folder.glob("*.py") if f.name != "__init__.py" and f"{folder.name}/{f.name}" not in told]

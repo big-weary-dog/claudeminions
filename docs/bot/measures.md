@@ -1,0 +1,82 @@
+# Measures
+
+```
+python scripts/score_parts.py --before OLDER_RUN      each part, beside an older run from the same starts
+python scripts/score_parts.py --against last          and what changed since the last time
+```
+
+This plays nothing. It reads `out/drills` (staged fights) and `out/expansion` (whole games) and works odds, losses and guesses out afresh with today's code. Moves and purchases were made by the bot of that day, so to score a change to those, play new games first. Runs are kept in `out/scores`.
+
+**Reading the table.** *Unsure* is two standard errors; fights that share an enemy or a start (map and seed) are counted together. `*`: something was fitted to these cases, so the score is flattered. `?` behind a target: our own proposal. `!`: clearly short of the target.
+
+The headings below are the table's parts. Each [swappable part](trying-changes.md) names the one that measures it.
+
+## Odds, staged
+
+- **Skill**, the main score: how much smaller the squared miss of the stated odds is than that of always stating the average. 1 is perfect, 0 is no use, below 0 is worse than not looking. Log-likelihood says the same but punishes false certainty harder.
+- **Said against won**: of fights called 66%, were 66% won? The average gap should be near 0.
+- **One-sided** means one side gets 90% or more. **Toss-ups** (30 to 70%) may go either way. The share called one-sided should grow while the gap stays small.
+- **Went both ways**: the same soldiers against the same enemy under five or more orders won some and lost some. It is the nearest we have to a true toss-up.
+
+## Odds, real attacks
+
+The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, so there is less to foretell and skill is lower than in staged fights.
+
+## Odds, against nations
+
+Skill, and wins foretold for each one won. There are few such fights.
+
+## Losses, staged
+
+How far the foretold share of gold lost is from the real one.
+
+## Scouting
+
+The garrison the bot reckons with, beside what stood there. It looks worse than it is, because the bot attacks lands that look weaker than they are.
+
+## Orders
+
+Wins with the orders the bot uses, beside other orders tried with the same soldiers.
+
+## Recruiting
+
+Of two armies of one price, is the better one rated higher? And what do soldiers cost for each land gained, and how much gold is left unspent?
+
+## Choosing moves
+
+Attacks won, and months in which an army stood still.
+
+## Whole bot
+
+Lands after twelve months. **The headline is the top half of nations**. The groups are `LEADERS` and `HARD` in `claudeminions/bot_lab/measured_game.py`.
+
+## The scoreboard
+
+```
+python scripts/score_parts.py --board --bot TAG --before OLDER      ten topics; --deep adds the tables under them
+python scripts/score_parts.py --page out/board.html --bot TAG       both depths on one page
+```
+
+It reads runs played with `--trace`. A case is a start: margins are two standard errors, "?" under five starts, and the change is paired start by start.
+
+| Line | Better | Target | Counted as |
+|---|---|---|---|
+| Lands after 6 and 12 months, top half and all | higher | 12 least, 20 strong (guides); at 6 months 6 and 9 `?` | a wiped-out nation has 0 |
+| Nations with 20+ lands after 12 months | higher | | |
+| Lands won a month, months 2 to 6 | higher | 1.0 `?` | net gain |
+| Month of the first and second attack | lower | | 13 for never; two lands in one month count as two |
+| Attacks won, all year and first six months | higher | 90% | on independents |
+| Gold of soldiers lost per land won | lower | | dead of attacks, without mounts and commanders |
+| Commanders lost per nation in the year | lower | | in attack and defence |
+| Idle army-months | lower | | armies of 4 or more that neither attacked, besieged nor guarded |
+| Forts finished, mages, research | higher | | as month 12 begins |
+| Gold unspent, capital's resources and recruitment points unused | lower | gold 10% `?` | share of the month's |
+| Lands next to the capital that are ours, after 6 and 12 months | higher | | those armies can walk to |
+
+Under each line are tables by nation, month, size and kind of enemy, and the module that answers for it.
+
+## Be careful
+
+- Three games cannot tell two bots apart. Check the unsure column before believing a change.
+- The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart.
+- The table ends with what is not measured.

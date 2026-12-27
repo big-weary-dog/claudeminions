@@ -3,9 +3,9 @@
 A last stand is a province with exactly two ways in or out, both of which matter:
 hills, a pass or a bridge you would want to defend. One to two per player is ideal.
 """
-from pforge.core.model import Border, Terrain
-from pforge.core.registry import metrics
-from pforge.evaluate import Metric
+from claudeminions.map_maker.judge import Metric
+from claudeminions.map_maker.world.model import Border, Terrain
+from claudeminions.map_maker.world.registry import metrics
 
 STRONG = {Terrain.HIGHLAND, Terrain.MOUNTAIN, Terrain.FOREST, Terrain.SWAMP, Terrain.CAVE_HIGHLAND}
 

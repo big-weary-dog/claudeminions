@@ -1,0 +1,118 @@
+# What experiments taught
+
+Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
+
+## Expansion
+
+The guides ask for [12 provinces by turn 12 and call 15 to 20 good](https://illwiki.com/dom5/expansion). Beating the game's own AI says little.
+
+Each change against the bot without it, in the same games, 54 nations each time:
+
+| Change | Map lands per nation | Before | After | Difference |
+|---|---|---|---|---|
+| Lessons from recorded fights (`forecast=taught`) | 16 | 11.2 | 12.4 | +1.2 ± 0.5 |
+| Only safe attacks in the first three months (`plan=careful`) | 16 | 11.6 | 12.1 | +0.6 ± 0.5 |
+| Leaders walk to soldiers who have none (`leading=fetch`) | 24 | 13.2 | 15.0 | +1.8 ± 1.1 |
+| Looking four months ahead (`plan=ahead`) | 24 | 15.0 | 15.0 | 0.0 ± 1.3 |
+
+- The ±0.5 in the first two rows is one standard error; the 95% margin is about ±1.0.
+- Looking ahead took no more land but lost 104 armies instead of 165 for the same, so it is the default.
+- All together, on three big maps with three seeds: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89% of attacks won instead of 83%.
+- Sharing big armies among captains is not the default: parties have 20 soldiers on average and a typical land asks for 45.
+
+What helps early: a prophet and second captain in month 1; troops by what is scarce (a capital's resources run out first); the lands around the capital first; always a captain at home; parties that meet beside a place none can take alone.
+
+Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
+
+## Battle orders
+
+960 staged fights with the same soldiers. The result runs from -1 (we are wiped out) to +1 (they are), over eight sorts of enemy, give or take 0.07.
+
+| Army | Orders | Result |
+|---|---|---|
+| Infantry and cavalry | cavalry charges the rearmost | +0.35 |
+| | cavalry charges archers | +0.18, but +0.67 where there are archers |
+| | cavalry waits, then takes the closest | -0.04 |
+| Infantry | in front, hold and attack | +0.16 |
+| | in front, attack at once | +0.19 |
+| | far back | -0.06 |
+| Militia and infantry | side by side | -0.02 |
+| | militia as a screen in front | -0.35 |
+
+- Attacking at once and aiming bows at archers made no clear difference. The screen that guides suggest did harm.
+- At equal gold, a militia wall paid for with fewer infantry mostly did not pay: against 14 Heavy Cavalry, 32 infantry won 12 of 12, 24 behind 11 militia won 3 of 12. Against 9 Knights: 1 of 12 and 3 of 12. Adding militia to an unchanged army was not tested.
+- Flyers in several squads find several commanders. Against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two, 0.86 in three; 23 of them 0.46, 0.60, 0.69. A fourth squad added nothing. No whole game has been played with `formation=shared`.
+- Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
+
+## Matchups and forecasts
+
+- A shield is armour in the way, not a miss. Barbarians hit hard and wear little: shoot them, with a line in front. Archers die to riders.
+- The weights in `claudeminions/battles/matchups.py` were fitted to 622 staged fights and 652 from recorded games. On 1,514 later fights, the higher number picked the winner at 0.83, against 0.75 for one number per unit (0.5 is guessing).
+- Known miss: at even strength, heavy infantry alone lost to barbarians far more clearly than expected.
+- Playing the fight round by round: right about the winner in 70.8% of 3,773 held-out staged fights, against 67.4% for odds alone. On 8,829 recorded attacks, 84.1% against 83.7% (84% of them were won).
+- Soldier by soldier is right about the winner in 81% of 878 random fights and 77% of 1,790 of first parties against garrisons.
+
+Skill on 13,466 real attacks as scouted, each judged without its own start or nation:
+
+| | New start | New nation | One-sided calls | of these wrong |
+|---|---|---|---|---|
+| Before | 0.17 | 0.17 | 30% | 4.7% |
+| `raw` | 0.19 | 0.19 | 41% | 5.7% |
+| `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
+
+Attacks on nations are too few to trust: 64 fights with both armies noted.
+
+### How much of a fight is luck
+
+9,779 recorded attacks and 3,773 staged fights. The best forecast has skill 0.24 with scouted armies and 0.37 with true ones. Knowing everything but luck would give about 0.48 (0.4 to 0.55). So about 70% of what is left is luck. A very steep win curve is impossible: luck allows at most about 3.5 to 4.
+
+Where the model misreads (won / foretold, true armies, gap over two standard errors; about 280 kinds were looked at, so some are chance):
+
+- Ours overrated: Hydra 39/84%, Spider Warrior 62/79, Sobek Sacred Guard 70/85.
+- Ours underrated: Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82.
+- Garrisons underrated: Bloodhenge Druid 59/84, six leaders or more 23/52. Overrated: Woodsman 98/89, Bear Tribe 92/85.
+
+## Two doubts
+
+Who stands there, and who wins if we know that, are separate questions.
+
+What reports tell, from 10,883 monthly looks in nine starts, against the garrisons lands began with:
+
+| Looks | Off by | Within a quarter | 90% range holds | Width of range, against the number |
+|---|---|---|---|---|
+| 1 | 19% | 72% | 89% | 0.86 |
+| 2 | 14% | 85% | 87% | 0.60 |
+| 3 | 11% | 92% | 89% | 0.49 |
+| 4 to 6 | 9% | 95% | 89% | 0.38 |
+| 7 or more | 6% | 99% | 92% | 0.26 |
+
+- The two types named never change unless the garrison does. So looking again teaches nothing about make-up, the larger doubt. "Militia, Archer" garrisons mostly hold some ten Heavy Infantry that nobody mentions.
+- On 16,974 attacks, `parted` is a little better than `taught`: skill 0.245 against 0.236, log-likelihood +0.0039 ± 0.0013. Knowing the garrison exactly would give 0.32. It takes 0.47 s a month against 0.08, and no game has been played with it.
+
+## Garrisons: estimate against truth
+
+Checked in two games against the host's own file, on all 1,281 inexact reports.
+
+- The percentage in a report is a margin: 50 from next door, 30 with a scout inside, 10 with a spy. The truth was always within it, anywhere in it. There is no steady bias.
+- Independents change in 3 of 100 months, mostly by fighting.
+- Reports narrow the number: 12 soldiers off after one instead of 17, and 5 instead of 9 after six or more.
+- A land beside ours is reported every month without a scout.
+- A battle shows everyone: after 28 attacks beaten off, 25 counts were exact and three too high by one to three.
+- A lone commander retreating from the rear learns the same (98 of 98 exact, 33 of 35 lived). It rarely pays, so the bot does not.
+- Remembering reports cut the miss before an attack from 18.1 to 7.8 soldiers in six pairs of games. It won no land: -0.1, give or take 1.5.
+
+## The game's own rules
+
+Prices, units, spells and forts are read from the installed game. Checked against hosted games:
+
+- Forts take a share of neighbouring resources: 15% palisade, 30% fortress, 45% castle, 60% citadel.
+- Commanders in the queue and the crews of mammoths and chariots take resources too: 127 of 176 recorded deliveries come out right, 58 without them.
+- The game equips the queue in order, commanders first, and stops at the first soldier for whom something lacks (48 of 48 first months).
+- The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
+- Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway.
+
+## Battle replays
+
+- Recorded from the running game: all 28 battles of seven months; all 394 squares the log prints matched. Deaths differ from the log by 2 a battle on average.
+- Sides worked out from a log alone, over five games: 2,043 deaths on the right side, none wrong, 393 (16%) left unclear.
+- Replays worked out from the log are a guess. In 245 battles the checker found no rule breach, but 11 blows in 100 had nobody free to strike them. In 25 staged fights the middle soldier was 0 squares off early and 3.6 after moment 40.

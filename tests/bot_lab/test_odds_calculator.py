@@ -1,0 +1,102 @@
+"""The odds calculator: who may stand there, who wins, and which of the two leaves us in doubt."""
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from claudeminions.battles.battle_forecast import FORECASTS, KNOWN, TAUGHT
+from claudeminions.bot.questions import attack_odds, garrisons, scouting
+from claudeminions.bot_lab import army_drills, learn_odds, odds_calculator
+
+NAMES = ("Militia", "Archer")
+OURS = odds_calculator.army("40 Heavy Infantry, 1 Commander")
+
+
+def width(k):
+    lot = scouting.few(scouting.sizes(k), 21)
+    return (lot[-2] - lot[1]) / lot[10]
+
+
+def test_the_ranges_hold_what_they_say_however_many_reports_there_are():
+    dice = random.Random(3)
+    for looks in (1, 2, 5):
+        inside = 0
+        for _ in range(600):
+            true = dice.lognormvariate(4.13, scouting.WITHIN)       # around the 62 of such garrisons
+            k = scouting.told([(10 * round(true * dice.uniform(0.5, 1.5) / 10), 50) for _ in range(looks)], NAMES)
+            inside += 0.05 <= sum(w for n, w in scouting.sizes(k) if n < true) <= 0.95
+        assert 0.86 <= inside / 600 <= 0.94
+
+
+def test_more_reports_narrow_it_down():
+    one, two, four = (scouting.told([(60, 50)] * n, NAMES) for n in (1, 2, 4))
+    assert width(one) > width(two) > width(four)
+    assert width(scouting.told([(60, 10)], NAMES)) < width(four)
+    assert sum(w for _, w in scouting.sizes(four)) == pytest.approx(1)
+
+
+def test_a_count_leaves_no_doubt_about_who_is_there():
+    k = scouting.Known(1, 1, 1, NAMES, counted=((18, 40), (17, 10), (34, 2)))
+    lot = scouting.possible(k)
+    assert len(lot) == 1 and lot[0].units == 52 and lot[0].chiefs == ((34, 2),)
+    assert attack_odds.chance(OURS.line, lot, 40).scouting == 0
+    assert {round(g.units) for g in scouting.possible(scouting.told([(47, 0)], NAMES))} == {47}
+
+
+def test_the_two_doubts_add_up_to_all_of_it():
+    c = attack_odds.chance(OURS.line, scouting.possible(scouting.told([(60, 50)], NAMES)), 40)
+    assert c.scouting > 0 and c.battle > 0
+    assert c.scouting + c.battle == pytest.approx(c.win * (1 - c.win))
+
+
+def test_the_bot_s_odds_and_curve_say_the_same_as_the_calculator():
+    lot = scouting.possible(scouting.told([(60, 50)], NAMES))
+    known, (value, curve) = attack_odds.chance(OURS.line, lot, 40), attack_odds.spread(OURS.line, lot, 40)
+    assert curve.chance(value, men=40) == pytest.approx(known.win, abs=1e-6)
+    assert curve.losses(value, men=40) == pytest.approx(known.lost, abs=1e-6)
+
+
+@pytest.mark.parametrize("reports", [[(60, 50)], [(60, 50)] * 3, [(60, 10)], [(47, 0)]])
+def test_another_look_takes_doubt_away_and_never_adds_any(reports):
+    more = attack_odds.another(OURS.line, scouting.told(reports, NAMES), 40)
+    assert 0 <= more.scouting <= more.now.scouting + 1e-9
+    assert more.swing >= 0
+
+
+def test_the_first_look_is_worth_the_most():
+    assert attack_odds.first(OURS.line, 40).swing > attack_odds.another(OURS.line, scouting.told([(60, 50)], NAMES), 40).swing
+
+
+def test_the_battle_alone_is_surer_of_itself_and_not_among_the_forecasts_for_scouted_armies():
+    assert KNOWN.curve.steep > TAUGHT.curve.steep
+    assert KNOWN not in FORECASTS.values()
+
+
+def test_what_the_bot_was_told_is_found_again_from_a_record():
+    low, high = garrisons.bounds(80, 50)[0], garrisons.bounds(50, 50)[1]
+    middle, doubt = garrisons.between(low, high, 3)
+    k = learn_odds.knew({"kinds": list(NAMES), "likely": round(middle, 1), "unsure": round(doubt, 3), "seen": 60})
+    assert (k.low, k.high, k.looks, k.margin) == (low, high, 3, 50)
+
+
+def test_a_grid_has_a_line_for_every_condition():
+    foes = [odds_calculator.enemy(t) for t in ("40 Militia, 10 Archer", "about 50, 60: Militia, Archer", "nobody looked")]
+    lines = odds_calculator.grid([OURS], foes, sizes=(10, 40), leaders=(1, 3), orders=("attack/closest", "hold and attack/closest"))
+    assert len(lines) == 24
+    few, many = (next(x for x in lines if x.ours.men == n).chance for n in (10, 40))
+    assert few.win < many.win and few.scouting == 0
+    assert odds_calculator.look(OURS, foes[0]) is None and odds_calculator.look(OURS, foes[1]).scouting > 0
+
+
+def test_a_report_names_somebody():
+    with pytest.raises(army_drills.DrillError):
+        odds_calculator.enemy("about 50")
+
+
+def test_the_command_prints_a_table():
+    root = Path(__file__).resolve().parents[2]
+    out = subprocess.run([sys.executable, str(root / "scripts/battle_odds.py"), "25 Heavy Infantry", "about 50 +-10: Militia", "--sizes", "20", "40"],
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert "about 50 +-10: Militia" in out and out.count("chance moves by") == 2
