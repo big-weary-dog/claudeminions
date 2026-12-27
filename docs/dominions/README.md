@@ -7,4 +7,5 @@ checks were made on version 6.40 on Windows.
 |---|---|
 | [Game files](game-files.md) | How to run the game without a window, what a map is made of, what land is worth |
 | [Battle rules](battle-rules.md) | How a battle runs: time, steps, blows, fliers, morale, arrows |
+| [Raising commanders](recruiting.md) | How a fort's commander points are spent, and which are lost |
 | [Turn checklist](turn-checklist.md) | What a player may know and can order each turn, without cheating |

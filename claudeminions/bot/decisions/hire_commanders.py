@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from ...dominions import game_tables, order_codes
+from ...dominions import fort_types, game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
 from . import assign_leaders, budget, choose_attacks, choose_soldiers, hire_mages, land_worth, win_chances
@@ -92,6 +92,16 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     return wants + hire_mages.specialists(m, n, can)
 
 
+RAISING = Part("raising", "how many commanders a fort or laboratory raises", scores="Recruiting", keeps=("led", "unfinished"), usual="one")
+
+
+def hire(m: Month, n: int, pick: tuple[int, int]) -> None:
+    m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
+    if game_tables.kind(pick[0]).leads >= 40 and not game_tables.kind(pick[0]).mage:
+        m.memory.setdefault("led", {})[str(n)] = m.f.turn
+
+
+@RAISING.version("one")
 def commander(m: Month, n: int) -> None:
     """The commanders of a month in a fort or laboratory, mages unless something else is needed more. The first may take longer than
     the month, others only what is left of it. Whoever has waited since last month comes first."""
@@ -103,6 +113,34 @@ def commander(m: Month, n: int) -> None:
         pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold and (not turn or game_tables.kind(w[0]).place <= free)), None)
         if f.gold <= 40 or not pick:
             return
-        m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
-        if game_tables.kind(pick[0]).leads >= 40 and not game_tables.kind(pick[0]).mage:
-            m.memory.setdefault("led", {})[str(n)] = f.turn
+        hire(m, n, pick)
+
+
+def job(kind: game_tables.Kind) -> str:
+    """What only one at a time is raised for, or "". Mages are never too many, and OFFICERS counts the captains."""
+    if kind.mage:
+        return ""
+    return "priest" if kind.priest else "" if kind.leads >= commander_skills.CAPTAIN else "scout" if commander_skills.scouting(kind) or kind.assassin else ""
+
+
+@RAISING.version("filled")
+def filled(m: Month, n: int) -> None:
+    """As many as it takes to use up the fort's commander points. Points go to the queue in order, and what is done for somebody is kept,
+    but points with nobody to spend them on are lost: see docs/dominions/recruiting.md. So the last one may be begun this month and
+    come later. After those we want come more mages, as far as the gold does not have to be saved."""
+    f, points = m.f, fort_types.kind(m.view.reports[n].fort or 0).places
+    if not m.view.reports[n].fort:
+        return commander(m, n)
+    begun, can = m.memory.setdefault("unfinished", {}), recruitable_units.hiring(m.view, n)["commanders"]
+    work = min(begun.get(str(n), 0), sum(game_tables.kind(k).place for k, _ in f.provinces[n].commanders))
+    while work < points and f.gold > 40:
+        busy = {job(game_tables.kind(k)) for land in m.view.mine for k, _ in f.provinces[land].commanders} - {""}
+        wants = [*wanted(m, n, can), hire_mages.mage(m.view, n, f.gold - m.saving)]
+        pick = next((w for w in wants if w and w[1] <= f.gold and job(game_tables.kind(w[0])) not in busy), None)
+        many = len(f.provinces[n].commanders)
+        if pick:
+            hire(m, n, pick)
+        if len(f.provinces[n].commanders) == many:
+            break
+        work += game_tables.kind(pick[0]).place
+    begun[str(n)] = max(0, work - points)

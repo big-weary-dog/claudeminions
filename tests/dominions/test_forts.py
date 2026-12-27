@@ -66,6 +66,39 @@ def test_a_fort_hires_as_many_as_it_has_places_for(monkeypatch, fort, heads, pic
     assert land_production.places(m.view, 1) == fort_types.kind(fort).places - sum(game_tables.kind(k).place for k, _ in queue)
 
 
+def raised(monkeypatch, fort, picks, months=1, mage=None):
+    """What a fort that fills its points orders in the first of so many months, if the game raises whoever is paid for."""
+    queue, orders, begun = [], [], {}
+    f = SimpleNamespace(gold=5000, turn=3, provinces={1: SimpleNamespace(commanders=queue)})
+    m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, mine={1}, reports={1: SimpleNamespace(fort=fort)}), saving=0, memory={"unfinished": begun},
+                        do=lambda a: queue.extend((int(k), 1) for k in a["commanders"]))
+    monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
+    monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks])
+    monkeypatch.setattr(hire_commanders.hire_mages, "mage", lambda view, n, purse: mage)
+    for _ in range(months):
+        before = len(queue)
+        hire_commanders.filled(m, 1)
+        orders.append(len(queue) - before)
+        work = begun["1"]
+        while queue and sum(game_tables.kind(k).place for k, _ in queue[1:]) >= work:
+            queue.pop(0)
+    return orders
+
+
+def test_a_fort_that_fills_its_points_begins_somebody_with_the_rest(monkeypatch):
+    """Three points a month for commanders of two: two in the first month, one in the second, and again."""
+    assert raised(monkeypatch, 4, [SMITH], months=4) == [2, 1, 2, 1]
+
+
+def test_a_mage_takes_the_points_that_nobody_wants(monkeypatch):
+    assert raised(monkeypatch, 4, [], mage=(SMITH, 100)) == [2]
+    assert raised(monkeypatch, 4, []) == [0]
+
+
+def test_only_one_priest_at_a_time(monkeypatch):
+    assert game_tables.kind(FRIAR).priest and raised(monkeypatch, 4, [FRIAR]) == [1]
+
+
 # what the game charged in staged months: a laboratory, a temple, a temple in a forest, a new fort and raising a palisade
 CHARGED = {60: (600, 600, 600, 1000, 600), 50: (300, 600, 600, 1000, 600), 57: (600, 300, 300, 1000, 600), 81: (600, 300, 300, 1000, 600),
            52: (600, 600, 300, 1000, 600), 53: (600, 600, 300, 1500, 900)}
