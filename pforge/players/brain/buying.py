@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import replace
 
 import numpy as np
@@ -9,7 +10,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 
 from .. import gamedata, hire, lineup, matchup
 from ..party import Means
-from ..ask import captains, garrisons, hiring, means, parties, strength
+from ..ask import captains, garrisons, hiring, means, parties, spending, strength
 from .month import Month
 from .parts import Part
 
@@ -106,12 +107,32 @@ def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | 
     return greedy(m.view, province, purse, taste, have, prey(m, province), m.dials.tailor)
 
 
+def baskets(prices: dict[int, int], purse: float, have: Means, taste: float, foes: matchup.Army | None, tailor: float) -> list[dict[int, int]]:
+    """Lots worth a thought: the best basket by our liking, the same with another taste or without one of its kinds, and what is picked one by one."""
+    def full(some: dict[int, int], taste: float = taste) -> dict[int, int]:
+        return fullest([(some, have, foes)], purse, taste, tailor)[0][0]
+    first = full(prices)
+    return [first, raised(prices, purse, have, taste, foes, tailor), full(prices, 0.0), full(prices, 1.0),
+            *(full({k: price for k, price in prices.items() if k != out}) for out in first)]
+
+
+def standing(view, province: int) -> Counter:
+    """The soldiers who are there already, and those who wait in the queue."""
+    lead = {c.unit.number for c in view.orders.commanders}
+    return Counter(u.kind for u in view.orders.units.values() if u.province == province and u.number not in lead and not u.rider) \
+        + Counter(k for k, _ in view.orders.provinces[province].troops)
+
+
 @BUYER.version("best")
 def optimum(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """The best basket there is, by the same liking as "greedy": see `fullest`."""
-    free = means.left(m.view, province, have or means.means(m.view, province))
-    shop = hiring.hiring(m.view, province)["troops"], free, prey(m, province)
-    return fullest([shop], purse, taste, m.dials.tailor)[0][0]
+    """The best basket there is, by the same liking as "greedy" (`fullest`), unless another takes more land for the soldiers it will
+    lose: see `ask/spending.py`. A small purchase is not worth the thought."""
+    free, prices = means.left(m.view, province, have or means.means(m.view, province)), hiring.hiring(m.view, province)["troops"]
+    foes = prey(m, province)
+    first = fullest([(prices, free, foes)], purse, taste, m.dials.tailor)[0][0]
+    if sum(prices[k] * n for k, n in first.items()) < parties.CLEARLY:
+        return first
+    return spending.wisest(baskets(prices, purse, free, taste, foes, m.dials.tailor), standing(m.view, province), prices)
 
 
 def _about(x: float) -> float:

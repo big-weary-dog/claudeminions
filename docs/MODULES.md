@@ -32,6 +32,7 @@ through `Month.do`.
 | How does such a battle run, deed by deed? | `frayfield.py` |
 | How could an army stand better against that foe? (an experiment, no part of the bot uses it) | `arrange.py` |
 | What is a good party to take the independent lands around us, for this nation with these means? | `ask/parties.py` |
+| Which of several lots of soldiers is worth most, when the dead have to be bought again? | `ask/spending.py` |
 | What would a company of mercenaries bring us during its contract, and which can be had? | `ask/hired.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
