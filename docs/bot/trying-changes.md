@@ -66,7 +66,7 @@ Test games start the installed Dominions. The standard runs use [MapNuke](https:
 
 ## Run big batches
 
-Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the limit set for the program (0.65 GB for a game with its Python). On Windows it stays at three hosting games, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.
+Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the memory limit of the program's control group (version 2), with 0.65 GB for a game and its Python. On other systems it is three hosting games at most, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.
 
 Measured on 8 cores with 16 threads and 30 GB, twelve months with six nations each, while other programs kept 2.5 to 4 threads busy:
 

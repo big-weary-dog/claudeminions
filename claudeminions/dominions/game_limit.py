@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import BinaryIO, Iterator
 
 FEW = 3                         # where we cannot tell what the computer has to spare
-NEEDS = 0.65                    # gigabytes for a game and the Python that plays it: 12 of them took 6.8 at the most
+NEEDS = 0.65                    # gigabytes for a game and the Python that plays it: 12 of them took 7.2 at the most. A staged battle takes the same 0.46 for the game itself
 CORES, MEMORY = 0.75, 1 / 3     # shares of the computer that games may take; hosting keeps one core busy
 FENCED = 0.9                    # and of the memory a control group allows us, which is there for nothing else
 
 
 def _memory() -> float:
-    """Gigabytes that games may take together, by the memory of this computer and by the limit it sets for programs like this one. Linux only."""
+    """Gigabytes that games may take together, by the memory of this computer and by the limit that a control group (version 2) sets for this program. Linux only."""
     room = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * MEMORY
     group = Path("/sys/fs/cgroup") / Path("/proc/self/cgroup").read_text().rpartition("::")[2].strip().lstrip("/")
     for folder in (group, *group.parents):
