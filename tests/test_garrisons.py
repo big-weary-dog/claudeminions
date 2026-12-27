@@ -8,6 +8,7 @@ import pytest
 from pforge.dominions.install import find_install
 from pforge.players import gamedata
 from pforge.players.ask import garrisons
+from pforge.players.brain import aftermath
 
 
 def _knows(*said, holder=0, first=1):
@@ -54,9 +55,32 @@ def test_who_beat_us_is_counted_less_the_dead_and_those_who_ran():
     units = [SimpleNamespace(kind=man, number=n, owner=0) for n in range(10)] + [SimpleNamespace(kind=archer, number=n, owner=0) for n in range(10, 15)] \
         + [SimpleNamespace(kind=man, number=99, owner=60)]
     fight = SimpleNamespace(winner=0, attacker=60, defender=0, certain=True, units=units, rounds=[SimpleNamespace(deaths=[("x", 0, "", ""), ("x", 99, "", "")])],
-                            ran=Counter({(gamedata.kind(archer).name, "defender"): 2, (gamedata.kind(man).name, "attacker"): 1}))
+                            leaders=[], ran=Counter({(gamedata.kind(archer).name, "defender"): 2, (gamedata.kind(man).name, "attacker"): 1}))
     row = garrisons.met(fight)
     assert row["kinds"] == {str(man): 9, str(archer): 3} and garrisons.estimate(row) == (12, 0.0)
     assert garrisons.report(row, 0, 10, 50, 5)["kinds"] and "kinds" not in garrisons.report(row, 0, 80, 50, 5)      # until reports say otherwise
     fight.winner = 60
     assert garrisons.met(fight) is None
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_a_garrison_is_leaderless_when_all_its_leaders_fell_or_ran():
+    man, head = 40, 34
+    who = lambda n, name, owner=0: SimpleNamespace(name=name, unit=SimpleNamespace(kind=head, number=n, owner=owner))                       # noqa: E731
+    units = [SimpleNamespace(kind=man, number=n, owner=0) for n in range(10)] + [SimpleNamespace(kind=head, number=n, owner=0) for n in (20, 21)]
+    fight = SimpleNamespace(winner=0, attacker=60, defender=0, certain=True, units=units, leaders=[who(20, "Odo"), who(21, "Bern"), who(30, "Ours", 60)],
+                            rounds=[SimpleNamespace(deaths=[("x", 20, "", ""), ("x", 30, "", "")])], ran=Counter())
+    assert garrisons.met(fight)["leaders"] == 1 and not garrisons.leaderless(garrisons.met(fight))
+    fight.ran = Counter({("Bern the Commander", "attacker"): 1})
+    assert garrisons.met(fight)["leaders"] == 1                                                 # a namesake of ours
+    fight.ran = Counter({("Bern the Commander", "defender"): 1})
+    row = garrisons.met(fight)
+    assert row["leaders"] == 0 and garrisons.leaderless(row) and not garrisons.leaderless(row | {"holder": 60})
+    assert garrisons.leaderless(garrisons.report(row, 0, 10, 50, 5)) and not garrisons.leaderless(garrisons.report(row, 0, 90, 50, 5))
+    memory = {"seen": {"7": dict(row)}}
+    fight.province = 7
+    aftermath.sighted(memory, fight)
+    assert not garrisons.leaderless(memory["seen"]["7"])                                        # they held although nobody led them
+    aftermath.sighted(memory, fight)
+    fight.leaders = []
+    assert garrisons.leaders(fight) is None

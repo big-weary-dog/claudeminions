@@ -32,6 +32,7 @@ through `Month.do`.
 | How does such a battle run, deed by deed? | `frayfield.py` |
 | How could an army stand better against that foe? (an experiment, no part of the bot uses it) | `arrange.py` |
 | What is a good party to take the independent lands around us, for this nation with these means? | `ask/parties.py` |
+| What would a company of mercenaries bring us during its contract, and which can be had? | `ask/hired.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
@@ -62,7 +63,8 @@ through `Month.do`.
 | How much of the gold each kind of buying may have | `brain/purse.py` |
 | Who is the one commander of the month, and where scouts are hired | `brain/commanders.py` |
 | Which priest or mage a fort gets | `brain/mages.py` |
-| Soldiers in the forts, mercenaries and gold left over | `brain/soldiers.py` |
+| Soldiers in the forts, and gold left over | `brain/soldiers.py` |
+| Which mercenaries are hired, and for how much | `brain/mercenaries.py` |
 | Which soldiers a land raises for so much gold | `brain/buying.py` |
 | Soldiers raised among conquered people | `brain/villages.py` |
 | Local guards | `brain/defences.py` |
@@ -75,6 +77,8 @@ through `Month.do`.
 | Which armies take which lands | `brain/war.py` |
 | The same, looking some months further | `brain/ahead.py` |
 | Whether the soldiers in a land are dealt out anew before that | `brain/dealing.py` |
+| Who takes a land whose garrison has lost its leaders (optional) | `brain/follow.py` |
+| Whether an army that could win now may wait for others (optional) | `brain/waiting.py` |
 | Which of two ways to go on brings more, played through on paper | `brain/playout.py` |
 | Where an army can be next month, and how many months it takes to a place | `brain/marching.py` |
 | Where armies march, and which stay to guard a fort | `brain/marches.py` |
@@ -126,4 +130,5 @@ through `Month.do`.
 - One change to one module at a time. A module over about 200 lines probably answers two questions.
 - No behaviour by the name of a temper. A temper has settings and versions of parts, and those say what it does.
 - To move code without changing the bot: `python scripts/same.py check COMMIT` has to find every order the same.
+- Whether the bot takes a land whose leaders fell, in three months of the real game: `python scripts/followup.py --world out/The_Dundan_Succession`. Ends with a verdict, or says that there is none.
 - To change what the bot does: a new version of a part, tried against the old one with `scripts/growth.py ab`.

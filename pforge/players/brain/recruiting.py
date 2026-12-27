@@ -1,7 +1,7 @@
 """What the month's gold is spent on besides buildings, and in which order."""
 from __future__ import annotations
 
-from . import commanders, defences, leading, soldiers, villages
+from . import commanders, defences, leading, mercenaries, soldiers, villages
 from .month import Month
 from .parts import Part
 
@@ -20,7 +20,7 @@ def recruit(m: Month, n: int) -> None:
 
 
 RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
-               scores="Recruiting", keeps=("led", "queued", "better", "no mercs"))
+               scores="Recruiting", keeps=("led", "queued", "no mercs"))
 
 
 @RECRUIT.version("rules")
@@ -28,9 +28,10 @@ def purse(m: Month) -> None:
     """Scouts, commanders and soldiers where there is a fort or a laboratory, mercenaries, villagers, local guards. In this order."""
     leading.LEAD(m).hire()
     commanders.scouts(m)
+    mercenaries.MERCS(m).first()
     for n in offices(m):
         recruit(m, n)
-    soldiers.mercenaries(m)
+    mercenaries.MERCS(m).last()
     villages.villagers(m)
     defences.guards(m)
     soldiers.leftovers(m)

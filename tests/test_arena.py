@@ -384,6 +384,7 @@ def test_an_early_end_keeps_the_lines_before_it():
 
 
 # -- the real thing ----------------------------------------------------------------------
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason=ready() or "ready")
 def test_a_real_war_with_a_stop_button(shipped, world, tmp_path):
     log = run_game(shipped.folder, None, 4, 1, keep=tmp_path)

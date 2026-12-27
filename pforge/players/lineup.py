@@ -31,6 +31,10 @@ ORDERS = {
 # How many of itself one of ours counts for with these orders, next to the plain fight that `matchup` works out
 COUNTS = {"fly": 1.9}
 FEWEST = {"shoot": 4, "ride": 4, "fly": 8, "trample": 2}                # any fewer cannot stand alone and join the line
+# Squads that somebody of that leadership leads without the men losing heart (docs/BATTLE_RULES.md, "Morale and rout")
+EASY = {200: 5, 150: 4, 100: 3, 50: 2}
+MOST = 3                        # squads for those who go for the commanders: a fourth won no more, in 2 x 222 staged fights
+LEAST = 5                       # men in each: as few did well, and four or fewer run sooner
 
 
 @lru_cache(None)
@@ -47,6 +51,15 @@ def role(kind: int) -> str:
 
 def counts(kind: int) -> float:
     return COUNTS.get(role(kind), 1.0)
+
+
+def easy(leads: int) -> int:
+    return next((n for least, n in EASY.items() if leads >= least), 1)
+
+
+def shares(men: float, places: int) -> int:
+    """Into how many squads those who go for the commanders are best divided, if there are places for so many."""
+    return max(1, min(MOST, places, int(men // LEAST)))
 
 
 def squads(units: list) -> dict[str, list]:

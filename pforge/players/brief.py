@@ -16,6 +16,7 @@ from typing import Callable
 
 from . import codes, gamedata
 from . import orders as o
+from .actions import STAY
 from .commander_orders import BUILDING, COMMANDS, PLAIN
 from .gamedata import DataError, PATHS
 from .ask import hiring, options, situation
@@ -44,7 +45,8 @@ FIELDS = {
     "path": {"enum": list(PATHS[:9]), "description": "a kind of gem; blood means slaves"},
     "monthly": BOOL | {"description": "repeat it every month while it can be paid"},
     "squad": INT | {"minimum": 0, "maximum": 4, "description": "which of the commander's five squads"},
-    "groups": {"type": "object", "description": "unit type id -> squad, 0 to 4", "additionalProperties": {"type": "integer"}},
+    "groups": {"type": "object", "description": "unit type id -> squad, 0 to 4, or a list of squads to share them out among",
+               "additionalProperties": {"anyOf": [{"type": "integer"}, {"type": "array", "items": {"type": "integer"}}]}},
     "order": {"enum": list(codes.BATTLE), "description": "what they do in battle"},
     "target": {"enum": list(codes.TARGETS), "description": "whom they go for"},
     "formation": {"enum": list(codes.FORMATIONS)},
@@ -245,13 +247,22 @@ def _dismiss(d, who):
     return f"{len(situation.counted(army))} troops leave {c.name}."
 
 
-@_action("arrange", "Sort a commander's troops into squads by type. Types not named stay where they are.", "who groups")
+@_action("arrange", "Sort a commander's troops into squads by type, or share a type out among a list of squads. Types not named stay where they are.", "who groups")
 def _arrange(d, who, groups):
-    c, by = d.who(who), {}
+    c, by, among = d.who(who), {}, {}
+    army = d.f.army(c)
     for kind, squad in groups.items():
-        if not str(kind).isdigit() or type(squad) is not int or not 0 <= squad < 5:
-            raise BadAction("Groups are unit type ids with a squad from 0 to 4.")
-        by.setdefault(squad, []).extend(u for u in d.f.army(c) if u.kind == int(kind))
+        several = squad if isinstance(squad, list) else [squad]
+        if not str(kind).isdigit() or not several or any(type(s) is not int or not 0 <= s < 5 for s in several):
+            raise BadAction("Groups are unit type ids with a squad from 0 to 4, or a list of such squads.")
+        units = situation.counted(u for u in army if u.kind == int(kind))       # horses and crews go with their riders
+        if len(several) > 1:
+            among.setdefault(tuple(several), []).extend(units)
+        else:
+            by.setdefault(several[0], []).extend(situation.saddled(units, army))
+    for several, men in among.items():                                      # dealt out one by one
+        for i, squad in enumerate(several):
+            by.setdefault(squad, []).extend(situation.saddled(men[i::len(several)], army))
     for squad, units in by.items():
         if units:
             d.f.join(c, units, squad)
@@ -352,14 +363,18 @@ def _alchemy(d, path, gems, to_path="astral"):
 FIELDS["to_path"] = {"enum": list(PATHS[:8]), "description": "what the pearls become, when path is astral"}
 
 
-@_action("bid", "Offer gold for a mercenary company, to arrive in one of your provinces. 0 withdraws the bid.", "company gold", "at")
+@_action("bid", "Offer gold for a mercenary company, to arrive in one of your provinces, or to keep your own when its contract ends. 0 withdraws the bid.",
+         "company gold", "at")
 def _bid(d, company, gold, at=None):
     n = d.land(at) if at else min(d.view.mine)
-    free = {c.number: c for c in d.view.companies if c.employer < 0}
+    free = {c.number: c for c in d.view.companies if c.employer < 0 or c.months <= 1}
     if company not in free:
         raise BadAction(f"Company {company} is not for hire.")
-    d.f.bid(company, gold, n)
-    return f"Bid {gold} gold for {free[company].name}, to arrive in {d.place(n)}." if gold else "Bid withdrawn."
+    stays = free[company].employer == d.f.nation
+    d.f.bid(company, gold, STAY if stays else n)
+    if not gold:
+        return "Bid withdrawn."
+    return f"Bid {gold} gold for {free[company].name}, " + ("to stay three more months." if stays else f"to arrive in {d.place(n)}.")
 
 
 @_action("letter", "Write to another player, with at most one present: gold, gems with a path, or an item.", "nation words",

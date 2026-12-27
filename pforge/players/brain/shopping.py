@@ -8,7 +8,7 @@ from __future__ import annotations
 from .. import clash, gamedata, hire, party
 from ..ask import captains, hiring, means, situation
 from ..party import Means
-from . import buying, commanders, defences, forecast, mages, purse, recruiting, soldiers
+from . import buying, commanders, defences, forecast, mages, mercenaries, purse, recruiting, soldiers
 from .month import Month
 from .recruiting import RECRUIT
 
@@ -62,8 +62,9 @@ def cost(picks: dict[int, tuple[int, int]]) -> int:
 def shop(m: Month, choose: hire.Choice) -> None:
     """The whole month. Gold for the priest or mage that a fort should have is set aside first; they come where no captain or scout took the place."""
     f, v = m.f, m.view
+    mercenaries.MERCS(m).first()
     offices = recruiting.offices(m)
-    measured = {n: buying.measured(m, n) for n in offices if v.reports[n].fort}
+    measured = {n: means.means(v, n) for n in offices if v.reports[n].fort}
     for n, have in measured.items():
         soldiers.dismiss(m, n, have)
     learned: dict[int, tuple[int, int]] = {}
@@ -75,7 +76,7 @@ def shop(m: Month, choose: hire.Choice) -> None:
             m.builder = not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
         elif pick := next((w for w in mages.specialists(m, n, can) if w and w[1] <= f.gold - cost(learned)), None):
             learned[n] = pick
-    offers = shops(m, offices, measured)
+    offers = shops(m, offices, {n: means.beside(have, learned[n][0]) if n in learned else have for n, have in measured.items()})
     raises = {s.land: s.troops for s in offers}
     plan = lambda: hire.recruit(offers, needs(m, offers, max(0, purse.allowance(m) - cost(learned))), choose)         # noqa: E731
     buys = plan()
@@ -90,7 +91,7 @@ def shop(m: Month, choose: hire.Choice) -> None:
             m.do({"do": "hire", "at": n, "commanders": {str(kind): 1}})
     for n, have in measured.items():
         soldiers.note_queue(m, n, have)
-    soldiers.mercenaries(m)
+    mercenaries.MERCS(m).last()
     defences.guards(m)
     defences.walls(m)
 

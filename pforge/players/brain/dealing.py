@@ -114,7 +114,7 @@ class Table:
         now = supposed(self.m, armies, self.recall)
         people = [c for c in self.m.f.commanders if c.number in self.able and armies.get(c.number)]
         parties = war.gathered(now, _by_land(people), self.levy)
-        return now, parties, war.best(war.PLAN(now, parties, self.worth_of))
+        return now, parties, war.WAITING(now, war.PLAN(now, parties, self.worth_of))
 
     def course(self, armies: Armies) -> playout.Course:
         """How the coming months go on paper after this deal."""

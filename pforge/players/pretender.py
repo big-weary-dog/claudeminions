@@ -19,7 +19,8 @@ from .orders import KIND, MASK, UNIT, checksum
 NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nation's keys for the gods it may have
 MOVES = 1
 FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {nation: [form, build]}
-DOMINION, MAGIC, SCALES = 153, 154, 207    # counted from the end of the god's name
+DOMINION, MAGIC, SCALES, WAKES = 153, 154, 207, 214    # counted from the end of the god's name
+AWAKE, DORMANT, IMPRISONED = 0, 1, 2       # as the file says when the god wakes. To the game's 600 points: 150 more, nothing, 200 back
 # for gods of scripted rivals
 NAMES = ("Oshka", "Veldrun", "Ismene", "Tharkadd", "Quill", "Umbrael", "Sorrowgate", "Pip", "Anwyth", "Morrigault", "Yezzek",
          "Lady Ash", "Hollow King", "Brannoc", "Ninefold", "Ettal")
@@ -35,6 +36,8 @@ class Build:
     growth: int = 0
     luck: int = 0
     magic: int = 0
+    cold: int | None = None                # heat below zero; None leaves it as in the saved god
+    wakes: int = AWAKE                     # ours stay at home in any case, so an early god only studies there
 
 
 # What most nations do well with, best first: money and resources pay for the armies. The game says which one a god can afford.
@@ -133,6 +136,9 @@ def reseat(pretender: bytes, nation: int, form: gamedata.Kind, name: str = "", b
         b[name_end + DOMINION] = build.dominion
         struct.pack_into("<2b", b, name_end + SCALES, -build.order, -build.production)                       # the file counts the bad side
         struct.pack_into("<3b", b, name_end + SCALES + 3, -build.growth, -build.luck, -build.magic)       # between them: heat and cold
+        if build.cold is not None:
+            struct.pack_into("<b", b, name_end + SCALES + 2, build.cold)
+        struct.pack_into("<i", b, name_end + WAKES, build.wakes)
     if name:                                    # it is there twice, for the god and for the commander
         old_name = bytes(b[unit + UNIT:name_end])
         b = bytearray(bytes(b).replace(old_name, bytes(c ^ MASK for c in name.encode("ascii")) + bytes([MASK])))

@@ -58,9 +58,9 @@ def test_the_docs_list_every_part_and_version():
 
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
-        "buyer": "greedy", "dealing": "stand", "faith": "free",
-        "forecast": "taught", "groups": "nearest", "leading": "fetch", "marching": "step", "plan": "ahead", "prize": "income", "recruiting": "rules",
-        "talk": "moody", "unseen": "average"}
+        "buyer": "greedy", "credit": "none", "dealing": "stand", "faith": "free", "follow": "none", "formation": "sorted",
+        "forecast": "taught", "groups": "nearest", "leading": "fetch", "marching": "step", "mercenaries": "leftover", "officers": "crowd", "plan": "ahead", "prize": "income", "recruiting": "rules",
+        "talk": "moody", "unseen": "average", "waiting": "planned"}
 
 
 @pytest.fixture(scope="module")

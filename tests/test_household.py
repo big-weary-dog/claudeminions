@@ -30,3 +30,12 @@ def test_a_scout_looks_around_for_a_month_first(scout):
 
 def test_other_orders_are_left_alone(scout):
     assert scout(2, codes.FORT, {}) == []
+
+
+def test_who_hid_comes_out_to_lead_soldiers_who_cannot_hide(monkeypatch):
+    """The game refuses such an order: "invalid host_order 2", three times out of three in a recorded game."""
+    monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(stealthy=k == 1))
+    armies = {5: [1, 2], 6: [1, 1], 7: [], 8: [2]}                      # soldiers of type 2 are loud
+    heads = [SimpleNamespace(number=n, order=codes.HIDE if n < 8 else codes.MOVE) for n in armies]
+    f = SimpleNamespace(commanders=heads, army=lambda c: [SimpleNamespace(kind=k) for k in armies[c.number]])
+    assert errands.come_out(SimpleNamespace(orders=f)) == [{"do": "defend", "who": 5}]

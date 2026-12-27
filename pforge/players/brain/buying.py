@@ -27,11 +27,12 @@ def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | No
 
 def liked(prices: dict[int, int], foes: matchup.Army | None = None, tailor: float = 1.0) -> tuple[list, dict[int, float]]:
     """Whom it is worth raising from *prices*, as (kind, gold), and how much each is liked. *foes* are who they will meet: against
-    archers a shield is worth its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1."""
+    archers a shield is worth its price, against giants a pike is. *tailor* says how much that counts, from 0 to 1. Whoever rides counts
+    with the beast and the rest of its crew either way: `mounted` and `merit` both have them in."""
     can = [(gamedata.kind(k), price) for k, price in prices.items()
            if gamedata.kind(k).map_move and "poisoncloud" not in gamedata.kind(k).abilities]        # a hydra poisons whoever stands beside it
     tailor *= bool(foes)
-    good = {k.number: strength.worth(k.number) ** (1 - tailor) * ((lineup.counts(k.number) * matchup.merit(k.number, foes)) ** tailor if tailor else 1) for k, _ in can}
+    good = {k.number: strength.mounted(k.number) ** (1 - tailor) * ((lineup.counts(k.number) * matchup.merit(k.number, foes)) ** tailor if tailor else 1) for k, _ in can}
     best = max(good.values(), default=0)
     return [x for x in can if good[x[0].number] > 0.06 * best], good         # who only gets in the way is left out
 
@@ -137,14 +138,3 @@ def fielded(m: Month, province: int, purse: int, taste: float = 0.0, have: Means
         found = parties.best(prices, gold, about, leads, months=hire.MONTHS, also=[usual])
         kept[key] = {str(k): n for k, n in found.men.items()} if found else {}
     return hire.month_of({int(k): n for k, n in kept[key].items()}, prices, purse, means.left(m.view, province, have))
-
-
-def measured(m: Month, n: int, learn: bool = True) -> Means:
-    """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
-    have, better = means.means(m.view, n), m.memory.setdefault("better", {})
-    last, now = m.memory.get("queued", {}).get(str(n)), better.get(str(n), 1.05)
-    if learn and last and last[2]:
-        still = len(m.f.provinces[n].troops)
-        now = min(1.5, now * 1.08) if not still else max(0.8, now * 0.93) if still > 0.25 * last[2] else now
-    better[str(n)] = round(now, 3)
-    return Means(have.arms * now, have.points * now, have.holy)

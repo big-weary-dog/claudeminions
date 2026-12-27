@@ -14,7 +14,7 @@ from __future__ import annotations
 import random
 from dataclasses import asdict
 
-from .brain import aftermath, building, errands, faith, garrisons, leading, magic, recruiting, study, talk, war
+from .brain import aftermath, building, errands, faith, garrisons, leading, magic, mercenaries, recruiting, study, talk, war
 from .brain.month import Month
 from .brain.temper import Temper, TEMPERS
 
@@ -42,6 +42,7 @@ class Bot:
         talk.TALK(m)
         faith.FAITH(m)
         m.mark("faith")
+        mercenaries.MERCS(m).keep()
         leading.LEAD(m).fill()
         building.BUILD(m)
         magic.MAGIC(m)

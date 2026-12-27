@@ -342,6 +342,9 @@ def test_mercenaries_and_letters():
     assert f.gold == 220 and f.bids[2] == (80, 3)
     f.bid(2, 0, 3)
     assert f.gold == 300 and 2 not in f.bids
+    f.bid(2, 50, -2)                                                        # a company of ours that stays where it is
+    assert f.bids[2] == (50, -2)
+    f.bid(2, 0, -2)
     with pytest.raises(o.OrderError):
         f.bid(2, 301, 3)
     f.message(79, "Hello", gold=50)
@@ -690,6 +693,7 @@ def test_the_game_reckons_half_of_what_lies_sideways():
     assert ruler(np.array([[14, 24], [-24, 14], [0, 7]])).tolist() == [26, 31, 3.5]         # it read 26 to 28, and 31 to 33
 
 
+@pytest.mark.game
 @pytest.mark.skipif(not (find_install() and Path("out/Forge_Test").is_dir()), reason="fights in the real game, on a map in out/")
 def test_a_staged_fight_shows_every_square(tmp_path):
     wardens, giants = Squad(65, 12, "line", 3, 4, "hold and attack"), Squad(437, 5, "skirmish", order="hold and attack")
@@ -704,6 +708,7 @@ def test_a_staged_fight_shows_every_square(tmp_path):
     assert "3" in picture(result) and "A" in picture(result)
 
 
+@pytest.mark.game
 @pytest.mark.skipif(not (find_install() and find_install().build == BUILD and Path("out/Forge_Test").is_dir()), reason="records the real game")
 def test_a_recording_has_every_square_that_the_game_prints(tmp_path):
     result, = Stage(Path("out/Forge_Test"), tmp_path).fight([Fight([Squad(3790, 12, "line")], [Squad(65, 12, "box")], bless=1)])
@@ -804,6 +809,7 @@ def test_the_captain_remembers_what_beat_him():
     assert captain.guard == {9: 800}
 
 
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 def test_a_real_game_accepts_our_orders(tmp_path):
     from pforge.core.config import MapConfig
@@ -819,6 +825,7 @@ def test_a_real_game_accepts_our_orders(tmp_path):
     assert not any(t["cheat"] for t in diary.turns)
 
 
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 def test_the_game_finds_no_fault_with_the_newer_orders(tmp_path):
     from pforge.core.config import MapConfig
@@ -856,3 +863,14 @@ def test_the_game_finds_no_fault_with_the_newer_orders(tmp_path):
     assert "invalid host_order" not in logs
     last = busy.seen[-1]
     assert last.news and any(r.scouted for r in last.reports.values()) and last.scores[60][-1].income > 0
+
+
+def test_a_build_says_when_the_god_wakes_and_leaves_the_climate_alone_unless_told():
+    from pforge.players import match, pretender
+    if not (seat := match._seat()):
+        pytest.skip("needs a saved pretender")
+    saved, form = seat[0].read_bytes(), pretender.forms(71)[0]
+    usual, late, cold = (pretender.reseat(saved, 71, form, build=b) for b in
+                         (pretender.Build(), pretender.Build(wakes=pretender.IMPRISONED), pretender.Build(cold=3)))
+    assert [(i, y) for i, (x, y) in enumerate(zip(usual, late)) if x != y][0][1] == pretender.IMPRISONED
+    assert sum(x != y for x, y in zip(usual[:-2], late[:-2])) == sum(x != y for x, y in zip(usual[:-2], cold[:-2])) == 1

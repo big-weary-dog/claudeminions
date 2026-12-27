@@ -6,7 +6,7 @@ import pytest
 
 from pforge.dominions.install import find_install
 from pforge.players import codes, gamedata
-from pforge.players.ask import captains
+from pforge.players.ask import captains, means
 from pforge.players.brain import errands, leading
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -118,3 +118,36 @@ def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, codes.MOVE), someone(2, 34, 3))
     assert [len(captains.staying(view, n, set())) for n in (2, 3)] == [0, 1]
+
+
+def fort(monkeypatch, win=0.9, claimed=(), room=0, sent=None):
+    """Whether the capital hires a captain in month 6 for three mammoths, whom nobody could lead, with a land beside it won so often."""
+    from pforge.players.brain import buying, commanders, forecast, prizes
+    from pforge.players.brain.month import Month
+    from pforge.players.brain.temper import STEWARD, tuned
+    view = realm(nation=71)
+    view.orders.turn, view.orders.provinces[1] = 6, SimpleNamespace(commanders=[], troops=[])
+    monkeypatch.setattr(captains, "leader", lambda view, n: (34, 60))
+    monkeypatch.setattr(means, "means", lambda view, n: means.Means(200, 100, 1))
+    monkeypatch.setattr(buying, "BUYER", lambda m, n, gold, elite, have: {419: 3})
+    monkeypatch.setattr(prizes, "PRIZE", lambda m: lambda t: 500.0)
+    monkeypatch.setattr(commanders, "room", lambda m, n: room)
+    monkeypatch.setattr(forecast, "care", lambda m, t: 1)
+    monkeypatch.setattr(forecast, "targets", lambda m, team, n, more: [
+        SimpleNamespace(land=6, odds=1.0, holder=0, curve=SimpleNamespace(chance=lambda odds, nation, men: win))] if more == {419: 3} else [])
+    hired = {}
+    for version in ("crowd", "winning"):
+        m = Month(view, tuned(STEWARD, {"officers": version}), {"sent out": dict(sent or {})})
+        m.claimed |= set(claimed)
+        hired[version] = commanders.OFFICERS(m, 1, waiting=3)
+    assert not hired["crowd"]
+    return hired["winning"]
+
+
+def test_a_few_good_soldiers_get_a_captain_if_they_could_win_a_land(monkeypatch):
+    assert fort(monkeypatch)
+    assert not fort(monkeypatch, win=0.5)                       # they could not
+    assert not fort(monkeypatch, claimed=[6])                   # somebody else goes there
+    assert not fort(monkeypatch, room=40)                       # a captain at home has room for them
+    assert not fort(monkeypatch, sent={"1": 5})                 # last month's place went to a captain already, now it is a mage's turn
+    assert fort(monkeypatch, sent={"1": 4})

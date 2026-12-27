@@ -151,7 +151,7 @@ def check(args) -> None:
     print(f"{len({k.split(' as ')[0] for k in months})} months of {len({k.split()[2] for k in months})} nations, each played in several ways, {len(months)} in all: {sum(kinds.values())} orders and "
           f"{sum(len(m['notes']) for m in months.values())} notes. Seconds for each month: {before['seconds'] / len(months):.3f} before, {now['seconds'] / len(months):.3f} now.")
     print("  " + ", ".join(f"{k} {n}" for k, n in kinds.most_common()))
-    print(f"DIFFERENT: {len({k for k, _ in wrong})} months" if wrong else "All the same.")
+    print(f"DIFFERENT: {len({k for k, _ in wrong})} months, in " + ", ".join(f"{part} {n}" for part, n in Counter(part for _, part in wrong).most_common()) if wrong else "All the same.")
     sys.exit(bool(wrong))
 
 
