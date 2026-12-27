@@ -177,7 +177,7 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
             battle.told.setdefault(m[1], set()).add(now_for)
         elif m := SQUAD.match(line):
             battle.squads.append((int(m[1]), int(m[2])))
-        if m := UNIT.search(line):
+        if "(unr " in line and (m := UNIT.search(line)):        # the pattern alone is slow on lines without one
             ids[int(m[2])] = m[1].replace("expirebattleenches ", "").replace("defender: landowner ", "").split(" -> ")[-1].strip()
         if m := HEALTH.match(line):
             side, number = LEFT if m[1] == "left" else RIGHT, int(m[4])

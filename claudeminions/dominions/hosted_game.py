@@ -206,11 +206,14 @@ class Match:
         view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders, g.terrain)
         view.silent = set(self.about.get("silent", []))
         view.home = self.about.get("homes", {}).get(str(view.orders.nation), 0)
-        file = self.order_file(nation)
-        if file.exists() and self.about.get("saved", {}).get(str(view.orders.nation)) == view.orders.turn:
-            forests, view.orders = view.orders.forests, OrderFile.read(file)
-            view.orders.forests = forests
+        forests, view.orders = view.orders.forests, self._saved(view.orders)
+        view.orders.forests = forests
         return view
+
+    def _saved(self, blank: OrderFile) -> OrderFile:
+        """The orders this player saved earlier this month, or *blank* if there are none."""
+        file = self.order_file(blank.nation)
+        return OrderFile.read(file) if file.exists() and self.about.get("saved", {}).get(str(blank.nation)) == blank.turn else blank
 
     def save(self, view: View) -> None:
         """Write the orders. They can still be changed until the turn is hosted."""
@@ -224,12 +227,12 @@ class Match:
     def host(self, timeout: float = 120, replays: bool = True) -> Hosted:
         """End the month: the game checks every player's orders and carries them out. Without *replays* battles are not filmed,
         which makes a month with many of them several times faster."""
-        views = {n: self.view(n) for n in self.seats}
-        views |= self._bots(next(iter(views.values())).orders.turn)
-        for v in views.values():
-            v.orders.write(self.order_file(v.orders.nation))
+        given = {n: self._saved(OrderFile.from_turn(self.turn_file(n))) for n in self.seats}
+        turn = next(iter(given.values())).turn
+        given |= {n: v.orders for n, v in self._bots(turn).items()}
+        for orders in given.values():
+            orders.write(self.order_file(orders.nation))
         before = self.turn_file().read_bytes()
-        turn = next(iter(views.values())).orders.turn
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
         for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
             reel: list = []
@@ -249,13 +252,13 @@ class Match:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
             return out
         seen: list[Battle] = []
-        for n, v in views.items():
-            ours = {(c.name, str(c.unit.province)) for c in v.orders.commanders}
+        for n, orders in given.items():
+            ours = {(c.name, str(c.unit.province)) for c in orders.commanders}
             out.refused[n] = re.findall(r"illegal (?:unit|com): .+", run.log) + [
                 m[0] for m in re.finditer(r"\*\*\* (\S+) the .+ has an invalid host_order \d+ \(lnr (\d+).+", run.log)
                 if (m[1], m[2]) in ours]
             for name, kind in re.findall(rf"\*\*\* (\S+) the (.+) has an invalid host_order {PREACH} ", run.log):
-                self.about["silent"] = sorted({*self.about.get("silent", []), *(c.unit.kind for c in v.orders.commanders
+                self.about["silent"] = sorted({*self.about.get("silent", []), *(c.unit.kind for c in orders.commanders
                                                if c.name == name and game_tables.kind(c.unit.kind).name == kind)})
             seen += [b for b in read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)
                      if n in b.sides and b.province not in {s.province for s in seen}]

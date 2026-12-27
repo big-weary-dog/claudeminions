@@ -65,10 +65,10 @@ def _exe() -> bytes:
 @lru_cache(None)
 def _start(size: int, *names: tuple[int, str]) -> int:
     """Where record 0 of a table is, given a few records we know by number and name."""
-    d = _exe()
+    d, at = _exe(), -1
     (first, name), *rest = names
-    for m in re.finditer(b"(?<=\0)" + re.escape(name.encode("latin-1")) + b"\0", d):
-        zero = m.start() - first * size
+    while (at := d.find(b"\0" + name.encode("latin-1") + b"\0", at + 1)) >= 0:       # many times faster than a pattern
+        zero = at + 1 - first * size
         if zero > 0 and all(_text(zero + i * size) == other for i, other in rest):
             return zero
     raise DataError(f"The game's table with {name} was not found. The game may have been updated.")
