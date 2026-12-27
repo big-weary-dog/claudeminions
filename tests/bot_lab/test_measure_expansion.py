@@ -7,7 +7,7 @@ from types import SimpleNamespace as N
 import pytest
 
 from claudeminions.bot_lab import measured_game
-from claudeminions.bot_lab.part_scores import table
+from claudeminions.bot_lab.part_scores import compare_versions, table
 from claudeminions.dominions import hosted_game
 from claudeminions.dominions.hosted_game import Match, write_whole
 from claudeminions.dominions.order_file import OrderError
@@ -126,3 +126,65 @@ def test_the_rule(top, mages, result):
 
 def test_a_drop_in_losses_is_a_gain():
     assert table.verdict({"win": {"soldiers": 5}}, {"soldiers": pair(-9, -10, -11, -10, -10)})[0] == "THE RULE IS MET"
+
+
+@pytest.mark.parametrize("gains, left, over", [
+    ([0] * 5, 1, False),                        # too few to say
+    ([0] * 6, 6, True),
+    ([0] * 6, 42, False),                       # so many to come may still turn it
+    ([1] * 6, 6, False),
+    ([-9] * 12, 0, False),                      # all are played: the usual verdict holds
+    ([4, -4, 4, -4, 4, -4], 6, False),          # they differ so much that the average says little
+])
+def test_a_comparison_is_hopeless_when_the_gain_is_out_of_reach(gains, left, over):
+    assert compare_versions.hopeless(gains, 1.0, left) is over
+
+
+def test_a_stopped_comparison_is_never_met():
+    said = table.verdict({"win": {"top": 1.0}}, {"top": pair(2, 2, 2, 2, 2)}, {"after": 7, "of": 24})[0]
+    assert said.startswith("THE RULE IS NOT MET: stopped after 7 of 24 starts, by the rule.")
+
+
+class Eager:
+    """A pool that plays in this process, the last start of each lot first. With *cut*, one game of the 7th start is played before all others."""
+    cut = False
+
+    def __init__(self, workers, listen, given):
+        listen(*given)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        measure_expansion.ENOUGH = None
+
+    def imap_unordered(self, play, jobs):
+        if self.cut:
+            yield play(jobs.pop(12))
+        for i in range(0, len(jobs), 4):
+            yield from map(play, reversed(jobs[i:i + 4]))
+
+
+@pytest.mark.parametrize("gain, more, after, played", [
+    (0, [], 6, 6), (2, [], None, 12), (0, ["--play-all"], None, 12), (0, ["broken"], 7, 8),
+    (0, ["wiped out"], None, 12),                       # one nation loses all it had with today's bot: 0 lands, not the last number it was seen with
+    (0, ["cut"], 6, 7),                                 # the first game of the 7th start was running when the rule stopped the rest
+])
+def test_ab_begins_no_games_once_it_is_hopeless(tmp_path, monkeypatch, capsys, gain, more, after, played):
+    def one_game(world, seed, months, sides, traced):
+        if "broken" in more and seed == 2:
+            raise OSError("no room")
+        curves = {n: [1, 5 + (gain if settings else 0)] if settings or "wiped out" not in more or n != measured_game.LEADERS[0] else [5] for n, settings in sides.items()}
+        return game(seed, 0, curves={str(n): c for n, c in curves.items()}, rows=[], settings={str(n): s for n, s in sides.items()}, map=world.name)
+    monkeypatch.setattr(measure_expansion, "OUT", tmp_path)
+    monkeypatch.setattr(measure_expansion, "Pool", Eager)
+    monkeypatch.setattr(Eager, "cut", "cut" in more)
+    monkeypatch.setattr(measure_expansion, "versus", lambda tags: None)
+    monkeypatch.setattr(measured_game, "nations", lambda world, seed: list(measured_game.LEADERS[:2]))
+    monkeypatch.setattr(measured_game, "play", one_game)
+    args = N(a=[], b=[("plan", "careful")], tag="t", win=("top", 1.0), keep=[], maps=[tmp_path], seeds=range(1, 13), months=1, trace=False,
+             workers=1, play_all="--play-all" in more)
+    measure_expansion.ab(args)
+    kept = json.loads((tmp_path / "t_b.json").read_text())
+    assert kept["stopped"] == (after and {"after": after, "of": 12}) and len(kept["games"]) + len(kept["lost"]) == played
+    assert [x["why"] for x in kept["lost"]] == {"broken": ["OSError: no room; OSError: no room"], "cut": ["stopped before its second game"]}.get("".join(more), [])
