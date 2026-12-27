@@ -6,7 +6,7 @@ import pytest
 
 from pforge.dominions.install import find_install
 from pforge.players import codes, gamedata
-from pforge.players.ask import captains
+from pforge.players.ask import captains, means
 from pforge.players.brain import errands, leading
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -128,7 +128,7 @@ def fort(monkeypatch, win=0.9, claimed=(), room=0, sent=None):
     view = realm(nation=71)
     view.orders.turn, view.orders.provinces[1] = 6, SimpleNamespace(commanders=[], troops=[])
     monkeypatch.setattr(captains, "leader", lambda view, n: (34, 60))
-    monkeypatch.setattr(buying, "measured", lambda m, n, learn: None)
+    monkeypatch.setattr(means, "means", lambda view, n: means.Means(200, 100, 1))
     monkeypatch.setattr(buying, "BUYER", lambda m, n, gold, elite, have: {419: 3})
     monkeypatch.setattr(prizes, "PRIZE", lambda m: lambda t: 500.0)
     monkeypatch.setattr(commanders, "room", lambda m, n: room)

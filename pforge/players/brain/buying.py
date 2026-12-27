@@ -138,14 +138,3 @@ def fielded(m: Month, province: int, purse: int, taste: float = 0.0, have: Means
         found = parties.best(prices, gold, about, leads, months=hire.MONTHS, also=[usual])
         kept[key] = {str(k): n for k, n in found.men.items()} if found else {}
     return hire.month_of({int(k): n for k, n in kept[key].items()}, prices, purse, means.left(m.view, province, have))
-
-
-def measured(m: Month, n: int, learn: bool = True) -> Means:
-    """What this fort can spend, put right by what became of last month's queue: some nations do better than the rules say."""
-    have, better = means.means(m.view, n), m.memory.setdefault("better", {})
-    last, now = m.memory.get("queued", {}).get(str(n)), better.get(str(n), 1.05)
-    if learn and last and last[2]:
-        still = len(m.f.provinces[n].troops)
-        now = min(1.5, now * 1.08) if not still else max(0.8, now * 0.93) if still > 0.25 * last[2] else now
-    better[str(n)] = round(now, 3)
-    return Means(have.arms * now, have.points * now, have.holy)

@@ -63,7 +63,7 @@ def winning(m: Month, n: int, waiting: int) -> bool:
     if not pick or pick[1] > m.f.gold or sent.get(str(n), -9) >= m.f.turn - 1:
         return False
     men = Counter(u.kind for u in situation.idle_troops(m.view, n)) + Counter(k for k, _ in m.f.provinces[n].troops) + Counter(
-        buying.BUYER(m, n, max(0, min(purse.allowance(m), m.f.gold - pick[1])), m.elite, buying.measured(m, n, False)))
+        buying.BUYER(m, n, max(0, min(purse.allowance(m), m.f.gold - pick[1])), m.elite, means.beside(means.means(m.view, n), pick[0])))
     if not men or room(m, n) >= men.total():
         return False
     prize = prizes.PRIZE(m)

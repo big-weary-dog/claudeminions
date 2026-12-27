@@ -6,7 +6,7 @@ The soldiers come from party.py, or from any other function of that form. What f
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, NamedTuple
 
 from . import clash, gamedata, party
@@ -104,7 +104,7 @@ def recruit(shops: list[Shop], need: Need, choose: Choice = party.monthly) -> li
     """A month's purchases, the most urgent first: leaders for those who stand idle, scouts, the forts' soldiers with leaders and ferries
     for them, and with gold that the forts cannot use, soldiers from other lands that offer a leader too."""
     out: list[Buy] = []
-    gold, busy = need.gold, set()
+    gold, busy, iron = need.gold, set(), {}         # iron: what the leader hired in a land takes of its resources
 
     def offers() -> list[Offer]:
         return [Offer(s.land, k, p, s.fort) for s in shops if s.land not in busy for k, p in s.leaders.items() if p <= gold]
@@ -114,12 +114,14 @@ def recruit(shops: list[Shop], need: Need, choose: Choice = party.monthly) -> li
         got = find(offers())
         if got:
             busy.add(got.land)
+            iron[got.land] = gamedata.kind(got.kind).arms
             out.append(Buy(got.land, got.kind, 1, why))
             gold -= got.price
         return got
 
     def enlist(shop: Shop, purse: float, chief: int, why: str) -> int:
         nonlocal gold
+        shop = replace(shop, means=replace(shop.means, arms=shop.means.arms - iron.get(shop.land, 0)))
         men = soldiers(shop, purse, chief, need.foes, choose)
         out.extend(Buy(shop.land, k, n, why) for k, n in men.items())
         gold -= sum(shop.troops[k] * n for k, n in men.items())
@@ -137,12 +139,16 @@ def recruit(shops: list[Shop], need: Need, choose: Choice = party.monthly) -> li
     raised = 0
     for shop in sorted((s for s in shops if s.fort), key=lambda s: -s.means.arms):
         head = captain(offers(), 1)
+        if head and head.land == shop.land:
+            iron[shop.land] = gamedata.kind(head.kind).arms
         raised += enlist(shop, max(0, gold - (head.price if head else 0)), party.CHIEF, ARMY)     # somebody has to lead them
     lead(idle + raised, LEADER)
     for _ in range(ferries(raised, need.months) - need.ferries):
         hire(lambda x: captain(x, raised), FERRY)
     for shop in (s for s in shops if not s.fort and s.land not in busy):
         own = captain([Offer(shop.land, k, p, False) for k, p in shop.leaders.items()], 1)
+        if own:
+            iron[shop.land] = gamedata.kind(own.kind).arms
         if own and gold >= own.price + LEVY and enlist(shop, gold - own.price, own.kind, LOCAL):
             gold -= own.price
             out.append(Buy(shop.land, own.kind, 1, LOCAL))

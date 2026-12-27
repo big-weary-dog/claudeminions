@@ -7,13 +7,13 @@ import pytest
 from test_players import needs_game, order_file, unit
 
 from pforge.dominions.install import find_install
-from pforge.players import brief, gamedata, lineup, matchup
+from pforge.players import brief, gamedata, hire, lineup, matchup
 from pforge.players import orders as o
 from pforge.players.ask import captains, companies, means, options, situation, strength
 from pforge.players.brain import buying, dealing, leading
 from pforge.players.party import Means
 
-KNIGHT, MAMMOTH, SPEARMAN, CHIEF = 19, 419, 18, 34
+KNIGHT, MAMMOTH, SPEARMAN, CHIEF, ICECLAD, GUARD = 19, 419, 18, 34, 132, 358
 HORSE = gamedata.kind(KNIGHT).rides.number if find_install() else 0
 pytestmark = needs_game
 ALONE, RIDES = 0xFFFFFFFF, 0xFFFFFFFE
@@ -158,3 +158,30 @@ def test_commanders_in_the_queue_take_resources_but_no_points():
     assert left.arms == 100 - 2 * man.arms - gamedata.kind(CHIEF).arms and left.points == 100 - 2 * man.points
     here.troops = [(SPEARMAN, 0)]
     assert means.late(view, 3, Means(man.arms / 2, 100, 1)) == {SPEARMAN: 1}            # alone he would just have come in time
+
+
+def test_who_cannot_be_equipped_this_month_stands_behind_those_who_can():
+    man, beast = gamedata.kind(SPEARMAN), gamedata.kind(MAMMOTH)
+    queue = [(MAMMOTH, 120), (SPEARMAN, 10), (SPEARMAN, 11)]
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={3: SimpleNamespace(troops=queue, commanders=[])}))
+    have = Means(beast.arms - 1 + man.arms, 100, 1)
+    assert means.in_time(view, 3, have) == [MAMMOTH, SPEARMAN, SPEARMAN]                    # the beast fits, so nobody goes ahead of it
+    have.arms = beast.arms - 1
+    assert means.in_time(view, 3, have) == [SPEARMAN, SPEARMAN, MAMMOTH]
+
+
+def test_a_commander_is_equipped_before_the_soldiers_he_is_hired_for():
+    have = means.beside(Means(100, 50, 1), CHIEF)
+    assert (have.arms, have.points, have.holy) == (100 - gamedata.kind(CHIEF).arms, 50, 1)
+    shop = hire.Shop(3, {SPEARMAN: 10}, {CHIEF: 30}, Means(5 * gamedata.kind(SPEARMAN).arms + gamedata.kind(CHIEF).arms, 1000, 1))
+    seen = []
+    hire.recruit([shop], hire.Need(500, []), lambda prices, gold, about, chief, foes: seen.append(about.arms) or {})
+    assert seen == [pytest.approx(hire.MONTHS * 5 * gamedata.kind(SPEARMAN).arms)]
+
+
+def test_the_best_basket_leaves_no_gold_where_one_by_one_does():
+    """One by one, whoever is cheap in gold takes the resources that a dearer and better one would need."""
+    prices, have = {ICECLAD: 15, MAMMOTH: 120, GUARD: 20}, Means(4 * gamedata.kind(MAMMOTH).arms + gamedata.kind(GUARD).arms, 200, 3)
+    one_by_one, (lots, _) = buying.raised(prices, 500, have), buying.fullest([(prices, have, None)], 500)
+    assert lots[0] == {MAMMOTH: 4, GUARD: 1}
+    assert one_by_one.get(MAMMOTH, 0) < 4

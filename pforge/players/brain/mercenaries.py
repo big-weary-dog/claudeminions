@@ -65,9 +65,13 @@ class Worth(Leftover):
 
     def purse(self) -> int:
         """What we could offer: not what is saved for a building, nor the price of a captain where none is coming."""
-        m, home = self.m, self.m.view.home
-        lead = None if m.f.provinces[home].commanders else captains.leader(m.view, home)
-        return m.f.gold - m.saving - (lead[1] if lead else 0)
+        lead = self.lead()
+        return self.m.f.gold - self.m.saving - (lead[1] if lead else 0)
+
+    def lead(self) -> tuple[int, int] | None:
+        """The captain we would still hire at the capital, as (type, gold)."""
+        home = self.m.view.home
+        return None if self.m.f.provinces[home].commanders else captains.leader(self.m.view, home)
 
     def gain(self, c, gold: int) -> float:
         """What hiring them for so much brings beyond its price, in gold. Below 0 if we should not."""
@@ -79,7 +83,8 @@ class Worth(Leftover):
         """The gold's worth of our own soldiers that we would go without. Where resources run out first, that is less than we pay."""
         m, home = self.m, self.m.view.home
         prices, foes = hiring.hiring(m.view, home)["troops"], buying.prey(m, home)
-        have = means.left(m.view, home, buying.measured(m, home, False))
+        have, lead = means.left(m.view, home, means.means(m.view, home)), self.lead()
+        have = means.beside(have, lead[0]) if lead else have
 
         def bought(purse: float) -> int:
             return sum(prices[k] * n for k, n in buying.raised(prices, purse, have, m.elite, foes, m.dials.tailor).items())

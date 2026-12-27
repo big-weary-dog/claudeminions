@@ -51,11 +51,31 @@ def captains(view, province: int) -> int:
     return sum(gamedata.kind(k).arms for k, _ in view.orders.provinces[province].commanders)
 
 
+def beside(have: Means, commander: int) -> Means:
+    """The same after a commander of this type, who is equipped before the soldiers."""
+    return Means(have.arms - gamedata.kind(commander).arms, have.points, have.holy)
+
+
 def left(view, province: int, have: Means) -> Means:
     """The same after everyone who already waits in the queue."""
     queue = [gamedata.kind(k) for k, _ in view.orders.provinces[province].troops]
     return Means(have.arms - captains(view, province) - sum(k.arms for k in queue), have.points - sum(k.points for k in queue),
                  have.holy - sum(k.holy for k in queue))
+
+
+def in_time(view, province: int, have: Means) -> list[int]:
+    """The soldiers in the queue, first those whom this month can equip. The game goes down the queue and stops at the first for whom
+    something is lacking, so whoever has to wait must not stand before others who need not."""
+    arms, points, holy = have.arms - captains(view, province), have.points, have.holy
+    now, later = [], []
+    for k, _ in view.orders.provinces[province].troops:
+        kind = gamedata.kind(k)
+        if kind.arms <= arms and kind.points <= points and kind.holy <= holy:
+            now.append(k)
+            arms, points, holy = arms - kind.arms, points - kind.points, holy - kind.holy
+        else:
+            later.append(k)
+    return now + later
 
 
 def places(view, province: int) -> int:
