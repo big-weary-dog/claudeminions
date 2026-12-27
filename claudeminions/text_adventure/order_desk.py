@@ -98,7 +98,7 @@ def _steward(tale, mind: dict | None) -> Bot:
         return tale.thought[1]
     bot = Bot(COURSES[tale.course()].temper, tale.match.about.get("tale", 1), deepcopy(tale.mind) if mind is None else mind)
     view = tale.match.view()
-    bot.turn(view, busy(tale.given) | set(_leaders(tale, view)))
+    bot.turn(view, busy(tale.given) | set(_leaders(tale, view)), asks=True)              # scenes.py asks who the prophet shall be
     if same:
         tale.thought = same, bot
     return bot

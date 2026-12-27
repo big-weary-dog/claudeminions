@@ -37,8 +37,9 @@ class Bot:
     def save(self) -> dict:
         return {"temper": self.temper.name, "seed": self.seed, "memory": self.memory}
 
-    def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset()) -> list[str]:
-        """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us."""
+    def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset(), asks: bool = False) -> list[str]:
+        """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us. If somebody *asks* a person
+        who the first prophet shall be, we name none in month 1."""
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, self.elite, taken, apart)
         m.closed = self.unmoved(m.f)
         remembered_garrisons.GARRISONS(m)
@@ -51,7 +52,9 @@ class Bot:
         building.BUILD(m)
         magic.MAGIC(m)
         choose_attacks.war(m)
-        prophets_and_thrones.first(m)
+        if not asks:
+            prophets_and_thrones.first(m)
+            m.mark("faith")
         idle_commanders.ERRANDS(m)
         recruiting.RECRUIT(m)
         self.memory["marches"] = {str(c.number): [c.unit.province, c.target] for c in m.f.commanders if c.order == order_codes.MOVE}

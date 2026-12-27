@@ -308,8 +308,9 @@ def test_the_month_is_sent_as_the_desk_shows_it(world, tmp_path, monkeypatch):
         tale.say(words) if words else tale.begin()
     alone = Bot(COURSES[tale.course()].temper, tale.match.about["tale"], deepcopy(tale.mind))
     view = tale.match.view()
-    alone.turn(view)
+    alone.turn(view, asks=True)
     assert bytes(view.orders.body) == bytes(order_desk.draft(tale).view.orders.body)              # untouched, it is the steward's own month
+    assert not any(o["do"]["do"] == "become prophet" for o in tale.desk()["desk"]["orders"])           # the player is asked who it shall be
     page = tale.desk()["desk"]
     hires = [o for o in page["orders"] if o["key"].startswith(f"hire {tale.view.home} troops")]
     assert hires and page["left"] < page["gold"] and all(o["ok"] and o["text"] for o in page["orders"])

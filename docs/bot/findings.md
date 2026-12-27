@@ -83,7 +83,7 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 | Levels of research, month 13 | 5.0 | 5.0 | 0.0 ± 0.0 |
 | Attacks won in the year | 16.0 | 17.2 | +1.2 ± 3.2 |
 
-- **No gain is proven**, and none is lost: it is free. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
+- **No gain is proven**, and no loss is seen. It costs no gold and no march. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
 - **He fights in twice as many battles**: 63 instead of 31 in the six years. By himself he casts Holy Avenger first, then mostly Sermon of Courage (275 times) and Smite (273 times). He needs no script.
 - Dominion in the score graph is the same in months 4, 7 and 13.
 - **Still open:** the stated chance to win does not know his spells.

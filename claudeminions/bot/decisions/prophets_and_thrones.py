@@ -37,9 +37,10 @@ def ordain(m: Month, fits: Callable) -> None:
 
 def first(m: Month) -> None:
     """In month 1 whoever is not sent out has nothing better to do, even the leader of an army: he marches as a prophet the month after.
-    Asked once the war plan stands, so that it costs no attack."""
+    Asked once the war plan stands, so that it costs no attack. Its armies that wait may still have a prophet made of their leader, but nobody
+    whom a person has ordered, nor the builder of our forts."""
     if m.f.turn == 1:
-        ordain(m, lambda c: c.order == order_codes.DEFEND and c.number not in m.apart)
+        ordain(m, lambda c: c.order == order_codes.DEFEND and c.number not in {*m.taken, *m.apart, m.memory.get("mason")})
 
 
 @FAITH.version("free")

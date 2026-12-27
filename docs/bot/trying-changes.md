@@ -31,7 +31,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
-| `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet, in both versions | **`free`**: nobody with an army, nor the fort builder. `nearest`: whoever is nearest |
+| `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet, in both versions. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder. `nearest`: whoever is nearest |
 | `talk` | letters, peace and war | **`moody`**. `silent`: writes nothing, makes no peace, declares no war |
 
 A setting `name=value` picks a version of a part, or changes a number in `claudeminions/bot/bot_settings.py` or the temperament.
