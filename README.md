@@ -11,7 +11,7 @@ Programs for [Dominions 6](https://www.illwinter.com/dom6/index.html), the fanta
 | **Ways to play** | Dominions as a text adventure, a nation shared by several people, wars between AIs, or a program of your own at the controls. | [docs/playing](docs/playing/README.md) |
 | **How the game works** | Battle rules, orders and file formats, as far as we could check them. | [docs/dominions](docs/dominions/README.md) |
 
-Everything runs on your own computer. The map maker works by itself; the rest needs your own copy of Dominions 6 and was written for Windows.
+Everything runs on your own computer. The map maker works by itself; the rest needs your own copy of Dominions 6 and was written for Windows. It runs on Linux too, except that battles cannot be recorded there; `scripts/set_up_tree.sh` sets it up with [uv](https://docs.astral.sh/uv/).
 
 ## Start
 

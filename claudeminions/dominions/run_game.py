@@ -49,7 +49,7 @@ class RunResult:
 
     @property
     def text(self) -> str:
-        return self.output + "\n" + self.log
+        return self.output if self.output == self.log else self.output + "\n" + self.log
 
 
 @dataclass
@@ -68,6 +68,20 @@ def make_profile(folder: Path) -> dict[str, str]:
         (folder / sub).mkdir(parents=True, exist_ok=True)
         env[f"DOM6_{key}"] = str((folder / sub).resolve())
     return env
+
+
+def linux_libraries(install: Install) -> str:
+    """Where Linux finds the game's own libraries, and libGLU in Steam's runtime when the system has none."""
+    here = [install.folder / "linux64", *sorted(install.folder.parent.glob("SteamLinuxRuntime*/*/files/lib/x86_64-linux-gnu"))]
+    ours = Path(tempfile.gettempdir()) / f"claudeminions-libraries-{os.getuid()}"
+    glu = next((f for folder in here[1:] for f in folder.glob("libGLU.so.1.*")), None)
+    if glu:                                     # only this one: the runtime's other libraries may be older than the system's
+        ours.mkdir(exist_ok=True)
+        try:
+            (ours / "libGLU.so.1").symlink_to(glu.resolve())
+        except FileExistsError:
+            pass
+    return os.pathsep.join(filter(None, [str(here[0]), str(ours), os.environ.get("LD_LIBRARY_PATH", "")]))
 
 
 def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None,
@@ -90,6 +104,11 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 0
         kw = {"startupinfo": info, "creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    else:
+        env["LD_LIBRARY_PATH"] = linux_libraries(install)
+        env["DOM6_DATA"] = str(install.folder)
+        env.pop("DISPLAY", None)
+        env.pop("WAYLAND_DISPLAY", None)
     with slot():
         began = time.time()
         proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
@@ -110,7 +129,8 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
                 proc.kill()
                 out, _ = proc.communicate()
         took = time.time() - began
-    return RunResult(code, _text(out), _text(log.read_bytes()) if log.exists() else "", took)
+    # Windows gets the diary in a file, Linux together with the rest of what the game prints
+    return RunResult(code, _text(out), _text(log.read_bytes() if log.exists() else b"" if sys.platform == "win32" else out), took)
 
 
 def _text(data: bytes) -> str:

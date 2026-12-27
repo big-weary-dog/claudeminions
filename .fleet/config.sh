@@ -1,0 +1,8 @@
+# Fleet settings for Claudeminions.
+FLEET_BASE=main
+# Only the tests a change can reach. The map maker's and the tuner's are slow and stand alone.
+FLEET_GATE="HEAVY_NOBROWSER=1 HEAVY_MEM_MAX=6G heavy scripts/gate.sh"
+# After merges: everything, the real game included.
+FLEET_AFTER_MERGE="HEAVY_NOBROWSER=1 HEAVY_MEM_MAX=8G DOMINIONS_GAMES=6 heavy scripts/gate.sh --all"
+FLEET_SETUP="scripts/set_up_tree.sh"
+FLEET_EFFORT="medium"

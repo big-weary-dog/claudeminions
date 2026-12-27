@@ -1,6 +1,7 @@
 """Scripted players: order files, and battles read from the game's log."""
 import re
 import struct
+import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -709,6 +710,7 @@ def test_a_staged_fight_shows_every_square(tmp_path):
 
 
 @pytest.mark.game
+@pytest.mark.skipif(sys.platform != "win32", reason="battles are recorded on Windows only")
 @pytest.mark.skipif(not (find_install() and find_install().build == BUILD and Path("out/Forge_Test").is_dir()), reason="records the real game")
 def test_a_recording_has_every_square_that_the_game_prints(tmp_path):
     result, = Stage(Path("out/Forge_Test"), tmp_path).fight([Fight([Squad(3790, 12, "line")], [Squad(65, 12, "box")], bless=1)])
@@ -874,3 +876,15 @@ def test_a_build_says_when_the_god_wakes_and_leaves_the_climate_alone_unless_tol
                          (pretender.Build(), pretender.Build(wakes=pretender.IMPRISONED), pretender.Build(cold=3)))
     assert [(i, y) for i, (x, y) in enumerate(zip(usual, late)) if x != y][0][1] == pretender.IMPRISONED
     assert sum(x != y for x, y in zip(usual[:-2], late[:-2])) == sum(x != y for x, y in zip(usual[:-2], cold[:-2])) == 1
+
+
+def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
+    from claudeminions.dominions import hosted_game, pretender
+    if not (seat := hosted_game._seat()):
+        pytest.skip("needs a saved pretender")
+    form = pretender.forms(71)[0]
+    plain = pretender.reseat(seat[0].read_bytes(), 71, form)
+    at = plain.index(bytes([MASK]), next(m.start() for m in re.finditer(rb"(?s)(?=\xff{4}..)", plain) if m.start() > 60) - 28 + pretender.UNIT) + 1 + pretender.BLESSING
+    assert plain[at:at + 8] == bytes(8)
+    blessed = plain[:at] + struct.pack("<4i", 2, 0, 40, 37) + plain[at + 8:]
+    assert pretender.reseat(blessed, 71, form) == plain

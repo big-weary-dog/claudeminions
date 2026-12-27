@@ -19,7 +19,7 @@ from .order_file import KIND, MASK, UNIT, checksum
 NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nation's keys for the gods it may have
 MOVES = 1
 FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {nation: [form, build]}
-DOMINION, MAGIC, SCALES, WAKES = 153, 154, 207, 214    # counted from the end of the god's name
+DOMINION, MAGIC, SCALES, WAKES, BLESSING = 153, 154, 207, 214, 226    # counted from the end of the god's name
 AWAKE, DORMANT, IMPRISONED = 0, 1, 2       # as the file says when the god wakes. To the game's 600 points: 150 more, nothing, 200 back
 # for gods of scripted rivals
 NAMES = ("Oshka", "Veldrun", "Ismene", "Tharkadd", "Quill", "Umbrael", "Sorrowgate", "Pip", "Anwyth", "Morrigault", "Yezzek",
@@ -139,6 +139,9 @@ def reseat(pretender: bytes, nation: int, form: game_tables.Kind, name: str = ""
         if build.cold is not None:
             struct.pack_into("<b", b, name_end + SCALES + 2, build.cold)
         struct.pack_into("<i", b, name_end + WAKES, build.wakes)
+    count, = struct.unpack_from("<i", b, name_end + BLESSING)      # paid for with the saved god's magic, which this one does not have
+    struct.pack_into("<i", b, name_end + BLESSING, 0)
+    del b[name_end + BLESSING + 8:name_end + BLESSING + 8 + 4 * count]
     if name:                                    # it is there twice, for the god and for the commander
         old_name = bytes(b[unit + UNIT:name_end])
         b = bytearray(bytes(b).replace(old_name, bytes(c ^ MASK for c in name.encode("ascii")) + bytes([MASK])))

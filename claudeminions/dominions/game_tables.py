@@ -57,7 +57,9 @@ def _exe() -> bytes:
     found = find_install()
     if not found:
         raise DataError("Dominions 6 was not found, and its tables are needed for this.")
-    return found.exe.read_bytes()
+    # Steam ships the Windows program on every system. The tables are read from it, as compilers lay programs out differently.
+    windows = found.folder / "Dominions6.exe"
+    return (windows if windows.exists() else found.exe).read_bytes()
 
 
 @lru_cache(None)
