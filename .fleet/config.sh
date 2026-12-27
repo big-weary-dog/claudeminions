@@ -6,3 +6,5 @@ FLEET_GATE="HEAVY_NOBROWSER=1 HEAVY_MEM_MAX=6G heavy scripts/gate.sh"
 FLEET_AFTER_MERGE="HEAVY_NOBROWSER=1 HEAVY_MEM_MAX=8G DOMINIONS_GAMES=6 heavy scripts/gate.sh --all"
 FLEET_SETUP="scripts/set_up_tree.sh"
 FLEET_EFFORT="medium"
+# Test games need the installed Dominions, which only the host with this tag has.
+FLEET_NEEDS="gpu"
