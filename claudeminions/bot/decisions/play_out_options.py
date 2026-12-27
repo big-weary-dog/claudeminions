@@ -108,13 +108,13 @@ class Paper:
     hosts: list[Host] = field(default_factory=list)
 
     def __post_init__(self):
-        """The plan's armies stand where they meet, and know what for."""
+        """The plan's armies stand where they meet, and know what for. Who attacks at once starts from where they are, and is there again if they lose."""
         c = self.course
         self.spare, self.ours = c.spare, set(c.m.view.mine)
         hosts = {i: Host(p.land, {i: 1.0}) for i, p in enumerate(c.parties) if not p.late}
         for p in c.plan:
             for i in p.party & hosts.keys():
-                hosts[i] = Host(p.meet, {i: 1.0}, p.months, p.land)
+                hosts[i] = Host(p.meet if p.months else hosts[i].land, {i: 1.0}, p.months, p.land)
         self.hosts = list(hosts.values())
 
     def leaders(self, more: int, month: int) -> None:
