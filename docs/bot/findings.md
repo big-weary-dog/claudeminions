@@ -54,7 +54,17 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **His place does not matter.** The Chief at x -10, at the back or in the far corner: he died in 19%, 22% and 20% of the fights, and 68%, 71% and 68% were won. Three soldiers told to guard him made it worse (-13 ± 12): they are missing in the line.
 - **Speed is no reason for the Chief.** On his wolf he marches 22 and the Herse 14, but the giants march 12 to 16.
 - **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
+- **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
 - **Still open:** the stated chance to win does not know who leads.
+
+### What the bot gets wrong about morale
+
+The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure is the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knows neither the leader nor the mounts, and nothing reads the new rules yet.
+
+- **Real squads are braver than it thinks, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also make up for other faults. What misleads it is that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
+- **The leader is one cause, mounts are another.** Under a Friar Marignon's Crossbowmen (11) fight with 10; under a Commander of Ulm Infantry of Ulm (10) fight with 12.
+- **Brave and timid do share a squad.** In the line of 50 to 90% of the attacks of Abysia, Arcoscephale, C'tis, Jotunheim, Ashdod, Ulm, Shinuyama, Marignon, Bandar Log and Pangaea somebody stands beside another type at least 3 points braver. Pythium does it in 30%, Pyrène in 6%.
+- **Being undisciplined costs a squad no morale**, so mixing them with others costs only what their own lower morale does. It is common for Nidavangr, Shinuyama, Arcoscephale, Abysia (66 to 71%), Pangaea (46%) and Pyrène (33%), and rare for Machaka, Bandar Log and Pythium (0 to 3%).
 
 ### Caelum: long flights, separate fliers, less waiting
 
