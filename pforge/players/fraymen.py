@@ -83,12 +83,20 @@ class Spot(NamedTuple):
     y: int
 
 
+@lru_cache(64)
+def _thrown(seed: int, many: int) -> tuple[list[int], tuple]:
+    """So many gaps, and where chance stands after them. The same few seeds are used all the time."""
+    dice = random.Random(seed)
+    gaps, odds = zip(*matchup.GAP.items())
+    return dice.choices(gaps, odds, k=many), dice.getstate()
+
+
 class Dice:
     """The game's dice, thrown beforehand."""
     def __init__(self, seed: int, many: int = 1 << 14):
-        self.random = random.Random(seed)
-        gaps, odds = zip(*matchup.GAP.items())
-        self.gaps = self.random.choices(gaps, odds, k=many)
+        self.gaps, state = _thrown(seed, many)
+        self.random = random.Random()
+        self.random.setstate(state)
         self.at, self.many = 0, many
 
     def gap(self) -> int:
@@ -98,12 +106,14 @@ class Dice:
 
 
 class Squad:
-    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "morale", "soars", "behind")
+    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "morale", "soars", "behind",
+                 "stays", "holds", "fires")
 
     def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool):
         self.body, self.side, self.order, self.target, self.chief = body, side, order, target, chief
         self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
         self.morale, self.soars, self.behind = body.morale + nerve, soars, None
+        self.stays, self.holds, self.fires = chief or order == "stay behind troops", order.startswith("hold"), order.startswith("fire")
 
     def tested(self, up: int) -> bool:
         """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs."""

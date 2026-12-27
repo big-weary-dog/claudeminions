@@ -50,3 +50,25 @@ def test_worth_is_land_less_the_gold_and_iron_of_the_dead():
     p = parties.Party({38: 10}, 1, 110, 1.0, 0.1, 0.0, 0.0)
     lands, fights = parties.row(1.0, 0.1)
     assert spending.worth(p) == pytest.approx(parties.LAND * lands - (110 + 10 * gamedata.kind(38).arms) * 0.1 * fights)
+
+
+def test_a_hopeless_lot_does_not_fight_on(monkeypatch):
+    fought = []
+    foretold(monkeypatch, lambda men: (0.0, 1.0) if 28 in men else (0.9, 0.1))
+    judge = fray.judge
+    monkeypatch.setattr(fray, "judge", lambda squads, *a, **k: fought.append(squads[0].kind) or judge(squads, *a, **k))
+    assert spending.wisest([GOOD, CHEAP], {}, PRICES) == GOOD
+    assert fought.count(28) == fought.count(38) == len(spending.HEATS)      # nobody is left to fight it out with
+    spending._judged.cache_clear()
+    fought.clear()
+    assert spending.wisest([CHEAP, GOOD], {}, PRICES) == GOOD
+    assert fought.count(28) == fought.count(38) == 12
+
+
+def test_many_soldiers_fight_fewer_battles(monkeypatch):
+    fought = []
+    foretold(monkeypatch, lambda men: (0.9, 0.0))
+    judge = fray.judge
+    monkeypatch.setattr(fray, "judge", lambda squads, *a, **k: fought.append(squads[0].kind) or judge(squads, *a, **k))
+    spending.wisest([CHEAP, {38: 40}], {17: 460}, PRICES)
+    assert len(fought) == 2 * (12 * spending.CROWD // (2 * 460 + 80))

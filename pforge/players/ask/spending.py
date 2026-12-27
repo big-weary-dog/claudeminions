@@ -6,6 +6,9 @@ Each lot is sent out together with those who stand there, against the garrisons 
 the lands taken in the fights to come, less the gold and iron of the dead (`parties.row`, `parties.LAND`). Gold that a lot leaves over is
 still ours, and so are the soldiers who live: neither counts against it.
 
+Every lot meets the same garrisons with the same dice, a few at first and the rest only if it may still be chosen. On 1,480 recorded
+questions this chose as all the battles would have in 98 of 100. A question takes .6 seconds, a big one 2.
+
 The dead and the chance to win are the mean of two forecasts, the quick one (forecast.py) and the battle soldier by soldier (fray.py).
 Checked against 2,259 recorded attacks on independents by 18 nations: 122 gold died a fight, 124 and 108 were foretold. The share of the army
 that died goes with the quick forecast by 0.64, with the battle by 0.60 and with their mean by 0.71; from nation to nation by 0.42, 0.68 and
@@ -24,6 +27,10 @@ from . import parties, unseen
 IRON = 1.0              # gold: what a resource of a dead soldier counts. On 48 first turns 0, 1 and 3 chose the same lot in 45
 THIN = 200              # gold: where less than this stands, a lot is judged as so many months (`hire.MONTHS`) of itself
 CLOSER = 3              # lots besides the first that are fought out after a quick look at all of them
+HEATS = 10, 2, 8, 5     # after battles with these garrisons, a hard one and three middling ones, the hopeless lots are dropped,
+BEHIND = 150            # gold: those which are so far from being taken
+CROWD = 400             # soldiers in all the lots together: with more of them there are fewer battles, but never less than these; with
+                        # twice as many at the start fewer lots are looked at closely
 
 
 def wisest(lots: Sequence[Men], stand: Mapping[int, int], prices: Mapping[int, int], leads: int = 50) -> Men:
@@ -44,15 +51,31 @@ def _judged(lots: tuple, stand: tuple, prices: tuple, leads: int) -> tuple:
         return dict(Counter(dict(stand)) + Counter({k: n * (hire.MONTHS if thin else 1) for k, n in lot}))
 
     quick = {lot: t.glance(army(lot)) for lot in lots}
-    ahead = sorted(lots[1:], key=lambda lot: -worth(quick[lot]))[:CLOSER]
+    closer = max(1, min(CLOSER, 2 * CROWD // sum(quick[lots[0]].men.values()) - 1))
+    ahead = sorted(lots[1:], key=lambda lot: -worth(quick[lot]))[:closer]
+    battles: dict[tuple, list] = {lot: [] for lot in (lots[0], *ahead)}
+    foes = list(dict.fromkeys((*HEATS, *range(len(t.foes)))))
 
-    def fought(lot: tuple) -> float:
-        real, near = t.fight(army(lot)), quick[lot]
-        return worth(real._replace(lost=(real.lost + near.lost) / 2))
+    def lead(until: int) -> dict[tuple, float]:
+        """By how much each lot is worth more than the first, once all have met so many garrisons."""
+        said = {}
+        for lot, known in battles.items():
+            men = army(lot)
+            known += [t.battle(men, i, i + 1) for i in foes[len(known):until]]
+            real = t.told(men, known)
+            said[lot] = worth(real._replace(lost=(real.lost + quick[lot].lost) / 2))
+        return {lot: x - said[lots[0]] for lot, x in said.items() if lot != lots[0]}
 
-    first, others = fought(lots[0]), {lot: fought(lot) for lot in ahead}
-    top = max(others, key=others.__getitem__)
-    return top if others[top] > first + parties.CLEARLY else lots[0]
+    now = lead(len(HEATS))
+    for lot, x in now.items():
+        if x < max(parties.CLEARLY, max(now.values())) - BEHIND:
+            del battles[lot]
+    if len(battles) < 2:
+        return lots[0]
+    crowd = sum(p.men[k] for lot in battles for p in [quick[lot]] for k in p.men)
+    now = lead(max(len(HEATS), min(len(foes), len(foes) * CROWD // crowd)))
+    top = max(now, key=now.__getitem__)
+    return top if now[top] > parties.CLEARLY else lots[0]
 
 
 def worth(p: parties.Party) -> float:

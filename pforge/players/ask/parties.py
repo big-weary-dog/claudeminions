@@ -97,11 +97,19 @@ class Trials:
             self.glance(men)
         known = self.fought.setdefault(key, [])
         for _ in range(times):
-            for chiefs, troops in self.foes:
-                o = fray.judge(squads(men), leaders(men, self.leads), dict(troops), chiefs, 1, seed=len(known) + 1)
-                known.append((o.win, o.lost))
-        win, lost = (sum(x) / len(known) for x in zip(*known))
-        return rated(men, self.prices, self.leads, (win + self.quick[key]) / 2, lost)
+            known += [self.battle(men, i, len(known) + 1 + i) for i in range(len(self.foes))]
+        return self.told(men, known)
+
+    def battle(self, men: Men, foe: int, seed: int) -> tuple[float, float]:
+        """One battle against one of the garrisons: whether it is won, and the share of our gold that dies."""
+        chiefs, troops = self.foes[foe]
+        o = fray.judge(squads(men), leaders(men, self.leads), dict(troops), chiefs, 1, seed=seed)
+        return o.win, o.lost
+
+    def told(self, men: Men, battles: Sequence[tuple[float, float]]) -> Party:
+        """What to expect after these battles and the quick forecast, which has to be there already."""
+        win, lost = (sum(x) / len(battles) for x in zip(*battles))
+        return rated(men, self.prices, self.leads, (win + self.quick[_key(men)]) / 2, lost)
 
 
 def _key(men: Men) -> tuple:
