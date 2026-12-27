@@ -25,7 +25,11 @@ from pforge.players.match import Match, MatchError
 from pforge.players.news import News
 from pforge.players.brain.temper import TEMPERS
 
-hosted = pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
+
+
+def hosted(test):
+    """It starts the installed game, so the fast tests leave it out."""
+    return pytest.mark.game(pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")(test))
 
 
 @pytest.fixture(scope="module")

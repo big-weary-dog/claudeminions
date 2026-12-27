@@ -693,6 +693,7 @@ def test_the_game_reckons_half_of_what_lies_sideways():
     assert ruler(np.array([[14, 24], [-24, 14], [0, 7]])).tolist() == [26, 31, 3.5]         # it read 26 to 28, and 31 to 33
 
 
+@pytest.mark.game
 @pytest.mark.skipif(not (find_install() and Path("out/Forge_Test").is_dir()), reason="fights in the real game, on a map in out/")
 def test_a_staged_fight_shows_every_square(tmp_path):
     wardens, giants = Squad(65, 12, "line", 3, 4, "hold and attack"), Squad(437, 5, "skirmish", order="hold and attack")
@@ -707,6 +708,7 @@ def test_a_staged_fight_shows_every_square(tmp_path):
     assert "3" in picture(result) and "A" in picture(result)
 
 
+@pytest.mark.game
 @pytest.mark.skipif(not (find_install() and find_install().build == BUILD and Path("out/Forge_Test").is_dir()), reason="records the real game")
 def test_a_recording_has_every_square_that_the_game_prints(tmp_path):
     result, = Stage(Path("out/Forge_Test"), tmp_path).fight([Fight([Squad(3790, 12, "line")], [Squad(65, 12, "box")], bless=1)])
@@ -807,6 +809,7 @@ def test_the_captain_remembers_what_beat_him():
     assert captain.guard == {9: 800}
 
 
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 def test_a_real_game_accepts_our_orders(tmp_path):
     from pforge.core.config import MapConfig
@@ -822,6 +825,7 @@ def test_a_real_game_accepts_our_orders(tmp_path):
     assert not any(t["cheat"] for t in diary.turns)
 
 
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 def test_the_game_finds_no_fault_with_the_newer_orders(tmp_path):
     from pforge.core.config import MapConfig
