@@ -15,6 +15,7 @@ from zlib import compress
 
 import numpy as np
 
+from ..ai_wars.game_log import FIRST_NATION
 from ..dominions import game_tables
 from .battle_lines import ATTACK, FIRE, HOLD, LONG, STEP, TOLD, WIDE, deploy
 from .battle_log import (
@@ -408,8 +409,8 @@ class _Film:
         return out | {k: m[k] for k in ("spells", "dead", "broke", "routed") if m[k]}
 
     def _routed(self, nation: str) -> str:
-        """The log has a nation's name; the side that lost it is the one that ran."""
-        other = {game_tables.nation(n).name: side for n, side in ((self.b.attacker, LEFT), (self.b.defender, RIGHT)) if n}
+        """The log has a nation's name; the side that lost it is the one that ran. Independents and monsters have numbers but no nation."""
+        other = {game_tables.nation(n).name: side for n, side in ((self.b.attacker, LEFT), (self.b.defender, RIGHT)) if (n or 0) >= FIRST_NATION}
         return next((side for name, side in other.items() if nation in name), LEFT if self.b.winner == self.b.defender else RIGHT)
 
     def _of(self, name: str) -> int | None:
