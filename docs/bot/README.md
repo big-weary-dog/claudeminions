@@ -34,5 +34,6 @@ To play a month at a time from any program, or to write a player of your own, se
 | [trying-changes.md](trying-changes.md) | The swappable parts, and how to test a change |
 | [measures.md](measures.md) | How we tell whether the bot plays well |
 | [findings.md](findings.md) | What experiments taught |
+| [baseline.md](baseline.md) | Where the bot loses lands, and what to try next |
 | [paper-campaign.md](paper-campaign.md) | A year of expansion without the game |
 | [How Dominions works](../dominions/README.md) | Game files, battle rules, the turn checklist |
