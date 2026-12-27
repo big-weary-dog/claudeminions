@@ -113,8 +113,8 @@ def play(world: Path, seed: int, months: int, settings: dict | None = None, fold
         for _ in range(months):
             now = {}
             for n, bot in bots.items():
-                view = match.view(n)
-                if not view.mine:
+                view = match.view(n) if match.turn_file(n).exists() else None           # the game takes it away from who is wiped out
+                if not view or not view.mine:
                     continue
                 gold, gems = view.orders.gold, dict(view.orders.gems)
                 bot.turn(view)
@@ -136,7 +136,7 @@ def play(world: Path, seed: int, months: int, settings: dict | None = None, fold
                     now[n]["battles"] = [fight(b, done.turn - 1, now[n]["attacks"].get(str(b.province)) if b.attacker == n else None) for b in done.battles if n in b.sides]
                     now[n]["refused"] = done.refused.get(n, [])
             tell(f"{world.name} {seed} month {done.turn - 1}: " + ", ".join(f"{game_tables.nation(n).name} {len(s['lands'])}" for n, s in now.items()), out | {"last": {str(n): list(s["lands"]) for n, s in now.items()}, "stopped": "still playing"})
-        out["last"] = {str(n): sorted(match.view(n).mine) for n in who}
+        out["last"] = {str(n): sorted(match.view(n).mine) if match.turn_file(n).exists() else [] for n in who}
     return out | {"stopped": stopped, "seconds": round(time.time() - began)}
 
 

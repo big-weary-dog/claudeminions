@@ -8,6 +8,7 @@ import pytest
 
 from claudeminions.bot_lab import measured_game
 from claudeminions.bot_lab.part_scores import table
+from claudeminions.dominions import hosted_game
 from claudeminions.dominions.hosted_game import Match, write_whole
 from claudeminions.dominions.order_file import OrderError
 
@@ -26,6 +27,7 @@ def match(views: dict) -> Match:
             raise views[n]
         return views[n]
     m.view = view
+    m.turn_file = lambda n: Path(__file__) if n in views else Path("no such file")
     return m
 
 
@@ -35,6 +37,31 @@ def test_a_turn_that_cannot_be_read_is_noted_and_a_dead_nation_is_not():
     assert m._bots(3) == {}
     assert [(g["nation"], g["month"]) for g in m.gaps] == [(5, 3), (7, 3)]
     assert "torn" in m.gaps[0]["why"] and "month 2" in m.gaps[1]["why"]
+
+
+def test_a_nation_that_is_wiped_out_has_no_lands_and_the_game_goes_on(tmp_path, monkeypatch):
+    """Dominions deletes the turn file of a player who is wiped out. Here that is the first seat, by which the month used to be told."""
+    m = Match.__new__(Match)
+    m.folder, m.save_folder, m.seats, m.ground, m.kinds = tmp_path, tmp_path / "saved", [5, 6], N(names={}), {}
+    m.about = {"bots": {str(n): {"temper": "steward", "seed": 1, "memory": {}} for n in m.seats}}
+    m.save_folder.mkdir(parents=True)
+    state, turns = m.save_folder / "ftherlnd", {n: m.turn_file(n) for n in m.seats}
+    for file in (state, *turns.values()):
+        file.write_text("month 1")
+    orders = N(turn=1, nation=6, commanders=[], write=lambda file: None)
+    monkeypatch.setattr(hosted_game.OrderFile, "from_turn", lambda file: orders)
+    monkeypatch.setattr(m, "_bots", lambda turn: {})
+    monkeypatch.setattr(hosted_game, "read_battles", lambda *_: [])
+    m.minds, m.gaps = {}, []
+
+    def hosting(*_, **__):
+        state.write_text(state.read_text() + " and on")
+        turns[5].unlink(missing_ok=True)
+        return N(log="", code=0, seconds=1)
+    monkeypatch.setattr(hosted_game.run_game, "run_game", hosting)
+    for _ in range(2):                                  # the month it goes, and one without it
+        done = m.host(replays=False)
+        assert not done.ended and not done.gaps and m.look(5) == (None, "")
 
 
 def test_a_file_is_replaced_whole(tmp_path):

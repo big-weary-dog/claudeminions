@@ -221,7 +221,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                                    "month": done.turn - 1, "land": b.province, "rounds": len(b.rounds), "slain": b.lost("defender"), "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b),
                                    "fell": _fell(b), **told})
             if traced:
-                soldier_trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.view(n) for n in who})
+                soldier_trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.look(n)[0] for n in who})
         ends = {n: match.look(n, 0 if gaps or stopped else month) for n in who}
         gaps += [{"nation": n, "month": month, "why": why} for n, (_, why) in ends.items() if why]
         last = {n: len(view.mine) if view else 0 for n, (view, _) in ends.items()}
