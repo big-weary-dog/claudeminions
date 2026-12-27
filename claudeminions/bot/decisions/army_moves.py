@@ -16,15 +16,15 @@ def arrange(m: Month, c: Commander, land: int = 0) -> None:
 
 def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team on its way *to* a land, with up to two mages who get there too and know something useful in battle, if enough of them stay
-    with their books."""
-    f, v, here = m.f, m.view, team[0].unit.province
-    if sum(len(situation.led(v, c)) for c in team) < 20 or here not in v.mine:
+    with their books. A team that comes from several lands takes them from any of these."""
+    f, v = m.f, m.view
+    here = {c.unit.province for c in team} & set(v.mine)
+    if sum(len(situation.led(v, c)) for c in team) < 20 or not here:
         return team
     mages = [c for c in f.commanders if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
-    lab = v.reports[here].lab
-    able = [c for c in mages if c.unit.province == here and c.number not in m.moved and not f.army(c) and c not in team]
+    able = [c for c in mages if c.unit.province in here and c.number not in m.moved and not f.army(c) and c not in team]
     able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in MARCHING(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
-    if lab and len(mages) - len(able) < 4:
+    if any(v.reports[c.unit.province].lab for c in able) and len(mages) - len(able) < 4:
         return team
     m.do(*({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12} for c in able), quiet=True)
     return team + able

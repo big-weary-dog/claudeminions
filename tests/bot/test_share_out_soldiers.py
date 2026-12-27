@@ -170,6 +170,18 @@ def test_a_lost_battle_costs_men_and_brings_nothing(paper, monkeypatch):
     assert won == 0 and gold < 0
 
 
+def test_who_attacks_from_two_lands_and_loses_is_back_in_ours(paper, monkeypatch):
+    month, guards = paper
+    guards.update({2: 60, 3: 60})
+    c = course(month({FOOT: 40}, {FOOT: 40}, early=0))
+    one, two = (choose_attacks.Party((head,), land) for head, land in zip(c.m.f.commanders, (1, 4), strict=True))
+    c = play_out_options.Course(c.m, [one, two], [choose_attacks.Play(2, 2, frozenset({0, 1}), 0, 1, 1)], land_worth.PRIZE(c.m), 0, 30)
+    monkeypatch.setattr(play_out_options, "fate", lambda luck, land: 0.999)
+    state = play_out_options.Paper(c, 0.5)
+    state.march(0)
+    assert [(h.land, set(h.men)) for h in state.hosts] == [(1, {0, 1})]
+
+
 def test_captains_cost_only_when_none_is_spare(paper):
     month, _ = paper
     c = course(month({FOOT: 80}, {}))

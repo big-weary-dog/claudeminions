@@ -24,6 +24,14 @@ What helps early: a prophet and second captain in month 1; troops by what is sca
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
 
+### Two attacks in month 2, and what stopped them there
+
+Jotunheim, made to attack two lands in month 2, had more land for a month and no more after that: 3.0 lands against 2.9 a month later where both attacks were won (28 of 54 replays). That was no verdict on attacking twice. In month 3 it made 0.17 attacks, where a single army made 0.85.
+
+- **The cause:** armies could only be planned together from one land where all of them already stood. After two wins they stand in two lands, so every joint attack began with a month of walking. Now armies in different lands attack a land that all of them reach this month. The game fights that as one battle, with the leaders of every army in it (21 of 21 such attacks).
+- **What it changed:** 6 starts on MapNuke maps, each twice, nobody else giving orders. Attacks in month 3 rose from 0.25 to 0.92, all of them won. Lands after five months were 5.1 instead of 4.4 and mages 2.2 instead of 3.0, but month 2 went differently in each game, so neither is proven.
+- **What was not the cause:** the bar of 80% until month 3. The same 12 turns planned again without it had 0.42 attacks instead of 0.25. It is uneven, though: a plan that waits into month 4 escapes it, and one that goes now does not.
+
 ### Caelum: long flights, separate fliers, less waiting
 
 24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
