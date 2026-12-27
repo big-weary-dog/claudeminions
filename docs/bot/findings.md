@@ -38,6 +38,27 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
 - **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: [attacks that it refused](#is-the-stated-chance-honest) are untested.
 
+### Where the gold of the first year goes
+
+Each version against today's bot in the same games, 48 starts on nuke_a to nuke_f, seeds 1 to 8, twelve months. Wanted, and written down before playing: 0.7 lands more after 12 months, and more than the margin of two standard errors.
+
+**No mage before month 7: more lands early, but not enough at the end, and a weak second year ahead. Not met; today's bot stays.**
+
+| | Today | No mage before month 7 | Difference |
+|---|---|---|---|
+| Lands after 6 months | 5.52 | 5.98 | +0.46 ± 0.17 |
+| Lands after 9 months | 9.79 | 10.52 | +0.73 ± 0.26 |
+| Lands after 12 months | 14.75 | 15.44 | +0.68 ± 0.44 |
+| Mages at the end | 5.4 | 2.5 | -3.0 ± 0.2 |
+| Research at the end | 5.0 | 3.9 | -1.2 ± 0.1 |
+| Gold unspent a month | 136 | 154 | +18 ± 7 |
+| Soldiers lost in battle | 131 | 143 | +12 ± 6 |
+
+- Of the 99 gold a month that went into mages in months 1 to 6, 69 went to soldiers, 16 to mercenaries and 5 to captains. On average 30 more lay in the treasury.
+- The mages never came back. That was seldom for lack of gold: in months 7 to 11 a fort hired nobody in 4 of 100 months. It hires one commander a month, and a captain goes before a mage.
+- The nations ran from -0.8 to +2.7 lands, most of them within their margin of 1 to 2. With 18 nations a few stand out by chance, so this does not say which nations should wait with mages.
+- Year two was not played.
+
 ## Battle orders
 
 960 staged fights with the same soldiers. The result runs from -1 (we are wiped out) to +1 (they are), over eight sorts of enemy, give or take 0.07.
