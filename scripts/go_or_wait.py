@@ -14,6 +14,8 @@ The rule, written before the first game:
   All 72 starts are played (six maps, seeds 1 to 12); nobody stops early. That should give about 380 pairs (72 recorded games had 381 such turns) and a margin near 0.25.
   Told beside it, but not deciding: 3 months later; by fetch, levy, meet and wait; months 2 to 4 and 5 to 9; soldiers lost; whether the fight they
   waited for came; how often the attack was won against the chance the bot saw. Pairs that could not be played to the end are counted and left out.
+
+Every such turn is kept, as the nations found it: "turns" holds the saved game and the bots' memories, for staging those fights elsewhere.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ import os
 import shutil
 import sys
 import tempfile
+import zipfile
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
@@ -93,7 +96,7 @@ def told(course: Course, nation: int) -> dict:
     """What the last month brought this nation."""
     view = course.looks().get(nation)
     return {**(replay_decision.owned(view) if view else {"lands": 0}), "lost": measured_game.lost(course.fights, nation),
-            "fights": [[b.province, b.attacker == nation, b.winner == nation, next(s for s in b.sides if s != nation)] for b in course.fights if nation in b.sides]}
+            "fights": [[b.province, b.attacker == nation, b.winner == nation, next(s for s in b.sides if s != nation), measured_game._kinds(b, b.attacker != nation)] for b in course.fights if nation in b.sides]}
 
 
 def did(month) -> list:
@@ -115,6 +118,7 @@ def play_start(world: Path, seed: int) -> dict:
                 course[month][n] = {"did": did(main.bots[n].month)}
                 seen["nation-months"] += month in MONTHS
             for n in [n for n in usual if before and main.bots[n].month.could]:
+                keep(before, OUT / "turns" / f"{world.name}_{seed}_{month}.zip")
                 pairs.append(fork(before, Path(place) / f"side_{month}_{n}", month, n, main, usual))
             if before:
                 shutil.rmtree(before.match.folder, ignore_errors=True)
@@ -128,6 +132,18 @@ def play_start(world: Path, seed: int) -> dict:
     for p in pairs:
         p["wait"] = [course[p["month"] + i].get(p["nation"], {}) for i in range(AFTER)]
     return {"map": world.name, "seed": seed, "ended": ended, "seen": dict(seen), "pairs": pairs}
+
+
+def keep(line: replay_decision.Line, file: Path) -> None:
+    """This turn before anybody gave orders, without the map."""
+    if file.exists():
+        return
+    file.parent.mkdir(parents=True, exist_ok=True)
+    folder = line.match.folder
+    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as pack:
+        for f in [folder / "match.json", *(f for f in (folder / "savedgames").rglob("*") if f.is_file())]:
+            pack.write(f, f.relative_to(folder))
+        pack.writestr("bots.json", json.dumps({n: {"seed": b.seed, "memory": b.memory} for n, b in line.bots.items()}))
 
 
 def fork(before: replay_decision.Line, folder: Path, month: int, nation: int, main: Course, usual: dict) -> dict:
