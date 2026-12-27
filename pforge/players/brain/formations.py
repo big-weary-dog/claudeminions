@@ -18,7 +18,7 @@ def array(m: Month, c: Commander, land: int = 0) -> list[dict]:
     that our own infantry is already fighting.
     """
     f, leads = m.f, gamedata.kind(c.unit.kind).leads
-    parts = lineup.squads(f.army(c))
+    parts = lineup.squads(situation.counted(f.army(c)))             # horses and crews stand with their riders
     archers = any(matchup.shoots(k) for k in garrisons.garrison(m.view, land)) if land else False
     plan = dict(lineup.ORDERS)
     any_shape = m.dice.choice(list(codes.FORMATIONS))             # drawn for everybody, so that the dice fall the same whoever plays
@@ -49,13 +49,11 @@ def shared(m: Month, c: Commander, land: int = 0) -> list[dict]:
     plan = next((p for p in plans if p["squad"] == at and p["target"] == "commanders"), None)
     if not plan:
         return [groups, *plans, place]
-    units = lineup.squads(m.f.army(c))["fly"]
-    men, taken = situation.counted(units), {p["squad"] for p in plans}
+    men, taken = lineup.squads(situation.counted(m.f.army(c)))["fly"], {p["squad"] for p in plans}
     n = lineup.shares(len(men), lineup.easy(gamedata.kind(c.unit.kind).leads) - len(taken) + 1)
     if n == 1:
         return [groups, *plans, place]
     several = [at, *(s for s in range(5) if s not in taken)][:n]
-    follow = {str(u.kind) for u in units} - {str(u.kind) for u in men}          # horses and crews go where their riders go
-    kinds = {k: s for k, s in groups["groups"].items() if k not in follow} | {str(u.kind): several for u in men}
+    kinds = groups["groups"] | {str(u.kind): several for u in men}
     return [groups | {"groups": kinds}, *(p for p in plans if p is not plan),
             *(plan | {"squad": s, "y": plan["y"] + i} for i, s in enumerate(several)), place]

@@ -255,13 +255,12 @@ def _arrange(d, who, groups):
         several = squad if isinstance(squad, list) else [squad]
         if not str(kind).isdigit() or not several or any(type(s) is not int or not 0 <= s < 5 for s in several):
             raise BadAction("Groups are unit type ids with a squad from 0 to 4, or a list of such squads.")
-        units = [u for u in army if u.kind == int(kind)]
+        units = situation.counted(u for u in army if u.kind == int(kind))       # horses and crews go with their riders
         if len(several) > 1:
             among.setdefault(tuple(several), []).extend(units)
         else:
-            by.setdefault(several[0], []).extend(units)
-    for several, units in among.items():                                    # dealt out one by one, horses and crews with their riders
-        men = situation.counted(units)
+            by.setdefault(several[0], []).extend(situation.saddled(units, army))
+    for several, men in among.items():                                      # dealt out one by one
         for i, squad in enumerate(several):
             by.setdefault(squad, []).extend(situation.saddled(men[i::len(several)], army))
     for squad, units in by.items():

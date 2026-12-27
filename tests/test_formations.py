@@ -14,12 +14,14 @@ try:
 except Exception:                                                                                   # noqa: BLE001
     pytest.skip("needs Dominions 6", allow_module_level=True)
 
-HEAVY, ARCHER, FLYER, MAMMOTH = 40, 17, 131, 419
+HEAVY, ARCHER, FLYER, MAMMOTH, CREW = 40, 17, 131, 419, 4015
 LEADS = {n: next(k for k in range(1, 3000) if gamedata.kind(k).leads == n) for n in (50, 100, 150)}
 
 
 def month(army, leads=100, **parts):
     units = [SimpleNamespace(kind=k, number=i, rider=0) for i, k in enumerate(k for k, n in army.items() for _ in range(n))]
+    beasts = [u.number for u in units if u.kind == MAMMOTH]
+    units += [SimpleNamespace(kind=CREW, number=1000 + i, rider=n) for i, n in enumerate(beasts * 2)]
     c = SimpleNamespace(number=7, unit=SimpleNamespace(kind=LEADS[leads]))
     m = SimpleNamespace(f=SimpleNamespace(army=lambda who: units), view=SimpleNamespace(holders={}), temper=tuned(STEWARD, parts),
                         dials=SimpleNamespace(shape="line"), dice=SimpleNamespace(choice=lambda lot: lot[0]))
@@ -39,7 +41,7 @@ def fliers(plans):
 @pytest.mark.parametrize("army, leads, squads", [
     ({FLYER: 40}, 100, 3), ({FLYER: 40}, 50, 2), ({FLYER: 12}, 100, 2), ({FLYER: 8}, 100, 1),
     ({FLYER: 40, HEAVY: 20}, 100, 2), ({FLYER: 40, HEAVY: 20}, 50, 1), ({FLYER: 40, HEAVY: 20, ARCHER: 10}, 100, 1),
-    ({FLYER: 40, HEAVY: 20, ARCHER: 10}, 150, 2)])
+    ({FLYER: 40, HEAVY: 20, ARCHER: 10}, 150, 2), ({FLYER: 28, MAMMOTH: 3}, 100, 2)])
 def test_fliers_take_only_places_that_are_left(army, leads, squads):
     groups, plans = stand(army, leads)
     _, before = stand(army, leads, "sorted")
@@ -54,6 +56,13 @@ def test_nobody_else_is_divided(army):
     assert stand(army) == stand(army, version="sorted")
 
 
+@pytest.mark.parametrize("version", ["sorted", "shared"])
+def test_the_crews_on_mammoths_are_no_archers(version):
+    groups, plans = stand({FLYER: 28, HEAVY: 12, MAMMOTH: 8}, version=version)
+    assert str(CREW) not in groups and not any(p["order"] == "fire" for p in plans)
+    assert {x for s in groups.values() for x in (s if isinstance(s, list) else [s])} == {p["squad"] for p in plans}
+
+
 def test_a_list_of_squads_shares_soldiers_out_evenly_and_horses_go_along():
     unit = lambda n, kind, rider=0: SimpleNamespace(number=n, kind=kind, rider=rider)           # noqa: E731
     army = [*(unit(n, 1) for n in range(10, 17)), *(unit(n, 2) for n in range(20, 25)), *(unit(n + 100, 3, n) for n in range(10, 17)), unit(50, 4)]
@@ -64,6 +73,9 @@ def test_a_list_of_squads_shares_soldiers_out_evenly_and_horses_go_along():
     assert sorted(len([u for u in joined[s] if not u.rider]) for s in (3, 0, 2)) == [4, 4, 4] and [u.number for u in joined[1]] == [50]
     where = {u.number: s for s, units in joined.items() for u in units}
     assert len(where) == len(army) and all(where[n] == where[n + 100] for n in range(10, 17))
+    joined.clear()
+    brief._arrange(d, 7, {"1": 2, "3": 4})                                                          # horses are not told to go elsewhere
+    assert {s: {u.kind for u in units} for s, units in joined.items()} == {2: {1, 3}}
     for wrong in ([], [0, 5], "2", [True]):
         with pytest.raises(brief.BadAction):
             brief._arrange(d, 7, {"1": wrong})
