@@ -17,7 +17,7 @@ from pforge.dominions.install import find_install
 from pforge.players import brief, codes, gamedata
 from pforge.players.battle import Battle, Round
 from pforge.players.bots import Bot, cast
-from pforge.players.ask import buildings, means, options, report, situation, strength
+from pforge.players.ask import buildings, hiring, means, options, report, situation, strength
 from pforge.players.ask.fights import wanted
 from pforge.players.brain import building, buying, forecast, garrisons, leading, study
 from pforge.players.brain.month import Month
@@ -99,7 +99,9 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
     spare = means.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
-    assert sum(lot.values()) >= 5 or spare.arms < 15                            # a few dear ones can use up all the resources
+    could = [k for k, _ in buying.liked(hiring.hiring(view, home)["troops"])[0]
+             if k.arms <= spare.arms and k.points <= spare.points and k.holy <= spare.holy]
+    assert sum(lot.values()) >= 5 or not could                                  # a few dear ones can leave too little for anybody else
     match.save(view)
     match.host()
     assert len(match.view().orders.provinces[home].troops) <= 1                 # they have come; with nothing to spare, the last can be a month late
