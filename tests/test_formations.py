@@ -94,8 +94,9 @@ def test_the_odds_grow_with_the_squads_that_fliers_make():
     p, q = (TAUGHT.curve.chance(x, men=40) for x in (0.8, 0.8 * three))
     assert q / (1 - q) == pytest.approx(p / (1 - p) * 2.718281828 ** forecast.SQUADS[3])
     assert credit({FLYER: 40}, 50, captains=2) == three
+    assert credit({FLYER: 25, ARCHER: 20}) == two and credit({FLYER: 25, ARCHER: 20}, 50) == 1        # the archers take a place
 
 
-@pytest.mark.parametrize("more", [{"army": {FLYER: 19}}, {"army": {FLYER: 40, HEAVY: 5}}, {"army": {MAMMOTH: 30}}, {"holder": 71}, {"captains": 0}, {"version": "none"}])
+@pytest.mark.parametrize("more", [{"army": {FLYER: 19}}, {"army": {FLYER: 19, ARCHER: 20}}, {"army": {FLYER: 40, HEAVY: 5}}, {"army": {MAMMOTH: 30}}, {"holder": 71}, {"captains": 0}, {"version": "none"}])
 def test_nobody_else_gets_better_odds(more):
     assert credit(**{"army": {FLYER: 40}, **more}) == 1

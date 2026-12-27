@@ -113,9 +113,10 @@ def spread(m: Month, us: Army, foe: Foe) -> Guess:
 
 
 CREDIT = Part("credit", "how much better the odds are because of how our soldiers will stand, which no forecast knows", scores="Odds, real attacks")
-# By how much the logarithm of won against lost grows with 2 and 3 squads of fliers, all else being the same: 2,800 staged fights of 23 and 40
-# men against 74 garrisons. The odds of `taught` ask for 0.7 and 1.2 at 23 men and 1.1 and 1.4 at 40.
-SQUADS = {2: 0.9, 3: 1.2}
+# By how much the logarithm of won against lost grows with 2 and 3 squads of fliers, all else being the same. 10,600 staged fights of 21 armies
+# against 158 garrisons say 0.53 +- 0.08 and 0.87 +- 0.09 next to `taught`; this is less on purpose, for the garrisons were known to a man there.
+# Most of it comes from garrisons with 25 or more men to a leader (1.0 and 1.5, others 0.2 and 0.45), but those held back show little of that.
+SQUADS = {2: 0.35, 3: 0.6}
 ENOUGH = 20                     # men. Nobody has staged it with fewer
 
 
@@ -126,13 +127,14 @@ def as_it_is(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
 
 @CREDIT.version("squads")
 def squads(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
-    """More for an army of nothing but fliers who go for the commanders of independents, by the squads that `formation=shared` makes of them.
+    """More for fliers who go for the commanders of independents, alone or beside archers, by the squads that `formation=shared` makes of them.
     This does not look whether that version is on. The men count as shared out evenly among the captains."""
     men, heads = [g for g in us.line if not g.chief], [g for g in us.line if g.chief]
-    count, captains = sum(g.count for g in men), sum(g.count for g in heads)
-    if (m.view.holders.get(foe.land) or 0) > 4 or not captains or count < ENOUGH or any(lineup.role(g.kind) != "fly" for g in men):
+    roles = {lineup.role(g.kind) for g in men}
+    count, captains = sum(g.count for g in men if lineup.role(g.kind) == "fly"), sum(g.count for g in heads)
+    if (m.view.holders.get(foe.land) or 0) > 4 or not captains or count < ENOUGH or not roles <= {"fly", "shoot"}:
         return 1.0
-    n = sum(g.count * lineup.shares(count / captains, lineup.easy(gamedata.kind(g.kind).leads)) for g in heads)
+    n = sum(g.count * lineup.shares(count / captains, lineup.easy(gamedata.kind(g.kind).leads) - len(roles) + 1) for g in heads)
     return math.exp(SQUADS.get(min(n, max(SQUADS)), 0) / curve.steep)
 
 
