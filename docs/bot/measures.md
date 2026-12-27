@@ -20,7 +20,7 @@ The headings below are the table's parts. Each [swappable part](trying-changes.m
 
 ## Odds, real attacks
 
-The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#is-the-stated-chance-honest).
+The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#attacks-that-the-bot-refused).
 
 ## Odds, against nations
 
@@ -37,13 +37,31 @@ python scripts/check_forecast.py judge --book out/forecast_check/seed_2.jsonl   
 
 Armies come from what nations can hire, garrisons from those met in games, half of them in other numbers. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. `Stage` refuses a fight that strangers joined or that somebody missed, and stages it again.
 
-**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
+**The rule** fails the forecast if one of these is true:
+
+- A tenth of stated chance (100 fights or more), a type of soldier of ours, or a sort of ours against a sort of garrison (20 or more) is off by more than 10 points beyond the margin of two standard errors.
+- The typical error beyond luck is 5 points or more, by type or by matchup. Luck is taken away as the variance that dice give to so many fights.
+
+Broad sorts have no say: errors of single types cancel in them. In throws of dice, a perfect forecast passes the part on types 9 times in 10, one that is typically 10 points off 1 time in 100. Garrisons with a mage or priest (`--casters`) are listed apart and have no say. Whoever changes the forecast after a look at a book judges it with `--after` so many fights, on those nobody had seen.
 
 Known limit: of 147 Moose Riders under three leaders only 99 or 124 come, and nobody knows why; 98 under two leaders all come. `Stage` refuses such fights.
 
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 
 How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stages each fight of a list 50 times and keeps every single result.
+
+### The bot's own armies, and the attacks it refused
+
+```
+python scripts/check_real_armies.py draw out/expansion/some_games.json      1,000 fights from recorded games, half of them attacks that the bot passed over
+python scripts/check_real_armies.py fight --now 300                         so many of them in the real game; again: goes on where it stopped
+python scripts/check_real_armies.py judge                                   plays nothing
+python scripts/check_real_armies.py again out/expansion/some_games.json     as the bot draws them up, with our dominion in the land and without: made, refused, and stopped by the 80% bar
+python scripts/check_real_armies.py lands --turns out/real_armies/turns     which lands had our dominion, from saved turns. Plays nothing
+python scripts/check_real_armies.py weigh out/expansion/some_games.json     each counted by how often such lands had our dominion. Plays nothing
+```
+
+The check above asks `KNOWN` about armies of one or two types. This one takes armies as the bot had them and keeps two chances apart: **the bot's chance**, which it saw from its scout report, and **the true-garrison chance**, which `KNOWN` gives and the bot never saw. `bot_lab/real_armies.py` has the rule and says how an army and a garrison are known. Records don't say whether a land had our dominion. `lands` reads it from saved turns (`bot_lab/dominion_of_lands.py`), for 882 attacks made or refused. It asks the bot once more what it attacks, so it needs the version that played the records: here that of commit b189755. Two armies from different lands could not attack together then; with the bot since, 61 of the 882 change sides. Lands that nobody ever attacked are missing, and so are lands across rivers and passes, thrones, and commanders' experience and items.
 
 ## Losses, staged
 

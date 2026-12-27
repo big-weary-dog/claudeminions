@@ -121,6 +121,7 @@ def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers
     places = logs / f"{world.name}.places"
     stage = Stage(world, exact=False, pairs=json.loads(places.read_text("utf-8")) if places.exists() else None)
     places.write_text(json.dumps(stage.pairs), "utf-8")
+    staged_battles.same_stage(_rows(book))
     done = {(r["number"], r["time"]) for r in _rows(book)}
     jobs = [(i, t) for t in range(times) for i in range(len(bouts)) if (i, t) not in done]
     staged_battles.AT_ONCE, count = workers, 0
@@ -131,7 +132,7 @@ def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers
                     continue
                 (i, t), b = jobs[at], result.battle
                 fell = [(name, side, n) for (name, side), n in b.fallen().items()]
-                out.write(json.dumps({"number": i, "time": t, "bout": asdict(bouts[i]), "won": b.winner == LEFT,
+                out.write(json.dumps({"number": i, "time": t, "bout": asdict(bouts[i]), "won": b.winner == LEFT, "dominion": stage.dominion,
                                       "start": {s: dict(c) for s, c in b.start.items()}, "fell": fell}) + "\n")
                 with gzip.open(logs / f"{i}_{t}.gz", "wt", encoding="utf-8") as z:
                     z.write("\n".join(b.lines))
