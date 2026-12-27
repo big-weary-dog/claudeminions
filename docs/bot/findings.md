@@ -56,6 +56,21 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
 - **Still open:** the stated chance to win does not know who leads.
 
+### All of a fort's places for commanders
+
+A fort hired one commander a month and let its other places lapse. Now it hires until all are used, and who needs more than is left is begun now and finished next month. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
+
+| | Month 7, before | After | Difference | Month 13, before | After | Difference |
+|---|---|---|---|---|---|---|
+| Lands | 6.2 | 5.8 | -0.3 ± 1.3 | 19.8 | 17.0 | -2.8 ± 2.7 |
+| Mages | 4.0 | 5.0 | +1.0 ± 0.0 | 4.8 | 8.3 | +3.5 ± 1.1 |
+| Levels of research reached | 3.7 | 3.5 | -0.2 ± 0.4 | 4.8 | 5.0 | +0.2 ± 0.4 |
+
+- **It costs about 3 lands in the first year, and buys 3 to 4 mages.** That is the wanted trade: mages are scarce and are not cut for land.
+- **The mages have not paid yet.** They studied 41 mage-months in the year instead of 30, but most came late, and the levels reached are the same within the margin.
+- **No gold was idle to pay them with.** In the first six months 15 gold a month were left before and 4 after. So a mage more is soldiers less: 16.0 attacks were won in the year instead of 18.8.
+- Turning to mages only from month 3 did not help: 16.7 lands and 7.2 mages.
+
 ### Caelum: long flights, separate fliers, less waiting
 
 24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
@@ -316,6 +331,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - Forts take a share of neighbouring resources: 15% palisade, 30% fortress, 45% castle, 60% citadel.
 - Commanders in the queue and the crews of mammoths and chariots take resources too: 127 of 176 recorded deliveries come out right, 58 without them.
 - The game equips the queue in order, commanders first, and stops at the first soldier for whom something lacks (48 of 48 first months).
+- A fort's places for commanders carry over: what one month leaves unused counts towards the next. In one hosted game a fort was given a Herse and a Gygja in the first month and a Herse in the second, and all three stood there in the third.
 - The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
 - Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway. Rivers and mountain passes go by how cold the lands on both sides are, not by the month alone: a river needs snow on both sides, a pass a warm month (3 to 5) or warm scales on both, so that between two neutral lands it is shut in a mild month. The game shows the cold of the neighbours too. Checked with 3,330 more marches: of 17 armies sent over a river in winter with a mild side, 13 stood still and 4 had a way round.
 

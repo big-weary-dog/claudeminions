@@ -18,7 +18,7 @@ def spies_wanted(m: Month, local: bool) -> int:
 
 
 def scouts(m: Month) -> None:
-    """Hire scouts away from the forts, whose one commander a month is better spent on a mage or a captain."""
+    """Hire scouts away from the forts, whose places for commanders are better spent on mages and captains."""
     f, v = m.f, m.view
     m.local_scouts = False
     for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (-front(v, n), n)):

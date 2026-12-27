@@ -14,7 +14,7 @@ from ..dominions import game_tables
 from . import best_party
 from .best_party import Means
 
-SLOT = 100              # gold: what a fort's one commander a month is worth to a mage. A guess, not measured
+SLOT = 100              # gold: what the place one commander takes in a fort is worth to a mage. A guess, not measured
 LEADS = 40              # who leads fewer than this is no captain
 MONTHS = 2              # a party is planned for the means of so many months: those of one seldom make an army
 LEVY = 85               # gold: a smaller levy in a land without a fort is not worth sending for
