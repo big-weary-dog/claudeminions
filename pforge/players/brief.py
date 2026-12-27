@@ -45,7 +45,8 @@ FIELDS = {
     "path": {"enum": list(PATHS[:9]), "description": "a kind of gem; blood means slaves"},
     "monthly": BOOL | {"description": "repeat it every month while it can be paid"},
     "squad": INT | {"minimum": 0, "maximum": 4, "description": "which of the commander's five squads"},
-    "groups": {"type": "object", "description": "unit type id -> squad, 0 to 4", "additionalProperties": {"type": "integer"}},
+    "groups": {"type": "object", "description": "unit type id -> squad, 0 to 4, or a list of squads to share them out among",
+               "additionalProperties": {"anyOf": [{"type": "integer"}, {"type": "array", "items": {"type": "integer"}}]}},
     "order": {"enum": list(codes.BATTLE), "description": "what they do in battle"},
     "target": {"enum": list(codes.TARGETS), "description": "whom they go for"},
     "formation": {"enum": list(codes.FORMATIONS)},
@@ -246,13 +247,22 @@ def _dismiss(d, who):
     return f"{len(situation.counted(army))} troops leave {c.name}."
 
 
-@_action("arrange", "Sort a commander's troops into squads by type. Types not named stay where they are.", "who groups")
+@_action("arrange", "Sort a commander's troops into squads by type, or share a type out among a list of squads. Types not named stay where they are.", "who groups")
 def _arrange(d, who, groups):
-    c, by = d.who(who), {}
+    c, by, among = d.who(who), {}, {}
+    army = d.f.army(c)
     for kind, squad in groups.items():
-        if not str(kind).isdigit() or type(squad) is not int or not 0 <= squad < 5:
-            raise BadAction("Groups are unit type ids with a squad from 0 to 4.")
-        by.setdefault(squad, []).extend(u for u in d.f.army(c) if u.kind == int(kind))
+        several = squad if isinstance(squad, list) else [squad]
+        if not str(kind).isdigit() or not several or any(type(s) is not int or not 0 <= s < 5 for s in several):
+            raise BadAction("Groups are unit type ids with a squad from 0 to 4, or a list of such squads.")
+        units = situation.counted(u for u in army if u.kind == int(kind))       # horses and crews go with their riders
+        if len(several) > 1:
+            among.setdefault(tuple(several), []).extend(units)
+        else:
+            by.setdefault(several[0], []).extend(situation.saddled(units, army))
+    for several, men in among.items():                                      # dealt out one by one
+        for i, squad in enumerate(several):
+            by.setdefault(squad, []).extend(situation.saddled(men[i::len(several)], army))
     for squad, units in by.items():
         if units:
             d.f.join(c, units, squad)

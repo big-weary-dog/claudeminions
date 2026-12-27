@@ -75,6 +75,7 @@ def test_the_report_reads_well():
     assert "marches to meet others, for 4" in trace.diary([game], 60) and "Nothing" in trace.report([], {})
 
 
+@pytest.mark.game
 @pytest.mark.skipif(bool(ready()), reason="needs Dominions 6 and a saved pretender")
 def test_a_watched_bot_gives_the_same_orders(tmp_path):
     from copy import deepcopy

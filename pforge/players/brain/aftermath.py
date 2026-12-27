@@ -26,8 +26,10 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
 def sighted(memory: dict, b) -> None:
     """Whom we met in this land, less the dead, in place of what stood there before."""
     seen = memory.setdefault("seen", {})
-    seen.pop(str(b.province), None)
+    old = seen.pop(str(b.province), None)
     if left := garrisons.met(b):
+        if garrisons.leaderless(old):
+            left.pop("leaders", None)                       # they held without any: whatever we thought of that was wrong here
         seen[str(b.province)] = left
 
 

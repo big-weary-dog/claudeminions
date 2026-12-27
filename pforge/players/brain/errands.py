@@ -33,6 +33,13 @@ def household(view, wandered: dict[str, int]) -> list[dict]:
     return out
 
 
+def come_out(view) -> list[dict]:
+    """Whoever hid last month and has been given soldiers who cannot hide: the game would refuse the old order."""
+    f = view.orders
+    return [{"do": "defend", "who": c.number} for c in f.commanders
+            if c.order == codes.HIDE and any(not gamedata.kind(u.kind).stealthy for u in f.army(c))]
+
+
 ERRANDS = Part("errands", "scouts, priests, assassins, and leaders and mages who were left behind", scores="Scouting", keeps=("wandered",))
 
 
@@ -71,4 +78,7 @@ def errands(m: Month) -> None:
             continue
         if labs := [(way[here][0], n) for n in v.mine if v.reports[n].lab and here in (way := go.paths(n, [c]))]:
             m.do({"do": "move", "who": c.number, "to": go.paths(min(labs)[1], [c])[here][1]}, quiet=True)
+    for a in come_out(v):
+        if a["who"] not in m.moved:
+            m.do(a, quiet=True)
     magic.hand_out(m)

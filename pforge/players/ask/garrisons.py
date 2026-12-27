@@ -70,8 +70,26 @@ def met(battle) -> dict | None:
             kinds[k] -= many
     kinds = +kinds
     many = sum(kinds.values())
-    return {"holder": foe, "low": many, "high": many, "looks": 1, "mean": many, "turn": 0,
-            "kinds": {str(k): n for k, n in kinds.items()}} if many else None
+    if not many:
+        return None
+    row = {"holder": foe, "low": many, "high": many, "looks": 1, "mean": many, "turn": 0, "kinds": {str(k): n for k, n in kinds.items()}}
+    return row if (heads := leaders(battle)) is None else row | {"leaders": heads}
+
+
+def leaders(battle) -> int | None:
+    """How many leaders the winners have left. None if the turn file names none, for that does not mean that there are none."""
+    theirs = [c for c in battle.leaders if c.unit.owner == battle.winner]
+    side = "attacker" if battle.attacker == battle.winner else "defender"
+    gone = {n for r in battle.rounds for _, n, *_ in r.deaths}
+    fled = {name.split(" the ")[0] for name, whose in battle.ran if whose == side}
+    return sum(c.unit.number not in gone and c.name not in fled for c in theirs) if theirs else None
+
+
+def leaderless(row: dict | None) -> bool:
+    """Whether a battle showed that independents stand there with nobody to lead them. They give way to whoever attacks: in staged games a
+    scout from next door took 79 of 79 such lands the month after, against 6 of 290 where a leader was left. With orders to retreat he took
+    0 of 10. None of these garrisons had a new leader after that month; nobody has looked at later ones."""
+    return isinstance(row, dict) and (row["holder"] or 0) <= 4 and row.get("leaders") == 0
 
 
 def estimate(row: dict) -> tuple[float, float]:
