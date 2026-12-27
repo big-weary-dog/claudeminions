@@ -155,6 +155,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `garrisons` | how many stand in a land, from all reports so far | `narrowed` | `garrisons.py` |
 | `forecast` | the odds of an army against a garrison, how often such odds win, what they cost | `played` types against types, then played through; `summed` strengths only; `raw` the same rules with a curve fitted anew; `taught` also with lessons from recorded fights; `parted` scouting and battle apart (see "Two doubts"), and none of the dials for doubt | `forecast.py` |
 | `unseen` | the odds against a land that no scout has looked at this month | `average` like any land, one garrison of `unknown` (48) units, and `unseen_care` (1.25) against the odds; `spread` the chance averaged over 12 garrisons that stand for those recorded games met (`unseen.json`), and neither dial | `forecast.py` |
+| `credit` | what the odds gain by how our soldiers will stand | `none`; `squads` more for 20 or more flyers alone against independents, by the squads that `formation=shared` makes of them. Meant to go with that version, but it does not look | `forecast.py` |
 | `prize` | what a land is worth, 0 for one we must not touch | `income` taxes of `months`, and `ring` (1.5) gold for each resource of a land beside a fort; `levy` instead of `ring`, the soldiers that those resources would really buy at our forts with the gold there is | `prizes.py` |
 | `plan` | which parties could take which land, alone or together, now or later | `together`; `alone` no meeting up; `careful` up to month `early` (3) only attacks won with a chance of `sure` (0.8), with `forecast=taught`; `ahead` the same, and each attack also counts for what its armies could take in the `ahead` (4) months from now with those who are left | `war.py`, `ahead.py` |
 | `groups` | which parties the plan considers together | `nearest` each alone, or the nearest two, three and so on; `choosy` also any two or three of the nearest six, and a crowd without one of its members | `war.py` |
@@ -165,7 +166,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `onward` | where an army goes that has nothing to attack | `nearest` | `marches.py` |
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand; `paced` like `fetch`, but captains who stand together sort their soldiers so that slow ones do not hold up fast ones | `leading.py`, `paced.py` |
 | `officers` | whether a fort hires another captain before its next mage | `crowd` for 8 soldiers without a leader, and until there are two captains; `winning` also for fewer, if they would likely win a land that no army of ours goes for, every other month at most | `commanders.py` |
-| `formation` | squads, places and orders | `sorted` | `formations.py` |
+| `formation` | squads, places and orders | `sorted` each part of `lineup.py` in one squad; `shared` the same, but flyers sent at the commanders go in up to 3 squads of at least 5 from the same place, as far as the others leave places that the leader can lead without the men losing heart | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
 | `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers; `party` this month's share of the party that takes the most land, whole parties being fought out beforehand | `buying.py`, `ask/parties.py` |
 | `mercenaries` | which companies are hired, for how much, and whether before or after our own soldiers | `leftover` last of all, now and then, for what such soldiers cost elsewhere; `worth` first of all, whoever is likely to win more land in three months than the price they ask, compared with the soldiers it would have bought, and such a company gets none of our own soldiers, so it is one more party for the war plan, and may be kept for half the price | `mercenaries.py`, `ask/hired.py` |
@@ -352,6 +353,10 @@ Only one arrangement was tried, and the militia replaced infantry. Adding militi
 
 - A squad smaller than the last column joins the line, if there is one.
 - **Flyers** with these orders count 1.9 times in the odds and when choosing recruits. An army without its leaders runs.
+- **Flyers in several squads** find several commanders at once. In staged fights against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two and 0.86
+  in three, 23 of them 0.46, 0.60 and 0.69. A fourth squad added nothing, one spot did as well as three, and there was no harm against a lone
+  commander, though only two garrisons had just one. `formation=shared` does it, `credit=squads` lets the odds know. Neither is on by default, and
+  no game has been played with them. Tramplers get worse when divided.
 - **Tramplers** get extra damage in the odds against anyone smaller than they are, and none against others.
 - The shape of the line depends on the temperament. Raiders use skirmishers and turtles a double line. With fewer than 6 archers to wait for, the
   line follows the temperament's stance, which for some is to attack at once.

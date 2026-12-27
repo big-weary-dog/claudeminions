@@ -1,10 +1,12 @@
 """Which forecast this player goes by, and what it says about the lands in reach. ask/fights.py works out the fights."""
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
+from .. import gamedata, lineup
 from ..forecast import FORECASTS, KNOWN, TAUGHT, Curve, Forecast
 from ..orders import Commander
 from ..ask import chances, fights, scouting, unseen
@@ -110,6 +112,30 @@ def spread(m: Month, us: Army, foe: Foe) -> Guess:
     return known[key]
 
 
+CREDIT = Part("credit", "how much better the odds are because of how our soldiers will stand, which no forecast knows", scores="Odds, real attacks")
+# By how much the logarithm of won against lost grows with 2 and 3 squads of fliers, all else being the same: 2,800 staged fights of 23 and 40
+# men against 74 garrisons. The odds of `taught` ask for 0.7 and 1.2 at 23 men and 1.1 and 1.4 at 40.
+SQUADS = {2: 0.9, 3: 1.2}
+ENOUGH = 20                     # men. Nobody has staged it with fewer
+
+
+@CREDIT.version("none")
+def as_it_is(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
+    return 1.0
+
+
+@CREDIT.version("squads")
+def squads(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
+    """More for an army of nothing but fliers who go for the commanders of independents, by the squads that `formation=shared` makes of them.
+    This does not look whether that version is on. The men count as shared out evenly among the captains."""
+    men, heads = [g for g in us.line if not g.chief], [g for g in us.line if g.chief]
+    count, captains = sum(g.count for g in men), sum(g.count for g in heads)
+    if (m.view.holders.get(foe.land) or 0) > 4 or not captains or count < ENOUGH or any(lineup.role(g.kind) != "fly" for g in men):
+        return 1.0
+    n = sum(g.count * lineup.shares(count / captains, lineup.easy(gamedata.kind(g.kind).leads)) for g in heads)
+    return math.exp(SQUADS.get(min(n, max(SQUADS)), 0) / curve.steep)
+
+
 def care(m: Month, t: Target) -> float:
     """How much better the odds must be because nobody has looked. Odds averaged over who may be there have that in them already."""
     return 1 if t.sure or isinstance(t.curve, unseen.Spread) else m.dials.unseen_care
@@ -125,6 +151,7 @@ def against(m: Month, us: Army, foe: Foe) -> Target:
     n, now = foe.land, m.view.reports.get(foe.land)
     looked = bool(now and now.scouted)
     guess = (FORECAST if looked else UNSEEN)(m, us, foe)
+    guess = guess._replace(odds=guess.odds * CREDIT(m, us, foe, guess.curve))
     units = round(getattr(guess.curve, "units", foe.units))
     return Target(n, units, *guess, m.view.holders.get(n), looked or str(n) in m.guard, bool(now and now.throne))
 

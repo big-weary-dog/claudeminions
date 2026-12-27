@@ -42,3 +42,12 @@ def test_a_mammoth_walks_over_smaller_soldiers_only():
 
 def test_flyers_who_go_for_the_leaders_count_for_more():
     assert lineup.counts(FLYER) > 1 == lineup.counts(HEAVY) == lineup.counts(FLYING_ARCHER)
+
+
+@pytest.mark.parametrize("men, places, squads", [(40, 5, 3), (40, 2, 2), (40, 0, 1), (15, 3, 3), (14, 3, 2), (9, 3, 1), (0, 3, 1)])
+def test_those_who_go_for_the_commanders_are_divided_as_far_as_there_are_men_and_places(men, places, squads):
+    assert lineup.shares(men, places) == squads
+
+
+def test_better_leaders_lead_more_squads():
+    assert [lineup.easy(n) for n in (0, 10, 50, 100, 150, 200)] == [1, 1, 2, 3, 4, 5]
