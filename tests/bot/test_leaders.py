@@ -46,6 +46,13 @@ def test_a_captain_who_lives_is_worth_his_price(nation, captain, monkeypatch):
     assert commander_skills.leader(view, 1) == (captain, can[captain])
 
 
+def test_who_cannot_pay_for_the_better_captain_takes_the_other(monkeypatch):
+    view = realm(nation=80)
+    view.orders.provinces[1].troops, view.orders.gold = [], 80
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {283: 65, 437: 105}, "troops": {}})
+    assert commander_skills.leader(view, 1) == (283, 65)
+
+
 def test_a_captain_does_not_hold_up_the_soldiers_who_wait(monkeypatch):
     """C'tis: the Lizard Lord marches 8 and leads best, the Commander of C'tis marches 10. Soldiers who march 10 wait here."""
     view = realm(nation=75)
