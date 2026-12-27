@@ -36,7 +36,7 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
-- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: [attacks that it refused](#is-the-stated-chance-honest) are untested.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Over all nations [such chances are about right](#attacks-that-the-bot-refused). For Caelum alone too few were tried.
 
 ## Battle orders
 
@@ -141,7 +141,7 @@ What reports tell, from 10,883 monthly looks in nine starts, against the garriso
 
 ### Is the stated chance honest?
 
-Only on average, for the attacks it chooses. For others nobody knows yet.
+On average yes, for the attacks it chooses and for [those it refuses](#attacks-that-the-bot-refused).
 
 **Attacks on independents that the bot chose:** 20,515 in games on 80 starts, several versions of the bot. It said 89.2% and won 91.0%. No nation is off by more than 4 points, and riders show no clear error. For 11,529 of them the chance was not recorded and was worked out again from the recorded odds; both parts fit alike.
 
@@ -154,9 +154,7 @@ It was badly wrong for some of its attacks, on independents and on other nations
 | on other nations, when it said 80% or more | 241 | 95% | 73% | -21 ± 6 |
 | led by archers, when it said 30 to 60% | 70 | 51% | 36% | -15 ± 13 |
 
-**Attacks that the bot refused are untested.** If it says too little for some armies, it stays home and no game shows it. That is the next thing to stage.
-
-**On staged armies of one sort both forecasts are poor.** These fights were too hard for us, [as found later](#why-staged-fights-were-harder-than-the-same-fights-in-games). `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
+**On staged armies of one sort both forecasts are poor.** **Void as proof about the odds:** these fights were too hard for us, [as found later](#why-staged-fights-were-harder-than-the-same-fights-in-games). `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
 
 | Forecast | Skill | Main troop types off, of 92 with 8 or more fights |
 |---|---|---|
@@ -175,26 +173,72 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
 
+### Attacks that the bot refused
+
+**The bot's chance for them is right on average: it said 51% and they were won 52% (+1 ± 3 points).** 500 refused attacks and 500 made ones from 24 recorded games were staged as the bot draws them up, each with our dominion in the land and without. Records do not say which lands had it, but 24 saved turns do: 129 of 157 lands attacked, and 427 of 725 refused. So each attack counts by how often such lands had it (made or refused, distance from home, season). The rule was set before the fights: `bot_lab/real_armies.py`. ± is two standard errors.
+
+| The bot said | Made: fights | Won minus said | Refused: fights | Won minus said | Refused, months 1-4: fights | Won minus said |
+|---|---|---|---|---|---|---|
+| 0 to 10% | 1 | | 43 | +2 ± 5 | 15 | +12 ± 19 |
+| 10 to 20% | 0 | | 51 | +10 ± 11 | 21 | +30 ± 19 |
+| 20 to 30% | 3 | | 51 | +9 ± 10 | 22 | +3 ± 16 |
+| 30 to 40% | 11 | +1 ± 29 | 48 | +11 ± 15 | 22 | +20 ± 19 |
+| 40 to 50% | 10 | +4 ± 31 | 51 | -1 ± 11 | 21 | -5 ± 20 |
+| 50 to 60% | 31 | -12 ± 16 | 51 | +6 ± 10 | 23 | +10 ± 16 |
+| 60 to 70% | 63 | +1 ± 11 | 51 | -18 ± 10 | 14 | -26 ± 25 |
+| 70 to 80% | 126 | -6 ± 7 | 51 | -2 ± 11 | 27 | +1 ± 15 |
+| 80 to 90% | 128 | +4 ± 5 | 51 | -4 ± 8 | 29 | -6 ± 12 |
+| 90 to 100% | 126 | 0 ± 3 | 51 | -3 ± 6 | 22 | -6 ± 12 |
+| All | 499 | -1 ± 3 | 499 | +1 ± 3 | 216 | +4 ± 6 |
+
+- No tenth is off by the rule (10 points beyond its margin). The rows for months 1-4 have too few fights to be judged. The attacks made in those months: 73, +1 ± 8.
+- **Doubt:** the check of the weighing failed. The attacks made should have been won as often as in the records, 82%, and came out 4.1 ± 2.8 points lower. So the stage is still a little hard, and the true chances may be some points higher than here.
+- **Dominion matters, and the bot does not ask for it.** The same refused attacks were won 54% with it and 44% without (+10 ± 5), the made ones 80% and 77% (+2 ± 3). Lands next door to home had it in 341 of 389 cases, lands three or more away in 9 of 73 that were refused.
+
+**The 80% bar of months 1 to 3** stopped 136 attacks in the records, most of them called 50 to 80%. Each was fought three times each way.
+
+| | Attacks | Won, with our dominion | Won, without | Weighed |
+|---|---|---|---|---|
+| Said 70% or more | 76 | 83 ± 7% | 72 ± 6% | |
+| Said less | 60 | 68 ± 11% | 51 ± 11% | |
+| All, said 70% | 136 | 76 ± 6% | 63 ± 6% | 71 ± 5% |
+
+- By the rule the bar costs none: they are not secret 80% fights. With the 4 points that the stage may be too hard, the upper end would touch 80%, so this is likely and not proven.
+- It says nothing about whether 80% is the right bar. Attacks won 7 times in 10 may still be worth it for the land, and only whole games can tell.
+- Lead, not tried in games: those called 70% or more pass the bar where the land has our dominion.
+
+By nation, a hint only: refused attacks of Caelum were won 26 ± 21 points more often than said (16 fights), those of Jotunheim 4 ± 21 (27). Under the bar Caelum has 5 attacks and Jotunheim 9, too few to say anything.
+
 ### Why staged fights were harder than the same fights in games
 
-**Mostly because no land on the stage had our dominion.** 500 attacks that the bot made in 24 recorded games were staged again with the same soldiers, leaders and garrisons. The rule was set before the fights: `bot_lab/real_armies.py`. ± is two standard errors.
+**The stage had fresh soldiers in lands without our dominion.** The 500 attacks made were staged again and again with the same soldiers, leaders and garrisons.
 
 | The stage | Won | Minus the record (82%) |
 |---|---|---|
 | as it was | 74% | -8.4 ± 5.3 |
 | with squads, places and orders as the bot gives them | 73% | -8.8 ± 4.2 |
 | and with a squad for each leader of the garrison, as in games | 73% | -9.4 ± 4.6 |
-| and after four months, with our dominion in the land | 83% | +0.6 ± 2.8 |
+| and after four months, without our dominion | 77% | -4.8 |
+| and with our dominion in all lands, fought twice | 83%, 80% | +0.6 ± 2.8, -2.4 |
+| and with it as often as lands really had it | 78% | -4.1 ± 2.8 |
 
-- The last step made up 10.0 ± 4.4 points. It also gives both sides four months of experience, and the two were not told apart. Dominion is the likelier part: friendly dominion gives +1 morale and takes 1 from the enemy, and in 110 battles of real games garrisons had a point less where our dominion was seen.
-- Of those 110, 90 were in our dominion and 20 were not. Our squads had 2.2 more morale than their types there, and 0.2 on the old stage.
+- Told apart: four months of experience made up 4.6 ± 2.9 points, and dominion 3.9 ± 3.1 more (both runs with it taken together).
+- So about 4 points are still unexplained. An earlier version of this page called the gap closed. That came from giving every land our dominion, and from a lucky run.
+- Seen in 110 battles of real games, 90 in our dominion and 20 not: garrisons had a point less morale where it was ours. Our squads had 2.2 more than their types, against 0.2 on the old stage.
 - Not a cause: items, gems and scripts (hardly any in those battles), hit points, numbers, distance.
 - A known fault, now mended: the first leader of a staged garrison had up to four squads, which cost it about a point of morale.
 - Real soldiers have more experience still (12 on average, against 4), real garrisons about the same.
 
-**What it means for earlier staged fights.** All of them were fought without dominion. So the 1,917 fights above, and the 500 attacks that the bot refused (won 43%, 8 ± 4 points less than it said), are no proof that the forecast says too much. They have to be fought in our dominion first (which is what `Stage` does now unless told otherwise). Comparisons of two orders or armies on the same stage are less touched, though the balance of morale was not that of a game.
+**What it means for earlier staged fights against independents.** All were fought with fresh soldiers and without dominion. `Stage` now waits four months for both unless told otherwise.
 
-The tables behind the forecast come from recorded attacks, so the usual dominion is built into them. The bot does not ask whether a land has it. Whether it says too much where it is missing has not been tried.
+| Earlier result | Now |
+|---|---|
+| 1,917 fights of armies of one sort | void as proof that the odds are off |
+| the first round of the 500 refused attacks (won 43%) | void, replaced by the table above |
+| rounds on javelins, holding or attacking, near or forward; the 960 on orders; fliers in several squads | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
+| weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
+
+The tables behind the forecast come from recorded attacks, so the usual dominion is built into them.
 
 ### What the scouted garrison costs, and why more scouts would not pay
 

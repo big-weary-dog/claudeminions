@@ -7,7 +7,7 @@ Nobody can disturb them. No way leads into the two provinces but the one between
 the first month. The game fights battles before that month's random events, so no event finds an army waiting.
 
 **Against independents our army waits `WAIT` months first, until the land it attacks has our dominion.** Most lands that the bot attacks in a game have
-it: +1 morale for us and -1 for them. A new game has no dominion anywhere, and there we win 10 attacks in 100 fewer. Whoever wants that asks for it
+it: +1 morale for us and -1 for them. A new game has no dominion anywhere, and there we win 2 to 10 attacks in 100 fewer. Whoever wants that asks for it
 by name, `Stage(world, dominion=False)`. It waits as long, so that both sides have the same experience.
 
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which

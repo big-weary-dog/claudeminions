@@ -23,7 +23,8 @@ fault of the stage that made it easier. Then the stage also waits until our domi
 experienced as those met in games. The rule, set before these fights, for won staged minus won in the record, attack by attack, margin two standard errors:
 FOUND if what is left is less than 4 points and less than its margin, and the changes together made up more than their margin. STILL THERE if
 what is left is more than its margin. Otherwise it CANNOT BE TOLD. The change of a round counts as a cause of its own only beyond its own margin.
-These attacks look for a cause. They no longer judge a forecast. (FOUND: +0.6 ± 2.8 points left.)
+These attacks look for a cause. They no longer judge a forecast. (FOUND, +0.6 ± 2.8 points left, but with
+dominion in every land, which is too much: see below.)
 
 **Third look, with the dominion that lands really have.** Records do not say which lands had ours. 24 saved turns do, for 882 attacks made or passed
 over: 82% of the lands attacked and 59% of those refused. So every attack, made and refused, is fought twice as the bot draws it up, with our dominion
@@ -37,6 +38,8 @@ it. The rule, set before these fights:
   80%. Otherwise it CANNOT BE TOLD.
 - Dominion alone is worth what the same attacks win more with it than without it.
 - The margin is from drawing recorded games, and the nations of the saved turns, again and again.
+
+What came of it is in docs/bot/findings.md. The weighing was not right: the attacks made came out 4.1 ± 2.8 points under the record.
 """
 from __future__ import annotations
 
