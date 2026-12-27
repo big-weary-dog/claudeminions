@@ -1,6 +1,7 @@
 """The army tester. No game is hosted here: the fights are written into the book beforehand, or a stage is put in the game's place."""
 import json
 import random
+import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -85,6 +86,8 @@ def test_a_fight_of_others_than_those_ordered_stops_an_exact_range():
     for side, kind in (("left", 39), ("right", 34)):
         with pytest.raises(army_drills.DrillError):
             army_drills._same(fought | {side: fought[side] - Counter({kind: 1})}, a.against(foe))
+    plain = Army.read("", "12 39")                                      # a plain commander leads those who have nobody else
+    army_drills._same(fought | {"left": Counter({39: 12, 34: 1})}, plain.against(foe))
 
 
 def test_fights_that_are_known_are_not_fought_again(tmp_path):
@@ -249,3 +252,43 @@ def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch
     assert repeat_fights.fight(chosen, 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
     rows = [json.loads(line) for line in book.read_text().splitlines()]
     assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
+
+
+def test_an_empty_book_of_repeated_fights_is_told_and_not_judged(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(Path(__file__).parents[2] / "scripts")
+    import repeat_fights
+    (tmp_path / "list.json").write_text(json.dumps([{"army": army(39).key, "foe": FOES[0].key}]))
+    stage = SimpleNamespace(refused=[], months=lambda fights: [[(i, None) for i in range(len(fights))]])
+    monkeypatch.setattr(repeat_fights.staged_battles, "Stage", lambda *_, **__: stage)
+    monkeypatch.setattr(sys, "argv", ["", str(tmp_path / "list.json"), "--out", str(tmp_path / "out" / "results.jsonl"), "--times", "3"])
+    repeat_fights.main()
+    assert "0 results, 0 tries refused, 3 fights never staged" in capsys.readouterr().out
+
+
+def test_more_men_than_a_commander_leads_still_fight_and_the_rest_is_told(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(Path(__file__).parents[2] / "scripts")
+    import stage_battle
+
+    class Stage(staged_battles.Stage):
+        def __init__(self, *a, **how):
+            super().__init__(*a, **how, pairs=[(1, 2)])
+
+        def _host(self, fights, strict=True):
+            units = [SimpleNamespace(kind=k, owner=o) for o, k, n in ((61, 30, 50), (61, 34, 1), (57, 39, 15), (57, 34, 1)) for _ in range(n)]
+            battle = SimpleNamespace(certain=True, attacker=61, winner=61, units=units)
+            r = staged_battles.Result(battle, [], [], *staged_battles._took_part(battle, fights[0]))
+            if not self._as_ordered(r, fights[0]):
+                raise staged_battles.StageError("refused")
+            return [r]
+    monkeypatch.setattr(stage_battle, "Stage", Stage)
+    monkeypatch.setattr(sys, "argv", ["", "60 30", "15 39", "--world", str(tmp_path / "world")])
+    stage_battle.main()
+    out = capsys.readouterr().out
+    assert "The left wins 1" in out and "fewer fought on the left" in out and "10 " in out
+
+
+def test_independents_with_too_many_types_for_their_leaders_are_refused_at_once():
+    five = [staged_battles.Squad(k, 5) for k in (30, 17, 39, 18, 33)]
+    with pytest.raises(staged_battles.StageError, match="room for 4"):
+        staged_battles.Fight([], five, wild=True, chiefs=[34])
+    assert staged_battles.Fight([], five, wild=True, chiefs=[34, 35]) and staged_battles.Fight([], five)

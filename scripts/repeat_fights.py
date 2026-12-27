@@ -70,6 +70,8 @@ def main() -> None:
     print(f"{len(rows)} results, {len(stage.refused)} tries refused, {failed} fights never staged.")
     for why, n in Counter(f"{r.spoiled}, land {r.battle.province}" for r in stage.refused).most_common():
         print(f"  {why}: {n}")
+    if not rows:
+        return
     each = defaultdict(list)
     for d in rows:
         each[d["fight"]].append(d)

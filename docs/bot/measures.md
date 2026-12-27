@@ -39,6 +39,8 @@ Armies come from what nations can hire, garrisons from those met in games, half 
 
 **The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
 
+Known limit: of 147 Moose Riders under three leaders only 99 or 124 come, and nobody knows why; 98 under two leaders all come. `Stage` refuses such fights.
+
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 
 How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stages each fight of a list 50 times and keeps every single result.

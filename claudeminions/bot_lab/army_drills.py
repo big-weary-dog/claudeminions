@@ -25,7 +25,7 @@ from pathlib import Path
 from statistics import mean, stdev
 
 from ..battles import matchups, unit_roles
-from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError
+from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by
 from ..bot.best_party import Means
 from ..bot.questions import land_production, recruitable_units
 from ..dominions import game_tables, order_codes
@@ -220,8 +220,8 @@ class Range:
 
 
 def _same(fought: dict[str, Counter], ordered: Fight) -> None:
-    for side, squads_, heads in (("left", ordered.left, ordered.captains), ("right", ordered.right, ordered.chiefs)):
-        want = Counter(heads)
+    for side, squads_ in (("left", ordered.left), ("right", ordered.right)):
+        want = Counter(led_by(ordered, side))
         for s in squads_:
             want[s.kind] += s.count
         if fought.get(side) != want:

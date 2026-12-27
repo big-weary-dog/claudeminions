@@ -132,7 +132,7 @@ def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
 
     view = match.view(LEFT)                                                 # the second: the armies strike
     scouts = [c for c in view.orders.commanders if c.unit.kind == SCOUT]
-    for c in scouts:                                                        # `_line_up` gives orders to every commander in a land
+    for c in scouts:                                                        # out of the way: the loop below has every commander in a land flee
         c.unit.province *= -1
     for a, b, _, _, fight, rounds in plan:
         try:

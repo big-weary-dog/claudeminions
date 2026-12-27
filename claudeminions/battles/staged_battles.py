@@ -74,6 +74,10 @@ class Fight:
     leaders: int = 1                                                    # commanders on the left, more if its squads need them
     captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
 
+    def __post_init__(self) -> None:
+        if self.wild and len(self.right) > (room := HEAD * max(1, len(self.chiefs))):
+            raise StageError(f"Independents with {len(self.right)} types of troops need more leaders: these have room for {room}, {HEAD} each.")
+
 
 Who = tuple[str, int, int]                                              # "left" or "right", which squad, which man of it
 
@@ -271,7 +275,7 @@ class Stage:
     def _line_up(self, orders, f: Fight, side: str, here: int, there: int) -> dict[int, Who]:
         """Give one side its places and orders, and send the left off. Nothing has been ordered when it raises Upset."""
         heads = {c.unit.number for c in orders.commanders}
-        due, chiefs = Counter(_led_by(f, side)), []
+        due, chiefs = Counter(led_by(f, side)), []
         for c in orders.commanders:                                     # only those we put there, not one who walked in
             if c.unit.province == here and due[c.unit.kind] > 0:
                 due[c.unit.kind] -= 1
@@ -306,7 +310,7 @@ class Stage:
         return who
 
 
-def _led_by(f: Fight, side: str) -> list[int]:
+def led_by(f: Fight, side: str) -> list[int]:
     """The commanders that `Stage._army` puts there."""
     if side == "right" and f.wild:
         return list(f.chiefs) or [CAPTAIN]
@@ -316,7 +320,7 @@ def _led_by(f: Fight, side: str) -> list[int]:
 
 def _unled(f: Fight) -> int:
     """How many soldiers on the left are more than their commander can lead, shared out as `Stage._line_up` does it."""
-    heads = _led_by(f, "left")
+    heads = led_by(f, "left")
     return sum(max(0, sum(s.count for s in f.left[i::len(heads)]) - game_tables.kind(k).leads) for i, k in enumerate(heads))
 
 
@@ -345,7 +349,7 @@ def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
         there = Counter(matchups.dismounted(Counter(u.kind for u in battle.units if (u.owner == LEFT) == (side == "left"))))
         there = Counter({k: -(-n // _riders(k)) for k, n in there.items()})
         there -= _bearers(there)
-        want = Counter(_led_by(f, side))
+        want = Counter(led_by(f, side))
         for s in getattr(f, side):
             want[s.kind] += s.count
         fought[side], missing[side], strangers[side] = there, want - there, there - want
