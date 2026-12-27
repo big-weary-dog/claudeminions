@@ -1,6 +1,8 @@
 """The army tester. No game is hosted here: the fights are written into the book beforehand, or a stage is put in the game's place."""
 import json
+import random
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -216,8 +218,8 @@ def test_a_fight_with_strangers_or_without_some_of_those_ordered_is_refused(tmp_
     assert not fine({39: 50, 34: 1}, theirs, many)
 
 
-def test_a_beast_trainer_leads_fewer_than_other_commanders():
-    assert game_tables.kind(214).leads == 25 and game_tables.kind(34).leads == 50
+def test_a_beast_trainer_and_a_mallqui_lead_fewer_than_their_flags_say():
+    assert game_tables.kind(214).leads == 25 and game_tables.kind(2660).leads == 20 and game_tables.kind(34).leads == 50
 
 
 def test_only_the_commanders_who_were_ordered_lead_a_staged_fight(tmp_path):
@@ -231,3 +233,20 @@ def test_only_the_commanders_who_were_ordered_lead_a_staged_fight(tmp_path):
     orders.commanders.pop()
     with pytest.raises(staged_battles.Upset):
         stage._line_up(orders, fight, "left", 1, 2)
+
+
+def test_repeated_fights_are_picked_evenly_and_only_what_is_missing_is_fought(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(Path(__file__).parents[2] / "scripts")
+    import repeat_fights
+    chosen = json.loads(repeat_fights.LIST.read_text())
+    assert len(chosen) == 40 and set(Counter(d["sort"] for d in chosen).values()) == {8}
+    asked, book = [], tmp_path / "results.jsonl"
+    book.write_text('{"fight": 0}\n' * 2)
+    battle = SimpleNamespace(winner=61, province=15, lines=["createvcr to60 lnr9 (own 80/80) def80 att60 cstlmode2 seed77"], fallen=Counter)
+
+    def months(fights):
+        asked.extend(fights)
+        yield [(i, SimpleNamespace(battle=battle) if i else None) for i in range(len(fights))]
+    assert repeat_fights.fight(chosen[:2], 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
+    rows = [json.loads(line) for line in book.read_text().splitlines()]
+    assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}

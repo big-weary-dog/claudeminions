@@ -41,6 +41,8 @@ Armies come from what nations can hire, garrisons from those met in games, half 
 
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 
+How much of a fight is luck: `python scripts/repeat_fights.py fight` stages the 40 fights in `scripts/repeated_fights.json` 50 times each and keeps every single result.
+
 ## Losses, staged
 
 How far the foretold share of gold lost is from the real one.
