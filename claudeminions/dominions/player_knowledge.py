@@ -48,6 +48,7 @@ class Report:
     faith: int | None = None    # whose dominion it is
     strength: int | None = None
     scales: dict[str, int] | None = None
+    cold: int | None = None         # the same as in scales, but seen from farther away; the season comes on top of it
     building: int | None = None     # the fort going up, 0 for none
     months: int | None = None       # already spent on it
     sites: tuple[int, ...] = ()     # magic sites known to this player; the game leaves the others out of the file
@@ -92,6 +93,8 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
     scouted = sightings(read_news(b) if news is None else news)
     # nothing is reported on the first turn, but the neighbours can be seen
     border = set(scouted) - present if scouted or turn > 1 else {n for p in own for n in links.get(p, [])}
+    # the manual (page 30): whoever owns a land or stands in it feels how cold its neighbours are as well
+    felt = own | present | {q for p in own | present for q in links.get(p, ())}
     out = {}
     for n, f in known.items():
         seen = ("own",) if n in own else tuple(why for why, true in (
@@ -99,7 +102,8 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
             ("priest", n in priests), ("spy", n in spies), ("border", n in border)) if true)
         shown = {key for why in seen for key in GRANTS[why]}
         sites = tuple(v for v in struct.unpack_from("<12h", records[n], o._names_end(records[n])) if v > 0)
-        out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites,
+        cold = f["scales"]["cold"] if n in felt or "dominion" in seen else None
+        out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites, cold=cold,
                         throne=sum(map(_points, sites)), scouted=scouted.get(n))
     return out
 

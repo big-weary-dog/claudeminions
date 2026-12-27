@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..dominions.month_view import passable, ways
+from ..dominions.month_view import chill, passable, ways
 
 MONTHS = 12
 FULL = 80                       # soldiers one commander leads
@@ -109,7 +109,7 @@ class World:
     def near(self, land: int, month: int) -> list[int]:
         """Neighbours an army can walk to in that month (1 is the first). Rivers freeze in winter, passes open in summer."""
         if (land, month) not in self._near:
-            self._near[land, month] = [n for n in self.links[land] if passable(self.borders.get(frozenset((land, n)), 0), month)]
+            self._near[land, month] = [n for n in self.links[land] if passable(self.borders.get(frozenset((land, n)), 0), chill(0, 0, month), chill(0, 0, month))]
         return self._near[land, month]
 
 

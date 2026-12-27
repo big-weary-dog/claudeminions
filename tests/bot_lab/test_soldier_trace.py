@@ -44,6 +44,14 @@ def test_how_an_attack_ended():
     assert months[0]["raids"] == [{"at": 1, "foe": 70, "held": False, "lost": 5, "slain": 2}]
 
 
+def test_armies_that_meet_in_a_free_land_both_arrived():
+    """The battle is on record as the attack of only one of them."""
+    months = [month(1, group(1, 20, "attack", to=4), group(2, 20, "attack", to=5))]
+    met = lambda land, winner: SimpleNamespace(attacker=70, defender=60, winner=winner, province=land, lost=lambda side: 0)      # noqa: E731
+    soldier_trace.settle(months, [met(4, 60), met(5, 70)], {60: SimpleNamespace(mine=set())})
+    assert [p["end"] for p in months[0]["parties"]] == ["won", "lost"]
+
+
 def test_soldier_months_by_quarter():
     months = [month(1, group(1, 20, "attack")), month(4, group(1, 15, "meet"), loose=[(7, "busy")]), month(12, group(1, 5, "meet"))]
     assert soldier_trace.causes(months) == {"attack": [20, 0, 0, 0], "meet": [0, 15, 0, 5], "loose busy": [0, 7, 0, 0]}

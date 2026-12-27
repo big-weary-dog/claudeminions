@@ -29,7 +29,7 @@ def realm(monkeypatch, *companies, gold=600, saving=0, missed=0, win=0.9, mine=(
     monkeypatch.setattr(Worth, "missed", lambda self, gold: missed)
     report = SimpleNamespace(fort_holder=US)
     orders = SimpleNamespace(nation=US, gold=gold, turn=3, bids={}, provinces={HOME: SimpleNamespace(commanders=[])})
-    view = SimpleNamespace(orders=orders, home=HOME, mine=set(mine), near=LINKS.get, holders={}, companies=list(companies),
+    view = SimpleNamespace(orders=orders, home=HOME, mine=set(mine), near=LINKS.get, borders={}, holders={}, companies=list(companies),
                            reports={n: report for n in mine})
     m = SimpleNamespace(view=view, f=orders, saving=saving, memory={}, dice=random.Random(1), dials=SimpleNamespace(blood=2.0, tailor=1), apart={7}, given=[],
                         do=lambda x: m.given.append(x))
