@@ -58,7 +58,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 ### All of a fort's places for commanders
 
-A fort hired one commander a month and let its other places lapse. Now it hires until all are used, and who needs more than is left is begun now and finished next month. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
+A fort hired one commander a month and let its other places lapse. Now the usual way of recruiting (`rules`) hires until a month's places are all used, and who needs more than is left is begun now and finished next month. Places left over from earlier months are not counted on. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
 
 | | Month 7, before | After | Difference | Month 13, before | After | Difference |
 |---|---|---|---|---|---|---|

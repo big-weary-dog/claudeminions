@@ -94,9 +94,11 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
 
 def commander(m: Month, n: int) -> None:
     """The commanders of a month in a fort or laboratory, mages unless something else is needed more. A month's places are all used: who takes
-    more than are left begins now and comes next month, and only what they still need then is missing there."""
+    more than are left begins now and comes next month, and only what they still need then is missing there.
+    So are the places of whoever another part has ordered here this month."""
     f, can, begun = m.f, recruitable_units.hiring(m.view, n)["commanders"], m.memory.setdefault("begun", {})
-    free = land_production.places(m.view, n) - (begun.get(str(n), 0) if f.provinces[n].commanders else 0)
+    free = land_production.places(m.view, n) - (begun.get(str(n), 0) if f.provinces[n].commanders else 0) - sum(
+        game_tables.kind(int(k)).place * many for a in m.given if a["do"] == "hire" and a["at"] == n for k, many in a.get("commanders", {}).items())
     while free > 0 and f.gold > 40:
         pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold), None)
         if not pick or not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}}):

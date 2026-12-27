@@ -52,20 +52,22 @@ FRIAR, SMITH = 148, 325             # one place, and two
 
 
 def fort_month(monkeypatch, fort):
-    """A function that lets a fort hire whoever is wanted, month after month. It gives who was ordered, and the game raises them as we saw it."""
+    """A function that lets a fort hire whoever is wanted, month after month, once other parts of the bot have hired *before*. It gives who was ordered, and the game raises them as we saw it."""
     queue, memory = [], {}
 
-    def month(*picks, gold=5000):
+    def month(*picks, gold=5000, before=()):
         f = SimpleNamespace(gold=gold, turn=3, provinces={1: SimpleNamespace(commanders=queue)})
-        ordered = []
+        ordered, given = [], [{"do": "hire", "at": 1, "commanders": {str(k): 1}} for k in before]
+        queue.extend((k, 1) for k in before)
 
         def do(a):
             new = [int(k) for k in a["commanders"]]
             queue.extend((k, 1) for k in new)
             ordered.extend(new)
+            given.append(a)
             f.gold -= 100
             return True
-        m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory=memory, do=do)
+        m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory=memory, do=do, given=given)
         monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
         monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks[len(ordered):]])
         hire_commanders.commander(m, 1)
@@ -94,6 +96,16 @@ def test_who_was_begun_takes_only_what_is_missing(monkeypatch):
 def test_a_palisade_raises_a_mage_in_two_months(monkeypatch):
     month, _, _ = fort_month(monkeypatch, 1)
     assert month(SMITH, SMITH) == [SMITH] and month(SMITH) == []
+
+
+@pytest.mark.parametrize("fort, hired", [(0, 0), (1, 0), (3, 1), (4, 2)])
+def test_whom_another_part_has_ordered_takes_a_place(monkeypatch, fort, hired):
+    """Also in a land without a fort, where a laboratory hires mages and scouts and builders are hired before them."""
+    month, queue, _ = fort_month(monkeypatch, fort)
+    for _ in range(2):
+        assert month(*[FRIAR] * 3, before=[FRIAR]) == [FRIAR] * hired
+        queue.clear()
+    assert month(FRIAR) == [FRIAR]
 
 
 def test_nobody_is_hired_without_gold(monkeypatch):
