@@ -206,15 +206,20 @@ def counted(tags: list[str]) -> tuple[list[dict], list[list[dict]], list[str]]:
     months = max((len(c) for p in played for g in p.values() for c in g["curves"].values()), default=0)
     bad = [f | {k: why for k, g in p.items() if (why := spoiled(g, months))} for p, f in zip(played, failed)]
     starts = set().union(*played, *failed)
+    begun = {k: {p[k].get("start") for p in played if k in p} - {None} for k in starts}          # the first turn that was played from
+    for lot in bad:
+        lot |= {k: ("other homes", "the runs did not begin from the same first turn") for k, turns in begun.items() if len(turns) > 1 and k not in lot}
     same = sorted(set.intersection(*(set(p) for p in played)) - set().union(*bad), key=str)
     out = len(starts) - len(same)
     notes = [f"LEFT OUT, each with its pair: {out} of {len(starts)} games." if out else f"Games counted: all {len(starts)}."]
     for t, p, lot in zip(tags, played, bad):
         if lot or len(p) < len(starts):
-            kinds = [f"{kind} {sum(x == kind for x, _ in lot.values())}" for kind in ("unreadable turns", "ended early", "failed to start")]
+            kinds = [f"{kind} {sum(x == kind for x, _ in lot.values())}" for kind in ("unreadable turns", "ended early", "failed to start", "other homes")]
             missing = len(starts - set(p) - set(lot))
             notes.append(f"  {t}: " + ", ".join(kinds) + (f", not played {missing}" if missing else ""))
             notes += [f"    {k[0]} seed {k[1]}: {why}" for k, (_, why) in sorted(lot.items(), key=str)]
+    if unsure := sum(any(not p[k].get("start") for p in played) for k in same):
+        notes.append(f"NOT CHECKED whether both began from the same first turn: {unsure} games. Older records do not say.")
     return runs, [[to_the_end(p[k], months) for k in same] for p in played], notes
 
 

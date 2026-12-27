@@ -118,7 +118,7 @@ def play(args) -> None:
                           "fights": [p for p, s in fought.items() if c["nation"] in s]}
                 cases.append({"seed": seed, "turn": done.turn - 1, "marches": sent, "refused": done.refused,
                               "mine": {n: sorted(v.mine) for n, v in views.items()},
-                              "cold": {n: r.scales["cold"] for v in views.values() for n, r in v.reports.items() if r.scales}})
+                              "cold": {n: r.cold for v in views.values() for n, r in v.reports.items() if r.cold is not None}})
                 print(f"seed {seed} month {done.turn - 1}: {len(sent)} marches, {sum(c['stands'] == c['to'] for c in sent)} arrived, "
                       f"{sum(map(len, done.refused.values()))} refused {done.ended}", flush=True)
                 if done.ended:

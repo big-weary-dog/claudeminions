@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterator
 
 FEW = 3                         # where we cannot tell what the computer has to spare
-NEEDS = 0.65                    # gigabytes for a game and the Python that plays it: 12 of them took 7.2 at the most. A staged battle takes the same 0.46 for the game itself
+NEEDS = 0.8                     # gigabytes for a game and the Python that plays it: 12 of them on MapNuke maps took 9.5 at the most. A staged battle takes the same 0.46 for the game itself
 CORES, MEMORY = 0.75, 1 / 3     # shares of the computer that games may take; hosting keeps one core busy
 FENCED = 0.9                    # and of the memory a control group allows us, which is there for nothing else
 

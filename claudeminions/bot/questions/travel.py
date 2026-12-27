@@ -4,8 +4,8 @@ An army goes as far as its worst member: the commander and everyone under them, 
 they wear (`Kind.march`). Each step costs points, half for leaving a land and half for entering the next, and a month has as many points as
 the slowest member can march. What the ground costs is in the manual of Dominions 6 (chapter 5.1) and was checked in the real game with
 scripts/measure_marching.py, which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
-passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the dominion's
-cold in our own lands only and take others for mild.
+passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the
+dominion's cold in our own lands, in those next to them or to our people, and under our own faith (`Report.cold`), and take the rest for mild.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import heapq
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from ...dominions import game_tables
+from ...dominions import game_tables, month_view
 from ...dominions.constants import CAVE, FOREST, HIGHLAND, SWAMP, WASTE
 from ...dominions.month_view import PASS, RIVER, WALL
 
@@ -25,7 +25,6 @@ WET = frozenset((3, 11, 26, 29))                            # breathes water or 
 FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
 HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
 SNOW = 1                                                    # more where it is cold
-WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the months, counted within a year of twelve, that are a degree warmer or colder
 
 
 @dataclass(frozen=True)
@@ -56,7 +55,7 @@ def flies(kind: int) -> bool:
 
 def around(view, mine: set[int] | None = None) -> Lands:
     """The lands as *view* shows them, or as if we held *mine*."""
-    cold = {n: r.scales["cold"] for n, r in view.reports.items() if r.scales}
+    cold = {n: r.cold for n, r in view.reports.items() if r.cold is not None}
     return Lands(view.links, view.terrain, view.borders, view.mine if mine is None else mine, view.orders.turn, view.blocked, cold)
 
 
@@ -75,10 +74,7 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
 
 
 def chill(lands: Lands, land: int) -> int:
-    """How cold *land* is this month: from 1 up there is snow and its rivers are frozen, below 0 its passes are open. Caves have no seasons."""
-    month = lands.turn % 12
-    season = 0 if lands.terrain.get(land, 0) & CAVE else (month in COLD) - (month in WARM)
-    return lands.cold.get(land, 0) + season
+    return month_view.chill(lands.cold.get(land, 0), lands.terrain.get(land, 0), lands.turn)
 
 
 def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
@@ -102,7 +98,7 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
 
 
 def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
-    """Whether the border lets this army through. Closer than `view.passable`, which goes by the month alone."""
+    """Whether the border lets this army through. `View.open` is the same for an ordinary army."""
     border = lands.borders.get(frozenset((one, other)), 0)
     if border & WALL:
         return False
@@ -110,6 +106,11 @@ def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
         return True
     ends = chill(lands, one), chill(lands, other)
     return (not border & PASS or MOUNTAIN in who.skills or max(ends) < 0) and (not border & RIVER or who.wades or min(ends) > 0)
+
+
+def beside(lands: Lands, start: int, who: Pace) -> list[int]:
+    """The neighbours this army can enter. Unlike `View.near`, which is for an ordinary one, it knows who swims, flies or climbs."""
+    return [n for n in lands.links.get(start, ()) if n not in lands.blocked and crossable(lands, start, n, who)]
 
 
 def step(lands: Lands, one: int, other: int, who: Pace) -> int:

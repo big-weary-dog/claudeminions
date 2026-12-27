@@ -158,6 +158,7 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
     bot.memory["sent"] = {"9": 3000}
     lost = SimpleNamespace(province=9, sides=(60, 0), attacker=60, defender=0, winner=0, rounds=[], certain=False)
     bot.learn(60, [lost])
+    assert bot.memory["fields"] == [lost.province]          # nobody who marched there or from there stood still for no reason
     assert bot.memory["guard"]["9"] * unit_strength.PER_HEALTH >= 1.5 * 3000
 
 
@@ -172,7 +173,7 @@ def test_more_looks_and_more_soldiers_make_better_odds():
     seen = SimpleNamespace(units=40, kinds=(28,))
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
-    view = SimpleNamespace(near=lambda n: [2], holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
+    view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
     once = win_chances.targets(Month(view), [who])[0]
     more = wanted(view, [who], once, 2 * once.odds)
