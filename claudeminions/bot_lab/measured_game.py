@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -33,8 +34,11 @@ LOSSES = ("soldiers lost", "commanders lost", "armies lost")
 
 
 def nations(world: Path, seed: int) -> list[int]:
-    """Who plays on this map with this seed. Each map sees all of them in turn."""
-    return NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)][:Ground.read(world).starts]
+    """Who plays on this map with this seed. Each map sees all of them in turn. Nations that the map gives a
+    start of their own always play; the others fill the starts that are left."""
+    own = list(dict.fromkeys(map(int, re.findall(r"^#specstart (\d+) ", (world / f"{world.name}.map").read_text("latin-1"), re.M))))
+    group = NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)]
+    return [*own, *(n for n in group if n not in own)][:Ground.read(world).starts]
 
 
 def spent(given: list[dict], built: int = 0) -> dict[str, int]:

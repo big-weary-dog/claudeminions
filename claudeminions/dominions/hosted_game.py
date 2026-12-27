@@ -92,7 +92,7 @@ class Ground:
             borders |= {frozenset((base + int(a), base + int(b))): int(kind)
                         for a, b, kind in re.findall(r"^#neighbourspec (\d+) (\d+) (\d+)", text, re.M)}
             base += max(n for n, _ in lands)
-        return cls(names, links, blocked, borders, len(re.findall(r"^#start ", texts[0], re.M)), terrain)
+        return cls(names, links, blocked, borders, len(run_game.start_lands(texts[0])), terrain)
 
 
 class Match:

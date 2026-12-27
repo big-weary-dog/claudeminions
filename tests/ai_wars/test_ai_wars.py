@@ -2,6 +2,7 @@
 import json
 import random
 import re
+import shutil
 import struct
 import sys
 
@@ -12,7 +13,7 @@ from PIL import Image
 from claudeminions.ai_wars import GameLog, Turn, analyse, compare, latin_square, play, ready, play_war, war_replay
 from claudeminions.ai_wars.game_log import Event, Tracker, read_scores
 from claudeminions.ai_wars.save_file import ARENA_GAME, LINKS, MAGIC, OWNED, OWNER, POPULATION, VERSION, SaveError, read_save
-from claudeminions.dominions import export
+from claudeminions.dominions import export, run_game
 from claudeminions.map_maker.make_map import forge_one
 from claudeminions.map_maker.world.config import MapConfig
 
@@ -179,6 +180,16 @@ def test_a_save_that_does_not_fit_the_map_is_refused(tmp_path):
 
 
 # -- maps for the arena --------------------------------------------------------------
+def test_a_map_with_only_fixed_starts_can_be_played(shipped, tmp_path):
+    source = tmp_path / shipped.name
+    shutil.copytree(shipped.folder, source)
+    file = source / f"{shipped.name}.map"
+    text = file.read_text("latin-1")
+    lands = run_game.start_lands(text)
+    file.write_text(re.sub(r"^#start (\d+)", r"#specstart 80 \1", text, flags=re.M), "latin-1")
+    assert play.prepare_map(source, tmp_path / "copy", [57, 50, 61, 51], 60)[0] == lands
+
+
 def test_the_copy_fixes_starts_and_parks_the_human(shipped, world, tmp_path):
     before = {f.name: f.read_bytes() for f in shipped.folder.iterdir()}
     starts, places, links = play.prepare_map(shipped.folder, tmp_path, [57, 50, 61, 51], 60)
