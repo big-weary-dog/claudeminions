@@ -46,9 +46,10 @@ def test_a_captain_who_lives_is_worth_his_price(nation, captain, monkeypatch):
     assert commander_skills.leader(view, 1) == (captain, can[captain])
 
 
-def test_who_cannot_pay_for_the_better_captain_takes_the_other(monkeypatch):
+@pytest.mark.parametrize("gold", [70, 104])
+def test_who_cannot_pay_for_the_better_captain_takes_the_other(monkeypatch, gold):
     view = realm(nation=80)
-    view.orders.provinces[1].troops, view.orders.gold = [], 80
+    view.orders.provinces[1].troops, view.orders.gold = [], gold
     monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {283: 65, 437: 105}, "troops": {}})
     assert commander_skills.leader(view, 1) == (283, 65)
     view.orders.gold = 200
