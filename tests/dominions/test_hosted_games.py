@@ -12,6 +12,7 @@ import pytest
 from claudeminions.ai_wars.play import ready
 from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.bot_player import Bot, cast
+from claudeminions.bot.bot_settings import Dials
 from claudeminions.bot.decisions import assign_leaders, building, choose_soldiers, remembered_garrisons, research, win_chances
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import TEMPERS
@@ -139,6 +140,8 @@ def test_forts_follow_the_mages_we_want():
     assert building.forts_wanted(_realm(5, 500, 6), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
     assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
     assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) > building.forts_wanted(_realm(8, 200, 12), 1, 4)
+    patient = Dials(fort_gold=2500)
+    assert building.forts_wanted(_realm(8, 2000, 12), 1, 4, patient) == building.forts_wanted(_realm(8, 200, 12), 1, 4, patient)
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")

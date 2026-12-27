@@ -18,7 +18,7 @@ FAR = 99                        # months: there is no way
 def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> int:
     """How many forts to have by now. Each one with a laboratory trains a mage a month, so the more *mages* a player
     wants, the more forts. One more every few months, as far as land and income carry them, and sooner with gold to spare."""
-    rich = view.orders.gold > 1200                          # more than can be spent in the forts there are
+    rich = view.orders.gold > dials.fort_gold               # more than can be spent in the forts there are
     most = max(1, eager, mages // 2) + int(land_production.income(view) // 400)
     turn, lands = view.orders.turn, len(view.mine)
     early = 0 if turn < dials.fort_month and lands < dials.fort_lands else 1          # the first months belong to the armies that win land

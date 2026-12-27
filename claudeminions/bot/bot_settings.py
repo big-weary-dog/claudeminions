@@ -32,6 +32,7 @@ class Dials:
     fort_month: int = 7             # the second fort is saved for from this month
     fort_lands: int = 6             # or from this many lands
     fort_pace: int = 4              # months between forts after that
+    fort_gold: int = 1200           # one more fort with more gold than this in hand, whatever the month and the lands
     fort_share: float = 0.3         # share of the income that still goes to soldiers while saving for a fort
     fort_trust: float = 0.5         # share of the income counted on to pay for a fort while its builder is on the way
     band: float = 450               # gold in soldiers that make a party of their own, to the leading "bands"
@@ -96,6 +97,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("fort_month", "month to start saving for the second fort", 3, 14),
     Knob("fort_lands", "or lands to start saving at", 3, 14),
     Knob("fort_pace", "months between later forts", 2, 8),
+    Knob("fort_gold", "gold in hand that asks for one more fort", 600, 4000),
     Knob("fort_share", "income still spent on soldiers while saving", 0.1, 0.9),
     Knob("fort_trust", "income counted on while the builder walks", 0.0, 1.0),
     Knob("band", "gold in soldiers that make a party", 200.0, 1000.0),
