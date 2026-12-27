@@ -1,0 +1,85 @@
+# Trying a change
+
+Each decision of the bot is a **part** with named **versions**. You add a version, then play it against the usual one.
+
+## The parts
+
+The usual version comes first, in bold. List them with `python scripts/measure_expansion.py parts`. The code is in `claudeminions/bot/decisions/`.
+
+| Part | Decides | Versions |
+|---|---|---|
+| `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
+| `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone. `played`: types against types, then played through. `summed`: strengths only. `parted`: scouting and battle doubt apart |
+| `unseen` | odds against a land not scouted this month | **`average`**: like any land, with a margin. `spread`: averaged over garrisons met in recorded games |
+| `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
+| `prize` | what a land is worth | **`income`**: taxes, plus gold for resources beside a fort. `levy`: the soldiers those resources would buy |
+| `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only. `alone`: no meeting up. `careful`: only safe attacks early |
+| `groups` | which parties are considered together | **`nearest`**: each alone, or the nearest few. `choosy`: more combinations |
+| `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first |
+| `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
+| `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much |
+| `marching` | how far an army gets in a month | **`step`**: one land. `full`: as far as the slowest can go |
+| `watch` | which armies stay with a threatened fort | **`enough`** |
+| `onward` | where an army with nothing to attack goes | **`nearest`** |
+| `leading` | who leads whom | **`fetch`**: leaders walk to soldiers next door. `muster`: no walking. `bands`: big armies are shared out. `paced`: fast and slow soldiers are sorted |
+| `officers` | captain before the next mage? | **`crowd`**: when soldiers lack a leader, or captains are few. `winning`: also for fewer who would likely win a land |
+| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
+| `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land. `hire`: all lands in one plan. `monthly`: one plan, best party against the garrisons ahead |
+| `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket. `party`: this month's share of the party that takes the most land |
+| `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |
+| `build` | forts, laboratories, builders, savings | **`circles`** |
+| `study` | what to research | **`liked`** |
+| `magic` | rituals, forging, site searching | **`eager`** |
+| `errands` | scouts, priests, leaders left behind | **`household`** |
+| `faith` | prophet and thrones | **`free`**: nobody with an army, nor the fort builder. `nearest`: whoever is nearest |
+| `talk` | letters, peace and war | **`moody`**. `silent`: writes nothing, makes no peace, declares no war |
+
+A setting `name=value` picks a version of a part, or changes a number in `claudeminions/bot/bot_settings.py` or the temperament.
+
+## Add a version
+
+Write one function beside the others and put its name above it. Nothing else has to change.
+
+```python
+@PLAN.version("bold")
+def bold(m, parties, worth_of): ...
+```
+
+A version gets the `Month`: the view, the temperament, the memory and what was decided so far. It gives orders only through `Month.do`. `Part.keeps` names what it may write into memory. A new version also needs its name in the table above, which `tests/bot/test_swappable_parts.py` checks.
+
+## Test it
+
+Fast tests first: `python -m pytest -q -m "not game"`. Then play it against today's bot:
+
+```
+python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=bold --win top=1.0 --keep mages=0.5
+```
+
+Both versions play in the same games, half the nations each, and swap in a second game from the same start. The margins are two standard errors, paired game by game. `versus bold_a bold_b` prints the result again.
+
+- **Say the win rule before playing.** `--win top=1.0`: the gain for the top half is at least 1 and larger than its margin. `--keep mages=0.5`: mages get worse by 0.5 at most. The verdict is MET, NOT MET or CANNOT BE TOLD YET. Under 5 games nothing is told.
+- **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
+- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=bold`, the same without `--set`, then `versus`.
+- The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ.
+
+Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
+
+## Other tools
+
+| Question | Command |
+|---|---|
+| Did a refactoring change any order? | `python scripts/check_same_orders.py record --maps ...` once, then `check COMMIT` |
+| What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change dealing=weighed --tag deals`, then `show deals` |
+| What did the soldiers do all year? | `measure_expansion.py play ... --trace`, then `idle TAG` (`--nation`, `--who` for a diary) |
+| What looks like a blunder? | `python scripts/review_game.py play --maps out/mapnuke/nuke_a --tag mine`, then `warn mine` or `read mine --nation 60` |
+| What happened in a game? | `python scripts/write_game_report.py write TAG --best 3` |
+| Who wins a fight? | `python scripts/battle_odds.py "25 Heavy Infantry" "about 50: Militia, Archer"` |
+| Who wins it in the real game? | `python scripts/stage_battle.py "40 Militia" "15 Heavy Infantry" --times 20` |
+| Which army should a nation buy? | `python scripts/drill_armies.py rank 71` (also `tactics`, `versus`) |
+| Which numbers should the bot use? | `python scripts/tune_bot.py run --name first --hours 8`, then `report` |
+| Does it follow up a lost battle? | `python scripts/check_follow_up_attack.py --world out/The_Dundan_Succession` |
+| Are marches forecast right? | `python scripts/measure_marching.py check` |
+
+`find_blunders.py` in `claudeminions/bot_lab` has one short function for each known blunder. Add one when you find a new kind. A warning is a question, not a verdict.
+
+The tuner gives each nation in a game its own settings and keeps apart what nation, map, setting and luck did. It counts lands in the second half of the year, plus 1 for each fort and 0.2 for each mage, and checks the winner in fresh games. It looks at each number on its own, not at pairs.

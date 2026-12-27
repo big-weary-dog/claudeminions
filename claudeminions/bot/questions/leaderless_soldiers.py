@@ -1,0 +1,34 @@
+"""Which soldiers have no leader, and who could lead them?"""
+from __future__ import annotations
+
+from ...dominions import game_tables, order_codes
+from ...dominions.order_file import Commander
+from . import commander_skills, situation
+
+
+def room(c: Commander) -> int:
+    return min(game_tables.kind(c.unit.kind).leads, commander_skills.FULL_SQUAD)
+
+
+def crowds(view, few: int) -> dict[int, int]:
+    """Soldiers without a leader, where there are at least *few*: {land: how many}."""
+    return {n: many for n in sorted(view.mine) if (many := len(situation.idle_troops(view, n))) >= few}
+
+
+def free(view, moved: set[int], mason: int = 0) -> list[Commander]:
+    """Captains on our land with neither soldiers nor orders. One of them stays at home for the recruits."""
+    f = view.orders
+    out = [c for c in f.commanders if c.number not in moved and c.number != mason and c.order == order_codes.DEFEND and not f.army(c)
+           and c.unit.province in view.mine and not game_tables.kind(c.unit.kind).mage and game_tables.kind(c.unit.kind).leads >= commander_skills.CAPTAIN
+           and c.name != view.gods.get(f.nation)]
+    stays = next((c for c in out if c.unit.province == view.home), None)
+    return [c for c in out if c is not stays]
+
+
+def affordable(view, n: int) -> tuple[int, int] | None:
+    """The captain we could hire there this month: (type, gold)."""
+    f = view.orders
+    if f.provinces[n].commanders or view.reports[n].fort_holder != f.nation:
+        return None
+    pick = commander_skills.leader(view, n)
+    return pick if pick and pick[1] <= f.gold else None

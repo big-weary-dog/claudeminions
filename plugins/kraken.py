@@ -1,12 +1,12 @@
 """Landform: a drowned god lies under the world, and the sea fills its outline.
 
-A landform returns elevation. Only high versus low matters: the forge picks the
+A landform returns elevation. Only high versus low matters: the map maker picks the
 sea level itself so the right share of provinces floods.
 """
 import numpy as np
 
-from pforge.core.field import Field, normalise
-from pforge.core.registry import landforms
+from claudeminions.map_maker.world.noise import Field, normalise
+from claudeminions.map_maker.world.registry import landforms
 
 
 @landforms.register("kraken", label="The Sleeping Kraken", water=0.30,

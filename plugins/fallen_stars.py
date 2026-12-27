@@ -4,9 +4,9 @@ The theme works like any other. The stage drops meteors that turn a province
 into a magic-rich crater. It runs for the Starfall theme, or for any theme when
 the plugin options contain {"meteors": 3}.
 """
-from pforge.core.graph import bfs
-from pforge.core.model import Terrain, Theme
-from pforge.core.registry import stages, themes
+from claudeminions.map_maker.world.graph import bfs
+from claudeminions.map_maker.world.model import Terrain, Theme
+from claudeminions.map_maker.world.registry import stages, themes
 
 STARFALL = Theme.from_dict({
     "name": "starfall", "label": "Starfall",

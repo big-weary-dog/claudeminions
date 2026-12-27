@@ -1,0 +1,132 @@
+"""Who goes where, with whom: chosen for what it gains all of us together."""
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+
+from claudeminions.bot.decisions import choose_attacks, win_chances
+from claudeminions.bot.decisions.choose_attacks import Party, Play
+from claudeminions.bot.decisions.month import Month
+from claudeminions.bot.decisions.temperament import STEWARD, tuned
+from claudeminions.bot.questions import fight_outcome, unit_strength
+from claudeminions.dominions import game_tables
+
+LINKS = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3], 5: [1]}          # 1, 2 and 3 in a row are ours; 4 and 5 are free
+
+
+@pytest.fixture
+def realm(monkeypatch):
+    """Every soldier is worth one, costs 10 gold, and the odds are about what quick_battle.py makes of plain infantry against *guards*."""
+    guards = {4: 30, 5: 60}
+
+    def targets(m, team, start, more=Counter()):
+        men = sum(c.men for c in team) + sum(more.values())
+        return [win_chances.Target(n, guards[n], 0.7 * (men / guards[n]) ** 2, fight_outcome.PLAYED.curve, 0, True, False) for n in LINKS[start] if n in guards]
+    monkeypatch.setattr(win_chances, "targets", targets)
+    monkeypatch.setattr(unit_strength, "army", lambda view, team: sum(c.men for c in team))
+    monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+                           paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
+    return view, guards
+
+
+def party(number, land, men):
+    return Party((SimpleNamespace(number=number, men=men, unit=SimpleNamespace(province=land, kind=2)),), land)
+
+
+def choose(view, parties, land=600, **dials):
+    return choose_attacks.best(choose_attacks.plays(Month(view, tuned(STEWARD, dials)), parties, lambda t: land))
+
+
+def test_a_small_party_goes_alone_where_it_is_strong_enough(realm):
+    view, guards = realm
+    guards[4] = 8
+    first = choose(view, [party(1, 3, 12)])[0]
+    assert (first.land, first.months) == (4, 0)
+
+
+def test_the_weak_support_another_party(realm):
+    """Neither 22 nor 15 can take a place with 30. Together they can."""
+    view, _ = realm
+    p, = choose(view, [party(1, 3, 22), party(2, 2, 15)])
+    assert (p.land, p.meet, p.months, p.party) == (4, 3, 1, {0, 1})
+
+
+def test_strong_parties_split_up(realm):
+    view, guards = realm
+    guards[5] = 30
+    assert {(p.land, p.months) for p in choose(view, [party(1, 3, 60), party(2, 1, 60)])} == {(4, 0), (5, 0)}
+
+
+def test_a_party_fetches_recruits_when_nobody_else_can_help(realm):
+    view, guards = realm
+    guards[5] = 40
+    recruits = Party((), 1, Counter({7: 60}))
+    p, = choose(view, [party(1, 1, 20), recruits])
+    assert (p.land, p.meet, p.months) == (5, 1, 1)
+    assert not choose(view, [recruits])                                      # nobody to lead them
+
+
+def test_nobody_dies_for_nothing(realm):
+    view, _ = realm
+    assert not choose(view, [party(1, 3, 10)])
+
+
+def test_no_wild_attacks_in_the_first_months(realm):
+    """27 men have better than even chances here, which is not enough while they are all we have."""
+    view, _ = realm
+    options = lambda men, plan, month=1: (setattr(view.orders, "turn", month), choose_attacks.PLAN(                                       # noqa: E731
+        Month(view, tuned(STEWARD, {"plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
+    p, = options(27, "together")
+    assert p.win < 0.7 and not p.months
+    assert options(27, "careful") == options(27, "careful", 3) == [] and options(27, "careful", 4) == [p]
+    likely = options(60, "careful")
+    assert likely and all(p.win >= 0.8 for p in likely)
+
+
+def test_how_sure_the_careful_plan_must_be_is_a_number(realm):
+    view, _ = realm
+    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
+    p, = options(0.0)
+    assert options(p.win) == [p] and options(p.win + 0.01) == []
+
+
+def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, monkeypatch):
+    view, _ = realm
+    monkeypatch.undo()                                                       # the real targets, with the ground around them made up
+    monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
+    monkeypatch.setattr(unit_strength, "army", lambda view, team: 1)
+    monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: None)
+    monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
+    view.holders, view.reports, view.treaties, view.near = {}, {}, {}, LINKS.get
+    for name, odds in (("raw", 9.0), ("taught", 0.1)):
+        monkeypatch.setitem(win_chances.FORECAST.versions, name, lambda m, us, foe, odds=odds: win_chances.Guess(odds, win_chances.FORECASTS[name].curve))
+    plays = lambda name: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "forecast": name})), [party(1, 3, 27)], lambda t: 600)  # noqa: E731
+    assert plays("raw") and all(p.win >= 0.8 for p in plays("raw")) and not plays("taught")
+
+
+def test_every_plan_that_was_weighed_is_noted(realm):
+    view, _ = realm
+    m = Month(view, STEWARD)
+    good = choose_attacks.plays(m, [party(1, 3, 22), party(2, 2, 15)], lambda t: 600 if t.land == 4 else 0)
+    assert {p.land for p in good} == {4} and {p.land for p in m.tried} == {4, 5} and set(good) <= set(m.tried)
+
+
+def test_no_party_and_no_land_is_used_twice():
+    play = lambda land, who, worth: Play(land, 1, frozenset(who), 0, 2, worth)       # noqa: E731
+    got = choose_attacks.best([play(4, {0, 1}, 100), play(4, {0}, 80), play(5, {1}, 70), play(5, {0}, 60)])
+    assert {(p.land, *p.party) for p in got} == {(4, 0), (5, 1)}
+
+
+def test_better_odds_win_more_and_cost_less():
+    odds = (0.3, 0.7, 1, 1.5, 2.5, 5)
+    assert sorted(map(fight_outcome.PLAYED.curve.chance, odds)) == list(map(fight_outcome.PLAYED.curve.chance, odds))
+    assert sorted(map(fight_outcome.PLAYED.curve.losses, odds), reverse=True) == list(map(fight_outcome.PLAYED.curve.losses, odds))
+    assert fight_outcome.PLAYED.curve.chance(1.5, nation=True) < fight_outcome.PLAYED.curve.chance(1.5)
+
+
+def test_a_crowd_can_spare_one_of_its_parties():
+    from claudeminions.bot.decisions import choose_attacks
+    near = [4, 7, 1, 9]
+    assert (4, 1) not in choose_attacks.nearest(None, near) and (4, 1) in choose_attacks.choosy(None, near) and (4, 1, 9) in choose_attacks.choosy(None, near)
+    assert choose_attacks.nearest(None, near) <= choose_attacks.choosy(None, near)
