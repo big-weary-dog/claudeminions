@@ -103,6 +103,16 @@ def test_spoiled_games_are_left_out_on_both_sides(tmp_path, monkeypatch):
     assert "2 of 3" in text and "torn" in text and "no room" in text and "unreadable turns 1" in text
 
 
+def test_games_that_began_from_other_homes_are_not_paired(tmp_path, monkeypatch):
+    monkeypatch.setattr(measure_expansion, "OUT", tmp_path)
+    (tmp_path / "a.json").write_text(json.dumps({"dials": {}, "games": [game(1, 5, start="x"), game(2, 5, start="y"), game(3, 5)]}))
+    (tmp_path / "b.json").write_text(json.dumps({"dials": {}, "games": [game(1, 6, start="x"), game(2, 6, start="z"), game(3, 6, start="w")]}))
+    _, lots, notes = measure_expansion.counted(["a", "b"])
+    assert [[g["seed"] for g in lot] for lot in lots] == [[1, 3], [1, 3]]
+    text = "\n".join(notes)
+    assert "1 of 3" in text and "other homes 1" in text and "NOT CHECKED" in text and "1 games" in text
+
+
 def test_the_table_pairs_games_and_shows_a_dash_for_what_old_records_lack():
     pairs = table.paired([game(1, 5), game(2, 8)], [game(1, 7), game(2, 9)])
     lands = pairs["lands"]
