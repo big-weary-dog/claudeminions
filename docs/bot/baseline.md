@@ -102,3 +102,17 @@ Each against today's bot, 12 starts, on MapNuke maps made with our standard sett
 | 3 | `buyer=party` | `--win lands=0.7 --keep armies=0.3` |
 | 4 | `groups=choosy` | `--win lands=0.7 --keep armies=0.3` |
 | 5 | `fort_gold=2500 fort_month=10 fort_lands=12` | `--win lands=0.7 --keep mages=1` |
+
+### Two trials about gold
+
+Written down before the first game. In recorded games 15 to 21% of the gold of months 2 to 6 went into mages and 21 to 37% of months 8 to 12 into buildings, while attacks lacked men. That may be chance or a third cause, so it is played.
+
+| Trial | Settings |
+|---|---|
+| No mage is hired before month 7 | `mage_month=7` |
+| No second fort in the first year | `fort_month=99 fort_lands=99 fort_pace=99 fort_gold=1000000` |
+
+- Each alone against today's bot: nuke_a to nuke_f, seeds 1 to 8, 48 starts of twelve months. Both versions play in the same games, so they have the same home lands.
+- **MET** if the lands of all nations after 12 months gain at least 0.7, and more than the margin of two standard errors. A trial stops early once that is out of reach (chance under 5%), and is then not met.
+- The first start of each, two games, shows whether the gold goes to soldiers. If it lies unspent, the trial does not go on as it is. Its lands do not count for that.
+- Shown besides, without deciding: lands after 6 and 9 months, unspent gold, every nation, and what is lost: mages, research, forts.
