@@ -26,11 +26,11 @@ Lands at the start of the month; ± is two standard errors, by start.
 | roomy, top half | 2.5 | 5.7 ± 0.3 | 9.8 | 13.5 ± 0.8 |
 
 - About four fifths of the gap to a strong opening opens after month 6.
-- The bot rarely loses: 92% of attacks on independents won on bench, 91% on roomy, and at most 0.1 lands a nation lost again. It attacks too seldom: 9.9 times a year on bench, 12.6 on roomy.
+- The bot picks easy fights: it won 92% of its attacks on independents on bench and 91% on roomy. That does not say that it fights well or judges its chances well. A nation lost at most 0.1 lands again. It attacks too seldom: 9.9 times a year on bench, 12.6 on roomy.
 
 ## Causes
 
-"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up.
+"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up. Every chance to win is what the bot believed, and [that is wrong](findings.md#is-the-stated-chance-honest) for many troop types.
 
 | Cause | Size | How sure | Module |
 |---|---|---|---|
