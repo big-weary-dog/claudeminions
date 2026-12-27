@@ -64,6 +64,13 @@ def write_whole(file: Path, text: str) -> None:
     os.replace(new, file)
 
 
+def lost_pictures(world: Path) -> list[str]:
+    """Pictures that the planes of a map name and that are not in its folder. The game hosts such a map without a word, but without the
+    lands of that plane, and with its ground laid over the main one."""
+    named = [name for f in plane_files(world) for name in re.findall(r"^#(?:winter)?imagefile +(.+?) *$", f.read_text("latin-1"), re.M)]
+    return [name for name in named if not (Path(world) / name.strip('"')).exists()]
+
+
 @dataclass
 class Ground:
     """The map as every player sees it."""
@@ -124,6 +131,8 @@ class Match:
         if len(eras) != 1 or len(set(seats)) != len(seats):
             raise MatchError("All nations have to be different ones of the same era.")
         era = eras.pop()
+        if missing := lost_pictures(source):
+            raise MatchError(f"The map names pictures that are not there: {', '.join(missing)}. The game would mix up its lands.")
         starts = Ground.read(source).starts
         if len(seats) > starts:
             raise MatchError(f"The map has room for {starts} players.")
