@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plays a whole comparison on another Linux computer over ssh and brings the results into out/expansion here.
 #
-#   scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=ahead --win top=1.0
+#   scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=together --win top=1.0
 #
 # What follows HOST is given to measure_expansion.py (`ab` or `play`). The other computer gets this very commit, which has to be pushed, and
 # the same maps and first turns; all are checked before the first game. It needs git, uv and a Dominions 6 of its own that was started once: nothing of the

@@ -52,7 +52,7 @@ A version gets the `Month`: the view, the temperament, the memory and what was d
 Fast tests first: `python -m pytest -q -m "not game"`. Then play it against today's bot:
 
 ```
-python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=ahead --win top=1.0 --keep mages=0.5
+python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=together --win top=1.0 --keep mages=0.5
 ```
 
 Both versions play in the same games, half the nations each, and swap in a second game from the same start. The margins are two standard errors, paired game by game. `versus bold_a bold_b` prints the result again.
@@ -60,7 +60,7 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - **Say the win rule before playing.** `--win top=1.0`: the gain for the top half is at least 1 and larger than its margin. `--keep mages=0.5`: mages get worse by 0.5 at most. The verdict is MET, NOT MET or CANNOT BE TOLD YET. Under 5 games nothing is told.
 - **A hopeless comparison stops by itself.** With `--win`, `ab` asks after each start from the 6th on, in the order planned: if the version truly gained what is wanted, could the average over all starts still get there? When the chance is under 5%, no new games begin and the verdict is NOT MET, "stopped after 8 of 24 starts, by the rule". It never ends in MET. This costs a version that truly gains one land 1 to 2 of its about 50 chances in 100 to be MET. With 12 games side by side, a version that gains nothing plays about 11 of 12 starts, 14 of 24, or 17 of 48. `--play-all` plays every start.
 - **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
-- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=ahead`, the same without `--set`, then `versus`.
+- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
 - The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
 Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
@@ -95,7 +95,7 @@ One run of 12 games for each line of the second computer, and the one with 4 als
 A comparison can be played as a whole on another Linux computer, so that several need not wait for one place:
 
 ```
-scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=ahead --win top=1.0
+scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=together --win top=1.0
 ```
 
 HOST is a name that `ssh` knows. What follows it goes to `measure_expansion.py`. The script gives that computer a folder of its own with this very commit, which has to be pushed, sets it up, copies the maps and the first turns kept in `out/starts`, and starts nothing unless all of it is the same there. The results come back into `out/expansion`, for `versus`, `show` and `idle`.
