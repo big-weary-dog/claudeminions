@@ -110,7 +110,7 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 | `raw` | 0.19 | 0.19 | 41% | 5.7% |
 | `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
 
-Attacks on nations are too few to trust: 64 fights with both armies noted.
+Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
 
 ### How much of a fight is luck
 
@@ -145,7 +145,7 @@ Only on average, for the attacks it chooses. For others nobody knows yet.
 
 **Attacks on independents that the bot chose:** 20,515 in games on 80 starts, several versions of the bot. It said 89.2% and won 91.0%. No nation is off by more than 4 points, and riders show no clear error. For 11,529 of them the chance was not recorded and was worked out again from the recorded odds; both parts fit alike.
 
-It was badly wrong here; ± is two standard errors by start:
+It was badly wrong for some of its attacks, on independents and on other nations; ± is two standard errors by start:
 
 | Attacks | Fights | Said | Won | Gap in points |
 |---|---|---|---|---|
@@ -156,7 +156,7 @@ It was badly wrong here; ± is two standard errors by start:
 
 **Attacks that the bot refused are untested.** If it says too little for some armies, it stays home and no game shows it. That is the next thing to stage.
 
-**On staged armies of one sort both forecasts are poor.** 1,917 fights, spread evenly over what `KNOWN` said, with the true garrison given:
+**On staged armies of one sort both forecasts are poor.** `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
 
 | Forecast | Skill | Main troop types off, of 92 with 8 or more fights |
 |---|---|---|
@@ -165,7 +165,7 @@ It was badly wrong here; ± is two standard errors by start:
 
 Off means by more than 15 points and by more than two standard errors. With `KNOWN`, riders won 22 ± 5 points more than said and archers 13 ± 8 less. This need not carry over to the bot's own attacks: those go by scouts' reports, and the armies are mostly mixed and larger (a median of 43 men against 22). The comparison is also unfair to `taught`, because the fights were picked by what `KNOWN` said.
 
-An earlier count of attacks that the bot chose, 27 December, gave the same average:
+An earlier count of attacks that the bot chose, 27 December, was as close on average:
 
 | Maps | Attacks | `taught` said | Won | Skill | Average gap |
 |---|---|---|---|---|---|
