@@ -102,7 +102,7 @@ def chapters(game: dict, nation: int, names: dict[int, str]) -> list[dict]:
             if a in spare:
                 spare.remove(a)
             told.append(battle(f, a["chance"] if a else None, len(a["who"]) if a else 1) | {"land": a["to"] if a else f.get("land")})
-        chance = {n: c for n, c in (t.get("more") or {}).get("as is", [])}
+        chance = dict(t.get("weighed") or (t.get("more") or {}).get("as is", []))          # an old record has only the attacks worth making
         near = []
         for n in ([int(x) for x in sight["near"]] if sight else t["beside"]):
             now = sight["near"][str(n)] if sight else {}

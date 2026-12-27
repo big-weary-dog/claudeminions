@@ -156,7 +156,8 @@ class Watch:
         self.waits, self.were_led = waits, self.were_led | led
         heads = [{"who": c.number, "at": c.unit.province, "leads": situation.leads(view, c), "to": c.target if c.order == order_codes.MOVE else 0,
                   "why": "mason" if c.number == m.memory.get("mason") else m.why.get(c.number, ""), "order": c.order} for c in idle]
-        out = {"nation": f.nation, "month": f.turn, "home": view.home, "lands": len(view.mine), "gold": f.gold, "sight": sight(view),
+        weighed = _weighed(m)
+        out = {"nation": f.nation, "month": f.turn, "home": view.home, "lands": len(view.mine), "gold": f.gold, "sight": sight(view, (n for n, _ in weighed)), "weighed": weighed,
                "beside": sorted({n for x in view.mine for n in view.near(x) if n not in view.mine and (view.holders.get(n) or 0) <= 4}),
                "parties": parties, "loose": loose, "heads": heads,
                "hired": [[a["at"], a.get("commanders", {}), sum(a.get("troops", {}).values())] for a in m.given if a["do"] == "hire"]}
@@ -164,6 +165,15 @@ class Watch:
             out["more"] = _more(m)
             out["need"] = _need(m, out["beside"])
         return out
+
+
+def _weighed(m: Month) -> list[tuple[int, float]]:
+    """The best chance anybody had to win each land this very month, for all lands that the war plan weighed: [(land, chance)]."""
+    out: dict[int, float] = {}
+    for p in m.tried:
+        if not p.months:
+            out[p.land] = max(out.get(p.land, 0.0), round(p.win, 2))
+    return sorted(out.items())
 
 
 def _likeliest(options: list[choose_attacks.Play]) -> list:

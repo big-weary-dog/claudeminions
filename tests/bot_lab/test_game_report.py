@@ -42,6 +42,14 @@ def test_a_new_record_says_where_the_fight_was_and_what_was_scouted():
     assert (told["near"][0]["seen"], told["near"][0]["throne"], told["near"][0]["need"], told["near"][0]["taken"]) == (30, True, 20, True)
 
 
+def test_every_land_that_was_weighed_shows_its_chance():
+    """Also those that nobody would attack; an older record only knows the attacks worth making."""
+    lands = lambda **more: {x["land"]: x["chance"] for x in game_report.chapters(game([month(1, 1, [], **more)], [], [1, 1]), 60, {})[0]["near"]}       # noqa: E731
+    worth_making = {"as is": [[2, .8]]}
+    assert lands(more=worth_making, weighed=[[2, .8], [3, .1]]) == {2: .8, 3: .1}
+    assert lands(more=worth_making) == {2: .8, 3: None}
+
+
 def test_what_is_worth_a_look():
     lot = month(1, 1, [army(1, 40, "shuffle", to=3), army(2, 30, "attack", to=2, half=.95), army(3, 5, "weak")])
     said = game_report.notes(lot, {"gold": 400, "left": 300}, game_report.armies(lot))

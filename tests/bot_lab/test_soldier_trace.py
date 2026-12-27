@@ -28,6 +28,12 @@ def test_why_somebody_stands_still():
     assert soldier_trace._still([plan(9, 600, 0.8)], 0) == "taken"
 
 
+def test_the_best_chance_for_each_land_that_was_weighed():
+    play = lambda land, months, win, prize=600: Play(land, 3, frozenset({0}), months, 1.0, 9, win, prize)        # noqa: E731
+    m = SimpleNamespace(tried=[play(4, 0, 0.2), play(4, 0, 0.45), play(4, 1, 0.9), play(6, 0, 0.3, 0), play(5, 2, 0.9)])
+    assert soldier_trace._weighed(m) == [(4, 0.45), (6, 0.3)]
+
+
 def test_another_army_for_somebody_changes_only_that():
     view = SimpleNamespace(home=7, orders=SimpleNamespace(turn=3, army=lambda who: ["real"]))
     seen, joe, ann = soldier_trace.eyes(view, {1: ["other"]}), SimpleNamespace(number=1), SimpleNamespace(number=2)
