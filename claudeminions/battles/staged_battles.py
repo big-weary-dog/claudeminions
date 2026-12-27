@@ -128,7 +128,7 @@ class Stage:
         """A fight that others joined, or that somebody missed, is refused. Without *exact*, those whom our commanders cannot lead may stay
         away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again. In a new game no land has any dominion.
         Armies that *wait* so many months first attack in their own: +1 morale, as in most attacks of a real game.
-        After 2 months 16 of 21 lands had it, and a fight at one of the others is tried again elsewhere."""
+        It has come to all lands after 3 months, and everybody has a point of experience for each month."""
         self.wait = wait
         self.refused: list[Result] = []
         self.world, self.folder, self.exact = Path(world), folder, exact
@@ -234,8 +234,8 @@ class Stage:
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
             lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
-            if self.wait:                                               # temples spread dominion, and people pay the soldiers who wait
-                lines += ["#temple", f"#population {TAXPAYERS}"]
+            if self.wait:                                               # temples spread dominion, and without forts the gold for the soldiers runs out
+                lines += ["#temple", "#fort 1", f"#population {TAXPAYERS}"]
             lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
         match = self._game([f"#dominionstr {LEFT} 10", *lines] if self.wait else lines)
         for _ in range(self.wait):

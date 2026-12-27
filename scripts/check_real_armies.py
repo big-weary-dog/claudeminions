@@ -4,7 +4,7 @@
     python scripts/check_real_armies.py fight --now 300                                                       # so many of them in the real game
     python scripts/check_real_armies.py judge                                                                 # plays nothing
     python scripts/check_real_armies.py again out/expansion/nuke_27dec.json out/expansion/nuke_picked.json     # the attacks made, as the bot draws them up
-    python scripts/check_real_armies.py again (the same games) --wait 2                                       # and in our own dominion
+    python scripts/check_real_armies.py again (the same games) --wait 4                                       # and in our own dominion
 """
 from __future__ import annotations
 
