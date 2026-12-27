@@ -47,3 +47,19 @@ def test_a_changed_map_gives_a_new_first_turn(world, tmp_path):
     (here / "isle.map").write_text("#start 2\n#start 1\n")
     measured_game.begin(here, 1, tmp_path / "b")
     assert drawn(tmp_path / "b") == "draw 2"
+
+
+def test_a_map_can_say_who_plays_on_it(world):
+    here, _ = world
+    assert measured_game.nations(here, 1) != measured_game.nations(here, 2)
+    (here / "isle.map").write_text("#specstart 60 4\n#specstart 80 9\n")
+    assert measured_game.nations(here, 1) == measured_game.nations(here, 2) == [60, 80]
+
+
+def test_nations_fill_the_starts_that_a_map_leaves_open(world, monkeypatch):
+    here, _ = world
+    monkeypatch.setattr(measured_game.Ground, "read", lambda _: type("Six", (), {"starts": 6})())
+    (here / "isle.map").write_text("".join(f"#start {n}\n" for n in range(1, 7)) + "#specstart 60 4\n#specstart 80 2\n")
+    for seed in range(1, 4):
+        who = measured_game.nations(here, seed)
+        assert who[:2] == [60, 80] and len(who) == len(set(who)) == 6

@@ -119,7 +119,7 @@ def prepare_map(source: Path, folder: Path, nations: Sequence[int], seat: int
     target = folder / name
     shutil.copytree(source, target)
     text = (target / f"{name}.map").read_text("latin-1")
-    starts = [int(x) for x in re.findall(r"^#start (\d+)", text, re.M)]
+    starts = run_game.start_lands(text)
     if len(starts) != len(nations):
         raise ValueError(f"The map has {len(starts)} starts but {len(nations)} nations were given.")
     if len(set(nations)) < len(nations) or seat in nations:
@@ -171,7 +171,7 @@ def before_the_end(text: str) -> str:
 def play_war(map_dir: str | Path, nations: Sequence[int] | None = None, turns: int = 25, seed: int = 0, *,
              level: str = "normal", progress: Progress | None = None, turn_timeout: float = 120,
              keep: str | Path | None = None) -> GameLog:
-    """Host *turns* turns. *nations* go to the map's starts in #start order; random ones if omitted.
+    """Host *turns* turns. *nations* go to the map's starts in the order of its file; random ones if omitted.
 
     *seed* only picks nations. The game rolls its own dice and has no switch for them, so the
     same call gives a different war each time. *keep* saves each turn's raw files for study.
@@ -185,7 +185,7 @@ def play_war(map_dir: str | Path, nations: Sequence[int] | None = None, turns: i
     file, era, seat_file, seat = _seat()
     if nations is None:
         main = (source / f"{source.name}.map").read_text("latin-1")
-        nations = pick_nations(["land"] * len(re.findall(r"^#start ", main, re.M)), seed)
+        nations = pick_nations(["land"] * len(run_game.start_lands(main)), seed)
     nations = list(nations)
     began = time.time()
     with tempfile.TemporaryDirectory(prefix="claude-arena-", ignore_cleanup_errors=True) as tmp:
