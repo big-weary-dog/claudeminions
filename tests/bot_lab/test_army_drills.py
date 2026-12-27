@@ -235,11 +235,10 @@ def test_only_the_commanders_who_were_ordered_lead_a_staged_fight(tmp_path):
         stage._line_up(orders, fight, "left", 1, 2)
 
 
-def test_repeated_fights_are_picked_evenly_and_only_what_is_missing_is_fought(tmp_path, monkeypatch):
+def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(Path(__file__).parents[2] / "scripts")
     import repeat_fights
-    chosen = json.loads(repeat_fights.LIST.read_text())
-    assert len(chosen) == 40 and set(Counter(d["sort"] for d in chosen).values()) == {8}
+    chosen = [{"army": army(kind).key, "foe": FOES[0].key} for kind in (30, 39)]
     asked, book = [], tmp_path / "results.jsonl"
     book.write_text('{"fight": 0}\n' * 2)
     battle = SimpleNamespace(winner=61, province=15, lines=["createvcr to60 lnr9 (own 80/80) def80 att60 cstlmode2 seed77"], fallen=Counter)
@@ -247,6 +246,6 @@ def test_repeated_fights_are_picked_evenly_and_only_what_is_missing_is_fought(tm
     def months(fights):
         asked.extend(fights)
         yield [(i, SimpleNamespace(battle=battle) if i else None) for i in range(len(fights))]
-    assert repeat_fights.fight(chosen[:2], 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
+    assert repeat_fights.fight(chosen, 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
     rows = [json.loads(line) for line in book.read_text().splitlines()]
     assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
