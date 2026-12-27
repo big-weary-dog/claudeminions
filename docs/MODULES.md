@@ -129,5 +129,5 @@ through `Month.do`.
 - One change to one module at a time. A module over about 200 lines probably answers two questions.
 - No behaviour by the name of a temper. A temper has settings and versions of parts, and those say what it does.
 - To move code without changing the bot: `python scripts/same.py check COMMIT` has to find every order the same.
-- Whether the bot takes a land whose leaders fell, in three months of the real game: `python scripts/followup.py --world out/Forge_Test`.
+- Whether the bot takes a land whose leaders fell, in three months of the real game: `python scripts/followup.py --world out/The_Dundan_Succession`. Ends with a verdict, or says that there is none.
 - To change what the bot does: a new version of a part, tried against the old one with `scripts/growth.py ab`.
