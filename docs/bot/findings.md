@@ -42,6 +42,42 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 - Attacking at once and aiming bows at archers made no clear difference. The screen that guides suggest did harm.
 - At equal gold, a militia wall paid for with fewer infantry mostly did not pay: against 14 Heavy Cavalry, 32 infantry won 12 of 12, 24 behind 11 militia won 3 of 12. Against 9 Knights: 1 of 12 and 3 of 12. Adding militia to an unchanged army was not tested.
 - Flyers in several squads find several commanders. Against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two, 0.86 in three; 23 of them 0.46, 0.60, 0.69. A fourth squad added nothing. No whole game has been played with `formation=shared`.
+- **Javelin men who throw from beside a line that attacks at once are not worth an option.** They won more in staged fights against barbarians and tribes, but at the size the bot really sends such fights are won anyway, and no whole game was played. The code is not in the bot; it is kept in commit 4d48c73 (pull request 15). Armies that the bot had sent, with javelin men and fewer than 6 archers, were staged again at 65% of their size, so that fights were close: 208 armies, each against another garrison, 4,200 fights.
+
+  | Orders | Won | Gold of the dead |
+  |---|---|---|
+  | as today: hold and attack | 80% | 124 |
+  | the line attacks at once, nobody throws | 85% (+5 points, give or take 3) | 120 (-4, give or take 6) |
+  | and javelin men throw from beside it | 86% (+6, give or take 3) | 110 (-15, give or take 7) |
+
+  So attacking wins the fights, and throwing saves men. The 20 armies whose leader had no room for one squad more without strain gained nothing, so the code left them alone. In an earlier round, 20 armies with archers gained nothing. **Doubt:** 169 of the 208 garrisons had a mage or priest, and those are easier to beat staged than in real games. Among the 39 armies that met none, today's orders won 56% and the new ones 5 points more, give or take 8: the same size, but not proven. At their full size, armies win 94% whatever the orders.
+- **Against garrisons in general, holding or attacking at once, near (x 5) or forward (x 14), makes no clear difference.** 259 armies with fewer than 6 archers at 65% of their size, against new garrisons without mages or priests, 5,200 fights. The rule, written before, asked for 3 points, more than the margin, and no kind of enemy worse. None met it, so no whole games were played.
+
+  | Orders | Won | Gold of the dead, against today |
+  |---|---|---|
+  | as today: hold and attack, x 5 | 73% | |
+  | attack, x 5 | -1.0 points, give or take 2.6 | +6, give or take 7 |
+  | hold and attack, x 14 | +0.8, give or take 2.6 | -1, give or take 7 |
+  | attack, x 14 | +0.9, give or take 2.9 | -2, give or take 8 |
+
+  At full size, 60 armies without javelin men won 89 to 90% whichever way, with margins up to 4 points. By kind of enemy at 65%, in points against today's orders:
+
+  | Garrison | Armies | Today | Attack, x 5 | Hold, x 14 | Attack, x 14 |
+  |---|---|---|---|---|---|
+  | Archers | 38 | 80% | -3 ± 6 | -3 ± 6 | -5 ± 6 |
+  | Barbarians | 33 | 60% | -1 ± 8 | -2 ± 9 | +5 ± 10 |
+  | Big animals | 8 | 45% | -5 ± 7 | +8 ± 23 | -13 ± 25 |
+  | Cavalry | 38 | 73% | -1 ± 7 | 0 ± 6 | +1 ± 6 |
+  | Heavy infantry | 38 | 83% | -2 ± 7 | +1 ± 7 | 0 ± 6 |
+  | Militia and light infantry | 37 | 70% | **-8 ± 6** | +2 ± 6 | -2 ± 6 |
+  | Tribes, 31 of 32 Horse Tribe Cavalry | 32 | 79% | +8 ± 9 | +4 ± 7 | **+11 ± 10** |
+  | Others | 35 | 71% | +1 ± 7 | +3 ± 8 | +2 ± 8 |
+  | *Our armies with javelin men* | 60 | 72% | +1 ± 6 | +4 ± 5 | +1 ± 6 |
+
+  With so many rows, one or two pass their margin by chance. Against the tribes attacking also saved gold: 37 ± 32 at x 5 and 46 ± 32 at x 14. Against all but barbarians and tribes it cost 14 ± 6 and 10 ± 6 gold more.
+
+  Seen in the logs: holding puts off the first blow by about 0.7 of a round. The arrows and dead before it are nearly the same, and so is who strikes more just after it. So holding costs next to nothing. Guessed: it changes when the fight begins and little else; mounted archers are the exception because every round before contact is one in which only they do harm.
+- In 24 recorded games, 35% of the attacks on barbarians and tribes had five or more javelin men. Of these, 91% were won already.
 - Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
 
 ## Matchups and forecasts
