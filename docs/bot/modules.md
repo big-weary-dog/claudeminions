@@ -64,7 +64,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
 | `decisions/buy_for_all_lands.py` | The same, planned for all lands at once |
 | `decisions/budget.py` | How much each kind of buying may have |
-| `decisions/hire_commanders.py` | The month's commander, and where to hire scouts |
+| `decisions/hire_commanders.py` | The month's commanders, and where to hire scouts |
+| `decisions/extra_captain.py` | Whether another captain is worth their price though nobody waits for one |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
 | `decisions/fort_soldiers.py` | Soldiers in forts, and gold left over |
 | `decisions/choose_soldiers.py` | Which soldiers a land raises |

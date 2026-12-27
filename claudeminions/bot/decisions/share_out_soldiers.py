@@ -72,9 +72,9 @@ def dealt(men: list[Unit], heads: list[Commander], shares: tuple[int, ...]) -> A
     return {n: situation.saddled(lot, men) for n, lot in lots.items()}
 
 
-def deals(armies: Armies, heads: list[Commander]) -> list[Armies]:
-    """A few other ways to deal out the soldiers of these commanders."""
-    men, out = [u for c in heads for u in armies.get(c.number, ())], []
+def deals(armies: Armies, heads: list[Commander], men: list[Unit] = ()) -> list[Armies]:
+    """A few other ways to deal out the soldiers of these commanders, and *men* whom nobody leads."""
+    men, out = [*(u for c in heads for u in armies.get(c.number, ())), *men], []
     seen = [_types({c.number: armies.get(c.number, []) for c in heads})]
     for shares in (*SHARES, *((1,) * k for k in range(3, len(heads) + 1))):
         lots = dealt(men, heads, shares) if len(shares) <= len(heads) else None
