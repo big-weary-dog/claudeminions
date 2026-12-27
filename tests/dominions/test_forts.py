@@ -66,6 +66,26 @@ def test_a_fort_hires_as_many_as_it_has_places_for(monkeypatch, fort, heads, pic
     assert land_production.places(m.view, 1) == fort_types.kind(fort).places - sum(game_tables.kind(k).place for k, _ in queue)
 
 
+
+@pytest.mark.parametrize("pace, turn, mages, builder, order", [
+    (0, 8, 1, False, ["captain", "mage"]), (0.4, 8, 1, False, ["mage", "captain"]), (0.4, 8, 5, False, ["captain", "mage"]),
+    (0.4, 6, 1, False, ["captain"]), (0.4, 8, 1, True, ["builder", "mage"])])
+def test_a_mage_goes_before_a_captain_while_there_are_too_few(monkeypatch, pace, turn, mages, builder, order):
+    f = SimpleNamespace(gold=400, turn=turn)
+    m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=1)}), temper=SimpleNamespace(priests=0, mages=3), memory={},
+                        dials=SimpleNamespace(mage_month=7, mage_pace=pace), builder=builder, local_scouts=True, saving=0)
+    names = {1: "captain", 2: "mage", 3: "builder"}
+    monkeypatch.setattr(hire_commanders.assign_leaders, "LEAD", lambda m: SimpleNamespace(waiting=lambda n: 20, pause=lambda waiting: 1))
+    monkeypatch.setattr(hire_commanders, "OFFICERS", lambda m, n, waiting: True)
+    monkeypatch.setattr(hire_commanders, "queued", lambda m, n: [])
+    monkeypatch.setattr(hire_commanders.commander_skills, "leader", lambda view, n: (1, 50))
+    monkeypatch.setattr(hire_commanders.commander_skills, "builder", lambda can: (3, 50))
+    monkeypatch.setattr(hire_commanders.commander_skills, "ours", lambda view, test: mages)
+    monkeypatch.setattr(hire_commanders.hire_mages.buildings, "forts", lambda view: [1])
+    monkeypatch.setattr(hire_commanders.hire_mages, "mage", lambda *a: (2, 200))
+    assert [names[k] for k, _ in hire_commanders.wanted(m, 1, {})] == order
+
+
 # what the game charged in staged months: a laboratory, a temple, a temple in a forest, a new fort and raising a palisade
 CHARGED = {60: (600, 600, 600, 1000, 600), 50: (300, 600, 600, 1000, 600), 57: (600, 300, 300, 1000, 600), 81: (600, 300, 300, 1000, 600),
            52: (600, 600, 300, 1000, 600), 53: (600, 600, 300, 1500, 900)}
