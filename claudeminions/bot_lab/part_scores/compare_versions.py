@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from statistics import mean, stdev
+from statistics import NormalDist, mean, stdev
 
 import numpy as np
 
@@ -19,6 +19,9 @@ MEASURES = {
 }
 LAST = {"forts": "forts done", "building": "forts building", "begun": "forts", "mages": "scholars", "research": "research"}  # as they stand at the end
 SUMS = {"commanders": "commanders lost", "soldiers": "soldiers lost", "armies": "armies lost"}                                # over the whole game
+EARLIEST = 6            # starts before a comparison may be stopped as hopeless
+HOPELESS = 0.05         # it is stopped when a version that truly gains what is wanted would still get there with a smaller chance than this
+LEAST_SPREAD = 1.0      # of the gap between starts, for that chance: a few starts may agree by luck
 SETTLE = 5              # games below which two standard errors are themselves mostly guesswork: at 4 they should be 1.6 times as wide
 
 
@@ -102,8 +105,29 @@ def _judge(p: Pair | None, sign: int, amount: float, gain: bool) -> tuple[str, f
     return "cannot tell", _needed(p, abs(amount + better)), said
 
 
-def verdict(rule: dict, pairs: dict[str, Pair | None]) -> list[str]:
-    """Whether the rule written down before playing was met. *rule* is {"win": {name: gain}, "keep": {name: most it may get worse}}."""
+def hopeless(gains: list[float], wanted: float, left: int) -> bool:
+    """Whether the average gain can hardly reach *wanted* any more, with *left* starts to play. Asked after each start, in the order planned."""
+    if len(gains) < EARLIEST or not left:
+        return False
+    short = len(gains) * (wanted - mean(gains))         # what the starts left have to bring beyond a true gain of the wanted size
+    return NormalDist().cdf(-short / (max(LEAST_SPREAD, stdev(gains)) * left ** 0.5)) < HOPELESS
+
+
+def stop_after(rule: dict, played: list[tuple[dict, dict] | None], planned: int) -> int | None:
+    """After how many starts the comparison is hopeless by its win rule. *played* are the first starts of the plan, None for one that does not count."""
+    (name, wanted), = rule["win"].items()
+    gains: list[float] = []
+    for n, two in enumerate(played, 1):
+        if two and (p := paired([two[0]], [two[1]])[name]):
+            gains.append(MEASURES[name][1] * p.gap)
+        if hopeless(gains, wanted, planned - n):
+            return n
+    return None
+
+
+def verdict(rule: dict, pairs: dict[str, Pair | None], stopped: dict | None = None) -> list[str]:
+    """Whether the rule written down before playing was met. *rule* is {"win": {name: gain}, "keep": {name: most it may get worse}}.
+    *stopped* is {"after": starts, "of": starts planned} if the comparison was given up as hopeless. It is lost then, whatever came in later."""
     asked = [(part, n, amount) for part in ("win", "keep") for n, amount in rule.get(part, {}).items()]
     found = [(MEASURES[n][0], _judge(pairs[n], MEASURES[n][1], amount, part == "win")) for part, n, amount in asked]
     out = [f"  {name}: {word} ({said})" for name, (word, _, said) in found]
@@ -113,6 +137,8 @@ def verdict(rule: dict, pairs: dict[str, Pair | None]) -> list[str]:
         need, have = max(games for _, (_, games, _) in found), max((len(p.gaps) for p in pairs.values() if p), default=0)
         result += (". More games will not settle it: see the lines below." if need > 1000 else
                    f": roughly {max(math.ceil(need), have + 1, SETTLE)} games would settle it, counted so far: {have}.")
+    if stopped:
+        result = f"NOT MET: stopped after {stopped['after']} of {stopped['of']} starts, by the rule. The gain wanted was out of reach (chance under {HOPELESS:.0%})."
     return [f"THE RULE IS {result}", *out]
 
 

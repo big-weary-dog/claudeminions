@@ -22,7 +22,8 @@ The win rule is given before playing and is kept with the run. `--win top=1.0`: 
 one land more, and the gain is larger than its margin. `--keep mages=0.5`: it may at most be half a mage worse, margin included. For what is
 counted lost (commanders, soldiers, armies, gold), a gain is a drop. The names: lands, top, forts, building, begun, mages, research,
 commanders, soldiers, armies, gold. Every margin is two standard errors of the difference, paired game by game; a game is one start (map
-and seed), which `ab` plays twice. A start where a turn could not be read, that ended early or that failed is left out of both sides.
+and seed), which `ab` plays twice. With --win, `ab` stops early when the gain is out of reach, and the rule is then NOT MET; --play-all plays on.
+A start where a turn could not be read, that ended early or that failed is left out of both sides.
 """
 from __future__ import annotations
 
@@ -32,7 +33,8 @@ import os
 import sys
 from collections import defaultdict
 from dataclasses import replace
-from multiprocessing import Pool
+from itertools import takewhile
+from multiprocessing import Event, Pool
 from pathlib import Path
 from statistics import mean
 
@@ -53,9 +55,19 @@ OUT = Path("out/expansion")
 # lands at the start of month 1, 2, ...: the least that guides ask for (12 in a year), and a strong opening (20 and more)
 LEAST = [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 STRONG = [1, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 18, 20]
+ENOUGH = None           # set in the workers by `listen`
 
 
-def play(job: tuple) -> dict:
+def listen(event) -> None:
+    """Every worker knows the event that says to begin no more games."""
+    global ENOUGH
+    ENOUGH = event
+
+
+def play(job: tuple) -> dict | None:
+    """One game, or None if it was not begun because enough were played."""
+    if ENOUGH and ENOUGH.is_set():
+        return None
     world, seed, months, a, b, swapped, traced = job
     try:
         sides = measured_game.sides(measured_game.nations(Path(world), seed), a, b, swapped)
@@ -84,13 +96,18 @@ def setup(text: str) -> tuple:
     return name, value(given)
 
 
-def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,)):
-    """Plays every start, once for each of *swaps*, and hands over the games as they end."""
-    jobs = [(str(m), s, args.months, a, b, swapped, args.trace) for s in args.seeds for m in args.maps if Path(m).is_dir() for swapped in swaps]
+def starts(args) -> list[tuple[str, int]]:
+    """The map and seed of every start, in the order they are played."""
+    return [(str(m), s) for s in args.seeds for m in args.maps if Path(m).is_dir()]
+
+
+def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,), enough=None):
+    """Plays every start, once for each of *swaps*, and hands over the games as they end. Once *enough* is set, only the running games are played on."""
+    jobs = [(m, s, args.months, a, b, swapped, args.trace) for m, s in starts(args) for swapped in swaps]
     if not jobs:
         sys.exit("There are no such maps.")
-    with Pool(min(args.workers, len(jobs))) as pool:
-        for g in pool.imap_unordered(play, jobs):
+    with Pool(min(args.workers, len(jobs)), listen, (enough,)) as pool:
+        for g in filter(None, pool.imap_unordered(play, jobs)):
             told = g.get("failed") or ", ".join(f"{game_tables.nation(int(n)).name} {c[-1] if c else 0}" for n, c in g["curves"].items())
             took = "" if "failed" in g else f", {g['seconds']} s"
             print(f"{g['map']} seed {g['seed']}{took}: {told}", flush=True)
@@ -98,7 +115,7 @@ def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,)):
 
 
 def keep(tag: str, dials: dict, done: list[dict], lost: list[dict], **more) -> None:
-    """*lost* are the starts that gave no game. More is kept as it is: "rule", "mixed"."""
+    """*lost* are the starts that gave no game. More is kept as it is: "rule", "mixed", "stopped"."""
     OUT.mkdir(parents=True, exist_ok=True)
     write_whole(OUT / f"{tag}.json", json.dumps({"dials": dials, **more, "games": done, "lost": lost}))
 
@@ -131,25 +148,36 @@ def differ(a: dict, b: dict) -> set[str]:
 
 def ab(args) -> None:
     a, b, one, two, waiting, lost, rule = dict(args.a), dict(args.b), [], [], {}, [], rule_of(args)
+    plan, settled, enough, stopped = [(Path(m).name, s) for m, s in starts(args)], {}, Event(), None
     if not differ(a, b):
         sys.exit("Both set-ups are the same.")
     tags = [f"{args.tag}_a", f"{args.tag}_b"]
 
     def kept() -> None:
         for tag, dials, lot in zip(tags, (a, b), (one, two)):
-            keep(tag, dials, lot, lost, mixed=True, rule=rule)
+            keep(tag, dials, lot, lost, mixed=True, rule=rule, stopped=stopped)
     kept()                                              # the rule is on disk before the first game ends
-    for g in games(args, a, b, (False, True)):
+    for g in games(args, a, b, (False, True), enough):
         start = g["map"], g["seed"]
         if start not in waiting:
             waiting[start] = g
             continue
         pair = sorted((waiting.pop(start), g), key=lambda x: x["swapped"])
+        settled[start] = None
         if any("failed" in x for x in pair):
             lost.append(lost_start(*pair))
         else:
-            for lot, game in zip((one, two), measured_game.sorted_out(*pair)):
+            both = measured_game.sorted_out(*pair)
+            for lot, game in zip((one, two), both):
                 lot.append(game)
+            if not any(spoiled(x, args.months + 1) for x in both):
+                settled[start] = both
+        if rule and not args.play_all and not stopped:
+            first = [settled[s] for s in takewhile(settled.__contains__, plan)]             # in the order planned: quick games must not decide
+            if after := table.stop_after(rule, first, len(plan)):
+                stopped = {"after": after, "of": len(plan)}
+                enough.set()
+                print(f"Stopped after {after} of {len(plan)} starts: the gain wanted is out of reach. The running games are played to their end.", flush=True)
         kept()
     versus(tags)
 
@@ -209,7 +237,7 @@ def versus(tags: list[str]) -> None:
         print(f"\n{', '.join(sorted(headings - {''})) or 'Everything'} (docs/bot/measures.md; ± is two standard errors):")
         print("\n".join("  " + x for x in lines))
     if rule := runs[1].get("rule"):
-        print("\n" + "\n".join(table.verdict(rule, pairs)))
+        print("\n" + "\n".join(table.verdict(rule, pairs, runs[1].get("stopped"))))
     else:
         print("\nNo win rule was written down before this run.")
     print(f"\nLands month by month and by nation: python scripts/measure_expansion.py show {' '.join(tags)}")
@@ -335,6 +363,7 @@ def main() -> None:
             p.add_argument("--b", **some, help="the second one")
             p.add_argument("--win", type=amount, metavar="NAME=GAIN", help="the measure that decides, and the gain that counts, like top=1.0")
             p.add_argument("--keep", nargs="*", type=amount, default=[], metavar="NAME=MOST", help="what must not get worse, and by how much at most")
+            p.add_argument("--play-all", action="store_true", help="play every start, also when the --win gain is out of reach")
     p = sub.add_parser("versus", help="compare two runs that exist, as `ab` does")
     p.add_argument("tags", nargs=2)
     p.set_defaults(run=lambda a: versus(a.tags))
