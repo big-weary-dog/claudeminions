@@ -171,8 +171,10 @@ class Stage:
               chiefs: Sequence[int] = (), leaders: int = 1) -> list[str]:
         """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
-            return ([f"#land {province}"] + [f"#commander {k}" for k in chiefs or [CAPTAIN]]
-                    + [f"#units {s.count} {s.kind}" for s in squads])
+            out = [f"#land {province}"]
+            for i, k in enumerate(chiefs or [CAPTAIN]):
+                out += [f"#commander {k}", *(f"#units {s.count} {s.kind}" for s in squads[i * HEAD:(i + 1) * HEAD])]
+            return out
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
             out.append(f"#commander {chiefs[n] if n < len(chiefs) else CAPTAIN}")
@@ -306,6 +308,12 @@ def _unled(f: Fight) -> int:
     return sum(max(0, sum(s.count for s in f.left[i::len(heads)]) - game_tables.kind(k).leads) for i, k in enumerate(heads))
 
 
+def _riders(kind: int) -> int:
+    """How often the game lists such a type for each one we count: two Moose Riders share a moose."""
+    more = game_tables.kind(kind).abilities
+    return 1 if more.get("coridermnr") else max(1, more.get("nofriders", 1))
+
+
 def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
     """Who fought on each side, who of those ordered did not, and who else did. Leaders too, but not province defence. Known only from a turn file."""
     if not battle.certain:
@@ -313,6 +321,7 @@ def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
     fought, missing, strangers = {}, {}, {}
     for side in ("left", "right"):
         there = Counter(matchups.dismounted(Counter(u.kind for u in battle.units if (u.owner == LEFT) == (side == "left"))))
+        there = Counter({k: -(-n // _riders(k)) for k, n in there.items()})
         want = Counter(_led_by(f, side))
         for s in getattr(f, side):
             want[s.kind] += s.count

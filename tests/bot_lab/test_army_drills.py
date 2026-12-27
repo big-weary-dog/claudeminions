@@ -136,6 +136,8 @@ def test_independents_are_staged_with_their_own_commanders(tmp_path):
     lines = stage._army(2, None, [staged_battles.Squad(30, 12)], None, 0, [141, 34])
     assert [line for line in lines if line.startswith("#commander")] == ["#commander 141", "#commander 34"]
     assert "#units 12 30" in lines
+    many = stage._army(2, None, [staged_battles.Squad(k, 5) for k in (30, 17, 39, 18, 33)], None, 0, [141, 34])
+    assert many.index("#commander 34") < many.index("#units 5 33") and many.index("#commander 34") > many.index("#units 5 18")    # a fifth type is lost
     ours = stage._army(1, 61, [staged_battles.Squad(30, 12)] * 5, None, chiefs=[35])
     assert [line for line in ours if line.startswith("#commander")] == ["#commander 35", "#commander 34"]
 
@@ -203,6 +205,8 @@ def test_a_fight_with_strangers_or_without_some_of_those_ordered_is_refused(tmp_
     assert fine(ours, theirs)
     assert not fine(ours | {17: 1}, theirs) and not fine(ours, theirs | {17: 1})
     assert not fine(ours | {39: 19}, theirs) and not fine(ours, theirs | {30: 4}) and not fine({39: 20}, theirs)
+    riders = staged_battles.Fight([staged_battles.Squad(1085, 3)], fight.right)
+    assert fine({1085: 6, 3551: 3, 34: 1}, theirs, riders) and not fine({1085: 4, 3551: 2, 34: 1}, theirs, riders)
     many = staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 5)])
     assert fine({39: 50, 34: 1}, theirs, many) and not fine({39: 49, 34: 1}, theirs, many)
     stage.exact = True
