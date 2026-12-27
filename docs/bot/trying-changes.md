@@ -80,8 +80,12 @@ Measured for twelve months on MapNuke maps with six nations and 24 lands each:
 | | 6 | 243 | 86 | 5.1 GB | 6.2 |
 | | 9 | 308 | 96 | 6.8 GB | 5.5 |
 | | 12 | 246 | 163 | 9.5 GB | 10.7 |
-@SECOND@
-- The processor is the limit. A game costs 60 to 75 seconds of one core, mostly battles in Dominions itself. No switch of the game makes that cheaper. On the small `bench` maps it is 33 seconds, so 12 games at once make 710 an hour there: good for trying a tool, not for judging the bot.
+| 6 cores, 30 GB | 4 | 71 | not known | 4.0 GB | 2.4 |
+| | **6** | **100** | 201 | 4.9 GB | 2.7 |
+
+One run of 12 games for each line of the second computer, and the one with 4 also drew the six first turns. So 6 may be no better than 4, which is what the program takes there by itself.
+
+- The processor is the limit. A game costs 60 to 75 seconds of one core on the first computer and about 115 on the second, mostly battles in Dominions itself. No switch of the game makes that cheaper. On the small `bench` maps it is 33 seconds, so 12 games at once make 710 an hour there: good for trying a tool, not for judging the bot.
 - Give a batch at least as many starts as games side by side, or places stay empty.
 - A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 7 games, 9 GB for 10.
 - Do not compare times taken while other programs work hard. Lands and losses do not depend on it.
