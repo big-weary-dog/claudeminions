@@ -26,11 +26,11 @@ Lands at the start of the month; ± is two standard errors, by start.
 | roomy, top half | 2.5 | 5.7 ± 0.3 | 9.8 | 13.5 ± 0.8 |
 
 - About four fifths of the gap to a strong opening opens after month 6.
-- The bot picks easy fights: it won 92% of its attacks on independents on bench and 91% on roomy. That does not say that it fights well or judges its chances well. A nation lost at most 0.1 lands again. It attacks too seldom: 9.9 times a year on bench, 12.6 on roomy.
+- The bot picks easy fights: it won 92% of its attacks on independents on bench and 91% on roomy. That does not say that it fights well, or that it was right about the attacks it refused. A nation lost at most 0.1 lands again. It attacks too seldom: 9.9 times a year on bench, 12.6 on roomy.
 
 ## Causes
 
-"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up. Every chance to win is what the bot believed, and [that is wrong](findings.md#is-the-stated-chance-honest) for many troop types.
+"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up. Every chance to win is what the bot believed. That is [right on average for the attacks it chooses](findings.md#is-the-stated-chance-honest) and untested for the others, such as attacks with half the men.
 
 | Cause | Size | How sure | Module |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Lands at the start of the month; ± is two standard errors, by start.
 
 **Lesser: the early pace.** In month 3 the only army goes home for recruits: 0.58 attacks, against 0.85 in month 2. About 0.3 lands, a guess. On bench_b seed 1, Mictlan's 70 men did so in month 3 beside a land they had a 90% chance to take.
 
-**Not a cause: waiting for others.** `waiting=go` against today's bot, bench, 12 starts: -0.1 ± 0.6 lands. It cut waiting little, because most waiting armies are not strong enough alone.
+**Not shown either way: waiting for others.** `waiting=go` against today's bot, bench, 12 starts: -0.1 ± 0.6 lands. That cannot exclude a gain of half a land. It cut waiting little, because most waiting armies are not strong enough alone.
 
 ## Nations
 
