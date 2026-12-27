@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.battles.staged_battles import HEAD
+from claudeminions.battles.staged_battles import HEAD, StageError
 from claudeminions.bot_lab import real_armies
 from claudeminions.bot_lab.army_drills import Army
 from claudeminions.bot_lab.real_armies import MADE, REFUSED, Attack, Fought
@@ -82,3 +82,25 @@ def test_the_distance_from_home_goes_by_the_roads(tmp_path, monkeypatch):
     file.write_text(json.dumps({"games": [{"map": "m", "seed": 1, "trace": [{"nation": 61, "home": 1}, {"nation": 61, "home": 4}]}]}))
     lot = [replace(attack(1), game="games m 1", land=n) for n in (3, 4, 1)]
     assert real_armies.distances([file], tmp_path / "maps", lot) == [2, 2, 0]
+
+
+def test_a_book_of_another_stage_is_refused(tmp_path):
+    a, book = attack(1), tmp_path / "book.jsonl"
+    row = {"army": a.army, "foe": a.foe, "won": True}
+    book.write_text(json.dumps(row) + "\n")
+    for dominion in (True, False):
+        with pytest.raises(StageError):
+            real_armies.results([a], book, dominion)
+    book.write_text(json.dumps(row | {"dominion": False}) + "\n")
+    assert real_armies.results([a], book, False) == [Fought(a, True)]
+    with pytest.raises(StageError):
+        real_armies.results([a], book)
+
+
+def test_the_fights_to_repeat_are_a_list_that_repeat_fights_reads(tmp_path, monkeypatch):
+    from scripts import check_real_armies
+    monkeypatch.setattr(real_armies, "pool", lambda *_: ([attack(i, side) for i in range(30) for side in (MADE, REFUSED)], Counter()))
+    monkeypatch.setattr("sys.argv", ["", "draw", "games.json", "--fights", "50", "--list", str(tmp_path / "list.jsonl")])
+    check_real_armies.main()
+    rows = json.loads((tmp_path / "repeat_40.json").read_text())
+    assert len(rows) == 40 and all(Army.read("", r["army"]).key == r["army"] and r["foe"] for r in rows)

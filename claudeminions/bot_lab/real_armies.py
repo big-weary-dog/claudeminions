@@ -39,7 +39,8 @@ it. The rule, set before these fights:
 - Dominion alone is worth what the same attacks win more with it than without it.
 - The margin is from drawing recorded games, and the nations of the saved turns, again and again.
 
-What came of it is in docs/bot/findings.md. The weighing was not right: the attacks made came out 4.1 ± 2.8 points under the record.
+What came of it is in docs/bot/findings.md. **The weighing was not right: the attacks made came
+out 4.1 ± 2.8 points under the record.** So whatever it says of the bot's chance is what the stage says, not what games would.
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ import numpy as np
 
 from ..battles import quick_battle, unit_roles
 from ..battles.battle_forecast import KNOWN, TAUGHT
-from ..battles.staged_battles import CAPTAIN, HEAD, Squad, _riders
+from ..battles.staged_battles import CAPTAIN, HEAD, Squad, _riders, same_stage
 from ..bot.bot_settings import Dials
 from ..bot.questions import garrisons, unit_strength
 from ..bot.questions.fight_outcome import THRONE_GUARD, UNSEEN
@@ -181,7 +182,7 @@ def _reported(sight: dict, men: float, unsure: float) -> list[quick_battle.Group
     return [quick_battle.wild(k, round(crowd / len(plain), 1)) for k in plain] + [quick_battle.chief(unit_strength.LEADER, 2)]
 
 
-def _roads(world: Path) -> dict[int, set[int]]:
+def roads(world: Path) -> dict[int, set[int]]:
     """Which lands lie side by side, without those that a river or a mountain pass parts."""
     text, out = world.read_text("latin-1"), defaultdict(set)
     barred = {frozenset(x) for x in re.findall(r"^#neighbourspec (\d+) (\d+)", text, re.M)}
@@ -281,8 +282,8 @@ def pool(files: Iterable[Path], maps: Path) -> tuple[list[Attack], Counter]:
     out, left_out = {}, Counter()
     for file in files:
         for g in json.loads(Path(file).read_text("utf-8"))["games"]:
-            roads = _roads(maps / g["map"] / f"{g['map']}.map")
-            for a in _of(g, f"{Path(file).stem} {g['map']} {g['seed']}", roads, left_out):
+            ways = roads(maps / g["map"] / f"{g['map']}.map")
+            for a in _of(g, f"{Path(file).stem} {g['map']} {g['seed']}", ways, left_out):
                 out.setdefault((a.army, a.foe), a)                                  # an army that waits a month could be there twice
     return list(out.values()), left_out
 
@@ -330,9 +331,11 @@ class Fought:
     won: bool
 
 
-def results(lot: Iterable[Attack], book: Path) -> list[Fought]:
-    """Those that the game has fought. *book* is that of an `army_drills.Range`."""
-    won = {(d["army"], d["foe"]): d["won"] for d in map(json.loads, book.read_text("utf-8").splitlines())}
+def results(lot: Iterable[Attack], book: Path, dominion: bool = True) -> list[Fought]:
+    """Those that the game has fought. *book* is that of an `army_drills.Range`. A StageError if it was fought on another stage."""
+    rows = [json.loads(line) for line in book.read_text("utf-8").splitlines()]
+    same_stage(rows, dominion)
+    won = {(d["army"], d["foe"]): d["won"] for d in rows}
     return [Fought(a, won[a.army, a.foe]) for a in lot if (a.army, a.foe) in won]
 
 
@@ -382,6 +385,16 @@ def cell(side: str, hops: int, month: int) -> tuple:
     return side, min(hops, FAR), sum(month > m for m in SEASONS)
 
 
+def steps(links: dict[int, Iterable[int]], start: int) -> dict[int, int]:
+    """How many lands away each land is."""
+    far, queue = {start: 0}, [start]
+    for at in queue:
+        for n in set(links.get(at, ())) - far.keys():
+            far[n] = far[at] + 1
+            queue.append(n)
+    return far
+
+
 def distances(files: Iterable[Path], maps: Path, lot: Iterable[Attack]) -> list[int]:
     """How many lands from home each of these attacks went."""
     home = {(f"{Path(file).stem} {g['map']} {g['seed']}", t["nation"]): (g["map"], t["home"])
@@ -392,12 +405,7 @@ def distances(files: Iterable[Path], maps: Path, lot: Iterable[Attack]) -> list[
         if name not in links:
             links[name] = Ground.read(maps / name).links
         if (name, start) not in known:
-            far, queue = {start: 0}, [start]
-            for at in queue:
-                for n in set(links[name].get(at, ())) - far.keys():
-                    far[n] = far[at] + 1
-                    queue.append(n)
-            known[name, start] = far
+            known[name, start] = steps(links[name], start)
         out.append(known[name, start][a.land])
     return out
 

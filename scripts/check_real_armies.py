@@ -4,6 +4,7 @@
     python scripts/check_real_armies.py fight --now 300                                                       # so many of them in the real game
     python scripts/check_real_armies.py judge                                                                 # plays nothing
     python scripts/check_real_armies.py again (the same games)      # the attacks made, those refused and those under the bar, with our dominion and without
+    python scripts/check_real_armies.py lands --turns out/real_armies/turns    # which lands had our dominion, from saved turns. Plays nothing
     python scripts/check_real_armies.py weigh (the same games)      # each counted by how often such lands had our dominion. Plays nothing
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from claudeminions.battles import staged_battles  # noqa: E402
-from claudeminions.bot_lab import army_drills, real_armies  # noqa: E402
+from claudeminions.bot_lab import army_drills, dominion_of_lands, real_armies  # noqa: E402
 from claudeminions.dominions import game_tables  # noqa: E402
 
 CHANCES = {"bot": "THE BOT'S CHANCE, from its scout report", "true": "THE TRUE-GARRISON CHANCE, which the bot never saw"}
@@ -49,9 +50,9 @@ def weigh(args: argparse.Namespace, lot: list[real_armies.Attack]) -> None:
     lands = json.loads(args.lands.read_text("utf-8"))
     for which in (real_armies.MADE, real_armies.REFUSED, "bar"):
         won, some = [defaultdict(list), defaultdict(list)], again(args, lot, which)
-        for i, name in enumerate(("with", "without")):
+        for i, (name, dominion) in enumerate((("with", True), ("without", False))):
             for book in args.list.parent.glob(f"{which}_{name}_*.jsonl"):
-                for x in real_armies.results(some, book):
+                for x in real_armies.results(some, book, dominion):
                     won[i][x.attack].append(x.won)
         rows = [(a, far, *(sum(w[a]) / len(w[a]) for w in won)) for a, far in zip(some, real_armies.distances(args.games, args.maps, some)) if all(w[a] for w in won)]
         print(f"\n{which.upper()}: {len(some)} attacks, {len(rows)} fought both ways. Won minus the bot's chance, in points, ± two standard errors")
@@ -75,32 +76,41 @@ def fight(args: argparse.Namespace, lot: list[real_armies.Attack], book: Path, d
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", choices=("draw", "fight", "judge", "again", "weigh"))
+    p.add_argument("what", choices=("draw", "fight", "judge", "again", "lands", "weigh"))
     p.add_argument("games", nargs="*", type=Path, help="recorded games to draw from")
     p.add_argument("--maps", type=Path, default=Path("out/mapnuke"))
     p.add_argument("--fights", type=int, default=1000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--now", type=int, help="stop after so many new ones")
-    p.add_argument("--lands", type=Path, default=Path("out/real_armies/lands.json"), help="weigh: which lands had our dominion, from saved turns")
+    p.add_argument("--lands", type=Path, default=Path("out/real_armies/lands.json"), help="which lands had our dominion: written by lands, read by weigh")
+    p.add_argument("--turns", type=Path, default=Path("out/real_armies/turns"), help="lands: a folder of saved turns, see bot_lab/dominion_of_lands.py")
     p.add_argument("--list", type=Path, default=Path("out/real_armies/list.jsonl"))
     p.add_argument("--world", type=Path, default=Path("out/Forge_Test"))
     p.add_argument("--workers", type=int, default=2, help="games side by side")
     args = p.parse_args()
-    book, repeats = args.list.with_name("fights.jsonl"), args.list.with_name("repeat_40.jsonl")
+    book, repeats = args.list.with_name("fights.jsonl"), args.list.with_name("repeat_40.json")
     if args.what == "draw":
         dice = random.Random(args.seed)
         lot, left_out = real_armies.pool(args.games, args.maps)
         some = real_armies.draw(dice, lot, args.fights)
         real_armies.save(some, args.list)
-        real_armies.save(real_armies.repeated(dice, some), repeats)
+        few = real_armies.repeated(dice, some)
+        repeats.write_text(json.dumps([{"army": a.army, "foe": a.foe} for a in few]), "utf-8")                  # as repeat_fights.py reads it
         print(f"{len(lot)} attacks to draw from. Left out: {dict(left_out)}")
-        for name, part in (("to draw from", lot), ("drawn", some), ("to repeat", real_armies.read(repeats))):
+        for name, part in (("to draw from", lot), ("drawn", some), ("to repeat", few)):
             for side in (real_armies.MADE, real_armies.REFUSED):
                 of = [a for a in part if a.side == side]
                 for chance in CHANCES:
                     n = Counter(real_armies.tenth(getattr(a, chance)) for a in of)
                     print(f"{name:13}{side:8} by tenths of {chance:5} {[n[i] for i in range(10)]} {len(of)}")
         print("Why refused, among those drawn:", dict(Counter(a.why for a in some if a.why).most_common()))
+        return
+    if args.what == "lands":
+        rows = dominion_of_lands.read(args.turns, args.maps)
+        args.lands.write_text(json.dumps(rows), "utf-8")
+        for side in (real_armies.MADE, real_armies.REFUSED):
+            some = [r["own"] for r in rows if r["side"] == side]
+            print(f"{side}: {sum(some)} of {len(some)} lands had our dominion")
         return
     lot = real_armies.read(args.list)
     if args.what == "again":

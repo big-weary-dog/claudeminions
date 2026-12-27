@@ -30,7 +30,7 @@ Lands at the start of the month; ± is two standard errors, by start.
 
 ## Causes
 
-"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up. Every chance to win is what the bot believed. That is [right on average for the attacks it chooses](findings.md#is-the-stated-chance-honest) and [for those it refuses](findings.md#attacks-that-the-bot-refused), and untested for the others, such as attacks with half the men.
+"Seen" was counted in the games. "Guess" was worked out from them and not played. The sizes overlap, so they do not add up. Every chance to win is what the bot believed. That is [right on average for the attacks it chooses](findings.md#is-the-stated-chance-honest) For [those it refuses](findings.md#attacks-that-the-bot-refused) staged fights agree with it on average, but that stage failed its own check. It is untested for the others, such as attacks with half the men.
 
 | Cause | Size | How sure | Module |
 |---|---|---|---|
