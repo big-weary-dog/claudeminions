@@ -38,6 +38,7 @@ PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's pa
 GOAL = 48                       # from the school levels: what is being studied
 QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
+LIST_ENDS = re.compile(rb"(?s)\xff\xff\xff\xff...[\x00-\x7f]")     # the end of a list, and a number that is not below zero, as a commander's is
 
 SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood")
 GEMS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood")
@@ -62,6 +63,11 @@ TABLE = _table()
 
 
 def checksum(data: bytes) -> int:
+    return _checksum(bytes(data))
+
+
+@lru_cache(maxsize=16)                      # whoever writes a file has the sum that its reader asks for next
+def _checksum(data: bytes) -> int:
     total = 0
     for x in data:
         total = total + TABLE[(total + x) & 255] & 0xFFFF
@@ -149,7 +155,8 @@ def armies(b: bytes, only_map: bool = False) -> list[tuple[list[Unit], list[Comm
 def _rolls(b: bytes, only_map: bool) -> list[tuple[list[Unit], list[Commander]]]:
     """The slow part of `armies`, done once for each file."""
     at, found = 0, []
-    while (at := b.find(END, at)) >= 0:
+    while m := LIST_ENDS.search(b, at):
+        at = m.start()
         last = at - UNIT
         if last > 0 and _is_unit(b, last) and (coms := _commanders_from(b, at + 4)):
             units, p = [], last

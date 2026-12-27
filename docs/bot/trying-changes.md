@@ -64,6 +64,25 @@ Both versions play in the same games, half the nations each, and swap in a secon
 
 Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
 
+## Run big batches
+
+Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the memory limit of the program's control group (version 2), with 0.65 GB for a game and its Python. On other systems it is three hosting games at most, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.
+
+Measured on 8 cores with 16 threads and 30 GB, twelve months with six nations each, while other programs kept 2.5 to 4 threads busy:
+
+| Side by side | Games an hour | Seconds for a game | Memory in all |
+|---|---|---|---|
+| 3 | 294 | 33 | 2.0 GB |
+| 6 | 541 | 36 | 3.8 GB |
+| 9 | 626 | 47 | 5.4 GB |
+| **12** | **710** | 54 | 7.2 GB |
+| 15 | 680 | 73 | 8.4 GB |
+
+- The processor is the limit. A game costs about 33 seconds of one core, 27 of them in Dominions itself, mostly battles. No switch of the game makes that cheaper.
+- Give a batch at least as many starts as games side by side, or places stay empty.
+- A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 8 games, 9 GB for 12.
+- Do not compare times taken while other programs work hard. Lands and losses do not depend on it.
+
 ## Other tools
 
 | Question | Command |

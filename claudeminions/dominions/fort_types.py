@@ -30,13 +30,18 @@ class Fort:
 OPEN = Fort(0, 0, 1, 1.0, 0.0)
 
 
+@lru_cache(1)
+def _table() -> int:
+    """Where the game's table of forts starts, below zero if it was not found."""
+    return game_tables._exe().find(FIRST)
+
+
 @lru_cache(None)
 def kind(number: int) -> Fort:
     """The fort of that number on the map, from the game's own table. 0 is open land."""
     if not number:
         return OPEN
-    d = game_tables._exe()
-    start = d.find(FIRST)
+    d, start = game_tables._exe(), _table()
     if start < 0 or not 0 < number <= KINDS:
         raise game_tables.DataError(f"There is no fort {number}, or the game's table of forts was not found.")
     months, gold, places, more, share = struct.unpack_from("<5h", d, start + (number - 1) * ROW)

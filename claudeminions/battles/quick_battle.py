@@ -193,7 +193,7 @@ def _facts(kind: int) -> Facts:
 class _Squad:
     """A group as the fight goes on."""
     __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
-                 "courage", "alive", "stay", "fresh", "tired", "at", "whole")
+                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men")
 
     def __init__(self, g: Group, t: Tuning):
         f = _facts(g.kind)
@@ -204,10 +204,11 @@ class _Squad:
         self.alive = self.stay = self.fresh = 1.0                       # shares: not dead, not running, lance unused
         self.at, self.tired = float(g.x), 0.0
         self.whole = self.count * self.health
+        self.men = self.count * self.alive * self.stay                  # asked for much more often than it changes: see `thin`
 
-    @property
-    def men(self) -> float:
-        return self.count * self.alive * self.stay
+    def thin(self) -> None:
+        """Count the men again, after some died or ran."""
+        self.men = self.count * self.alive * self.stay
 
 
 def _strikers(us: list[_Squad], them: list[_Squad]) -> float:
@@ -309,6 +310,7 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
             continue
         died = min(s.alive, hit)
         s.alive -= died
+        s.thin()
         if s.calm or s.alive <= 0:
             continue
         tested = min(1.0, died * s.count)                               # how likely it is that somebody fell
@@ -319,6 +321,7 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
             tested = max(tested, t.test)
         if tested > 0:
             s.stay *= 1 - tested * matchups._chance(round(HARD - s.courage - CHEER * s.alive, 1))
+            s.thin()
 
 
 def _left(side: list[_Squad], whole: float, t: Tuning) -> tuple[float, float]:

@@ -46,7 +46,7 @@ from claudeminions.bot.decisions.swappable_parts import PARTS  # noqa: E402
 from claudeminions.bot.decisions.temperament import STEWARD, setting, tuned  # noqa: E402
 from claudeminions.bot_lab import measured_game, soldier_trace  # noqa: E402
 from claudeminions.bot_lab.part_scores import table  # noqa: E402
-from claudeminions.dominions import game_tables  # noqa: E402
+from claudeminions.dominions import game_limit, game_tables  # noqa: E402
 from claudeminions.dominions.hosted_game import write_whole  # noqa: E402
 
 OUT = Path("out/expansion")
@@ -325,7 +325,7 @@ def main() -> None:
         p.add_argument("--seeds", nargs="+", type=int, default=[1])
         p.add_argument("--months", type=int, default=12)
         p.add_argument("--tag", required=True, help="the name to keep the result under")
-        p.add_argument("--workers", type=int, default=6)
+        p.add_argument("--workers", type=int, default=max(6, game_limit.SLOTS), help="games side by side; hosting also waits for one of the slots of game_limit.py")
         p.add_argument("--trace", action="store_true", help="note what every party did and why, for `idle`")
         p.set_defaults(run=does)
         if does is run:
