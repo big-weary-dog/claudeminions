@@ -122,8 +122,8 @@ Three games of six bots each were played on to month 150, on small `bench` maps 
 | What did the soldiers do all year? | `measure_expansion.py play ... --trace`, then `idle TAG` (`--nation`, `--who` for a diary) |
 | What looks like a blunder? | `python scripts/review_game.py play --maps out/mapnuke/nuke_a --tag mine`, then `warn mine` or `read mine --nation 60` |
 | What happened in a game? | `python scripts/write_game_report.py write TAG --best 3` |
-| Who wins a fight? | `python scripts/battle_odds.py "25 Heavy Infantry" "about 50: Militia, Archer"` |
-| Who wins it in the real game? | `python scripts/stage_battle.py "40 Militia" "15 Heavy Infantry" --times 20` |
+| Who wins a fight? | `python scripts/battle_odds.py "25 39" "about 50: Militia, Archer"` |
+| Who wins it in the real game? | `python scripts/stage_battle.py "40 30" "15 39" --times 20` |
 | Which army should a nation buy? | `python scripts/drill_armies.py rank 71` (also `tactics`, `versus`) |
 | Which numbers should the bot use? | `python scripts/tune_bot.py run --name first --hours 8`, then `report` |
 | Does it follow up a lost battle? | `python scripts/check_follow_up_attack.py --world out/The_Dundan_Succession` |

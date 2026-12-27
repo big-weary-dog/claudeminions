@@ -109,10 +109,11 @@ class Match:
     @classmethod
     def create(cls, folder: str | Path, map_dir: str | Path, seats: list[int] | None = None, level: str = "normal",
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
-               bots: list[str | None] | None = None, seed: int = 0, own_god: bool = True) -> "Match":
+               bots: list[str | None] | None = None, seed: int = 0, own_god: bool = True, diplomacy: bool = True) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
         computer players take the other starts, except where *bots* names a temperament from decisions/temperament.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
-        The nation whose god you saved keeps that god, unless *own_god* is off. All others get one with a build that suits most nations."""
+        The nation whose god you saved keeps that god, unless *own_god* is off. All others get one with a build that suits most nations.
+        Without *diplomacy* there is no peace to end first: whoever meets fights."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
             raise MatchError(f"{folder} already has something in it. Choose a new folder.")
@@ -158,7 +159,7 @@ class Match:
                 (save / pretender.file_name(n)).write_bytes(offers[n].god(mine, names.get(n, "")))
             args = ["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{source.name}.map",
                     *[a for n in foes for a in (f"--{AI_LEVELS[level]}", str(n))], "--nonewai",
-                    *(["--conqall"] if goal == "conquest" else []), *(["--scoregraphs"] if scores else [])]
+                    *(["--conqall"] if goal == "conquest" else []), *(["--scoregraphs"] if scores else []), *([] if diplomacy else ["--nodiplo"])]
             run = run_game.run_game([*args, "--newgame", SAVE], folder, timeout)
             stage, reason = run_game.diagnose(run.text, (save / "ftherlnd").exists())
             if stage != "created":

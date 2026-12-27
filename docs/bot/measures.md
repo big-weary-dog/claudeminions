@@ -14,17 +14,36 @@ The headings below are the table's parts. Each [swappable part](trying-changes.m
 ## Odds, staged
 
 - **Skill**, the main score: how much smaller the squared miss of the stated odds is than that of always stating the average. 1 is perfect, 0 is no use, below 0 is worse than not looking. Log-likelihood says the same but punishes false certainty harder.
-- **Said against won**: of fights called 66%, were 66% won? The average gap should be near 0, but a small one proves little: errors for different troops [go both ways and cancel](findings.md#is-the-stated-chance-honest). Look at each troop type too.
+- **Said against won**: of fights called 66%, were 66% won? The average gap should be near 0, but errors for different troops can [go both ways](findings.md#is-the-stated-chance-honest). Look at each troop type too.
 - **One-sided** means one side gets 90% or more. **Toss-ups** (30 to 70%) may go either way. The share called one-sided should grow while the gap stays small.
 - **Went both ways**: the same soldiers against the same enemy under five or more orders won some and lost some. It is the nearest we have to a true toss-up.
 
 ## Odds, real attacks
 
-The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here does not show that the forecast is right.
+The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#is-the-stated-chance-honest).
 
 ## Odds, against nations
 
 Skill, and wins foretold for each one won. There are few such fights.
+
+## Is the stated chance right? Fight and see
+
+```
+python scripts/check_forecast.py fight --seed 2 --book out/forecast_check/seed_2.jsonl      4,000 fights in the real game; again: goes on where it stopped
+python scripts/check_forecast.py judge --book out/forecast_check/seed_2.jsonl               the same fights with today's forecast, plays nothing
+```
+
+**Run it before merging any change to the forecast**, with a new seed and book, and **after every update of Dominions**. Attacks in recorded games cannot replace it: the bot picks easy ones.
+
+Armies come from what nations can hire, garrisons from those met in games, half of them in other numbers. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. `Stage` refuses a fight that strangers joined or that somebody missed, and stages it again.
+
+**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
+
+Known limit: of 147 Moose Riders under three leaders only 99 or 124 come, and nobody knows why; 98 under two leaders all come. `Stage` refuses such fights.
+
+Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
+
+How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stages each fight of a list 50 times and keeps every single result.
 
 ## Losses, staged
 

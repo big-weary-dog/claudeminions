@@ -36,7 +36,7 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
-- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: its [stated chances are wrong](#is-the-stated-chance-honest) for many troop types.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: [attacks that it refused](#is-the-stated-chance-honest) are untested.
 
 ## Battle orders
 
@@ -110,7 +110,7 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 | `raw` | 0.19 | 0.19 | 41% | 5.7% |
 | `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
 
-Attacks on nations are too few to trust: 64 fights with both armies noted.
+Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
 
 ### How much of a fight is luck
 
@@ -141,18 +141,31 @@ What reports tell, from 10,883 monthly looks in nine starts, against the garriso
 
 ### Is the stated chance honest?
 
-No. This section used to say yes, from the attacks in the table below. The bot had chosen those itself, and about 90% of them were easy. An average that fits such attacks proves nothing.
+Only on average, for the attacks it chooses. For others nobody knows yet.
 
-1,917 staged fights, spread evenly over the stated chances, show what the forecast is worth:
+**Attacks on independents that the bot chose:** 20,515 in games on 80 starts, several versions of the bot. It said 89.2% and won 91.0%. No nation is off by more than 4 points, and riders show no clear error. For 11,529 of them the chance was not recorded and was worked out again from the recorded odds; both parts fit alike.
 
-- Skill is 0.23. The side called likelier won 71%.
-- By main troop, 27 of the 92 types with 8 or more fights are off by more than 15 points and by more than two standard errors.
-- Riders win 22 ± 5 points more often than said, archers 13 ± 8 points less.
-- Such errors go both ways and cancel in the averages. That is why the averages looked right.
+It was badly wrong for some of its attacks, on independents and on other nations; ± is two standard errors by start:
 
-The cause is not known; the forecast is being rebuilt. Until then, every chance in these documents is what the bot believed, not how often it would win.
+| Attacks | Fights | Said | Won | Gap in points |
+|---|---|---|---|---|
+| on land not scouted, all by Pythium in month 1 | 54 | 88% | 44% | -44 ± 18 |
+| on garrisons with six or more leaders | 146 | 85% | 43% | -42 ± 9 |
+| on other nations, when it said 80% or more | 241 | 95% | 73% | -21 ± 6 |
+| led by archers, when it said 30 to 60% | 70 | 51% | 36% | -15 ± 13 |
 
-**Do not take this table as proof that the forecast is right.** Attacks on independents in games of 27 December, all chosen by the bot; ± is two standard errors by start:
+**Attacks that the bot refused are untested.** If it says too little for some armies, it stays home and no game shows it. That is the next thing to stage.
+
+**On staged armies of one sort both forecasts are poor.** `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
+
+| Forecast | Skill | Main troop types off, of 92 with 8 or more fights |
+|---|---|---|
+| `KNOWN` | 0.23 | 27 |
+| `taught`, which the bot goes by | 0.13 | 35 |
+
+Off means by more than 15 points and by more than two standard errors. With `KNOWN`, riders won 22 ± 5 points more than said and archers 13 ± 8 less. This need not carry over to the bot's own attacks: those go by scouts' reports, and the armies are mostly mixed and larger (a median of 43 men against 22). The comparison is also unfair to `taught`, because the fights were picked by what `KNOWN` said.
+
+An earlier count of attacks that the bot chose, 27 December, was as close on average:
 
 | Maps | Attacks | `taught` said | Won | Skill | Average gap |
 |---|---|---|---|---|---|
