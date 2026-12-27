@@ -205,7 +205,8 @@ The steward and the rivals share these habits. The numbers were measured by host
 - **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. What each kind of fort multiplies, draws from the lands next door and has places for is read from the game's own table (`forts.py`):
-  15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel.
+  15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel. Commanders in the queue and the crews of mammoths
+  and chariots take resources too: counted so, 127 of 176 recorded deliveries come out right, and 58 without them.
 - **Commanders.** A palisade has one place a month, a fortress or castle two, a citadel three. Plain leaders, scouts and small priests take
   one place, mages, high priests and leaders of 150 take two, and those who are slow to recruit four. What does not fit waits for the next month. The dial
   `heads` says how many a fort may hire in a month, one unless it is changed.

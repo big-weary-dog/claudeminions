@@ -9,8 +9,9 @@ from test_players import needs_game, order_file, unit
 from pforge.dominions.install import find_install
 from pforge.players import brief, gamedata
 from pforge.players import orders as o
-from pforge.players.ask import captains, companies, options, situation
+from pforge.players.ask import captains, companies, means, options, situation
 from pforge.players.brain import dealing, leading
+from pforge.players.party import Means
 
 KNIGHT, MAMMOTH, SPEARMAN, CHIEF = 19, 419, 18, 34
 HORSE = gamedata.kind(KNIGHT).rides.number if find_install() else 0
@@ -132,3 +133,17 @@ def test_soldiers_on_foot_are_counted_as_ever():
     tell(view, brief._gather)
     assert len(view.orders.army(c)) == len(situation.led(view, c)) == 50
     assert situation.saddled(men := situation.idle_troops(view, 3), men) == men
+
+
+def test_the_crew_has_to_be_equipped_as_well():
+    k = gamedata.kind(MAMMOTH)
+    assert k.crew and k.arms > k.resources + sum(c.arms for c in k.crew)
+
+
+def test_commanders_in_the_queue_take_resources_but_no_points():
+    here = SimpleNamespace(troops=[(SPEARMAN, 0)] * 2, commanders=[(CHIEF, 0)])
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={3: here}))
+    left, man = means.left(view, 3, Means(100, 100, 1)), gamedata.kind(SPEARMAN)
+    assert left.arms == 100 - 2 * man.arms - gamedata.kind(CHIEF).arms and left.points == 100 - 2 * man.points
+    here.troops = [(SPEARMAN, 0)]
+    assert means.late(view, 3, Means(man.arms / 2, 100, 1)) == {SPEARMAN: 1}            # alone he would just have come in time
