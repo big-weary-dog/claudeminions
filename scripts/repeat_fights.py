@@ -32,7 +32,9 @@ def lost(men: Counter, fell: Counter, side: str) -> float:
 
 def fight(chosen: list[dict], times: int, stage: staged_battles.Stage, book: Path, dice: random.Random) -> int:
     """Adds what is missing to the book. The order is shuffled, so that the same fight goes to other lands. Gives how many were never staged."""
-    done = Counter(json.loads(line)["fight"] for line in book.read_text("utf-8").splitlines()) if book.exists() else Counter()
+    rows = [json.loads(line) for line in book.read_text("utf-8").splitlines()] if book.exists() else []
+    staged_battles.same_stage(rows)
+    done = Counter(d["fight"] for d in rows)
     lot = [i for i in range(len(chosen)) for _ in range(times - done[i])]
     dice.shuffle(lot)
     armies = [(army_drills.Army.read("", d["army"]), army_drills.Garrison.read(d["foe"])) for d in chosen]
@@ -47,7 +49,7 @@ def fight(chosen: list[dict], times: int, stage: staged_battles.Stage, book: Pat
                 for s in army.squads:
                     ours[s.kind] += s.count
                 fell, seed = b.fallen(), next((int(m[1]) for line in b.lines if (m := SEED.search(line))), None)
-                out.write(json.dumps({"fight": lot[j], "won": b.winner == staged_battles.LEFT, "lost": lost(ours, fell, "attacker"),
+                out.write(json.dumps({"fight": lot[j], "won": b.winner == staged_battles.LEFT, "dominion": True, "lost": lost(ours, fell, "attacker"),
                                       "their_lost": lost(Counter(dict(foe.troops)), fell, "defender"), "place": b.province, "seed": seed}) + "\n")
             out.flush()
     return failed

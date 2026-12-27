@@ -86,7 +86,7 @@ def test_a_book_is_read_back_by_number_and_judged_with_today_s_forecast(tmp_path
     import check_forecast
     a, g = PAIRS[0]
     book = tmp_path / "book.jsonl"
-    book.write_text(json.dumps({"army": a.key, "foe": g.key, "won": True, "lost": 0.1}) + "\n")
+    book.write_text(json.dumps({"army": a.key, "foe": g.key, "won": True, "lost": 0.1, "dominion": True}) + "\n")
     j, = forecast_check.read(book)
     assert (j.army, j.foe, j.won) == (a, g, True) and j.said == forecast_check.said(a, g)
     monkeypatch.setattr(sys, "argv", ["check_forecast.py", "judge", "--book", str(book)])

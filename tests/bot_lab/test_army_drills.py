@@ -46,7 +46,7 @@ def place(tmp_path, results=None):
             fell = {(name, "attacker"): lost * f.left[0].count}
             battle = SimpleNamespace(winner=staged_battles.LEFT if won else 0, fallen=lambda fell=fell: _Zero(fell))
             yield [(i, SimpleNamespace(battle=battle, missing={}))]
-    out.stage = SimpleNamespace(months=months)
+    out.stage = SimpleNamespace(months=months, dominion=True)
     return out
 
 
@@ -245,7 +245,7 @@ def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch
     import repeat_fights
     chosen = [{"army": army(kind).key, "foe": FOES[0].key} for kind in (30, 39)]
     asked, book = [], tmp_path / "results.jsonl"
-    book.write_text('{"fight": 0}\n' * 2)
+    book.write_text('{"fight": 0, "dominion": true}\n' * 2)
     battle = SimpleNamespace(winner=61, province=15, lines=["createvcr to60 lnr9 (own 80/80) def80 att60 cstlmode2 seed77"], fallen=Counter)
 
     def months(fights):
@@ -253,7 +253,7 @@ def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch
         yield [(i, SimpleNamespace(battle=battle) if i else None) for i in range(len(fights))]
     assert repeat_fights.fight(chosen, 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
     rows = [json.loads(line) for line in book.read_text().splitlines()]
-    assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
+    assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "dominion": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
 
 
 def test_an_empty_book_of_repeated_fights_is_told_and_not_judged(tmp_path, monkeypatch, capsys):
@@ -294,3 +294,43 @@ def test_independents_with_too_many_types_for_their_leaders_are_refused_at_once(
     with pytest.raises(staged_battles.StageError, match="room for 4"):
         staged_battles.Fight([], five, wild=True, chiefs=[34])
     assert staged_battles.Fight([], five, wild=True, chiefs=[34, 35]) and staged_battles.Fight([], five)
+
+
+def test_a_book_keeps_to_fights_with_our_dominion_or_without(tmp_path):
+    (tmp_path / "book.world.places").write_text("[[1, 2]]")
+    row = {"army": army(30).key, "foe": FOES[0].key, "won": True, "lost": 0.1}
+    for said, dominion, fits in (({"dominion": True}, True, True), ({"dominion": False}, True, False), ({}, True, False), ({"dominion": False}, False, True)):
+        (tmp_path / "book.jsonl").write_text(json.dumps(row | said) + "\n")
+        if fits:
+            assert len(army_drills.Range(tmp_path / "world", tmp_path / "book.jsonl", FOES, dominion=dominion).known) == 1
+        else:
+            with pytest.raises(staged_battles.StageError, match="take a new book"):
+                army_drills.Range(tmp_path / "world", tmp_path / "book.jsonl", FOES, dominion=dominion)
+
+
+def test_only_armies_against_independents_wait_for_dominion(tmp_path, monkeypatch):
+    class Told(Exception):
+        pass
+
+    def lines_of(dominion, *fights):
+        stage, hosted = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2), (3, 4)], dominion=dominion), []
+
+        def game(lines):
+            def view(_):
+                raise Told
+            return SimpleNamespace(host=lambda **_: hosted.append(1), view=view, lines=lines, folder=tmp_path)
+        seen = []
+        monkeypatch.setattr(stage, "_game", lambda lines: seen.append(lines) or game(lines))
+        with pytest.raises(Told):
+            stage._host(list(fights))
+        return "\n".join(seen[0]), len(hosted)
+    wild = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 5)], wild=True)
+    nations = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 5)])
+    ours, months = lines_of(True, wild)
+    assert "#temple" in ours and "#dominionstr" in ours and months == staged_battles.WAIT
+    nobodys, months = lines_of(False, wild)
+    assert "#temple" not in nobodys and "#dominionstr" not in nobodys and months == staged_battles.WAIT
+    plain, months = lines_of(True, nations)
+    assert "#temple" not in plain and months == 0
+    with pytest.raises(staged_battles.StageError, match="a stage each"):
+        staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2), (3, 4)])._host([wild, nations])

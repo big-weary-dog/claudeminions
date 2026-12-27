@@ -23,7 +23,20 @@ fault of the stage that made it easier. Then the stage also waits until our domi
 experienced as those met in games. The rule, set before these fights, for won staged minus won in the record, attack by attack, margin two standard errors:
 FOUND if what is left is less than 4 points and less than its margin, and the changes together made up more than their margin. STILL THERE if
 what is left is more than its margin. Otherwise it CANNOT BE TOLD. The change of a round counts as a cause of its own only beyond its own margin.
-These attacks look for a cause. They no longer judge a forecast.
+These attacks look for a cause. They no longer judge a forecast. (FOUND: +0.6 ± 2.8 points left.)
+
+**Third look, with the dominion that lands really have.** Records do not say which lands had ours. 24 saved turns do, for 882 attacks made or passed
+over: 82% of the lands attacked and 59% of those refused. So every attack, made and refused, is fought twice as the bot draws it up, with our dominion
+and without, both after 4 months. `weighed` then counts each of the two as often as lands of that side, that far from home and in such months had
+it. The rule, set before these fights:
+
+- The weighing is right if the attacks made come out within their margin of the record (82% won).
+- Won minus said on the bot's chance, by tenth, made and refused apart, and months 1 to 4 apart, is OFF as above: more than 10 points beyond the margin.
+- `BAR`: in months 1 to 3 the bot refuses what it calls less than 80% likely. All 136 such attacks in the records are fought 3 times each way. The bar
+  COSTS LAND if they are won 80% of the time or more, with the margin below them still above 70%. It COSTS NONE if the margin above them stays under
+  80%. Otherwise it CANNOT BE TOLD.
+- Dominion alone is worth what the same attacks win more with it than without it.
+- The margin is from drawing recorded games, and the nations of the saved turns, again and again.
 """
 from __future__ import annotations
 
@@ -44,6 +57,7 @@ from ..bot.bot_settings import Dials
 from ..bot.questions import garrisons, unit_strength
 from ..bot.questions.fight_outcome import THRONE_GUARD, UNSEEN
 from ..dominions import game_tables
+from ..dominions.hosted_game import Ground
 from .army_drills import Army, Garrison
 from .forecast_check import DRILLED, TENTHS, Line, casters, main_soldier, soldier
 from .part_scores import fights
@@ -54,6 +68,10 @@ LATER = 3                       # months in which an army that did not attack ma
 HELPERS = 2                     # plain captains that an army of many types may get beside its own
 TENTH, GROUP = 40, 20           # fights without which nothing is said about a tenth, and about any other group
 MADE, REFUSED = "made", "refused"
+BAR = "not likely enough for the first months"          # why something was refused, see `_why`
+FAR = 3                         # lands from home, and more
+SEASONS = 3, 5                  # months after which another one begins
+DRAWS = 2000
 
 
 @dataclass(frozen=True)
@@ -207,7 +225,7 @@ def _why(force: _Force, land: int, chance: float, month: int, taken: bool) -> st
     if chance < 0.5:
         return "too weak"
     if month <= Dials().early and chance < Dials().sure:
-        return "not likely enough for the first months"
+        return BAR
     if taken:
         return "others take it"
     return "something else was worth more" if force.aim else "it went to do something else"
@@ -338,6 +356,80 @@ def gap(lot: Sequence[Fought], before: Sequence[Fought] | None = None) -> tuple[
     some = [x for x in lot if of(x.attack) in then and x.attack.won_then is not None]
     apart = np.array([float(x.won) - float(then[of(x.attack)]) for x in some])
     return len(some), float(apart.mean()), Cases(x.attack.game for x in some).row("", "", average(apart)).unsure
+
+
+@dataclass(frozen=True)
+class Weighed:
+    """Attacks fought with our dominion and without, counted by how often such lands had it."""
+    attacks: int
+    share: float                # of the lands had it
+    said: float
+    won: float
+    margin: float               # two standard errors of won minus said
+    with_: float                # won if all lands had it, and if none had
+    without: float
+    worth: float                # two standard errors of the difference between those two
+
+    def __str__(self) -> str:
+        return (f"{self.attacks:5}   said {self.said:4.0%}   won {self.won:4.0%}   {100 * (self.won - self.said):+4.0f} ± {100 * self.margin:.0f}   lands with it "
+                f"{self.share:4.0%}   with it {self.with_:4.0%}, without {self.without:4.0%}: {100 * (self.with_ - self.without):+.0f} ± {100 * self.worth:.0f}")
+
+
+def cell(side: str, hops: int, month: int) -> tuple:
+    return side, min(hops, FAR), sum(month > m for m in SEASONS)
+
+
+def distances(files: Iterable[Path], maps: Path, lot: Iterable[Attack]) -> list[int]:
+    """How many lands from home each of these attacks went."""
+    home = {(f"{Path(file).stem} {g['map']} {g['seed']}", t["nation"]): (g["map"], t["home"])
+            for file in files for g in json.loads(Path(file).read_text("utf-8"))["games"] for t in reversed(g["trace"])}        # the first month counts
+    links, out, known = {}, [], {}
+    for a in lot:
+        name, start = home[a.game, a.nation]
+        if name not in links:
+            links[name] = Ground.read(maps / name).links
+        if (name, start) not in known:
+            far, queue = {start: 0}, [start]
+            for at in queue:
+                for n in set(links[name].get(at, ())) - far.keys():
+                    far[n] = far[at] + 1
+                    queue.append(n)
+            known[name, start] = far
+        out.append(known[name, start][a.land])
+    return out
+
+
+def weighed(lot: Sequence[tuple[Attack, int, float, float]], lands: Sequence[dict], some=lambda a: True, seed: int = 1) -> Weighed:
+    """*lot* has each attack, its distance from home, and how often it was won with our dominion and without. *lands* are those of saved turns, each
+    with *turn*, *nation*, *side*, *hops*, *month* and whether it was our *own* dominion."""
+    lot = [x for x in lot if some(x[0])]
+    names = sorted({cell(a.side, hops, a.month) for a, hops, *_ in lot})
+    at = np.array([names.index(cell(a.side, hops, a.month)) for a, hops, *_ in lot])
+    said, yes, no = (np.array([float(f(x)) for x in lot]) for f in (lambda x: x[0].bot, lambda x: x[2], lambda x: x[3]))
+    starts = sorted({(r["turn"].rsplit("_", 1)[0], r["nation"]) for r in lands})
+    had, of = np.zeros((len(starts), len(names))), np.zeros((len(starts), len(names)))
+    for r in lands:
+        if (c := cell(r["side"], r["hops"], r["month"])) in names:
+            i, j = starts.index((r["turn"].rsplit("_", 1)[0], r["nation"])), names.index(c)
+            had[i, j] += r["own"]
+            of[i, j] += 1
+    if not of.sum(0).all():
+        raise ValueError(f"No saved turn has lands like {[n for n, k in zip(names, of.sum(0)) if not k]}.")
+    share = had.sum(0) / of.sum(0)
+    games, dice = sorted({a.game for a, *_ in lot}), np.random.default_rng(seed)
+    of_game = [np.flatnonzero([a.game == g for a, *_ in lot]) for g in games]
+    gaps, worths = [], []
+    for _ in range(DRAWS):
+        turns = dice.integers(len(starts), size=len(starts))
+        count = of[turns].sum(0)
+        p = np.where(count, had[turns].sum(0) / np.maximum(1, count), share)[at]
+        i = np.concatenate([of_game[g] for g in dice.integers(len(games), size=len(games))])
+        gaps.append((p * yes + (1 - p) * no - said)[i].mean())
+        worths.append((yes - no)[i].mean())
+    p = share[at]
+    luck = 2 * float(np.sqrt((said * (1 - said)).sum())) / len(lot) if len(lot) < GROUP else 0.0         # a handful can agree by luck
+    return Weighed(len(lot), float(p.mean()), float(said.mean()), float((p * yes + (1 - p) * no).mean()), max(luck, 2 * float(np.std(gaps))),
+                   float(yes.mean()), float(no.mean()), 2 * float(np.std(worths)))
 
 
 def table(lot: Sequence[Fought], chance: str, group: str) -> list[Line]:

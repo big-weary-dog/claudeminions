@@ -3,8 +3,12 @@
 Two armies of your choice are put into neighbouring provinces of a plain copy of a map, lined up and sent at each other, and the game hosts
 the month without a window. Several fights go into one month, and several months run side by side, so dozens take seconds.
 
-Nobody can disturb them. No way leads into the two provinces but the one between them, nobody plays but the two nations, and the armies meet
-in the first month. The game fights battles before that month's random events, so no event finds an army waiting.
+Nobody can disturb them. No way leads into the two provinces but the one between them, and nobody plays but the two nations. Two nations meet in
+the first month. The game fights battles before that month's random events, so no event finds an army waiting.
+
+**Against independents our army waits `WAIT` months first, until the land it attacks has our dominion.** Most lands that the bot attacks in a game have
+it: +1 morale for us and -1 for them. A new game has no dominion anywhere, and there we win 10 attacks in 100 fewer. Whoever wants that asks for it
+by name, `Stage(world, dominion=False)`. It waits as long, so that both sides have the same experience.
 
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which
 it does not do otherwise; that only works on sacred troops. Stage the same fight with different rounds to see how it goes on.
@@ -36,6 +40,7 @@ PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the s
 TRIAL = 30                              # militia, to try a province out
 HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 TRIES = 3
+WAIT = 4                                # months until our dominion is everywhere, and both sides are about as experienced as garrisons in games
 TAXPAYERS = 30000                       # in the land of an army that waits
 AT_ONCE = 5                             # games side by side
 SQUARE = re.compile(r"\(unr (\d+), hp -?\d+, lnr -?\d+ \[(\d+),(\d+)\]\)")
@@ -124,12 +129,11 @@ def bare(world: Path, new: Path, joined: Iterable[tuple[int, int]] = ()) -> Path
 
 
 class Stage:
-    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None, wait: int = 0):
+    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None, dominion: bool = True):
         """A fight that others joined, or that somebody missed, is refused. Without *exact*, those whom our commanders cannot lead may stay
-        away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again. In a new game no land has any dominion.
-        Armies that *wait* so many months first attack in their own: +1 morale, as in most attacks of a real game.
-        It has come to all lands after 3 months, and everybody has a point of experience for each month."""
-        self.wait = wait
+        away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again. *dominion* is whether
+        the lands of independents have ours. Between two nations nobody waits and there is none."""
+        self.dominion = dominion
         self.refused: list[Result] = []
         self.world, self.folder, self.exact = Path(world), folder, exact
         self.ground = Ground.read(self.world)
@@ -232,14 +236,16 @@ class Stage:
 
     def _host(self, fights: list[Fight], strict: bool = True) -> list[Result | None]:
         """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
-        lines, places = [], list(zip(self.pairs, fights))
+        if len({f.wild for f in fights}) > 1:
+            raise StageError("Fights against independents and fights between nations need a stage each: only the first wait for dominion.")
+        lines, places, wait = [], list(zip(self.pairs, fights)), WAIT if fights[0].wild else 0
         for (a, b), f in places:
             lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
-            if self.wait:                                               # temples spread dominion, and without forts the gold for the soldiers runs out
-                lines += ["#temple", "#fort 1", f"#population {TAXPAYERS}"]
+            if wait:                                                    # without forts the gold for the soldiers runs out
+                lines += ["#fort 1", f"#population {TAXPAYERS}", *["#temple"] * self.dominion]
             lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
-        match = self._game([f"#dominionstr {LEFT} 10", *lines] if self.wait else lines)
-        for _ in range(self.wait):
+        match = self._game([f"#dominionstr {LEFT} 10", *lines] if wait and self.dominion else lines)
+        for _ in range(wait):
             match.host(replays=False)
         who: dict[int, Who] = {}
         for nation, side in ((LEFT, "left"), (RIGHT, "right")):
@@ -250,8 +256,8 @@ class Stage:
                 if f.wild and side == "right":
                     continue
                 try:
-                    if self.wait and side == "left" and "dominion" not in view.reports[b].seen:
-                        raise Upset(f"Our dominion has not reached province {b}.")
+                    if wait and self.dominion != ("dominion" in view.reports[b].seen):
+                        raise Upset(f"Province {b} should have {'our' if self.dominion else 'no'} dominion.")
                     who |= self._line_up(view, f, side, a if side == "left" else b, b)
                 except Upset:
                     if strict:
@@ -333,6 +339,12 @@ class Stage:
             if side == "left":
                 orders.order(c, order_codes.MOVE, there)
         return who
+
+
+def same_stage(rows: Iterable[dict], dominion: bool = True) -> None:
+    """Results in a book say whether the land had our dominion. A StageError if some were fought on another stage than *dominion* says."""
+    if any(r.get("dominion") != dominion for r in rows):
+        raise StageError(f"This book has fights that were not staged {'in' if dominion else 'without'} our dominion. They do not mix: take a new book.")
 
 
 def led_by(f: Fight, side: str) -> list[int]:

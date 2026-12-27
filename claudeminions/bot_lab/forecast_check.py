@@ -29,7 +29,7 @@ import numpy as np
 
 from ..battles import matchups, quick_battle, unit_roles
 from ..battles.battle_forecast import KNOWN, Forecaster
-from ..battles.staged_battles import Squad
+from ..battles.staged_battles import Squad, same_stage
 from ..dominions import game_tables
 from .army_drills import Army, Garrison, garrisons
 from .part_scores.stats import Cases, average
@@ -200,9 +200,9 @@ def draw(dice: random.Random, many: int, magic: bool = False, foes: Iterable[Gar
 # what came of it
 
 def read(book: Path, by: Forecaster = KNOWN) -> list[Judged]:
-    out = []
-    for line in book.read_text("utf-8").splitlines():
-        d = json.loads(line)
+    out, rows = [], [json.loads(line) for line in book.read_text("utf-8").splitlines()]
+    same_stage(rows)
+    for d in rows:
         army, foe = Army.read("", d["army"]), Garrison.read(d["foe"])
         out.append(Judged(army, foe, said(army, foe, by), d["won"]))
     return out

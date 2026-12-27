@@ -26,7 +26,7 @@ from types import SimpleNamespace
 from statistics import mean, stdev
 
 from ..battles import matchups, unit_roles
-from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by
+from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by, same_stage
 from ..bot.best_party import Means
 from ..bot.decisions import formations
 from ..bot.decisions.month import Month
@@ -201,19 +201,20 @@ class Bout:
 class Range:
     """A place to fight, and everything that was fought there."""
 
-    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None, exact: bool = False, wait: int = 0):
-        """With *exact*, a fight counts only if everybody who was ordered took part and nobody else. For *wait* see `Stage`."""
+    def __init__(self, world: Path, book: Path, foes: list[Garrison] | None = None, folder: Path | None = None, exact: bool = False, dominion: bool = True):
+        """With *exact*, a fight counts only if everybody who was ordered took part and nobody else. For *dominion* see `Stage`. A book keeps to one of the two."""
         self.book, self.foes = Path(book), foes or garrisons()
         self.known: dict[tuple[str, str], Bout] = {}
         self.failed, self.short, self.exact = 0, 0, exact
         places = self.book.with_suffix(f".{Path(world).name}.places")
-        self.stage = Stage(world, folder, exact=exact, wait=wait, pairs=json.loads(places.read_text()) if places.exists() else None)
+        self.stage = Stage(world, folder, exact=exact, dominion=dominion, pairs=json.loads(places.read_text()) if places.exists() else None)
         self.book.parent.mkdir(parents=True, exist_ok=True)
         if not places.exists():
             places.write_text(json.dumps(self.stage.pairs))
         if self.book.exists():
-            for line in self.book.read_text("utf-8").splitlines():
-                d = json.loads(line)
+            rows = [json.loads(line) for line in self.book.read_text("utf-8").splitlines()]
+            same_stage(rows, dominion)
+            for d in rows:
                 self.known[d["army"], d["foe"]] = Bout(d["won"], d["lost"])
 
     def fight(self, armies: Iterable[Army], foes: Iterable[int]) -> None:
@@ -238,7 +239,7 @@ class Range:
                     fell = result.battle.fallen()
                     dead = sum(min(n, fell[game_tables.kind(k).name, "attacker"]) * game_tables.gold(k) for k, n in _counts(army).items())
                     self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / max(1, army.gold), 3))
-                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost}) + "\n")
+                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost, "dominion": self.stage.dominion}) + "\n")
                 out.flush()
 
     def bouts(self, army: Army, foes: Iterable[int] | None = None) -> dict[int, Bout]:
