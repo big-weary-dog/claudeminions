@@ -6,9 +6,10 @@ import pytest
 
 from claudeminions.bot.decisions import choose_attacks
 from claudeminions.bot.decisions.march_range import MARCHING
+from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.questions import travel
 from claudeminions.dominions import game_tables
-from claudeminions.dominions.month_view import ways
+from claudeminions.dominions.month_view import View, ways
 
 FOREST, SWAMP = 128, 32
 JOTUN, MILITIA, ICECLAD, KNIGHT = 1155, 83, 132, 64
@@ -41,6 +42,30 @@ def test_passes_open_where_it_is_warm_and_rivers_where_it_is_cold():
             assert open_ == (turn in opens)
         assert not travel.reach(row(0, 0, borders={(1, 2): border}, turn=opens[0], cold={2: shuts}), 1, walker(12))
         assert not travel.reach(row(0, travel.CAVE, borders={(1, 2): border}, turn=opens[0]), 1, walker(12))      # caves have no seasons
+
+
+def test_every_army_waits_for_rivers_to_freeze_on_both_sides():
+    """Also one that goes a land a month. In 206 recorded marches it took every river for frozen in winter, and stood still."""
+    view = View.__new__(View)
+    report = lambda cold: SimpleNamespace(cold=cold)        # noqa: E731
+    view.links, view.blocked, view.borders, view.terrain, view.closed = {1: [2]}, set(), {frozenset((1, 2)): 2}, {}, set()
+    view.reports, view.orders = {1: report(0), 2: report(0)}, SimpleNamespace(turn=9)
+    assert view.near(1) == [2]
+    view.reports[2] = report(-1)
+    assert view.near(1) == []
+    view.reports, view.orders.turn = {1: report(2), 2: report(1)}, 1
+    assert view.near(1) == [2]
+    view.closed = {frozenset((1, 2))}
+    assert view.near(1) == []
+
+
+def test_a_march_that_did_not_happen_is_not_ordered_again_the_next_month(month):
+    bot, who = Bot(seed=1), lambda n, at: SimpleNamespace(number=n, unit=SimpleNamespace(province=at))      # noqa: E731
+    bot.memory["marches"] = {"1": [1, 3], "2": [4, 5]}
+    month.view.closed = bot.unmoved(SimpleNamespace(commanders=[who(1, 1), who(2, 5), who(3, 4)]))
+    assert month.view.closed == {frozenset((1, 3))}
+    month.temper.parts["marching"] = "full"
+    assert MARCHING(month).near(jotuns()) == [2]
 
 
 def test_the_first_step_is_always_allowed():
@@ -106,7 +131,7 @@ def month():
     """Six plain lands in a row, the first five ours, and an army of Jotuns in the first."""
     lands = row(*[0] * 6, mine=(1, 2, 3, 4, 5))
     near = lambda p: lands.links[p]                         # noqa: E731
-    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False, reports={},
+    view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), closed=set(), far=False, reports={},
                            orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
     return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, temper=SimpleNamespace(parts={}))
 

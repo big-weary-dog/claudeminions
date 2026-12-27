@@ -135,7 +135,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - Commanders in the queue and the crews of mammoths and chariots take resources too: 127 of 176 recorded deliveries come out right, 58 without them.
 - The game equips the queue in order, commanders first, and stops at the first soldier for whom something lacks (48 of 48 first months).
 - The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
-- Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway.
+- Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway. Rivers and mountain passes go by how cold the lands on both sides are, not by the month alone: a river needs snow on both sides, a pass a mild month or a warm land on both. The game shows the cold of the neighbours too. Checked with 3,330 more marches: 13 of 13 armies stood still at a river in winter with one mild side.
 
 ## Battle replays
 

@@ -13,7 +13,7 @@ import heapq
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from ...dominions import game_tables
+from ...dominions import game_tables, month_view
 from ...dominions.constants import CAVE, FOREST, HIGHLAND, SWAMP, WASTE
 from ...dominions.month_view import PASS, RIVER, WALL
 
@@ -25,7 +25,6 @@ WET = frozenset((3, 11, 26, 29))                            # breathes water or 
 FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
 HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
 SNOW = 1                                                    # more where it is cold
-WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the months, counted within a year of twelve, that are a degree warmer or colder
 
 
 @dataclass(frozen=True)
@@ -56,7 +55,7 @@ def flies(kind: int) -> bool:
 
 def around(view, mine: set[int] | None = None) -> Lands:
     """The lands as *view* shows them, or as if we held *mine*."""
-    cold = {n: r.scales["cold"] for n, r in view.reports.items() if r.scales}
+    cold = {n: r.cold for n, r in view.reports.items() if r.cold is not None}
     return Lands(view.links, view.terrain, view.borders, view.mine if mine is None else mine, view.orders.turn, view.blocked, cold)
 
 
@@ -75,10 +74,7 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
 
 
 def chill(lands: Lands, land: int) -> int:
-    """How cold *land* is this month: from 1 up there is snow and its rivers are frozen, below 0 its passes are open. Caves have no seasons."""
-    month = lands.turn % 12
-    season = 0 if lands.terrain.get(land, 0) & CAVE else (month in COLD) - (month in WARM)
-    return lands.cold.get(land, 0) + season
+    return month_view.chill(lands.cold.get(land, 0), lands.terrain.get(land, 0), lands.turn)
 
 
 def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
@@ -102,7 +98,7 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
 
 
 def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
-    """Whether the border lets this army through. Closer than `view.passable`, which goes by the month alone."""
+    """Whether the border lets this army through. `View.open` is the same for an ordinary army."""
     border = lands.borders.get(frozenset((one, other)), 0)
     if border & WALL:
         return False

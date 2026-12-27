@@ -76,7 +76,7 @@ class Full(Step):
         """The nearest first. *won*: suppose that *start* is ours by then."""
         v, known = self.view, self.m.reaches
         if (start, who, won) not in known:
-            known[start, who, won] = list(travel.reach(travel.around(v, v.mine | {start} if won else v.mine), start, who))
+            known[start, who, won] = [n for n in travel.reach(travel.around(v, v.mine | {start} if won else v.mine), start, who) if frozenset((start, n)) not in v.closed]
         return known[start, who, won]
 
     def near(self, team: Team, start: int = 0, more: Counter = Counter()) -> list[int]:
