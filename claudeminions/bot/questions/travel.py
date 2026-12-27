@@ -14,13 +14,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from ...dominions import game_tables
-from ...dominions.constants import CAVE, FOREST, HIGHLAND, SWAMP, WASTE
+from ...dominions.constants import CAVE, COLDER, FOREST, HIGHLAND, SWAMP, WARMER, WASTE
 from ...dominions.month_view import PASS, RIVER, WALL
 
 ROAD = 8                                                    # a kind of border in a map file, as a bit, like those of month_view.py
 # which mark of a unit type in the game's table means what
-WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, STEALTHY = 4, 12, 17, 19, 22, 27
-SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN))
+WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, STEALTHY, FLOATS, SNOWS = 4, 12, 17, 19, 22, 27, 36, 39
+SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, FLOATS, SNOWS))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
 FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
 HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
@@ -77,8 +77,9 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
 def chill(lands: Lands, land: int) -> int:
     """How cold *land* is this month: from 1 up there is snow and its rivers are frozen, below 0 its passes are open. Caves have no seasons."""
     month = lands.turn % 12
-    season = 0 if lands.terrain.get(land, 0) & CAVE else (month in COLD) - (month in WARM)
-    return lands.cold.get(land, 0) + season
+    ground = lands.terrain.get(land, 0)
+    season = 0 if ground & CAVE else (month in COLD) - (month in WARM)
+    return lands.cold.get(land, 0) + season + bool(ground & COLDER) - bool(ground & WARMER)
 
 
 def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
@@ -98,7 +99,7 @@ def half(lands: Lands, land: int, who: Pace, road: bool) -> int:
         cost = max(LEAST, cost - HELPED)
     if road:
         cost = max(LEAST, cost - HELPED)
-    return cost + (HIDDEN if STEALTHY in who.skills else FOREIGN) * foreign + SNOW * (chill(lands, land) >= 1)
+    return cost + (HIDDEN if STEALTHY in who.skills else FOREIGN) * foreign + SNOW * (SNOWS not in who.skills and chill(lands, land) >= 1)
 
 
 def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
@@ -106,7 +107,7 @@ def crossable(lands: Lands, one: int, other: int, who: Pace) -> bool:
     border = lands.borders.get(frozenset((one, other)), 0)
     if border & WALL:
         return False
-    if FLIES in who.skills:
+    if who.skills & {FLIES, FLOATS}:
         return True
     ends = chill(lands, one), chill(lands, other)
     return (not border & PASS or MOUNTAIN in who.skills or max(ends) < 0) and (not border & RIVER or who.wades or min(ends) > 0)

@@ -32,10 +32,11 @@ KEPT = ROOT / "out" / "marching"
 SIDES = 57, 71                          # Man and Caelum: one from a mild land, one from a cold one, so that both climates occur
 GROUNDS = {0: 30, 256: 6, 128: 14, 64: 10, 16: 10, 32: 10, 1 << 23: 4, 1 << 23 | 128: 3, 4096: 6, 4096 | 128: 3, 4096 | 32: 2,
            4096 | 64: 2, 4096 | 16: 3}
+WEATHER = {0: 80, 1 << 30: 10, 1 << 31: 10}                # lands that are always warmer or colder than others
 BORDERS = {0: 58, 1: 12, 2: 12, 8: 12, 10: 3, 9: 2, 4: 1}
-# commanders and troops of every sort of skill: plain, fast, slow, riders, fliers, forest, swamp, waste, mountain, snow, water, stealth
+# commanders and troops of every sort of skill: plain, fast, slow, riders, fliers, forest, swamp, waste, mountain, snow, water, stealth, floating
 CHIEFS = (13, 6, 499, 19, 136, 791, 127, 204, 353, 230, 232, 162, 274, 275, 250, 1158, 81, 350, 3063, 156, 124, 126, 109, 1047,
-          541, 27, 2504, 106, 264, 1623)
+          541, 27, 2504, 106, 264, 1623, 1144, 2549)
 TROOPS = (18, 38, 14, 20, 137, 130, 127, 160, 278, 282, 1153, 83, 351, 124, 126, 27, 107, 3608, 1155, 228, 1626, 263, 128)
 QUICK = 18                              # points of the armies that are to cross land of others: enough for one such land on the way
 FAR = 7                                 # points beyond its reach that an army is sent at most: one more plain land and a little
@@ -61,7 +62,7 @@ def world(source: Path, folder: Path, seed: int, crossing: bool = False) -> Path
         if bits & 4:
             wet.add(p)
             return f"#terrain {p} 4"
-        return f"#terrain {p} {0 if p in starts else rng.choices(list(GROUNDS), GROUNDS.values())[0]}"
+        return f"#terrain {p} {0 if p in starts else sum(rng.choices(list(of), of.values())[0] for of in (GROUNDS, WEATHER))}"
     text = re.sub(r"^#terrain (\d+) (\d+)", ground, text, flags=re.M)
     size = len(re.findall(r"^#terrain ", text, re.M))
     land = [p for p in range(1, size + 1) if p not in wet]

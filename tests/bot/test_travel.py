@@ -11,7 +11,7 @@ from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import ways
 
 FOREST, SWAMP = 128, 32
-JOTUN, MILITIA, ICECLAD, KNIGHT = 1155, 83, 132, 64
+JOTUN, MILITIA, ICECLAD, KNIGHT, MAMMOTH = 1155, 83, 132, 64, 419
 
 
 def row(*terrain, mine=None, borders=None, turn=6, cold=None):
@@ -41,6 +41,26 @@ def test_passes_open_where_it_is_warm_and_rivers_where_it_is_cold():
             assert open_ == (turn in opens)
         assert not travel.reach(row(0, 0, borders={(1, 2): border}, turn=opens[0], cold={2: shuts}), 1, walker(12))
         assert not travel.reach(row(0, travel.CAVE, borders={(1, 2): border}, turn=opens[0]), 1, walker(12))      # caves have no seasons
+
+
+def test_snow_costs_nothing_to_those_at_home_in_it():
+    winter = row(0, 0, 0, 0, turn=9)
+    assert set(travel.reach(winter, 1, walker(12))) == {2}
+    assert set(travel.reach(winter, 1, walker(12, travel.SNOWS))) == {2, 3}
+    assert travel.SNOWS in travel.pace([JOTUN], [MAMMOTH]).skills                  # a rider goes by the mount: a mammoth
+    assert travel.SNOWS not in travel.pace([JOTUN], [MILITIA]).skills
+
+
+def test_some_lands_are_always_colder_or_warmer():
+    for weather, border in ((travel.COLDER, 2), (travel.WARMER, 1)):                        # rivers freeze, passes open
+        assert set(travel.reach(row(weather, weather, borders={(1, 2): border}), 1, walker(12))) == {2}
+        assert not travel.reach(row(weather, 0, borders={(1, 2): border}), 1, walker(12))
+
+
+def test_who_floats_crosses_passes_and_rivers_but_pays_like_a_walker():
+    lands = row(0, 0, FOREST, borders={(1, 2): 1, (2, 3): 2})
+    assert set(travel.reach(lands, 1, walker(13, travel.FLOATS))) == {2}
+    assert set(travel.reach(lands, 1, walker(14, travel.FLOATS))) == {2, 3}
 
 
 def test_the_first_step_is_always_allowed():
