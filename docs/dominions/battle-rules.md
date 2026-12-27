@@ -91,12 +91,12 @@ The formula was measured in 360 staged fights, whose logs hold 1,879 checks of s
 
 `battles/squad_morale.py` works M out; nothing else should. It takes the mean morale of all members, adds what follows and rounds halves up. In about 80 staged
 fights it gives the first logged M of 352 of 369 squads exactly, where the rules written here before gave 275. In 38 fights drawn at random afterwards
-it was right for 99 of our 108 squads, the old rules for 79. Most misses are one point where the mean ends in .5.
+it was right for 100 of our 108 squads (99 before Moose Riders were put right), the old rules for 79. Most misses are one point where the mean ends in .5.
 
 | What | Effect on M | Known from |
 |---|---|---|
 | Several types in a squad | the mean of all still alive, so the brave break with the timid. 8 Sobek Warriors (13) among 22 Runners (8) have 9 or 10 | measured, 480 real fights |
-| Mounts and others on a beast's back | they are members with a morale of their own: a Knight (13) on his horse (11) makes 12, Light Cavalry (10 on 7) 8.5 | measured |
+| Mounts and others on a beast's back | they are members with a morale of their own: a Knight (13) on his horse (11) makes 12, Light Cavalry (10 on 7) 8.5. Both Moose Riders (7) on one moose (9) count: 7.67 | measured |
 | `skilledrider` | its value to the mount | measured |
 | Leadership 10, 50, 100, 150, 200 | -1, 0, +1, +2, +3 | measured |
 | More squads than 1, 2, 3, 4, 5, in that order | -1 for all of his squads for each one more | measured |
@@ -107,19 +107,20 @@ it was right for 99 of our 108 squads, the old rules for 79. Most misses are one
 | Sparse line, skirmish | -1, but not with `skirmisher` | measured. How a squad counts in which only some have it: unknown |
 | Line, double line, box, `formationfighter` | nothing | measured |
 | `undisciplined` | nothing by itself, and nothing to the others in a mixed squad, 1 or 8 of 16. The manual says -1 for a mixed one; the log does not show it | measured |
-| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on Barbarians only; the reason is a guess |
+| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on 12 types: Barbarians and tribes; the reason is a guess |
 | Undisciplined troops take no orders and no formation, unless the leader has `undisleader` | not a matter of M | manual |
 | `bodyguard` | its value while told to guard the commander, otherwise nothing | measured |
 | Undead beside the living, demons beside others | -1 | measured. `tolerateund` prevents it: manual |
 | The province of their own nation, garrisons of independents too | +1 | measured |
 | Friendly dominion, a foe's dominion | +1, -1 | measured |
 | `berserk` | a squad in rage rises by several points: Maenads (15) to 20 and more | measured, not in the function |
-| Fear | about -1 near mummies or beasts with fear 5. More with stronger fear, and it wears off by 1 in about 2 rounds | first part measured in few fights, the rest manual |
-| Blessing +1; Sermon of Courage and similar spells | they raise it | manual. Three priests left to choose showed no clear effect |
-| Experience | none after 4 months of waiting. The manual gives more with stars | beyond that unknown |
+| Fear | not in the function: about -1 near mummies or beasts with fear 5. More with stronger fear, and it wears off by 1 in about 2 rounds | first part measured in few fights, the rest manual |
+| Blessing +1; Sermon of Courage and similar spells | not in the function: they raise it | manual. Three priests left to choose showed no clear effect |
+| Experience | not in the function: none after 4 months of waiting. The manual gives more with stars | beyond that unknown |
 | A leader of the wrong kind, or more men than he can lead | nobody loses morale; those he cannot lead stay at home | measured |
 
-A commander has his type's morale, with his mount, and gets only the province and the dominion. His own leadership does nothing for him.
+A commander has his type's morale (`alone`) and gets only the province and the dominion. His own leadership and standard do nothing for him, and his mounts
+check each for itself: a Mallqui has 30, his four bearers 6. No soldiers have several mounts.
 Every type of a garrison of independents stands in a squad of its own; not one was mixed. So a garrison of four kinds under one chief loses heart sooner:
 they run about half a point above their types' morale with one or two kinds, 0.5 to 1 below with three, 1.2 to 1.5 below with four.
 
