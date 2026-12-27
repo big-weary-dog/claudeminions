@@ -856,3 +856,14 @@ def test_the_game_finds_no_fault_with_the_newer_orders(tmp_path):
     assert "invalid host_order" not in logs
     last = busy.seen[-1]
     assert last.news and any(r.scouted for r in last.reports.values()) and last.scores[60][-1].income > 0
+
+
+def test_a_build_says_when_the_god_wakes_and_leaves_the_climate_alone_unless_told():
+    from pforge.players import match, pretender
+    if not (seat := match._seat()):
+        pytest.skip("needs a saved pretender")
+    saved, form = seat[0].read_bytes(), pretender.forms(71)[0]
+    usual, late, cold = (pretender.reseat(saved, 71, form, build=b) for b in
+                         (pretender.Build(), pretender.Build(wakes=pretender.IMPRISONED), pretender.Build(cold=3)))
+    assert [(i, y) for i, (x, y) in enumerate(zip(usual, late)) if x != y][0][1] == pretender.IMPRISONED
+    assert sum(x != y for x, y in zip(usual[:-2], late[:-2])) == sum(x != y for x, y in zip(usual[:-2], cold[:-2])) == 1
