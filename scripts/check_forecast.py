@@ -12,8 +12,10 @@ the last one, and after every update of Dominions, with a new --book. The fights
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -21,6 +23,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from claudeminions.battles import staged_battles  # noqa: E402
 from claudeminions.bot_lab import army_drills, forecast_check  # noqa: E402
 from claudeminions.dominions import game_tables  # noqa: E402
+
+
+def tell_refused(place: army_drills.Range) -> None:
+    """Fights that others than those ordered fought, by cause, with those of earlier runs."""
+    kept = place.book.with_suffix(".refused.jsonl")
+    with kept.open("a", encoding="utf-8") as out:
+        for r in place.stage.refused:
+            who = [{s: dict(n) for s, n in side.items()} for side in (r.missing, r.strangers)]
+            out.write(json.dumps({"why": r.spoiled, "won": r.battle.winner == staged_battles.LEFT, "missing": who[0], "strangers": who[1]}) + "\n")
+    rows = [json.loads(line) for line in kept.read_text("utf-8").splitlines()]
+    print(f"{len(rows)} tries refused so far:")
+    for why, n in Counter(r["why"] for r in rows).most_common():
+        print(f"  {why}: {n}, won {sum(r['won'] for r in rows if r['why'] == why)}")
 
 
 def show(book: Path) -> int:
@@ -62,9 +77,7 @@ def main() -> None:
             place.meet(left[:args.now])
         except (army_drills.DrillError, staged_battles.StageError, game_tables.DataError, OSError) as e:
             sys.exit(str(e))
-        refused = place.stage.refused
-        print(f"Refused, and most of them fought again: {len(refused)}, {sum(any(r.strangers.values()) for r in refused)} with strangers, "
-              f"{sum(any(r.missing.values()) for r in refused)} with somebody missing.")
+        tell_refused(place)
         print(f"{place.failed} fights could not be staged and are left out. {max(0, len(left) - (args.now or len(left)))} are still to be fought.")
     sys.exit(show(args.book))
 

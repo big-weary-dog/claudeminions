@@ -3,9 +3,11 @@ import json
 import random
 import sys
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
+from claudeminions.battles.staged_battles import Result
 from claudeminions.bot_lab import forecast_check
 from claudeminions.bot_lab.army_drills import Garrison
 from claudeminions.dominions import game_tables
@@ -59,6 +61,18 @@ def test_garrisons_with_casters_have_no_say_and_too_few_fights_are_no_pass():
     wrong = [forecast_check.Judged(PAIRS[0][0], priest, 0.05, True)] * 500
     assert forecast_check.casters(priest) and forecast_check.judge(lot + wrong) == forecast_check.judge(lot)
     assert not forecast_check.judge(lot[:90])[1] and forecast_check.judge(wrong) == ([], False)
+
+
+def test_refused_fights_are_counted_by_cause_over_all_runs(tmp_path, capsys):
+    import check_forecast
+    men, none = Counter({39: 5}), Counter()
+    fights = [Result(SimpleNamespace(winner=61, defender=d), fought=f, missing={"left": none, "right": m}, strangers={"left": none, "right": none})
+              for d, f, m in ((50, {}, none), (0, {"left": men}, men))]
+    place = SimpleNamespace(book=tmp_path / "book.jsonl", stage=SimpleNamespace(refused=fights))
+    check_forecast.tell_refused(place)
+    check_forecast.tell_refused(place)
+    out = capsys.readouterr().out
+    assert "4 tries refused so far" in out and "a nation held the land: 2, won 2" in out and "men missing on the right: 2, won 2" in out
 
 
 def test_a_book_is_read_back_by_number_and_judged_with_today_s_forecast(tmp_path, monkeypatch, capsys):

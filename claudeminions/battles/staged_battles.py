@@ -85,6 +85,14 @@ class Result:
     missing: dict[str, Counter] = field(default_factory=dict)           # who was ordered and did not
     strangers: dict[str, Counter] = field(default_factory=dict)         # who was not ordered and did
 
+    @property
+    def spoiled(self) -> str:
+        """What else than the fight that was ordered took place, or nothing."""
+        if not self.fought:
+            return "a nation held the land" if self.battle.defender else "nobody could be told"
+        return " and ".join(f"{what} on the {side}" for what, who in (("strangers", self.strangers), ("men missing", self.missing))
+                            for side in ("left", "right") if who[side])
+
 
 def bare(world: Path, new: Path) -> Path:
     """A copy of a map under the name of the folder *new*, with nobody and nothing in it. Its main plane is all plains and sea.
