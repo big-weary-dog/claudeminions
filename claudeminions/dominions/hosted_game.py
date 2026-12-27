@@ -201,7 +201,9 @@ class Match:
         return self.save_folder / pretender.file_name(nation or self.seats[0])
 
     def view(self, nation: int | None = None) -> View:
-        """What this player knows. Orders saved earlier this month are still there."""
+        """What this player knows. Orders saved earlier this month are still there. An OrderError if the player was wiped out."""
+        if not self.turn_file(nation).exists():
+            raise OrderError("There is no turn for this player any more: the nation was wiped out.")
         g = self.ground
         view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders, g.terrain)
         view.silent = set(self.about.get("silent", []))
@@ -228,6 +230,8 @@ class Match:
         """End the month: the game checks every player's orders and carries them out. Without *replays* battles are not filmed,
         which makes a month with many of them several times faster."""
         given = {n: self._saved(OrderFile.from_turn(self.turn_file(n))) for n in self.seats if self.turn_file(n).exists()}      # not of those wiped out
+        if not given:
+            raise MatchError("Nobody is left to play: every player was wiped out.")
         turn = next(iter(given.values())).turn
         given |= {n: v.orders for n, v in self._bots(turn).items()}
         for orders in given.values():

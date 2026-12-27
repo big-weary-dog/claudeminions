@@ -62,6 +62,11 @@ def test_a_nation_that_is_wiped_out_has_no_lands_and_the_game_goes_on(tmp_path, 
     for _ in range(2):                                  # the month it goes, and one without it
         done = m.host(replays=False)
         assert not done.ended and not done.gaps and m.look(5) == (None, "")
+    with pytest.raises(OrderError, match="wiped out"):              # what ends the tale and the court of a person
+        Match.view(m, 5)
+    turns[6].unlink()
+    with pytest.raises(hosted_game.MatchError, match="Nobody is left"):
+        m.host(replays=False)
 
 
 def test_a_file_is_replaced_whole(tmp_path):
