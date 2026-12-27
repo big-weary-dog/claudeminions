@@ -17,12 +17,26 @@ Each change against the bot without it, in the same games, 54 nations each time:
 
 - The ±0.5 in the first two rows is one standard error; the 95% margin is about ±1.0.
 - Looking ahead took no more land but lost 104 armies instead of 165 for the same, so it is the default.
-- All together, on three big maps with three seeds: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89% of attacks won instead of 83%.
+- All together, on three big maps with three seeds: 15.5 lands instead of 12.0 (+3.5 ± 1.5), and 89% of the attacks that the bot chose won instead of 83%.
 - Sharing big armies among captains is not the default: parties have 20 soldiers on average and a typical land asks for 45.
 
 What helps early: a prophet and second captain in month 1; troops by what is scarce (a capital's resources run out first); the lands around the capital first; always a captain at home; parties that meet beside a place none can take alone.
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
+
+### Caelum: long flights, separate fliers, less waiting
+
+24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
+
+| Change, for all nations | Caelum before | Caelum after | Difference | The other five | Verdict |
+|---|---|---|---|---|---|
+| As far as the slowest can go (`marching=full`) | 10.5 | 11.0 | +0.5 ± 1.5 | 0.0 ± 0.6 | cannot be told: at most about 2 lands |
+| Fast and slow soldiers sorted (`leading=paced`), both sides with `marching=full` | 10.9 | 11.3 | +0.5 ± 1.2 | +0.2 ± 0.6 | cannot be told: at most about 1.5 lands |
+| An army that the bot believes strong enough goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
+
+- The first two were played before the bot knew which rivers are frozen, the third after.
+- With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Whether it was right is not known: [attacks that it refused](#is-the-stated-chance-honest) are untested.
 
 ## Battle orders
 
@@ -42,6 +56,42 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
 - Attacking at once and aiming bows at archers made no clear difference. The screen that guides suggest did harm.
 - At equal gold, a militia wall paid for with fewer infantry mostly did not pay: against 14 Heavy Cavalry, 32 infantry won 12 of 12, 24 behind 11 militia won 3 of 12. Against 9 Knights: 1 of 12 and 3 of 12. Adding militia to an unchanged army was not tested.
 - Flyers in several squads find several commanders. Against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two, 0.86 in three; 23 of them 0.46, 0.60, 0.69. A fourth squad added nothing. No whole game has been played with `formation=shared`.
+- **Javelin men who throw from beside a line that attacks at once are not worth an option.** They won more in staged fights against barbarians and tribes, but at the size the bot really sends such fights are won anyway, and no whole game was played. The code is not in the bot; it is kept in commit 4d48c73 (pull request 15). Armies that the bot had sent, with javelin men and fewer than 6 archers, were staged again at 65% of their size, so that fights were close: 208 armies, each against another garrison, 4,200 fights.
+
+  | Orders | Won | Gold of the dead |
+  |---|---|---|
+  | as today: hold and attack | 80% | 124 |
+  | the line attacks at once, nobody throws | 85% (+5 points, give or take 3) | 120 (-4, give or take 6) |
+  | and javelin men throw from beside it | 86% (+6, give or take 3) | 110 (-15, give or take 7) |
+
+  So attacking wins the fights, and throwing saves men. The 20 armies whose leader had no room for one squad more without strain gained nothing, so the code left them alone. In an earlier round, 20 armies with archers gained nothing. **Doubt:** 169 of the 208 garrisons had a mage or priest, and those are easier to beat staged than in real games. Among the 39 armies that met none, today's orders won 56% and the new ones 5 points more, give or take 8: the same size, but not proven. At their full size, armies win 94% whatever the orders.
+- **Against garrisons in general, holding or attacking at once, near (x 5) or forward (x 14), makes no clear difference.** 259 armies with fewer than 6 archers at 65% of their size, against new garrisons without mages or priests, 5,200 fights. The rule, written before, asked for 3 points, more than the margin, and no kind of enemy worse. None met it, so no whole games were played.
+
+  | Orders | Won | Gold of the dead, against today |
+  |---|---|---|
+  | as today: hold and attack, x 5 | 73% | |
+  | attack, x 5 | -1.0 points, give or take 2.6 | +6, give or take 7 |
+  | hold and attack, x 14 | +0.8, give or take 2.6 | -1, give or take 7 |
+  | attack, x 14 | +0.9, give or take 2.9 | -2, give or take 8 |
+
+  At full size, 60 armies without javelin men won 89 to 90% whichever way, with margins up to 4 points. By kind of enemy at 65%, in points against today's orders:
+
+  | Garrison | Armies | Today | Attack, x 5 | Hold, x 14 | Attack, x 14 |
+  |---|---|---|---|---|---|
+  | Archers | 38 | 80% | -3 ± 6 | -3 ± 6 | -5 ± 6 |
+  | Barbarians | 33 | 60% | -1 ± 8 | -2 ± 9 | +5 ± 10 |
+  | Big animals | 8 | 45% | -5 ± 7 | +8 ± 23 | -13 ± 25 |
+  | Cavalry | 38 | 73% | -1 ± 7 | 0 ± 6 | +1 ± 6 |
+  | Heavy infantry | 38 | 83% | -2 ± 7 | +1 ± 7 | 0 ± 6 |
+  | Militia and light infantry | 37 | 70% | **-8 ± 6** | +2 ± 6 | -2 ± 6 |
+  | Tribes, 31 of 32 Horse Tribe Cavalry | 32 | 79% | +8 ± 9 | +4 ± 7 | **+11 ± 10** |
+  | Others | 35 | 71% | +1 ± 7 | +3 ± 8 | +2 ± 8 |
+  | *Our armies with javelin men* | 60 | 72% | +1 ± 6 | +4 ± 5 | +1 ± 6 |
+
+  With so many rows, one or two pass their margin by chance. Against the tribes attacking also saved gold: 37 ± 32 at x 5 and 46 ± 32 at x 14. Against all but barbarians and tribes it cost 14 ± 6 and 10 ± 6 gold more.
+
+  Seen in the logs: holding puts off the first blow by about 0.7 of a round. The arrows and dead before it are nearly the same, and so is who strikes more just after it. So holding costs next to nothing. Guessed: it changes when the fight begins and little else; mounted archers are the exception because every round before contact is one in which only they do harm.
+- In 24 recorded games, 35% of the attacks on barbarians and tribes had five or more javelin men. Of these, 91% were won already.
 - Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
 
 ## Matchups and forecasts
@@ -60,7 +110,7 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 | `raw` | 0.19 | 0.19 | 41% | 5.7% |
 | `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
 
-Attacks on nations are too few to trust: 64 fights with both armies noted.
+Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
 
 ### How much of a fight is luck
 
@@ -91,7 +141,31 @@ What reports tell, from 10,883 monthly looks in nine starts, against the garriso
 
 ### Is the stated chance honest?
 
-Yes. Attacks on independents in games of 27 December; ± is two standard errors by start:
+Only on average, for the attacks it chooses. For others nobody knows yet.
+
+**Attacks on independents that the bot chose:** 20,515 in games on 80 starts, several versions of the bot. It said 89.2% and won 91.0%. No nation is off by more than 4 points, and riders show no clear error. For 11,529 of them the chance was not recorded and was worked out again from the recorded odds; both parts fit alike.
+
+It was badly wrong for some of its attacks, on independents and on other nations; ± is two standard errors by start:
+
+| Attacks | Fights | Said | Won | Gap in points |
+|---|---|---|---|---|
+| on land not scouted, all by Pythium in month 1 | 54 | 88% | 44% | -44 ± 18 |
+| on garrisons with six or more leaders | 146 | 85% | 43% | -42 ± 9 |
+| on other nations, when it said 80% or more | 241 | 95% | 73% | -21 ± 6 |
+| led by archers, when it said 30 to 60% | 70 | 51% | 36% | -15 ± 13 |
+
+**Attacks that the bot refused are untested.** If it says too little for some armies, it stays home and no game shows it. That is the next thing to stage.
+
+**On staged armies of one sort both forecasts are poor.** `KNOWN` is the forecast for garrisons known to a man. 1,917 fights, spread evenly over what it said, with the true garrison given:
+
+| Forecast | Skill | Main troop types off, of 92 with 8 or more fights |
+|---|---|---|
+| `KNOWN` | 0.23 | 27 |
+| `taught`, which the bot goes by | 0.13 | 35 |
+
+Off means by more than 15 points and by more than two standard errors. With `KNOWN`, riders won 22 ± 5 points more than said and archers 13 ± 8 less. This need not carry over to the bot's own attacks: those go by scouts' reports, and the armies are mostly mixed and larger (a median of 43 men against 22). The comparison is also unfair to `taught`, because the fights were picked by what `KNOWN` said.
+
+An earlier count of attacks that the bot chose, 27 December, was as close on average:
 
 | Maps | Attacks | `taught` said | Won | Skill | Average gap |
 |---|---|---|---|---|---|
@@ -99,7 +173,7 @@ Yes. Attacks on independents in games of 27 December; ± is two standard errors 
 | bench_c | 2,477 | 90.2% | 90.9% | 0.208 | 1.2% |
 | MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
 
-Small parties too: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
 
 ### What the scouted garrison costs, and why more scouts would not pay
 
@@ -135,7 +209,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - Commanders in the queue and the crews of mammoths and chariots take resources too: 127 of 176 recorded deliveries come out right, 58 without them.
 - The game equips the queue in order, commanders first, and stops at the first soldier for whom something lacks (48 of 48 first months).
 - The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
-- Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway.
+- Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway. Rivers and mountain passes go by how cold the lands on both sides are, not by the month alone: a river needs snow on both sides, a pass a warm month (3 to 5) or warm scales on both, so that between two neutral lands it is shut in a mild month. The game shows the cold of the neighbours too. Checked with 3,330 more marches: of 17 armies sent over a river in winter with a mild side, 13 stood still and 4 had a way round.
 
 ## Battle replays
 

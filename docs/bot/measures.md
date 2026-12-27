@@ -14,13 +14,13 @@ The headings below are the table's parts. Each [swappable part](trying-changes.m
 ## Odds, staged
 
 - **Skill**, the main score: how much smaller the squared miss of the stated odds is than that of always stating the average. 1 is perfect, 0 is no use, below 0 is worse than not looking. Log-likelihood says the same but punishes false certainty harder.
-- **Said against won**: of fights called 66%, were 66% won? The average gap should be near 0.
+- **Said against won**: of fights called 66%, were 66% won? The average gap should be near 0, but errors for different troops can [go both ways](findings.md#is-the-stated-chance-honest). Look at each troop type too.
 - **One-sided** means one side gets 90% or more. **Toss-ups** (30 to 70%) may go either way. The share called one-sided should grow while the gap stays small.
 - **Went both ways**: the same soldiers against the same enemy under five or more orders won some and lost some. It is the nearest we have to a true toss-up.
 
 ## Odds, real attacks
 
-The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, so there is less to foretell and skill is lower than in staged fights.
+The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#is-the-stated-chance-honest).
 
 ## Odds, against nations
 
@@ -44,7 +44,11 @@ Armies come from what nations can hire, garrisons from those met in games, half 
 
 Broad sorts have no say: errors of single types cancel in them. In throws of dice, a perfect forecast passes the part on types 9 times in 10, one that is typically 10 points off 1 time in 100. Garrisons with a mage or priest (`--casters`) are listed apart and have no say. Whoever changes the forecast after a look at a book judges it with `--after` so many fights, on those nobody had seen.
 
+Known limit: of 147 Moose Riders under three leaders only 99 or 124 come, and nobody knows why; 98 under two leaders all come. `Stage` refuses such fights.
+
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
+
+How much of a fight is luck: `python scripts/repeat_fights.py fights.json` stages each fight of a list 50 times and keeps every single result.
 
 ### The bot's own armies, and the attacks it refused
 
@@ -74,7 +78,7 @@ Of two armies of one price, is the better one rated higher? And what do soldiers
 
 ## Choosing moves
 
-Attacks won, and months in which an army stood still.
+Attacks won, and months in which an army stood still. A high share won says that the bot picks easy fights, not that it fights well.
 
 ## Whole bot
 

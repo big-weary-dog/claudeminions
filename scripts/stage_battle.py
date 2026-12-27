@@ -34,7 +34,7 @@ def main() -> None:
     try:
         with tempfile.TemporaryDirectory(prefix="stage_", ignore_cleanup_errors=True) as folder:
             fight = Fight(squads(args.left), squads(args.right), args.guards, args.bless)
-            results = Stage(args.world, Path(folder)).fight([fight] * args.times)
+            results = Stage(args.world, Path(folder), exact=False).fight([fight] * args.times)
     except (DrillError, StageError, game_tables.DataError, OSError) as e:
         sys.exit(str(e))
     won = Counter("left" if r.battle.winner == LEFT else "right" for r in results)

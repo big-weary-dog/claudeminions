@@ -39,7 +39,7 @@ def realm(*parties, chief_horse=True):
     men = [x for i, p in enumerate(parties) for x in party(100 + 10 * i, *p)]
     body = body.replace(b"".join(old), b"".join(chief + men))
     f = o.OrderFile(body + struct.pack("<H", o.checksum(body)))
-    return SimpleNamespace(orders=f, mine={3}, gods={}, far=False, near=lambda n: [], links={}, holders={}, treaties={})
+    return SimpleNamespace(orders=f, mine={3}, gods={}, far=False, near=lambda n: [], links={}, terrain={}, borders={}, blocked=set(), reports={}, holders={}, treaties={})
 
 
 def tell(view, do, *args):

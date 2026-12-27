@@ -44,7 +44,7 @@ def realm(monkeypatch):
         heads = [SimpleNamespace(number=i, room=room, unit=SimpleNamespace(province=1, kind=i), order=0) for i in range(1, len(armies) + 1)]
         men = {i: [SimpleNamespace(kind=k, number=100 * i + 10_000 * k + j, rider=0) for k, n in a.items() for j in range(n)] for i, a in enumerate(armies, 1)}
         orders = SimpleNamespace(turn=6, nation=5, commanders=heads, army=lambda c: men[c.number])
-        view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, holders={}, treaties={}, companies=[], orders=orders, gods={},
+        view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, borders={}, holders={}, treaties={}, companies=[], orders=orders, gods={},
                                reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)})
         return Month(view, tuned(STEWARD, {"dealing": "weighed", **settings}), {"guard": {}})
     return month

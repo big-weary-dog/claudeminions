@@ -23,6 +23,7 @@ SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4:
 UNIT, SPELL, ITEM, WEAPON, ARMOR, SITE, NATION = 888, 280, 528, 152, 104, 312, 3000
 # leadership: which flag gives how many troops a commander can lead
 LEADS = {88: 0, 89: 10, 90: 100, 91: 150, 92: 200}
+LED = {214: 25, 2660: 20}                   # Beast Trainer and Mallqui, whose flags say 50: seen in staged fights
 LEAD_GOLD = {10: 15, 50: 30, 100: 60, 150: 100, 200: 150}
 TOP_PATH = (0, 15, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300)       # by half levels
 OTHER_PATH = (0, 10, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200)
@@ -427,6 +428,12 @@ class Kind:
 
     @property
     def leads(self) -> int:
+        """How many troops it can lead as a commander."""
+        return LED.get(self.number, self.rank)
+
+    @property
+    def rank(self) -> int:
+        """What its flags say it leads, which is what its price goes by."""
         return next((n for flag, n in LEADS.items() if flag in self.flags), 50)
 
     @property
@@ -550,7 +557,7 @@ def _alone(k: Kind, commander: bool, best: bool = False) -> int:
     priest = 0
     if commander:
         half = _half_levels(k, best)
-        lead = LEAD_GOLD.get(k.leads, 10) + (10 * max(k.value(INSPIRES), -2) if k.leads else 0)
+        lead = LEAD_GOLD.get(k.rank, 10) + (10 * max(k.value(INSPIRES), -2) if k.leads else 0)
         magic = half[:9]
         top = magic.index(max(magic))
         paths = sum((TOP_PATH if p == top else OTHER_PATH)[min(11, n)] for p, n in enumerate(magic)) if any(magic) else 0

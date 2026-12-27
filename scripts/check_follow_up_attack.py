@@ -117,7 +117,8 @@ def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
         lines += stage._army(a, LEFT, fight.left, None) + [f"#commander {SCOUT}", f"#land {b}"]
         lines += [f"#commander {k}" for k in fight.chiefs] + [f"#units {s.count} {s.kind}" for s in fight.right]
         plan.append((a, b, where, spot, fight, rounds))
-    match = stage._game(lines)
+    # the bot has to choose its way here, so the lands stay joined as on the map
+    match = stage._game(lines, joined=[(a, b) for a in stage.land for b in stage.ground.links.get(a, []) if a < b and b in stage.land])
 
     view = match.view(LEFT)                                                 # the first month: scouts go into hiding
     spies = {}
@@ -131,7 +132,7 @@ def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
 
     view = match.view(LEFT)                                                 # the second: the armies strike
     scouts = [c for c in view.orders.commanders if c.unit.kind == SCOUT]
-    for c in scouts:                                                        # `_line_up` gives orders to every commander in a land
+    for c in scouts:                                                        # out of the way: the loop below has every commander in a land flee
         c.unit.province *= -1
     for a, b, _, _, fight, rounds in plan:
         try:
