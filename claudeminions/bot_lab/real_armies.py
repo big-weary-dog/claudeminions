@@ -17,8 +17,10 @@ a main type of ours, a main type of the garrison or a nation with 20 or more, is
 standard errors. Fights of one recorded game are drawn together for that margin.
 
 The attacks made were won 8 points less often on the stage than in the records. What the stage did otherwise is changed in two rounds, in this order,
-and the same attacks are fought again each time: `by_the_bot`, squads, places and orders as the bot gives them; then also a stage that waits until
-our dominion has come, 4 months, after which garrisons are about as experienced as those met in games. The rule, set before these fights, for won staged minus won in the record, attack by attack, margin two standard errors:
+and the same attacks are fought again each time. Round 1 is `by_the_bot`: squads, places and orders as the bot gives them. Round 2 has two parts. First
+each leader of a garrison gets a squad of his own, as in games. Up to round 1 the first of them led up to four, which cost them a point of morale: a
+fault of the stage that made it easier. Then the stage also waits until our dominion has come, 4 months, after which garrisons are about as
+experienced as those met in games. The rule, set before these fights, for won staged minus won in the record, attack by attack, margin two standard errors:
 FOUND if what is left is less than 4 points and less than its margin, and the changes together made up more than their margin. STILL THERE if
 what is left is more than its margin. Otherwise it CANNOT BE TOLD. The change of a round counts as a cause of its own only beyond its own margin.
 These attacks look for a cause. They no longer judge a forecast.

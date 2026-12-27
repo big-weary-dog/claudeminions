@@ -142,7 +142,8 @@ def test_independents_are_staged_with_their_own_commanders(tmp_path):
     assert [line for line in lines if line.startswith("#commander")] == ["#commander 141", "#commander 34"]
     assert "#units 12 30" in lines
     many = stage._army(2, None, [staged_battles.Squad(k, 5) for k in (30, 17, 39, 18, 33)], None, 0, [141, 34])
-    assert many.index("#commander 34") < many.index("#units 5 33") and many.index("#commander 34") > many.index("#units 5 18")    # a fifth type is lost
+    second = many.index("#commander 34")                                   # squads are shared out: several under one cost them morale
+    assert many[2:second] == ["#units 5 30", "#units 5 39", "#units 5 33"] and many[second + 1:] == ["#units 5 17", "#units 5 18"]
     ours = stage._army(1, 61, [staged_battles.Squad(30, 12)] * 5, None, chiefs=[35])
     assert [line for line in ours if line.startswith("#commander")] == ["#commander 35", "#commander 34"]
 

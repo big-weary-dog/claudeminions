@@ -4,7 +4,7 @@
     python scripts/check_real_armies.py fight --now 300                                                       # so many of them in the real game
     python scripts/check_real_armies.py judge                                                                 # plays nothing
     python scripts/check_real_armies.py again out/expansion/nuke_27dec.json out/expansion/nuke_picked.json     # the attacks made, as the bot draws them up
-    python scripts/check_real_armies.py again (the same games) --wait 4                                       # and in our own dominion
+    python scripts/check_real_armies.py again (the same games) --name dominion --wait 4                                       # and in our own dominion
 """
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--now", type=int, help="stop after so many new ones")
     p.add_argument("--wait", type=int, default=0, help="again: months for our dominion to spread before the attack")
+    p.add_argument("--name", default="as_the_bot", help="again: what this round is called")
     p.add_argument("--list", type=Path, default=Path("out/real_armies/list.jsonl"))
     p.add_argument("--world", type=Path, default=Path("out/Forge_Test"))
     p.add_argument("--workers", type=int, default=2, help="games side by side")
@@ -78,11 +79,10 @@ def main() -> None:
     if args.what == "again":
         made = [a for a in lot if a.side == real_armies.MADE]
         lot = [real_armies.by_the_bot(a, kinds) for a, kinds in zip(made, real_armies.scouted(args.games, made))]
-        first, book = book, args.list.with_name(f"again_{args.wait}.jsonl")
-        fight(args, lot, book)
-        rounds = {"as first staged": real_armies.results(made, first), "drawn up by the bot": real_armies.results(lot, book.with_name("again_0.jsonl"))}
-        if args.wait:
-            rounds[f"and after {args.wait} months"] = real_armies.results(lot, book)
+        fight(args, lot, book.with_name(f"again_{args.name}.jsonl"))
+        rounds = {"as first staged": real_armies.results(made, book)}
+        for one in sorted(book.parent.glob("again_*.jsonl"), key=lambda f: f.stat().st_mtime):
+            rounds[one.stem.removeprefix("again_")] = real_armies.results(lot, one)
         names = list(rounds)
         for i, name in enumerate(names):
             for title, before in [("the record", None), *[(n, rounds[n]) for n in names[:i]]]:

@@ -195,8 +195,9 @@ class Stage:
         """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
             out = [f"#land {province}"]
-            for i, k in enumerate(chiefs or [CAPTAIN]):
-                out += [f"#commander {k}", *(f"#units {s.count} {s.kind}" for s in squads[i * HEAD:(i + 1) * HEAD])]
+            chiefs = chiefs or [CAPTAIN]
+            for i, k in enumerate(chiefs):                              # each has a squad of his own, as in games: several under one cost them morale
+                out += [f"#commander {k}", *(f"#units {s.count} {s.kind}" for s in squads[i::len(chiefs)])]
             return out
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
