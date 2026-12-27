@@ -1,6 +1,9 @@
 """How an army stands and fights."""
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable, Mapping
+
 from ...battles import matchups, unit_roles
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
@@ -62,26 +65,30 @@ def shared(m: Month, c: Commander, land: int = 0) -> list[dict]:
             *(plan | {"squad": s, "y": plan["y"] + i} for i, s in enumerate(several)), place]
 
 
-def lightly_armoured(view, land: int) -> bool:
-    """Whether scouts name barbarians or a tribe there. The staged fights were against those."""
-    names = [game_tables.kind(k).name for k in garrisons.garrison(view, land)] if (view.holders.get(land) or 0) <= 4 else []
-    return any("Barbarian" in name or " Tribe " in name for name in names)
+def worth_throwing(men: Mapping[int, float], foes: Iterable[int]) -> bool:
+    """Whether `throwing` gives one leader's soldiers other orders than usual, against independents of those types. The staged fights were
+    against barbarians and tribes, with a line of javelin men and others, and hardly an archer, for whom the line would have to wait."""
+    parts = unit_roles.parts(men)
+    line = parts["line"]
+    throw = sum(n for k, n in line.items() if matchups.throws(k))
+    return JAVELINS["least"] <= throw < sum(line.values()) and sum(parts["shoot"].values()) < JAVELINS["archers"] and not all(parts.values()) \
+        and any("Barbarian" in name or " Tribe " in name for name in (game_tables.kind(k).name for k in foes))
 
 
 @FORMATION.version("throwing")
 def throwing(m: Month, c: Commander, land: int = 0) -> list[dict]:
-    """The same, but against barbarians and tribes javelin men stand beside the line in a squad of their own and throw, while the line attacks at
-    once. Told to hold and attack they hardly ever throw. Only without archers, whom the line has to wait for, and if a squad is free.
+    """The same, but against barbarians and tribes the line attacks at once, and its javelin men stand beside it in a squad of their own and
+    throw. Told to hold and attack they hardly ever do. Attacking at once wins the fights, throwing saves men (docs/bot/findings.md).
     """
     usual = array(m, c, land)
     groups, *plans, place = usual
     parts = unit_roles.squads(situation.counted(m.f.army(c)))
     at = list(unit_roles.ORDERS).index("line")
-    men = [u for u in parts["line"] if matchups.throws(u.kind)]
-    free = next((s for s in range(5) if s not in {p["squad"] for p in plans}), None)
-    if free is None or not JAVELINS["least"] <= len(men) < len(parts["line"]) or len(parts["shoot"]) >= JAVELINS["archers"] \
-            or not lightly_armoured(m.view, land):
+    if (m.view.holders.get(land) or 0) > 4 or \
+            not worth_throwing(Counter(u.kind for units in parts.values() for u in units), garrisons.garrison(m.view, land)):
         return usual
+    men = [u for u in parts["line"] if matchups.throws(u.kind)]
+    free = next(s for s in range(5) if s not in {p["squad"] for p in plans})
     wide = game_tables.kind(c.unit.kind).leads >= 80
     line = next(p for p in plans if p["squad"] == at)
 

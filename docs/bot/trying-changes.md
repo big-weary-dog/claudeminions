@@ -11,7 +11,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
 | `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone. `played`: types against types, then played through. `summed`: strengths only. `parted`: scouting and battle doubt apart |
 | `unseen` | odds against a land not scouted this month | **`average`**: like any land, with a margin. `spread`: averaged over garrisons met in recorded games |
-| `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
+| `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared`. `javelins`: more for javelin men against barbarians and tribes, meant for `formation=throwing` |
 | `prize` | what a land is worth | **`income`**: taxes, plus gold for resources beside a fort. `levy`: the soldiers those resources would buy |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only. `alone`: no meeting up. `careful`: only safe attacks early |
 | `groups` | which parties are considered together | **`nearest`**: each alone, or the nearest few. `choosy`: more combinations |
@@ -23,7 +23,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `leading` | who leads whom | **`fetch`**: leaders walk to soldiers next door. `muster`: no walking. `bands`: big armies are shared out. `paced`: fast and slow soldiers are sorted |
 | `officers` | captain before the next mage? | **`crowd`**: when soldiers lack a leader, or captains are few. `winning`: also for fewer who would likely win a land |
-| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads. `throwing`: against barbarians and tribes, javelin men throw from beside the line |
+| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads. `throwing`: against barbarians and tribes, the line attacks at once and its javelin men throw from beside it |
 | `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land. `hire`: all lands in one plan. `monthly`: one plan, best party against the garrisons ahead |
 | `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket, unless one much like it takes clearly more land for the gold and iron of its dead. `party`: this month's share of the party that takes the most land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |

@@ -12,6 +12,7 @@ from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import attack_odds, fight_outcome, scouting, unscouted_lands
 from ..questions.fight_outcome import PLAYED, Army
+from . import formations
 from .march_range import MARCHING
 from .month import Month
 from .swappable_parts import Part
@@ -118,6 +119,8 @@ CREDIT = Part("credit", "how much better the odds are because of how our soldier
 # against 158 garrisons say 0.53 +- 0.08 and 0.87 +- 0.09 next to `taught`; this is less on purpose, for the garrisons were known to a man there.
 # Most of it comes from garrisons with 25 or more men to a leader (1.0 and 1.5, others 0.2 and 0.45), but those held back show little of that.
 SQUADS = {2: 0.35, 3: 0.6}
+# The same for `formation=throwing`. 4,200 staged fights of 208 armies, each against another garrison, say 0.55 +- 0.27 next to `taught`; again less on purpose
+THROWING = 0.35
 ENOUGH = 20                     # men. Nobody has staged it with fewer
 
 
@@ -137,6 +140,19 @@ def squads(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
         return 1.0
     n = sum(g.count * unit_roles.shares(count / captains, unit_roles.easy(game_tables.kind(g.kind).leads) - len(roles) + 1) for g in heads)
     return math.exp(SQUADS.get(min(n, max(SQUADS)), 0) / curve.steep)
+
+
+@CREDIT.version("javelins")
+def javelins(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
+    """More for a line with javelin men against barbarians and tribes, as `formation=throwing` draws them up. This does not look whether that
+    version is on. The men count as shared out evenly among the captains."""
+    captains = sum(g.count for g in us.line if g.chief)
+    if (m.view.holders.get(foe.land) or 0) > 4 or not captains:
+        return 1.0
+    each: Counter = Counter()
+    for g in us.line:
+        each[g.kind] += 0 if g.chief else g.count / captains
+    return math.exp(THROWING / curve.steep) if formations.worth_throwing(each, foe.share) else 1.0
 
 
 def care(m: Month, t: Target) -> float:

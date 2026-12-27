@@ -123,6 +123,20 @@ def test_the_odds_grow_with_the_squads_that_fliers_make():
     assert credit({FLYER: 25, ARCHER: 20}) == two and credit({FLYER: 25, ARCHER: 20}, 50) == 1        # the archers take a place
 
 
+@pytest.mark.parametrize("army, captains, foe, holder, better", [
+    ({HEAVY: 20, JAVELIN: 10}, 1, BARBARIAN, 0, True), ({HEAVY: 20, JAVELIN: 10}, 2, TRIBESMAN, 0, True), ({HEAVY: 20, JAVELIN: 8}, 2, BARBARIAN, 0, False),
+    ({HEAVY: 20, JAVELIN: 10}, 1, MILITIA, 0, False), ({HEAVY: 20, JAVELIN: 10}, 1, BARBARIAN, 71, False), ({HEAVY: 30}, 1, BARBARIAN, 0, False),
+    ({HEAVY: 20, JAVELIN: 10, ARCHER: 8}, 1, BARBARIAN, 0, False), ({HEAVY: 20, JAVELIN: 10}, 0, BARBARIAN, 0, False)])
+def test_the_odds_grow_for_those_who_get_the_orders_to_throw(army, captains, foe, holder, better):
+    m, _ = month(army, credit="javelins")
+    m.view.holders[9] = holder
+    us = SimpleNamespace(line=quick_battle.drawn(Counter(army), {LEADS[100]: captains} if captains else {}))
+    more = win_chances.CREDIT(m, us, SimpleNamespace(land=9, share={foe: 1.0}), TAUGHT.curve)
+    assert (1 < more < 1.2) if better else more == 1
+    if captains == 1:
+        assert better == (against(foe, army, holder=holder) != against(foe, army, holder=holder, version="sorted"))
+
+
 @pytest.mark.parametrize("more", [{"army": {FLYER: 19}}, {"army": {FLYER: 19, ARCHER: 20}}, {"army": {FLYER: 40, HEAVY: 5}}, {"army": {MAMMOTH: 30}}, {"holder": 71}, {"captains": 0}, {"version": "none"}])
 def test_nobody_else_gets_better_odds(more):
     assert credit(**{"army": {FLYER: 40}, **more}) == 1
