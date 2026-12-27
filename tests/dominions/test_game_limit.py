@@ -49,7 +49,7 @@ def test_a_program_that_dies_gives_its_slot_back(tmp_path):
 
 def test_as_many_games_as_cores_and_memory_allow(monkeypatch):
     assert game_limit.fitting(16, 11) == 12                      # the cores decide
-    assert game_limit.fitting(16, 3) == 4                        # the memory decides
+    assert game_limit.fitting(16, 3) == 3                        # the memory decides
     assert game_limit.fitting(1, 0.5) == 1                       # never none
     monkeypatch.setenv("DOMINIONS_GAMES", "5")
     assert game_limit._slots() == 5

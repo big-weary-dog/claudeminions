@@ -143,17 +143,22 @@ def sorted_out(first: dict, swapped: dict) -> tuple[dict, dict]:
         """*home* says in which of the games each nation played these settings."""
         mine = {key: [x for one_of in (first, swapped) for x in one_of.get(key, []) if home[x["nation"]] is one_of]
                 for key in ("rows", "fights", "trace", "gaps")}
-        return {"map": first["map"], "seed": first["seed"], **{key: {str(n): home[n][key][str(n)] for n in who} for key in ("settings", "curves")}, **mine,
+        return {"map": first["map"], "seed": first["seed"], "start": first.get("start"), **{key: {str(n): home[n][key][str(n)] for n in who} for key in ("settings", "curves")}, **mine,
                 "stopped": first["stopped"] or swapped["stopped"], "seconds": first["seconds"] + swapped["seconds"]}
     return one(sides(who, first, swapped)), one(sides(who, first, swapped, True))
+
+
+def kept_start(world: Path, seed: int) -> Path:
+    """Where the first turn on this map with this seed is kept. A changed map or another way to build gods gives a new one."""
+    made_of = hashlib.sha256((world / f"{world.name}.map").read_bytes() + Path(pretender.__file__).read_bytes()).hexdigest()[:8]
+    return world.parent.with_name("starts") / f"{world.name}_{seed}_{made_of}.zip"
 
 
 def begin(world: Path, seed: int, folder: Path) -> Match:
     """The first turn on this map with this seed, laid out in *folder*. The game draws homes, independents and sites anew for every
     game it makes, so two versions of the bot can only be compared from one and the same first turn. It is made once and kept, packed
-    and without the map, in "starts" beside the folder of maps. A changed map or another way to build gods gives a new one."""
-    made_of = hashlib.sha256((world / f"{world.name}.map").read_bytes() + Path(pretender.__file__).read_bytes()).hexdigest()[:8]
-    kept = world.parent.with_name("starts") / f"{world.name}_{seed}_{made_of}.zip"
+    and without the map, in "starts" beside the folder of maps. Another folder or computer that makes its own gets other homes."""
+    kept = kept_start(world, seed)
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="new_", ignore_cleanup_errors=True) as place:
@@ -180,6 +185,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
         match = begin(world, seed, Path(place) / "game")
+        start = hashlib.sha256(kept_start(world, seed).read_bytes()).hexdigest()[:12]
         bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
         watches = {n: soldier_trace.Watch() for n in who if traced}
         for _ in range(months):
@@ -225,7 +231,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                                    "month": done.turn - 1, "land": b.province, "rounds": len(b.rounds), "slain": b.lost("defender"), "ours": _kinds(b, True), "theirs": _kinds(b, False), "chiefs": _chiefs(b),
                                    "fell": _fell(b), **told})
             if traced:
-                soldier_trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.view(n) for n in who})
+                soldier_trace.settle([t for t in tracks if t["month"] == done.turn - 1], done.battles, {n: match.look(n)[0] for n in who})
         ends = {n: match.look(n, 0 if gaps or stopped else month) for n in who}
         gaps += [{"nation": n, "month": month, "why": why} for n, (_, why) in ends.items() if why]
         last = {n: len(view.mine) if view else 0 for n, (view, _) in ends.items()}
@@ -235,5 +241,5 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
     if gaps and not stopped:
         stopped = f"month {gaps[0]['month']}: a turn could not be read"
     curves = {str(n): [r["lands"] for r in rows if r["nation"] == n] + [last[n]][:last[n]] for n in who}
-    return {"map": world.name, "seed": seed, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,
+    return {"map": world.name, "seed": seed, "start": start, "settings": {str(n): settings.get(n, {}) for n in who}, "curves": curves, "rows": rows, "fights": fights,
             "stopped": stopped, "gaps": gaps, **({"trace": tracks} if traced else {}), "seconds": round(time.time() - began)}

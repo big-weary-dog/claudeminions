@@ -8,6 +8,7 @@ from .temperament import Temper
 def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
     """Puts what nation *me* saw in this month's battles into *memory*."""
     guard, fought = memory.setdefault("guard", {}), memory.setdefault("fought", [])
+    memory["fields"] = sorted({b.province for b in battles if me in b.sides})       # where we fought last month
     for b in battles:
         if me not in b.sides:
             continue

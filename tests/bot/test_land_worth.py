@@ -32,7 +32,7 @@ def realm(monkeypatch):
     def month(arms=100, points=100):
         monkeypatch.setattr(land_production, "means", lambda view, n: Means(arms, points, 0))
         links = {1: [2, 3], 2: [1], 3: [1]}
-        view = SimpleNamespace(mine={1}, home=1, links=links, near=links.get, reports={1: land(fort=2, holder=5), 2: land(), 3: land(None)},
+        view = SimpleNamespace(mine={1}, home=1, links=links, near=links.get, borders={}, reports={1: land(fort=2, holder=5), 2: land(), 3: land(None)},
                                orders=SimpleNamespace(turn=3, nation=5, commanders=[]))
         return Month(view, STEWARD, {"better": {"1": 1.0}})
     return month

@@ -8,6 +8,7 @@ import pytest
 
 from claudeminions.bot_lab import measured_game
 from claudeminions.bot_lab.part_scores import compare_versions, table
+from claudeminions.dominions import hosted_game
 from claudeminions.dominions.hosted_game import Match, write_whole
 from claudeminions.dominions.order_file import OrderError
 
@@ -26,6 +27,7 @@ def match(views: dict) -> Match:
             raise views[n]
         return views[n]
     m.view = view
+    m.turn_file = lambda n: Path(__file__) if n in views else Path("no such file")
     return m
 
 
@@ -35,6 +37,36 @@ def test_a_turn_that_cannot_be_read_is_noted_and_a_dead_nation_is_not():
     assert m._bots(3) == {}
     assert [(g["nation"], g["month"]) for g in m.gaps] == [(5, 3), (7, 3)]
     assert "torn" in m.gaps[0]["why"] and "month 2" in m.gaps[1]["why"]
+
+
+def test_a_nation_that_is_wiped_out_has_no_lands_and_the_game_goes_on(tmp_path, monkeypatch):
+    """Dominions deletes the turn file of a player who is wiped out. Here that is the first seat, by which the month used to be told."""
+    m = Match.__new__(Match)
+    m.folder, m.save_folder, m.seats, m.ground, m.kinds = tmp_path, tmp_path / "saved", [5, 6], N(names={}), {}
+    m.about = {"bots": {str(n): {"temper": "steward", "seed": 1, "memory": {}} for n in m.seats}}
+    m.save_folder.mkdir(parents=True)
+    state, turns = m.save_folder / "ftherlnd", {n: m.turn_file(n) for n in m.seats}
+    for file in (state, *turns.values()):
+        file.write_text("month 1")
+    orders = N(turn=1, nation=6, commanders=[], write=lambda file: None)
+    monkeypatch.setattr(hosted_game.OrderFile, "from_turn", lambda file: orders)
+    monkeypatch.setattr(m, "_bots", lambda turn: {})
+    monkeypatch.setattr(hosted_game, "read_battles", lambda *_: [])
+    m.minds, m.gaps = {}, []
+
+    def hosting(*_, **__):
+        state.write_text(state.read_text() + " and on")
+        turns[5].unlink(missing_ok=True)
+        return N(log="", code=0, seconds=1)
+    monkeypatch.setattr(hosted_game.run_game, "run_game", hosting)
+    for _ in range(2):                                  # the month it goes, and one without it
+        done = m.host(replays=False)
+        assert not done.ended and not done.gaps and m.look(5) == (None, "")
+    with pytest.raises(OrderError, match="wiped out"):              # what the text adventure takes as its end
+        Match.view(m, 5)
+    turns[6].unlink()
+    with pytest.raises(hosted_game.MatchError, match="Nobody is left"):
+        m.host(replays=False)
 
 
 def test_a_file_is_replaced_whole(tmp_path):
@@ -69,6 +101,16 @@ def test_spoiled_games_are_left_out_on_both_sides(tmp_path, monkeypatch):
     assert [[g["seed"] for g in lot] for lot in lots] == [[1], [1]]
     text = "\n".join(notes)
     assert "2 of 3" in text and "torn" in text and "no room" in text and "unreadable turns 1" in text
+
+
+def test_games_that_began_from_other_homes_are_not_paired(tmp_path, monkeypatch):
+    monkeypatch.setattr(measure_expansion, "OUT", tmp_path)
+    (tmp_path / "a.json").write_text(json.dumps({"dials": {}, "games": [game(1, 5, start="x"), game(2, 5, start="y"), game(3, 5)]}))
+    (tmp_path / "b.json").write_text(json.dumps({"dials": {}, "games": [game(1, 6, start="x"), game(2, 6, start="z"), game(3, 6, start="w")]}))
+    _, lots, notes = measure_expansion.counted(["a", "b"])
+    assert [[g["seed"] for g in lot] for lot in lots] == [[1, 3], [1, 3]]
+    text = "\n".join(notes)
+    assert "1 of 3" in text and "other homes 1" in text and "NOT CHECKED" in text and "1 games" in text
 
 
 def test_the_table_pairs_games_and_shows_a_dash_for_what_old_records_lack():

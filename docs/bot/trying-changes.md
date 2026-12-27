@@ -53,7 +53,7 @@ A version gets the `Month`: the view, the temperament, the memory and what was d
 Fast tests first: `python -m pytest -q -m "not game"`. Then play it against today's bot:
 
 ```
-python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=bold --win top=1.0 --keep mages=0.5
+python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=together --win top=1.0 --keep mages=0.5
 ```
 
 Both versions play in the same games, half the nations each, and swap in a second game from the same start. The margins are two standard errors, paired game by game. `versus bold_a bold_b` prints the result again.
@@ -61,8 +61,8 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - **Say the win rule before playing.** `--win top=1.0`: the gain for the top half is at least 1 and larger than its margin. `--keep mages=0.5`: mages get worse by 0.5 at most. The verdict is MET, NOT MET or CANNOT BE TOLD YET. Under 5 games nothing is told.
 - **A hopeless comparison stops by itself.** With `--win`, `ab` asks after each start from the 6th on, in the order planned: if the version truly gained what is wanted, could the average over all starts still get there? When the chance is under 5%, no new games begin and the verdict is NOT MET, "stopped after 8 of 24 starts, by the rule". It never ends in MET. This costs a version that truly gains one land 1 to 2 of its about 50 chances in 100 to be MET. With 12 games side by side, a version that gains nothing plays about 11 of 12 starts, 14 of 24, or 17 of 48. `--play-all` plays every start.
 - **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
-- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=bold`, the same without `--set`, then `versus`.
-- The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ.
+- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
+- The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
 Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
 
@@ -70,22 +70,49 @@ Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`,
 
 ## Run big batches
 
-Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the memory limit of the program's control group (version 2), with 0.65 GB for a game and its Python. On other systems it is three hosting games at most, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.
+Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the memory limit of the program's control group (version 2), with 0.8 GB for a game and its Python. On other systems it is three hosting games at most, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.
 
-Measured on 8 cores with 16 threads and 30 GB, twelve months with six nations each, while other programs kept 2.5 to 4 threads busy:
+Measured for twelve months on MapNuke maps with six nations and 24 lands each:
 
-| Side by side | Games an hour | Seconds for a game | Memory in all |
-|---|---|---|---|
-| 3 | 294 | 33 | 2.0 GB |
-| 6 | 541 | 36 | 3.8 GB |
-| 9 | 626 | 47 | 5.4 GB |
-| **12** | **710** | 54 | 7.2 GB |
-| 15 | 680 | 73 | 8.4 GB |
+| Computer | Side by side | Games an hour | Seconds for a game | Memory in all | Threads busy with other programs |
+|---|---|---|---|---|---|
+| 8 cores, 16 threads, 30 GB | 9 | 430 | 67 | 7.4 GB | 1.8 |
+| | **12** | **453** | 88 | 9.2 GB | 2.6 |
+| | 6 | 243 | 86 | 5.1 GB | 6.2 |
+| | 9 | 308 | 96 | 6.8 GB | 5.5 |
+| | 12 | 246 | 163 | 9.5 GB | 10.7 |
+| 6 cores, 30 GB | 4 | 71 | not known | 4.0 GB | 2.4 |
+| | **6** | **100** | 201 | 4.9 GB | 2.7 |
 
-- The processor is the limit. A game costs about 33 seconds of one core, 27 of them in Dominions itself, mostly battles. No switch of the game makes that cheaper.
+One run of 12 games for each line of the second computer, and the one with 4 also drew the six first turns. So 6 may be no better than 4, which is what the program takes there by itself.
+
+- The processor is the limit. A game costs 60 to 75 seconds of one core on the first computer and about 115 on the second, mostly battles in Dominions itself. No switch of the game makes that cheaper. On the small `bench` maps it is 33 seconds, so 12 games at once make 710 an hour there: good for trying a tool, not for judging the bot.
 - Give a batch at least as many starts as games side by side, or places stay empty.
-- A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 8 games, 9 GB for 12.
+- A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 7 games, 9 GB for 10.
 - Do not compare times taken while other programs work hard. Lands and losses do not depend on it.
+
+## Use a second computer
+
+A comparison can be played as a whole on another Linux computer, so that several need not wait for one place:
+
+```
+scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=together --win top=1.0
+```
+
+HOST is a name that `ssh` knows. What follows it goes to `measure_expansion.py`. The script gives that computer a folder of its own with this very commit, which has to be pushed, sets it up, copies the maps and the first turns kept in `out/starts`, and starts nothing unless all of it is the same there. The results come back into `out/expansion`, for `versus`, `show` and `idle`.
+
+- It needs git, [uv](https://docs.astral.sh/uv/) and a Dominions 6 of its own that was started once. Nothing of the game is copied, its licence key least of all.
+- `RUN_WITH='...'` puts a job queue in front of the program there.
+- Never play one side of a comparison here and the other there.
+
+## Full games
+
+Three games of six bots each were played on to month 150, on small `bench` maps and while other programs worked:
+
+- **None ended by itself, so give a full game a last month.** One nation of eighteen was wiped out, in month 41. Between months 30 and 120 the largest nation mostly kept 15 to 21 lands. One then grew to more than 40, and had still not won.
+- **Late months are slow because of our bots.** For all six they need 0.4 seconds a month in the first year and 3 to 9 after month 50, often most of it for a single nation. Dominions itself stays at 2 to 3. A whole month goes from 3 seconds to between 6 and 13, and a game to month 150 took 13 to 29 minutes.
+- Memory is no limit: 0.47 GB for the game and up to 0.45 GB for our Python.
+- Dominions deletes the turn file of a nation that is wiped out. That counts as no lands, not as a broken game.
 
 ## Other tools
 

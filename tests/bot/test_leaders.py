@@ -24,7 +24,7 @@ def realm(*people, idle=None, nation=52):
     f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
     mine = {1, 2, 3, 4, 5}
     reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
-    return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
+    return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, borders={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
                            paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in mine})
 
 

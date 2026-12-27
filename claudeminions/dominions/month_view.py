@@ -8,17 +8,23 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import order_file as o
-from .constants import FOREST
+from .constants import CAVE, FOREST
 from .monthly_news import read_news
 from .player_knowledge import companies, enchantments, gods, hall_of_fame, look, scores, treaties
 
 PASS, RIVER, WALL = 1, 2, 4                                 # kinds of border in a map file, as bits
-SUMMER, FROZEN = (3, 4), (9, 10, 11)                        # the turn, counted within a year of twelve
+WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the turns, counted within a year of twelve, that are a degree warmer or colder
 
 
-def passable(border: int, turn: int) -> bool:
-    month = turn % 12
-    return not (border & WALL or border & RIVER and month not in FROZEN or border & PASS and month not in SUMMER)
+def chill(cold: int, ground: int, turn: int) -> int:
+    """How cold a land is this month: from 1 up there is snow and its rivers are frozen, below 0 its passes are open. *cold* is that of its
+    scales, *ground* the bits of a map file. Caves have no seasons."""
+    return cold + (0 if ground & CAVE else (turn % 12 in COLD) - (turn % 12 in WARM))
+
+
+def passable(border: int, one: int, other: int) -> bool:
+    """Whether an ordinary army gets over it, by how cold (`chill`) the lands on both sides are."""
+    return not (border & WALL or border & RIVER and min(one, other) < 1 or border & PASS and max(one, other) >= 0)
 
 
 def ways(start: int, near: Callable[[int], list[int]], mine: set[int]) -> dict[int, tuple[int, int]]:
@@ -68,9 +74,13 @@ class View:
         return [n for n in self.links.get(province, []) if n not in self.blocked and self.open(province, n)]
 
     def open(self, one: int, other: int) -> bool:
-        """Whether the border can be crossed. The months are those in which the game let our armies through:
-        rivers while frozen, mountain passes in high summer. A place much colder or warmer than usual can differ."""
-        return passable(self.borders.get(frozenset((one, other)), 0), self.orders.turn)
+        """Whether the border can be crossed: rivers while both sides are frozen, mountain passes while both are warm."""
+        return passable(self.borders.get(frozenset((one, other)), 0), self.chill(one), self.chill(other))
+
+    def chill(self, land: int) -> int:
+        """How cold a land is this month. One that we know nothing of is taken for mild."""
+        now = self.reports.get(land)
+        return chill(now.cold or 0 if now else 0, self.terrain.get(land, 0), self.orders.turn)
 
     def paths(self, start: int) -> dict[int, tuple[int, int]]:
         """Own provinces reachable through own land: province -> (steps, first step from there back to *start*)."""

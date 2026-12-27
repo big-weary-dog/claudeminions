@@ -201,7 +201,9 @@ class Match:
         return self.save_folder / pretender.file_name(nation or self.seats[0])
 
     def view(self, nation: int | None = None) -> View:
-        """What this player knows. Orders saved earlier this month are still there."""
+        """What this player knows. Orders saved earlier this month are still there. An OrderError if the player was wiped out."""
+        if not self.turn_file(nation).exists():
+            raise OrderError("There is no turn for this player any more: the nation was wiped out.")
         g = self.ground
         view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders, g.terrain)
         view.silent = set(self.about.get("silent", []))
@@ -227,17 +229,20 @@ class Match:
     def host(self, timeout: float = 120, replays: bool = True) -> Hosted:
         """End the month: the game checks every player's orders and carries them out. Without *replays* battles are not filmed,
         which makes a month with many of them several times faster."""
-        given = {n: self._saved(OrderFile.from_turn(self.turn_file(n))) for n in self.seats}
+        given = {n: self._saved(OrderFile.from_turn(self.turn_file(n))) for n in self.seats if self.turn_file(n).exists()}      # not of those wiped out
+        if not given:
+            raise MatchError("Nobody is left to play: every player was wiped out.")
         turn = next(iter(given.values())).turn
         given |= {n: v.orders for n, v in self._bots(turn).items()}
         for orders in given.values():
             orders.write(self.order_file(orders.nation))
-        before = self.turn_file().read_bytes()
+        state = self.save_folder / "ftherlnd"          # the whole game; a player's own file goes with the player
+        before = state.read_bytes()
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
         for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
             reel: list = []
             run = run_game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel) if replays else None)
-            if ENDED in run.log or run.code == 0 and self.turn_file().read_bytes() != before:
+            if ENDED in run.log or run.code == 0 and state.read_bytes() != before:
                 break
             for f, data in kept.items():
                 f.write_bytes(data)
@@ -248,7 +253,7 @@ class Match:
         out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log, gaps=self.gaps)
         if self.gaps:
             self.about.setdefault("gaps", []).extend(self.gaps)
-        if run.code != 0 or self.turn_file().read_bytes() == before or ENDED in run.log:
+        if run.code != 0 or state.read_bytes() == before or ENDED in run.log:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
             return out
         seen: list[Battle] = []
@@ -260,6 +265,8 @@ class Match:
             for name, kind in re.findall(rf"\*\*\* (\S+) the (.+) has an invalid host_order {PREACH} ", run.log):
                 self.about["silent"] = sorted({*self.about.get("silent", []), *(c.unit.kind for c in orders.commanders
                                                if c.name == name and game_tables.kind(c.unit.kind).name == kind)})
+            if not self.turn_file(n).exists():                  # wiped out this month
+                continue
             seen += [b for b in read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)
                      if n in b.sides and b.province not in {s.province for s in seen}]
         if replays:
@@ -291,7 +298,9 @@ class Match:
 
     def look(self, nation: int, turn: int = 0) -> tuple[View | None, str]:
         """The view of a player who is to move in month *turn* (0: whichever the file is of). No view and no reason means the
-        nation is gone: it has no lands. A reason means that its turn cannot be used."""
+        nation is gone: it has no lands, or the game took its turn file away. A reason means that its turn cannot be used."""
+        if not self.turn_file(nation).exists():
+            return None, ""
         try:
             view = self.view(nation)
             if not view.mine:

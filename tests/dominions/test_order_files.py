@@ -244,6 +244,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     game = hosted_game.Match(tmp_path, {"seats": [60], "map": "isle", "saved": {"60": fresh.turn}})
     game.order_file(60).parent.mkdir(parents=True)
     fresh.write(game.order_file(60))
+    game.turn_file(60).write_bytes(b"")                      # still in the game
     again = game.view(60).orders
     assert again is not fresh and again.forests == {3}
 
@@ -372,6 +373,7 @@ def test_rivers_and_passes_open_with_the_season():
     view = View.__new__(View)
     view.orders, view.links, view.blocked = SimpleNamespace(turn=7), {1: [2, 3, 4, 5, 6]}, {5}
     view.borders = {frozenset((1, 2)): 2, frozenset((1, 3)): 33, frozenset((1, 4)): 36}      # river, pass, wall
+    view.closed, view.reports, view.terrain = set(), {}, {}
     for turn, near in ((7, [6]), (10, [2, 6]), (15, [3, 6])):
         view.orders.turn = turn
         assert view.near(1) == near
@@ -409,6 +411,7 @@ def test_a_player_sees_only_what_the_manual_grants():
     seen = look(turn_file(), {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]})
     assert {n: r.seen for n, r in seen.items()} == {1: ("own",), 2: ("border",), 3: ("dominion", "border"), 4: ()}
     assert seen[1].defence == 1 and seen[1].population == 5000 and seen[1].scales["drain"] == 3
+    assert [seen[n].cold is None for n in (1, 2, 3, 4)] == [False, False, False, True]       # we feel the cold next door
     assert seen[4] == Report(4, ())                                     # a rival capital across the map: not a word
     assert (seen[2].holder, seen[2].defence, seen[2].fort) == (51, None, None)      # next door: the flag, not what is there
     assert (seen[2].scouted.units, seen[2].scouted.kinds) == (20, (40, 21)) and seen[3].scouted.units == 0

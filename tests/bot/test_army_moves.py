@@ -25,7 +25,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(win_chances, "targets", targets)
     monkeypatch.setattr(unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 
