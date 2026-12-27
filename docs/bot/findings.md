@@ -89,6 +89,32 @@ What reports tell, from 10,883 monthly looks in nine starts, against the garriso
 - The two types named never change unless the garrison does. So looking again teaches nothing about make-up, the larger doubt. "Militia, Archer" garrisons mostly hold some ten Heavy Infantry that nobody mentions.
 - On 16,974 attacks, `parted` is a little better than `taught`: skill 0.245 against 0.236, log-likelihood +0.0039 ± 0.0013. Knowing the garrison exactly would give 0.32. It takes 0.47 s a month against 0.08, and no game has been played with it.
 
+### Is the stated chance honest?
+
+Yes. Attacks on independents in games of 27 December; ± is two standard errors by start:
+
+| Maps | Attacks | `taught` said | Won | Skill | Average gap |
+|---|---|---|---|---|---|
+| bench_a, bench_b | 5,418 | 90.2% | 90.1% | 0.185 | 0.7% |
+| bench_c | 2,477 | 90.2% | 90.9% | 0.208 | 1.2% |
+| MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
+
+Small parties too: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+
+### What the scouted garrison costs, and why more scouts would not pay
+
+- With the true garrison, skill on bench_a and bench_b rises from 0.150 to 0.299 (rules and lessons refitted). Of that gap, types nobody named are 44%, leaders 26%, the number of men 19%, the shares of the two named types 13%. Scouts never tell the first, second or fourth.
+- Had every number been exact in the 24 MapNuke games (144 nations, 190 attacks lost), 29 attacks would have fallen below a chance of 0.7: 13 lost and 16 won. One more report from a scout inside does nearly the same. The whole garrison: 24 lost and 17 won.
+- Of 1,188 times that a party passed over a scouted land at under 0.7, the true number would have lifted 14 to 0.7 or more, on 10 lands; the same nation took 9 of them anyway, two months later on average. This covers the 61% of options where a later fight showed the garrison.
+
+### Tried on the forecast, and dropped
+
+Gains in log-likelihood on starts held out, ± two standard errors:
+
+- Averaging over the garrisons that reports allow, half and half with `taught`: +0.0050 ± 0.0032 on bench_a and bench_b, but +0.0017 ± 0.0034 on bench_c and +0.0022 ± 0.0028 on MapNuke maps. Among the tenth of attacks it liked least were 73 of the 190 lost ones; with `taught`, 76.
+- Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength, squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
+- Not tried: pursuit of the routed.
+
 ## Garrisons: estimate against truth
 
 Checked in two games against the host's own file, on all 1,281 inexact reports.
