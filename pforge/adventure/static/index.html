@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominions, Text Adventure Edition</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"><div id="status" aria-label="Your realm"></div><div id="tabs" role="tablist" aria-label="Views"></div></header>
+<div id="desk">
+<section id="tale">
+<main id="story" role="log" aria-live="polite" tabindex="0" aria-label="The story"></main>
+<form id="ask" autocomplete="off">
+  <ol id="choices"></ol>
+  <label><span aria-hidden="true">&gt;</span><input id="words" aria-label="Pick a number or type a command" maxlength="200" spellcheck="false" placeholder="a number, or help"></label>
+</form>
+</section>
+<section id="board" aria-live="off" tabindex="-1" hidden></section>
+<section id="chart" aria-label="The map" hidden>
+  <div id="planes" role="group" aria-label="Realms"></div>
+  <div id="frame"><canvas id="canvas" aria-label="Map of the known world. Type map for the same in words."></canvas><p id="tip" hidden></p></div>
+  <ul id="legend"></ul>
+</section>
+</div>
+<script src="map.js"></script>
+<script src="app.js"></script>
+<script src="theatre.js"></script>
+<script src="desk.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

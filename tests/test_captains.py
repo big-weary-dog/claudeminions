@@ -1,0 +1,153 @@
+"""Who is a captain, who is a scout, and how soldiers and those who lead them come together."""
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+
+from pforge.dominions.install import find_install
+from pforge.players import codes, gamedata
+from pforge.players.ask import captains, means
+from pforge.players.brain import errands, leading
+
+pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+
+
+def someone(number, kind, land, order=codes.DEFEND):
+    return SimpleNamespace(number=number, name=f"No. {number}", order=order, unit=SimpleNamespace(kind=kind, province=land, number=1000 + number))
+
+
+def realm(*people, idle=None, nation=52):
+    """Lands 1 to 5 in a row are ours and 1 is the capital; 6, at the end, is free. *idle* says how many wait for a leader in each land."""
+    why_not = lambda c, what: "" if what == codes.PREACH and gamedata.kind(c.unit.kind).priest else "no"             # noqa: E731
+    soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18, rider=0)
+                for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
+    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
+    mine = {1, 2, 3, 4, 5}
+    reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
+    return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
+                           paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in mine})
+
+
+@pytest.mark.parametrize("nation, captain", [(52, 2118), (61, 148), (70, 2467), (80, 283)])
+def test_a_captain_who_can_hide_is_no_scout(nation, captain):
+    kind = gamedata.kind(captain)
+    assert kind.stealthy and kind.leads >= 40
+    view = realm(someone(1, captain, 4), nation=nation)
+    assert errands.household(view, {}) == []                    # and so _errands sends them for soldiers
+
+
+@pytest.mark.parametrize("scout", [430, 426, 1963, 786])
+def test_scouts_still_look_around(scout):
+    order, = errands.household(realm(someone(1, scout, 5)), {})
+    assert (order["do"], order["to"]) == ("sneak", 6)
+
+
+def test_harpies_who_lead_a_handful_count_as_scouts():
+    """Pangaea hired one harpy after another, since nobody who can lead was counted."""
+    view = realm(someone(1, 430, 5), someone(2, 2118, 2), someone(3, 429, 3))
+    assert captains.spies(view) == 2                                       # the harpy and the assassin
+
+
+def test_captains_are_not_hired_as_scouts(monkeypatch):
+    monkeypatch.setattr(captains.hiring, "hiring", lambda view, n: {"commanders": {2118: 30, 430: 35}, "troops": {}})
+    assert captains.scout(None, 1) == (430, 35)
+
+
+@pytest.fixture
+def nobody_to_hire(monkeypatch):
+    monkeypatch.setattr(captains, "leader", lambda view, n: None)
+
+
+def went(view, moved=frozenset(), mason=0):
+    go = SimpleNamespace(paths=lambda to, who: view.paths(to))              # everybody walks one land a month
+    trips, coming = leading.fetch(view, go, moved, mason)
+    return {a["who"]: a["to"] for a in trips}, dict(coming)
+
+
+def test_captains_next_door_fetch_the_soldiers(nobody_to_hire):
+    """282 satyrs stood in the capital of Pangaea from month 5 to 12 while these two sat idle a march away."""
+    view = realm(someone(13, 2118, 2), someone(274, 2118, 2), idle={1: 282})
+    assert went(view) == ({13: 1, 274: 1}, {1: 100})
+    assert went(view, moved={13}, mason=274) == ({}, {})
+
+
+def test_nobody_comes_from_afar_where_a_captain_can_be_hired(monkeypatch):
+    view = realm(someone(1, 2118, 4), someone(2, 2118, 2), idle={1: 200})
+    monkeypatch.setattr(captains, "leader", lambda view, n: (2118, 60))
+    assert went(view) == ({2: 1}, {1: 50})
+    monkeypatch.setattr(captains, "leader", lambda view, n: (2118, 600))                          # too dear
+    assert went(view) == ({2: 1, 1: 3}, {1: 50})
+
+
+def test_no_more_captains_go_than_there_are_soldiers(nobody_to_hire):
+    assert went(realm(someone(1, 2118, 2), someone(2, 2118, 2), idle={1: 40, 3: 20})) == ({1: 1, 2: 3}, {1: 50, 3: 50})
+    assert went(realm(someone(1, 2118, 2), idle={1: 5})) == ({}, {})
+    assert went(realm(someone(1, 2118, 1), idle={3: 60})) == ({}, {})                            # one stays for the recruits
+
+
+def test_a_local_captain_is_hired_unless_one_is_about_to_come(monkeypatch):
+    monkeypatch.setattr(captains, "leader", lambda view, n: (2118, 60))
+    view = realm(idle={1: 60, 3: 60})
+    assert leading.hires(view, Counter()) == [{"do": "hire", "at": 3, "commanders": {"2118": 1}}]    # the fort at 1 hires for itself
+    assert leading.hires(view, Counter({3: 80})) == []
+    view.orders.gold, view.reports[1].fort = 100, False
+    assert len(leading.hires(view, Counter())) == 1                                              # there is gold for one
+
+
+def soldiers(*kinds):
+    return [SimpleNamespace(kind=k) for k in kinds]
+
+
+def test_a_big_army_is_shared_out_among_the_captains_beside_it():
+    big, idle = someone(1, 34, 2), someone(2, 34, 2)
+    got = leading.share([(big, soldiers(*[38] * 40, *[17] * 20)), (idle, [])], band=200)
+    assert got[0] == {"do": "dismiss", "who": 1}
+    assert [a["troops"] for a in got[1:]] == [{"38": 20, "17": 10}] * 2
+
+
+def test_what_makes_only_one_party_stays_together():
+    assert not leading.share([(someone(1, 34, 2), soldiers(*[38] * 10)), (someone(2, 34, 2), [])], band=2000)
+
+
+def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
+    from pforge.players.brain import faith
+    m = SimpleNamespace(f=SimpleNamespace(turn=9, army=lambda c: [1] if c.number == 1 else []), memory={"mason": 2})
+    assert [faith.at_leisure(m, someone(n, 34, 2)) for n in (1, 2, 3)] == [False, False, True]
+
+
+def test_whoever_marches_off_leads_nobody_here():
+    view = realm(someone(1, 34, 2, codes.MOVE), someone(2, 34, 3))
+    assert [len(captains.staying(view, n, set())) for n in (2, 3)] == [0, 1]
+
+
+def fort(monkeypatch, win=0.9, claimed=(), room=0, sent=None):
+    """Whether the capital hires a captain in month 6 for three mammoths, whom nobody could lead, with a land beside it won so often."""
+    from pforge.players.brain import buying, commanders, forecast, prizes
+    from pforge.players.brain.month import Month
+    from pforge.players.brain.temper import STEWARD, tuned
+    view = realm(nation=71)
+    view.orders.turn, view.orders.provinces[1] = 6, SimpleNamespace(commanders=[], troops=[])
+    monkeypatch.setattr(captains, "leader", lambda view, n: (34, 60))
+    monkeypatch.setattr(means, "means", lambda view, n: means.Means(200, 100, 1))
+    monkeypatch.setattr(buying, "BUYER", lambda m, n, gold, elite, have: {419: 3})
+    monkeypatch.setattr(prizes, "PRIZE", lambda m: lambda t: 500.0)
+    monkeypatch.setattr(commanders, "room", lambda m, n: room)
+    monkeypatch.setattr(forecast, "care", lambda m, t: 1)
+    monkeypatch.setattr(forecast, "targets", lambda m, team, n, more: [
+        SimpleNamespace(land=6, odds=1.0, holder=0, curve=SimpleNamespace(chance=lambda odds, nation, men: win))] if more == {419: 3} else [])
+    hired = {}
+    for version in ("crowd", "winning"):
+        m = Month(view, tuned(STEWARD, {"officers": version}), {"sent out": dict(sent or {})})
+        m.claimed |= set(claimed)
+        hired[version] = commanders.OFFICERS(m, 1, waiting=3)
+    assert not hired["crowd"]
+    return hired["winning"]
+
+
+def test_a_few_good_soldiers_get_a_captain_if_they_could_win_a_land(monkeypatch):
+    assert fort(monkeypatch)
+    assert not fort(monkeypatch, win=0.5)                       # they could not
+    assert not fort(monkeypatch, claimed=[6])                   # somebody else goes there
+    assert not fort(monkeypatch, room=40)                       # a captain at home has room for them
+    assert not fort(monkeypatch, sent={"1": 5})                 # last month's place went to a captain already, now it is a mage's turn
+    assert fort(monkeypatch, sent={"1": 4})

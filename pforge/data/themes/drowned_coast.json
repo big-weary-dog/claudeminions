@@ -1,0 +1,29 @@
+{
+  "label": "Drowned Coast",
+  "help": "Fens, tidal flats and rotting causeways.",
+  "terrain": {
+    "plains": 33,
+    "farm": 11,
+    "forest": 16,
+    "highland": 4,
+    "mountain": 2,
+    "swamp": 27,
+    "waste": 7
+  },
+  "names": "drowned",
+  "temperature": 0.05,
+  "moisture": 0.55,
+  "clustering": 1.2,
+  "palette": {
+    "mood": "drowned",
+    "rivers": 1.5,
+    "mountains": 0.5
+  },
+  "landform_hint": "river_deltas",
+  "water_terrain": {
+    "sea": 0.5,
+    "deep": 0.12,
+    "kelp": 0.28,
+    "gorge": 0.1
+  }
+}

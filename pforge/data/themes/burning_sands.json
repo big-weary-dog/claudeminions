@@ -1,0 +1,21 @@
+{
+  "label": "Burning Sands",
+  "help": "Dune seas and salt pans, with farmland clinging to the rivers.",
+  "terrain": {
+    "plains": 36,
+    "farm": 13,
+    "forest": 5,
+    "highland": 10,
+    "mountain": 6,
+    "swamp": 2,
+    "waste": 28
+  },
+  "names": "desert",
+  "temperature": 0.7,
+  "moisture": -0.55,
+  "clustering": 1.3,
+  "palette": {
+    "mood": "desert",
+    "rivers": 0.7
+  }
+}

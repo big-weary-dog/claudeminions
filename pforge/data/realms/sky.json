@@ -1,0 +1,41 @@
+{
+ "label": "The High Winds",
+ "help": "Islands of cloud with good land on them. A road over everybody's head, worth holding for its own sake.",
+ "role": "crossing",
+ "size": [0.18, 0.32],
+ "gulf": "clouds",
+ "shapes": {"shards": 3, "loop": 2, "wheel": 2, "spiral": 1, "crescent": 1, "petals": 1},
+ "terrain": {"plains": [4, 7], "highland": [1, 3], "mountain": [0.5, 2], "farm": [0, 1], "forest": [0, 1]},
+ "wealth": [0.7, 1.1],
+ "guard": [1.2, 1.5],
+ "gates": {"doors": 1},
+ "twists": {"shattered": 3, "toll_lord": 3, "second_doors": 1, "safe_harbour": 1, "civil_war": 2},
+ "rosters": [
+  {"name": "the Storm Guard", "weight": 3, "units": ["Harpy", "Storm Guard", "Wind Rider", "Storm Drake"], "leaders": ["Storm Guard", "Storm General", "Wind Lord"]},
+  {"name": "the Eagle Kings", "weight": 2, "units": ["Harpy", "Wind Rider", "Great Eagle", "Gryphon"], "leaders": ["Eagle King", "Wind Lord"]},
+  {"name": "the Bright Choir", "weight": 2, "units": ["Storm Guard", "Valkyrie", "Gryphon", "Celestial Gryphon"], "leaders": ["Valkyrie", "Storm General", "Fallen Angel"]},
+  {"name": "the Tempest", "weight": 2, "units": ["Black Harpy", "Cloud Vila", "Storm Drake", "Air Elemental"], "leaders": ["Cloud Vila", "Storm Demon"]}
+ ],
+ "sites": {
+  "outer": ["Cave of Clouds", "Whisperwind Tower", "Wind Spire", "Cloud Pillars", "Canyon of Wild Winds"],
+  "inner": ["The Doom Cloud", "Canyon of Playful Winds", "Mountain of Playful Sylphs", "Skysplit Oak"],
+  "heart": ["The Storm Underneath", "The Whirlwind of Cyclon"],
+  "recruit": ["Cloud Abode"]
+ },
+ "names": {
+  "realm": ["{root} Above", "The {adj} Heights", "{root} of the {adj} Winds"],
+  "start": ["Aer", "Zeph", "Bor", "Sul", "Hal", "Cir", "Thun", "Alt", "Vael", "Eur", "Not", "Aq", "Sta", "Il"],
+  "middle": ["i", "a", "o", "u", "ia", "e"],
+  "end": ["mir", "thal", "vane", "rus", "los", "yon", "dor", "rion", "phyr", "nim", "tos", "wind"],
+  "adjectives": ["Shining", "Windward", "Thundering", "Golden", "Endless", "Sunlit", "Roaring", "Drifting", "Topless", "Feathered", "Howling", "Pale", "Leeward", "Crowned", "Wheeling"],
+  "gate": ["Stair", "Perch", "Ladder", "Ledge", "Beacon"],
+  "heart": ["Aerie", "Eye", "Anvil", "Summit", "Bastion"],
+  "land": ["Isle", "Nest", "Reach", "Shelf", "Crag", "Terrace", "Bluff", "Spire", "Gale", "Heights", "Roost", "Drift", "Vane", "Mead"]
+ },
+ "palettes": [
+  {"name": "noon", "weight": 3, "ground": ["8cac68", "6c8c5a"], "ridge": "c8bca4", "growth": "4a8a54", "waste": "c0a478", "farm": "dcc060", "gulf": ["f4f8fc", "b0c8e0", "4a86c4"], "glow": "fff0b0", "light": "ffffff"},
+  {"name": "sunset", "weight": 2, "ground": ["9ca468", "788250"], "ridge": "ccac98", "growth": "5c7c4c", "waste": "b87c60", "farm": "e4b850", "gulf": ["fff0d8", "dca894", "76688e"], "glow": "ffcc7a", "light": "fff0d4"},
+  {"name": "thunderhead", "weight": 2, "ground": ["7c9474", "5c7060"], "ridge": "b0b4b8", "growth": "3c7458", "waste": "706474", "farm": "bcac70", "gulf": ["b8c4d0", "5c6a80", "1e2838"], "glow": "c4e4ff", "light": "eaf4ff"}
+ ],
+ "story": ["Over the clouds hangs {name}, and {host} let nobody pass for free.", "A stair climbs to {name}. Whoever takes it from {host} can come down anywhere."]
+}

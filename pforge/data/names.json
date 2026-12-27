@@ -1,0 +1,898 @@
+{
+ "nouns": {
+  "plains": [
+   "Plains",
+   "Fields",
+   "Downs",
+   "Meadows",
+   "Steppe",
+   "Marches",
+   "Leas",
+   "Reach",
+   "Vale",
+   "Commons"
+  ],
+  "farm": [
+   "Farms",
+   "Granges",
+   "Acres",
+   "Orchards",
+   "Furrows",
+   "Tithelands",
+   "Harvests",
+   "Mills",
+   "Pastures"
+  ],
+  "forest": [
+   "Forest",
+   "Woods",
+   "Weald",
+   "Grove",
+   "Thicket",
+   "Timbers",
+   "Wildwood",
+   "Boughs",
+   "Hollow"
+  ],
+  "highland": [
+   "Highlands",
+   "Hills",
+   "Tors",
+   "Fells",
+   "Heights",
+   "Crags",
+   "Bluffs",
+   "Uplands"
+  ],
+  "mountain": [
+   "Mountains",
+   "Peaks",
+   "Teeth",
+   "Crown",
+   "Horns",
+   "Spires",
+   "Summit",
+   "Shoulders"
+  ],
+  "swamp": [
+   "Swamp",
+   "Mire",
+   "Fens",
+   "Bog",
+   "Marsh",
+   "Quagmire",
+   "Sloughs",
+   "Mudflats"
+  ],
+  "waste": [
+   "Wastes",
+   "Barrens",
+   "Badlands",
+   "Desolation",
+   "Scar",
+   "Emptiness",
+   "Flats",
+   "Ruin"
+  ],
+  "sea": [
+   "Sea",
+   "Waters",
+   "Sound",
+   "Bay",
+   "Shallows",
+   "Straits",
+   "Gulf",
+   "Current"
+  ],
+  "deep": [
+   "Deeps",
+   "Abyss",
+   "Trench",
+   "Fathoms",
+   "Dark",
+   "Gulf",
+   "Maw"
+  ],
+  "kelp": [
+   "Kelp",
+   "Gardens",
+   "Tangle",
+   "Fronds",
+   "Weedbeds",
+   "Swaying Wood"
+  ],
+  "gorge": [
+   "Gorge",
+   "Chasm",
+   "Ridges",
+   "Reefs",
+   "Shelf",
+   "Drop-off"
+  ],
+  "cave": [
+   "Caves",
+   "Caverns",
+   "Halls",
+   "Galleries",
+   "Vaults",
+   "Warrens"
+  ],
+  "cave_forest": [
+   "Fungal Wood",
+   "Glowcaps",
+   "Pale Grove",
+   "Sporeland",
+   "Rootways",
+   "Mushroom Forest"
+  ],
+  "cave_highland": [
+   "Stalagmites",
+   "Ledges",
+   "Buried Peaks",
+   "Undercrags",
+   "Pillars"
+  ],
+  "cave_swamp": [
+   "Drip Caves",
+   "Seep",
+   "Wet Dark",
+   "Sunless Pools",
+   "Weeping Vaults"
+  ],
+  "cave_waste": [
+   "Crystal Caves",
+   "Glass Halls",
+   "Shardlands",
+   "Glittering Dark",
+   "Geodes"
+  ],
+  "cave_wall": [
+   "Bedrock",
+   "Living Stone",
+   "Solid Dark",
+   "Roots of the World",
+   "Old Stone"
+  ],
+  "throne": [
+   "Sanctum",
+   "Altar",
+   "Pinnacle",
+   "Temple",
+   "Oracle",
+   "Monolith",
+   "Sepulchre",
+   "Shrine",
+   "Seat"
+  ],
+  "capital": [
+   "Keep",
+   "Citadel",
+   "Hearth",
+   "Court",
+   "Hold",
+   "Gates",
+   "Heartland"
+  ]
+ },
+ "suffixes": {
+  "plains": [
+   "field",
+   "mead",
+   "dale",
+   "march",
+   "lea",
+   "ham"
+  ],
+  "farm": [
+   "acre",
+   "ton",
+   "stead",
+   "wick",
+   "garth"
+  ],
+  "forest": [
+   "wood",
+   "holt",
+   "shaw",
+   "weald",
+   "grove"
+  ],
+  "highland": [
+   "fell",
+   "tor",
+   "down",
+   "crag",
+   "ridge"
+  ],
+  "mountain": [
+   "peak",
+   "horn",
+   "spire",
+   "mount"
+  ],
+  "swamp": [
+   "mire",
+   "fen",
+   "marsh",
+   "slough"
+  ],
+  "waste": [
+   "waste",
+   "scar",
+   "bane",
+   "barrow"
+  ],
+  "sea": [
+   "mere",
+   "sound",
+   "tide",
+   "water"
+  ],
+  "deep": [
+   "deep",
+   "fathom",
+   "maw"
+  ],
+  "kelp": [
+   "weed",
+   "frond"
+  ],
+  "gorge": [
+   "reef",
+   "rift",
+   "shelf"
+  ],
+  "cave": [
+   "delve",
+   "hollow",
+   "den"
+  ],
+  "cave_forest": [
+   "cap",
+   "root",
+   "spore"
+  ],
+  "cave_highland": [
+   "ledge",
+   "spur"
+  ],
+  "cave_swamp": [
+   "drip",
+   "seep"
+  ],
+  "cave_waste": [
+   "shard",
+   "glass"
+  ],
+  "throne": [
+   "throne",
+   "seat",
+   "shrine"
+  ],
+  "capital": [
+   "hold",
+   "keep",
+   "gard"
+  ]
+ },
+ "banks": {
+  "classic": {
+   "start": [
+    "Al",
+    "Bra",
+    "Cor",
+    "Dun",
+    "Er",
+    "Gar",
+    "Hal",
+    "Kar",
+    "Lor",
+    "Mar",
+    "Nor",
+    "Or",
+    "Pel",
+    "Ros",
+    "Sar",
+    "Tor",
+    "Ul",
+    "Val",
+    "Wen",
+    "Yor"
+   ],
+   "middle": [
+    "an",
+    "ar",
+    "el",
+    "en",
+    "i",
+    "o",
+    "ur"
+   ],
+   "end": [
+    "dan",
+    "dor",
+    "eth",
+    "gard",
+    "ia",
+    "ien",
+    "mar",
+    "mond",
+    "oth",
+    "ram",
+    "ria",
+    "wyn"
+   ],
+   "stems": [
+    "Ash",
+    "Black",
+    "Bright",
+    "Cold",
+    "Crow",
+    "Elder",
+    "Fair",
+    "Fox",
+    "Grey",
+    "Hart",
+    "Iron",
+    "Kings",
+    "Long",
+    "Oak",
+    "Raven",
+    "Red",
+    "Stone",
+    "Thorn",
+    "White",
+    "Wolf"
+   ],
+   "adjectives": [
+    "Ancient",
+    "Broken",
+    "Golden",
+    "Silent",
+    "Forgotten",
+    "Green",
+    "Lonely",
+    "Old",
+    "Quiet",
+    "Weathered",
+    "Windswept",
+    "Disputed",
+    "Hallowed"
+   ],
+   "worlds": [
+    "{root}",
+    "The Realms of {root}",
+    "Crowns of {root}",
+    "The {root} Succession",
+    "War for {root}"
+   ],
+   "lore": [
+    "The old Pantokrator is gone from {root}, and every hedge king has begun to dream of godhood.",
+    "For an age {root} kept its peace. Then the sky went quiet."
+   ]
+  },
+  "norse": {
+   "start": [
+    "Hel",
+    "Bjor",
+    "Skal",
+    "Grim",
+    "Jot",
+    "Thra",
+    "Ulf",
+    "Frei",
+    "Sig",
+    "Hrim",
+    "Vid",
+    "Nid",
+    "Asg",
+    "Stor",
+    "Varg",
+    "Yms"
+   ],
+   "middle": [
+    "a",
+    "i",
+    "u",
+    "nir",
+    "ar"
+   ],
+   "end": [
+    "gard",
+    "heim",
+    "fjord",
+    "vik",
+    "dal",
+    "nes",
+    "mark",
+    "borg",
+    "stad",
+    "lund"
+   ],
+   "stems": [
+    "Frost",
+    "Ice",
+    "Winter",
+    "Wolf",
+    "Bear",
+    "Rime",
+    "Snow",
+    "Pale",
+    "Bone",
+    "Bitter",
+    "Storm",
+    "Raven",
+    "Hoar"
+   ],
+   "adjectives": [
+    "Frozen",
+    "Howling",
+    "Bitter",
+    "White",
+    "Sleeping",
+    "Icebound",
+    "Sunless",
+    "Pale",
+    "Merciless",
+    "Ragged"
+   ],
+   "worlds": [
+    "{root}",
+    "The Long Winter of {root}",
+    "{root} Under Ice",
+    "Fimbul {root}"
+   ],
+   "lore": [
+    "In {root} the sun has not risen properly for nine years, and the giants count that a good sign.",
+    "The ice walks south over {root}, and what it carries is older than the gods."
+   ]
+  },
+  "desert": {
+   "start": [
+    "Az",
+    "Ba",
+    "Dha",
+    "Ish",
+    "Ka",
+    "Kha",
+    "Mu",
+    "Na",
+    "Qa",
+    "Ra",
+    "Sha",
+    "Su",
+    "Ta",
+    "Um",
+    "Za",
+    "Hab"
+   ],
+   "middle": [
+    "a",
+    "i",
+    "ir",
+    "u",
+    "ash"
+   ],
+   "end": [
+    "bad",
+    "dar",
+    "har",
+    "ir",
+    "kesh",
+    "mun",
+    "nar",
+    "qar",
+    "rah",
+    "shur",
+    "tan",
+    "zar"
+   ],
+   "stems": [
+    "Sun",
+    "Sand",
+    "Salt",
+    "Dust",
+    "Brass",
+    "Amber",
+    "Bone",
+    "Scorpion",
+    "Jackal",
+    "Mirage",
+    "Copper",
+    "Dry"
+   ],
+   "adjectives": [
+    "Sunken",
+    "Burning",
+    "Shifting",
+    "Thirsting",
+    "Gilded",
+    "Bleached",
+    "Buried",
+    "Endless",
+    "Singing",
+    "Cracked"
+   ],
+   "worlds": [
+    "{root}",
+    "The Sands of {root}",
+    "{root} the Thirsting",
+    "A Thousand Suns over {root}"
+   ],
+   "lore": [
+    "{root} was a garden once. The wells remember, and the wells are for sale.",
+    "Caravans crossing {root} no longer ask who rules it, only who holds the water."
+   ]
+  },
+  "sylvan": {
+   "start": [
+    "Ael",
+    "Bri",
+    "Cae",
+    "Ely",
+    "Fen",
+    "Gwy",
+    "Ilm",
+    "Lla",
+    "Mel",
+    "Nym",
+    "Oda",
+    "Rhi",
+    "Syl",
+    "Tir",
+    "Wyl"
+   ],
+   "middle": [
+    "a",
+    "e",
+    "ia",
+    "o",
+    "wy"
+   ],
+   "end": [
+    "andra",
+    "dell",
+    "iel",
+    "ion",
+    "lith",
+    "loth",
+    "mere",
+    "wen",
+    "wyth",
+    "ora"
+   ],
+   "stems": [
+    "Moss",
+    "Fern",
+    "Elm",
+    "Willow",
+    "Moon",
+    "Briar",
+    "Honey",
+    "Dew",
+    "Leaf",
+    "Stag",
+    "Owl",
+    "Bramble",
+    "Ivy"
+   ],
+   "adjectives": [
+    "Whispering",
+    "Moonlit",
+    "Tangled",
+    "Dreaming",
+    "Verdant",
+    "Hidden",
+    "Enchanted",
+    "Mossy",
+    "Laughing",
+    "Wandering"
+   ],
+   "worlds": [
+    "{root}",
+    "The Green Dream of {root}",
+    "Boughs of {root}",
+    "{root} Everleaf"
+   ],
+   "lore": [
+    "The forests of {root} have outlived three gods and are not impressed by the candidates for a fourth.",
+    "Paths move in {root}. So, lately, do the trees."
+   ]
+  },
+  "drowned": {
+   "start": [
+    "Aby",
+    "Cth",
+    "Dag",
+    "Ery",
+    "Ily",
+    "Lyr",
+    "Myr",
+    "Nau",
+    "Oce",
+    "Pel",
+    "Rly",
+    "Sel",
+    "Thal",
+    "Ul",
+    "Yss"
+   ],
+   "middle": [
+    "a",
+    "e",
+    "o",
+    "y",
+    "th"
+   ],
+   "end": [
+    "a",
+    "eia",
+    "issa",
+    "mar",
+    "nos",
+    "oth",
+    "ralis",
+    "thys",
+    "uun",
+    "yra"
+   ],
+   "stems": [
+    "Salt",
+    "Tide",
+    "Foam",
+    "Pearl",
+    "Brine",
+    "Coral",
+    "Kraken",
+    "Drift",
+    "Gull",
+    "Wreck",
+    "Storm",
+    "Shell"
+   ],
+   "adjectives": [
+    "Drowned",
+    "Sunken",
+    "Tidal",
+    "Brackish",
+    "Storm-wracked",
+    "Pearly",
+    "Restless",
+    "Fathomless",
+    "Rusted",
+    "Lost"
+   ],
+   "worlds": [
+    "{root}",
+    "The Drowning of {root}",
+    "{root} Beneath the Waves",
+    "Tides of {root}"
+   ],
+   "lore": [
+    "Every spring tide takes another mile of {root} and gives back something that walks.",
+    "The bells of old {root} still ring at low water."
+   ]
+  },
+  "dread": {
+   "start": [
+    "Bal",
+    "Cra",
+    "Dre",
+    "Gor",
+    "Mal",
+    "Mor",
+    "Nec",
+    "Osk",
+    "Rav",
+    "Skor",
+    "Tha",
+    "Ur",
+    "Vex",
+    "Zar",
+    "Kul"
+   ],
+   "middle": [
+    "a",
+    "ga",
+    "o",
+    "u",
+    "ra"
+   ],
+   "end": [
+    "akh",
+    "dun",
+    "gore",
+    "gul",
+    "kar",
+    "moth",
+    "rak",
+    "thul",
+    "ur",
+    "vane",
+    "zul"
+   ],
+   "stems": [
+    "Blight",
+    "Bone",
+    "Blood",
+    "Crow",
+    "Dread",
+    "Gloom",
+    "Grave",
+    "Plague",
+    "Rot",
+    "Rust",
+    "Skull",
+    "Tomb",
+    "Ash"
+   ],
+   "adjectives": [
+    "Cursed",
+    "Blighted",
+    "Haunted",
+    "Rotting",
+    "Hungry",
+    "Ashen",
+    "Forsaken",
+    "Weeping",
+    "Unburied",
+    "Festering"
+   ],
+   "worlds": [
+    "{root}",
+    "The Ruin of {root}",
+    "{root} Unhallowed",
+    "The Last Days of {root}"
+   ],
+   "lore": [
+    "The dead of {root} have stopped waiting for a god and begun to elect one.",
+    "Nothing grows in {root} except ambition."
+   ]
+  },
+  "ember": {
+   "start": [
+    "Aby",
+    "Bra",
+    "Cin",
+    "Fla",
+    "Ign",
+    "Kal",
+    "Mag",
+    "Pyr",
+    "Sco",
+    "Sul",
+    "Vol",
+    "Ash",
+    "Ru",
+    "Vul"
+   ],
+   "middle": [
+    "a",
+    "i",
+    "o",
+    "u",
+    "ar"
+   ],
+   "end": [
+    "ash",
+    "cor",
+    "dera",
+    "gar",
+    "ion",
+    "mar",
+    "nax",
+    "rax",
+    "thos",
+    "tar",
+    "vus"
+   ],
+   "stems": [
+    "Ash",
+    "Cinder",
+    "Ember",
+    "Flame",
+    "Forge",
+    "Slag",
+    "Smoke",
+    "Soot",
+    "Brand",
+    "Obsidian",
+    "Char",
+    "Coal"
+   ],
+   "adjectives": [
+    "Smouldering",
+    "Scorched",
+    "Molten",
+    "Smoking",
+    "Blackened",
+    "Cracked",
+    "Glowing",
+    "Sulphurous",
+    "Ruddy",
+    "Seething"
+   ],
+   "worlds": [
+    "{root}",
+    "The Forge of {root}",
+    "{root} Burning",
+    "Ashes of {root}"
+   ],
+   "lore": [
+    "The mountains of {root} have been talking to one another, in fire.",
+    "They say the last god is buried under {root}, and that the smoke is his breathing."
+   ]
+  },
+  "highland": {
+   "start": [
+    "Ard",
+    "Ben",
+    "Cairn",
+    "Dru",
+    "Glen",
+    "Inver",
+    "Kil",
+    "Loch",
+    "Mac",
+    "Strath",
+    "Tul",
+    "Bal",
+    "Craig",
+    "Dal"
+   ],
+   "middle": [
+    "a",
+    "e",
+    "i",
+    "na"
+   ],
+   "end": [
+    "ach",
+    "airn",
+    "och",
+    "more",
+    "nish",
+    "ross",
+    "garry",
+    "gorm",
+    "lin",
+    "mory"
+   ],
+   "stems": [
+    "Eagle",
+    "Granite",
+    "Heather",
+    "Slate",
+    "Storm",
+    "Goat",
+    "High",
+    "Flint",
+    "Cloud",
+    "Wind",
+    "Rook"
+   ],
+   "adjectives": [
+    "High",
+    "Misty",
+    "Craggy",
+    "Windswept",
+    "Proud",
+    "Lofty",
+    "Steep",
+    "Cloudbound",
+    "Stubborn",
+    "Echoing"
+   ],
+   "worlds": [
+    "{root}",
+    "The Roof of {root}",
+    "Thanes of {root}",
+    "{root} Above the Clouds"
+   ],
+   "lore": [
+    "In {root} every valley has a king, and every king has a grudge.",
+    "The passes of {root} open for half the year, and so do its wars."
+   ]
+  }
+ }
+}

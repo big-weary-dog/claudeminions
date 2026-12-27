@@ -1,0 +1,22 @@
+{
+  "label": "Classic",
+  "help": "A temperate, balanced world close to what most multiplayer maps use.",
+  "terrain": {
+    "plains": 39,
+    "farm": 15,
+    "forest": 17,
+    "highland": 7,
+    "mountain": 8,
+    "swamp": 7,
+    "waste": 7
+  },
+  "names": "classic",
+  "temperature": 0,
+  "moisture": 0,
+  "clustering": 1,
+  "palette": {
+    "mood": "temperate"
+  },
+  "large": 0.28,
+  "small": 0.12
+}

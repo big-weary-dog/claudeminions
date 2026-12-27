@@ -1,0 +1,23 @@
+{
+  "label": "Golden Age",
+  "help": "Rich farmland and broad plains. Big incomes, big armies.",
+  "terrain": {
+    "plains": 43,
+    "farm": 28,
+    "forest": 14,
+    "highland": 6,
+    "mountain": 4,
+    "swamp": 3,
+    "waste": 2
+  },
+  "names": "classic",
+  "temperature": 0.1,
+  "moisture": 0.05,
+  "clustering": 0.9,
+  "palette": {
+    "mood": "golden",
+    "mountains": 0.7
+  },
+  "large": 0.32,
+  "small": 0.06
+}

@@ -1,0 +1,7 @@
+"""AI-against-AI games in the real Dominions 6, to see how our maps actually play."""
+from .play import available, home_kinds, pick_nations, ready, run_game
+from .record import Event, GameLog, Turn
+from .tournament import Result, analyse, compare, latin_square, tournament
+
+__all__ = ["run_game", "tournament", "analyse", "compare", "latin_square", "Result", "GameLog", "Turn", "Event",
+           "available", "home_kinds", "pick_nations", "ready"]

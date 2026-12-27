@@ -1,0 +1,42 @@
+{
+ "label": "The Void",
+ "help": "Shards of rock among the stars. Poor land, but a step here is a week's march above, and horrors know it.",
+ "role": "crossing",
+ "size": [0.16, 0.30],
+ "gulf": "stars",
+ "shapes": {"shards": 3, "wheel": 2, "loop": 2, "bridge": 1.5, "spiral": 1.5, "petals": 1, "maze": 1},
+ "terrain": {"plains": [3, 5], "waste": [2, 4], "highland": [0.5, 2], "forest": [0.2, 1.2]},
+ "wealth": [0.08, 0.2],
+ "guard": [0.9, 1.15],
+ "gates": {"doors": 1},
+ "twists": {"long_bridge": 2, "shattered": 2, "safe_harbour": 3, "toll_lord": 2, "second_doors": 2, "civil_war": 1},
+ "rosters": [
+  {"name": "the Hungry Ones", "weight": 3, "units": ["False Horror", "Lesser Horror", "Float Cat Horror", "Horror"], "leaders": ["Lesser Horror", "Mind Slime Horror", "Horror"]},
+  {"name": "the Things Outside", "weight": 3, "units": ["Vile Thing", "Thing From Beyond", "Thing From The Void", "Elder Thing"], "leaders": ["Elder Thing", "Thing From The Void", "Thing That Should Not Be"]},
+  {"name": "the Clicking Swarm", "weight": 2, "units": ["Spine Membrane Horror", "Horror Mantis", "Brass Claw Horror", "Belly Maw Horror"], "leaders": ["Horror Mantis", "Belly Maw Horror", "Gore Tide Horror"]},
+  {"name": "the Dreaming Cult", "weight": 2, "units": ["Void Cultist", "Star Child", "Void Spectre", "Thing Of Many Eyes"], "leaders": ["Void Spectre", "Starspawn", "Void Lord"]}
+ ],
+ "sites": {
+  "outer": ["Voidwind Plain", "Starlit Pond", "Skywatch Tower"],
+  "inner": ["Abyss to the Beyond", "Void Alignment", "Starlight Chasm", "Starfire Crystals", "The Vale of Infinite Horror", "Horror Cult"],
+  "heart": ["The Void Gate", "The Last Void", "Strange House in the Mist"],
+  "recruit": ["The Grey Tower of Nexus", "Starfall Tower", "Starfall Waste"]
+ },
+ "names": {
+  "realm": ["The {adj} Void", "{root}, Between the Stars", "The Gulf of {root}", "The Silence of {root}"],
+  "start": ["Yth", "Xol", "Nyar", "Oth", "Vhu", "Ssar", "Qua", "Ith", "Zho", "Ael", "Umr", "Cth", "Lhe", "Nog", "Ky"],
+  "middle": ["a", "u", "'ai", "o", "ega", "yl"],
+  "end": ["goth", "thul", "nath", "quor", "ziah", "oth", "rhan", "leth", "mur", "xis", "aqqa", "ghul"],
+  "adjectives": ["Silent", "Starless", "Patient", "Unblinking", "Drifting", "Forgotten", "Thirteenth", "Whispering", "Folded", "Cold", "Listening", "Unmoored", "Inverted", "Pale", "Final", "Nameless"],
+  "gate": ["Landing", "Rift", "Anchor", "Mooring", "Aperture"],
+  "heart": ["Eye", "Stillness", "Axis", "Mouth", "Lantern"],
+  "land": ["Shard", "Isle", "Drift", "Span", "Reach", "Fragment", "Spar", "Shelf", "Ledge", "Causeway", "Rubble", "Splinter", "Orbit", "Fathom"]
+ },
+ "palettes": [
+  {"name": "violet nebula", "weight": 3, "ground": ["74709a", "545276"], "ridge": "c0b4c8", "growth": "3c8a92", "waste": "4c3c5c", "farm": "b07ea0", "gulf": ["b45ae0", "2f56c0", "080818"], "glow": "c08aff", "light": "e4dcff"},
+  {"name": "aurora", "weight": 2, "ground": ["5e8078", "44605e"], "ridge": "c4c8a8", "growth": "4c9c5c", "waste": "3c4664", "farm": "a8a864", "gulf": ["3ae0a0", "1f6aa0", "050f18"], "glow": "6affc0", "light": "d8ffec"},
+  {"name": "dying star", "weight": 2, "ground": ["8c7264", "66544e"], "ridge": "d0baa0", "growth": "8c5474", "waste": "4a3c48", "farm": "c89448", "gulf": ["ff9a4a", "9c2a5a", "0e0612"], "glow": "ffc06a", "light": "ffe8cc"},
+  {"name": "cold deep", "weight": 2, "ground": ["6c809c", "4e5e78"], "ridge": "c0ccd4", "growth": "4c9a9c", "waste": "46426c", "farm": "9c92b4", "gulf": ["5ac0f0", "2a3a90", "04081a"], "glow": "8ad8ff", "light": "dcecff"}
+ ],
+ "story": ["The sky is thin here. Through {name} far places are near, if {host} let you pass.", "Some gates open on {name}, where distance means little and {host} are listening."]
+}

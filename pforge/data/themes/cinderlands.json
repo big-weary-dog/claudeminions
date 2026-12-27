@@ -1,0 +1,29 @@
+{
+  "label": "Cinderlands",
+  "help": "Volcanic ridges, ash plains and black glass.",
+  "terrain": {
+    "plains": 34,
+    "farm": 10,
+    "forest": 9,
+    "highland": 13,
+    "mountain": 13,
+    "swamp": 3,
+    "waste": 18
+  },
+  "names": "ember",
+  "temperature": 0.55,
+  "moisture": -0.25,
+  "clustering": 1.2,
+  "palette": {
+    "mood": "volcanic",
+    "mountains": 1.4
+  },
+  "many_sites": 0.12,
+  "cave_terrain": {
+    "cave": 0.4,
+    "cave_forest": 0.1,
+    "cave_highland": 0.2,
+    "cave_swamp": 0.05,
+    "cave_waste": 0.25
+  }
+}

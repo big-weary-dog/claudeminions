@@ -1,0 +1,27 @@
+{
+  "label": "Fimbulwinter",
+  "help": "A frozen north. Rivers ice over; passes stay shut for long winters.",
+  "terrain": {
+    "plains": 33,
+    "farm": 7,
+    "forest": 24,
+    "highland": 13,
+    "mountain": 11,
+    "swamp": 5,
+    "waste": 7
+  },
+  "names": "norse",
+  "temperature": -0.75,
+  "moisture": 0.05,
+  "clustering": 1.1,
+  "palette": {
+    "mood": "frozen",
+    "mountains": 1.3
+  },
+  "water_terrain": {
+    "sea": 0.55,
+    "deep": 0.25,
+    "kelp": 0.08,
+    "gorge": 0.12
+  }
+}

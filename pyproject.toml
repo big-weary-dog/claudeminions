@@ -1,0 +1,28 @@
+[project]
+name = "pantokrator-forge"
+version = "0.1.0"
+description = "A map forge for Dominions 6: believable worlds, fair starts, and a verdict on both."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0", "scipy>=1.14", "Pillow>=11"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3", "hypothesis>=6"]
+
+[project.scripts]
+pforge = "pforge.cli:main"
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["pforge*"]
+
+[tool.setuptools.package-data]
+pforge = ["data/**/*", "web/static/*", "recap/template/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["game: runs the installed copy of Dominions 6 (skipped when it is absent)"]
