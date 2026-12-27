@@ -51,6 +51,8 @@ def test_who_cannot_pay_for_the_better_captain_takes_the_other(monkeypatch):
     view.orders.provinces[1].troops, view.orders.gold = [], 80
     monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {283: 65, 437: 105}, "troops": {}})
     assert commander_skills.leader(view, 1) == (283, 65)
+    view.orders.gold = 200
+    assert commander_skills.leader(view, 1) == (437, 105) and commander_skills.leader(view, 1, purse=80) == (283, 65)
 
 
 def test_a_captain_does_not_hold_up_the_soldiers_who_wait(monkeypatch):

@@ -44,7 +44,7 @@ def leftovers(m: Month) -> None:
         if sum(lot.values()) < 5:
             continue
         if not commander_skills.staying(v, n, m.on_site) and not f.provinces[n].commanders and not v.reports[n].fort:
-            if not (lead := commander_skills.leader(v, n)) or lead[1] > spare(m) - 60 or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
+            if not (lead := commander_skills.leader(v, n, spare(m) - 60)) or lead[1] > spare(m) - 60 or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                 continue
             lot = choose_soldiers.BUYER(m, n, spare(m), m.elite, means(v, n))
         if lot:

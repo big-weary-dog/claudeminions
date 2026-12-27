@@ -20,7 +20,7 @@ def villagers(m: Month) -> None:
         if sum(lot.values()) + idle + len(queue.troops) < m.dials.locals_lot:
             continue
         if not commander_skills.staying(v, n, m.on_site) and not queue.commanders:
-            if not (lead := commander_skills.leader(v, n)) or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
+            if not (lead := commander_skills.leader(v, n, f.gold - m.saving)) or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                 continue
         if lot and idle + len(queue.troops) < 40:
             m.do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})

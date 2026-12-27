@@ -35,12 +35,13 @@ def brings_home(kind: game_tables.Kind) -> float:
     return 1 / (1 + math.exp(0.27 - 0.044 * min(kind.arms, 20) - 0.0126 * min(kind.leads, 100)))
 
 
-def leader(view, province: int) -> tuple[int, int] | None:
+def leader(view, province: int, purse: float | None = None) -> tuple[int, int] | None:
     """The captain to hire here, as (type, gold): who wins most for his price, among those who do not hold up the soldiers that wait here.
-    Of those we can pay this month, if there are any. A mage only if there is nobody else."""
+    Of those who cost no more than the *purse*, all our gold unless told otherwise, if there are any. A mage only if there is nobody else."""
     can = {k: price for k, price in recruitable_units.hiring(view, province)["commanders"].items() if game_tables.kind(k).leads >= CAPTAIN}
     can = {k: price for k, price in can.items() if not game_tables.kind(k).mage} or can
-    can = {k: price for k, price in can.items() if price <= view.orders.gold} or can
+    purse = view.orders.gold if purse is None else purse
+    can = {k: price for k, price in can.items() if price <= purse} or can
     men = {u.kind for u in situation.idle_troops(view, province)} | {k for k, _ in view.orders.provinces[province].troops}
     pace = min((game_tables.kind(k).march() for k in men), default=0)
     quick = {k: price for k, price in can.items() if game_tables.kind(k).march(True) >= pace}
