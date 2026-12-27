@@ -131,7 +131,7 @@ class _Film:
                     x, y = 4 - 5 * (i // 5) - (6 if shoots else 0), (i % 5 + 1) // 2 * (1 if i % 2 else -1) * 8.5
                 self._squad(side, number, men, STANDS[side] + sign * x, WIDE // 2 + y, chief, guard, told, formation)
             for number, men, chief, guard in lead:              # those told to stand on one spot share it
-                x, y = b.stands.get(-number - 1, (0, 0) if guard else (-13, 0))
+                x, y = b.stands.get(-number - 1, (0, 0))
                 self._squad(side, number, men, STANDS[side] + sign * x, WIDE // 2 + y, chief, guard)
 
     @staticmethod

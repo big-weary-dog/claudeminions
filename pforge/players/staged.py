@@ -47,7 +47,7 @@ class Upset(StageError):
     """Something happened to one army before it could march. The other fights of that month are fine."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class Squad:
     kind: int
     count: int
@@ -66,6 +66,7 @@ class Fight:
     wild: bool = False                                                  # the right side are independents, who line up in their own way
     bless: int | None = None                                            # after how many rounds (0 to 4) the squares are written down
     chiefs: list[int] = field(default_factory=list)                     # the types of the commanders of the independents
+    leaders: int = 1                                                    # commanders on the left, more if its squads need them
 
 
 Who = tuple[str, int, int]                                              # "left" or "right", which squad, which man of it
@@ -140,13 +141,14 @@ class Stage:
         return self._pairs
 
     @staticmethod
-    def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0, chiefs: Sequence[int] = ()) -> list[str]:
+    def _army(province: int, nation: int | None, squads: list[Squad], bless: int | None, guards: int = 0,
+              chiefs: Sequence[int] = (), leaders: int = 1) -> list[str]:
         """The map lines for one army. Independents are led by their own *chiefs*."""
         if not nation:
             return ([f"#land {province}"] + [f'#commander "{name}"' for name in [gamedata.kind(k).name for k in chiefs] or ["Commander"]]
                     + [f"#units {s.count} {s.kind}" for s in squads])
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
-        for i in range(0, max(1, len(squads)), HEAD):
+        for i in range(0, max(leaders * HEAD - HEAD + 1, len(squads)), HEAD):
             out.append('#commander "Commander"')
             if bless is not None:
                 out.append(f"#mag_priest {PRIEST}")
@@ -190,7 +192,8 @@ class Stage:
         """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
         lines, places = [], list(zip(self.pairs, fights))
         for (a, b), f in places:
-            lines += self._army(a, LEFT, f.left, f.bless) + self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
+            lines += self._army(a, LEFT, f.left, f.bless, leaders=f.leaders)
+            lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
         match = self._game(lines)
         who: dict[int, Who] = {}
         for nation, side in ((LEFT, "left"), (RIGHT, "right")):
@@ -246,8 +249,9 @@ class Stage:
         who: dict[int, Who] = {}
         for i, (s, men) in enumerate(zip(squads, lots)):
             if men:
-                orders.join(chiefs[i // HEAD], men, i % HEAD)
-                orders.deploy(chiefs[i // HEAD], i % HEAD, s.order, s.target, s.formation, s.x, s.y)
+                chief, place = chiefs[i % len(chiefs)], i // len(chiefs)        # shared out, for each can lead only so many
+                orders.join(chief, men, place)
+                orders.deploy(chief, place, s.order, s.target, s.formation, s.x, s.y)
                 who |= {u.number: (side, i, k) for k, u in enumerate(men)}
         for c in chiefs:
             orders.stand(c, "stay behind troops", "none", -codes.SQUAD_X, -codes.SQUAD_Y)
@@ -296,9 +300,10 @@ def picture(result: Result) -> str:
         return "No squares were written down. They are when the fight has bless= and the troops are sacred."
     count = Counter((x, y, one[0]) for one, (x, y) in first.items())
     xs, ys = [x for x, _ in first.values()], [y for _, y in first.values()]
-    rows = []
-    for y in range(min(ys), max(ys) + 1):
-        row = [str(min(count[x, y, "left"], 9)) if count[x, y, "left"] else chr(64 + min(count[x, y, "right"], 26)) if count[x, y, "right"] else "."
-               for x in range(min(xs), max(xs) + 1)]
-        rows.append(f"{y:3} " + "".join(row))
+
+    def sign(x: int, y: int) -> str:
+        left, right = count[x, y, "left"], count[x, y, "right"]
+        return str(min(left, 9)) if left else chr(64 + min(right, 26)) if right else "."
+
+    rows = [f"{y:3} " + "".join(sign(x, y) for x in range(min(xs), max(xs) + 1)) for y in range(min(ys), max(ys) + 1)]
     return f"squares {min(xs)} to {max(xs)}; 1-9 soldiers of the left, A-Z of the right\n" + "\n".join(rows)

@@ -1,0 +1,131 @@
+"""The soldiers of fray.py: what somebody brings to a battle, what becomes of him in it, and the dice."""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import NamedTuple
+
+from . import gamedata, matchup
+
+BLOW = 7500                         # ticks from one blow to the next, which is a round
+FEW = 4                             # squads of so many are tested whenever one of them is hurt
+
+
+@dataclass(frozen=True)
+class Rules:
+    """What neither the manual nor the log settles."""
+    favour: float = 0.0             # blows of the independents, on top of their skill
+    home: float = 0.5               # independents are a little braver than their kind
+    rough: float = -2.0             # and the undisciplined among them less so
+    stray: float = 1.0              # how far arrows stray
+    breath: float = 1.0             # what a blow tires, next to the armour
+    easing: float = 0.5             # the share of the harassment that is left a round later
+    tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
+    fling: bool = True              # whether those told to attack shoot on the way
+
+
+RULES = Rules()
+
+
+class Half(NamedTuple):
+    """A rider, a horse, one of the crew behind the rider, or somebody on foot."""
+    health: int
+    size: int
+    attack: int
+    nimble: int
+    armour: float
+    parry: int
+    guard: int
+    burden: float
+    arms: tuple
+    ethereal: bool
+
+
+class Body(NamedTuple):
+    halves: tuple[Half, ...]
+    size: int
+    step: int                       # ticks
+    slant: int
+    morale: int
+    rough: bool
+    flies: bool
+    tramples: bool
+    precision: int
+    bows: tuple
+    crew: tuple                     # what those behind the rider shoot, on the move
+    gold: int
+    casts: bool
+
+
+@lru_cache(None)
+def half(number: int) -> Half:
+    k = gamedata.kind(number)
+    armour, parry = k.cover
+    arms = tuple(a for a in k.arsenal if not a.far)
+    return Half(k.health, k.size, k.attack, k.nimble, armour, parry, k.guard, k.burden, arms, matchup.ETHEREAL in k.flags)
+
+
+@lru_cache(None)
+def body(number: int) -> Body:
+    k = gamedata.kind(number)
+    halves = [k, k.rides, *k.crew] if k.rides else [k]
+    ticks = max(10, 10000 // max(1, k.pace))
+    return Body(tuple(half(h.number) for h in halves), max(h.size for h in halves), ticks, ticks * 3 // 2, k.morale,
+                "undisciplined" in k.abilities,
+                any(h.flies for h in halves), any(h.tramples for h in halves), k.precision, tuple(a for a in k.arsenal if a.far),
+                tuple((h.precision, a) for h in k.crew for a in h.arsenal if a.far),
+                gamedata.gold(number), bool(k.magic or k.holy))
+
+
+class Spot(NamedTuple):
+    x: int
+    y: int
+
+
+class Dice:
+    """The game's dice, thrown beforehand."""
+    def __init__(self, seed: int, many: int = 1 << 14):
+        self.random = random.Random(seed)
+        gaps, odds = zip(*matchup.GAP.items())
+        self.gaps = self.random.choices(gaps, odds, k=many)
+        self.at, self.many = 0, many
+
+    def gap(self) -> int:
+        """How far one roll ends up above another."""
+        self.at = (self.at + 1) % self.many
+        return self.gaps[self.at]
+
+
+class Squad:
+    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "morale", "soars", "behind")
+
+    def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool):
+        self.body, self.side, self.order, self.target, self.chief = body, side, order, target, chief
+        self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
+        self.morale, self.soars, self.behind = body.morale + nerve, soars, None
+
+    def tested(self, up: int) -> bool:
+        """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs."""
+        if up <= FEW and self.fell + self.hurt >= max(1, up // 2):
+            return True
+        gone = min(40, max(10, 5 * (self.morale - 5)))          # the braver, the more of them have to be gone
+        return (self.fell > 0 or self.hurt > up // 2) and 100 * (self.many - up) >= gone * self.many
+
+
+class Man:
+    __slots__ = ("squad", "body", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
+                 "threw", "fresh", "up", "foe", "aloft")
+
+    def __init__(self, squad: Squad, at: tuple[int, int]):
+        self.squad, self.body, self.side = squad, squad.body, squad.side
+        self.x, self.y = at
+        self.health = [h.health for h in self.body.halves]
+        self.tired, self.pressed, self.since = 0.0, 0.0, 0
+        self.shots, self.darts = [a.shots for a in self.body.bows], [a.shots for _, a in self.body.crew]
+        self.struck = self.threw = -BLOW
+        self.fresh, self.up, self.foe, self.aloft = True, True, None, False
+
+    def first(self) -> int:
+        """Which of them is still alive, the mount aside; -1 if nobody is."""
+        return 0 if self.health[0] > 0 else next((i for i in range(2, len(self.health)) if self.health[i] > 0), -1)

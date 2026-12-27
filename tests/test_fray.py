@@ -1,0 +1,116 @@
+"""Battles fought out soldier by soldier, and the search for a better way to stand. No game is started here."""
+import random
+
+import pytest
+
+from pforge.players import arrange, fray, gamedata, matchup
+from pforge.players.frayfield import CHARGE, Field
+from pforge.players.fraymen import BLOW, RULES, Dice, Man, Squad as Company, body
+from pforge.players.staged import Squad
+
+try:
+    gamedata.kind(18)
+except Exception:                                                                                   # noqa: BLE001
+    pytest.skip("needs Dominions 6", allow_module_level=True)
+
+ARCHER, HEAVY, LEADER = 17, 38, 34
+
+
+def plans(theirs, times=300):
+    dice = random.Random(3)
+    return [fray.drawn_up([Squad(HEAVY, 5)], 1, theirs, [LEADER], RULES, [0], dice) for _ in range(times)]
+
+
+def middle(places):
+    return [sum(at[i] for at in places) / len(places) for i in (0, 1)]
+
+
+def test_the_bigger_army_wins_and_loses_less():
+    few, many = (fray.judge([Squad(HEAVY, n, "line", 5)], 1, {HEAVY: 20}, [LEADER], 20) for n in (10, 40))
+    assert few.win < 0.3 and many.win > 0.7
+    assert many.lost < few.lost
+
+
+def test_the_same_seed_gives_the_same_answer():
+    one, other = (fray.judge([Squad(HEAVY, 15)], 1, {HEAVY: 15}, [LEADER], 5, seed=4) for _ in range(2))
+    assert one == other
+
+
+def test_independents_stand_somewhere_else_in_every_battle_but_we_do_not():
+    drawn = plans({HEAVY: 1, ARCHER: 1})
+    assert len({tuple(p[0][1]) for p in drawn}) == 1
+    for kind, x in ((HEAVY, fray.RIGHT), (ARCHER, fray.RIGHT + fray.BACK)):
+        spots = [middle(at) for p in drawn for (who, *_), at in p if who is body(kind) and _[0] == 1]
+        assert min(s[0] for s in spots) < x - 7 and max(s[0] for s in spots) > x + 7
+        assert min(s[1] for s in spots) < 18 and max(s[1] for s in spots) > 32
+        assert all(abs(s[0] - x) <= fray.ASTRAY + 1 for s in spots)
+
+
+def test_their_commander_starts_in_the_middle():
+    for plan in plans({HEAVY: 3}, 20):
+        (at,), = [places for (_, side, _, _, chief, *_), places in plan if side and chief]
+        assert max(abs(at[0] - fray.RIGHT), abs(at[1] - 25)) <= 1
+
+
+def test_fliers_come_down_around_the_one_they_set_out_for():
+    flier = next(k.number for k in map(gamedata.kind, range(1, 3000)) if k.flies and k.size == 3 and not k.rides)
+    plan = [((body(flier), 0, "fly and attack", "commanders", False, 0, True), [(10 + i, 10) for i in range(8)]),
+            ((body(LEADER), 1, "stay behind troops", "closest", True, 0, False), [(76, 25)])]
+    field = Field(plan, Dice(1), RULES)
+    foe = field.squads[1].men[0]
+    for man in field.squads[0].men:
+        field._land(man, foe)
+        assert max(abs(man.x - foe.x), abs(man.y - foe.y)) == 1
+
+
+def test_a_few_lose_heart_as_soon_as_one_is_hurt_and_many_do_not():
+    squad = Company(body(HEAVY), 0, "attack", "closest", False, 0, False)
+    squad.many, squad.hurt = 20, 1
+    assert squad.tested(1) and not squad.tested(20)
+    squad.fell = 10
+    assert squad.tested(10)
+
+
+def test_only_the_first_blow_of_a_lance_does_more():
+    rider = next(k for k in map(gamedata.kind, range(1, 3000)) if k.rides and any(a.charges and a.once for a in k.arsenal))
+    field = Field([((body(k), side, "attack", "closest", False, 0, False), [(10 + side, 10)])
+                   for side, k in enumerate((rider.number, HEAVY))],
+                  Dice(1), RULES)
+    seen, (man, foe) = [], (s.men[0] for s in field.squads)
+    field._cut = lambda foe, j, other, arm, shield, more=0: seen.append(more)
+    for _ in range(40):
+        man.fresh = True
+        field._strike(man, foe)
+    assert CHARGE[1] in seen
+    seen.clear()
+    for _ in range(40):
+        field._strike(man, foe)
+    assert seen and not any(seen)
+
+
+def test_harassment_wears_off():
+    man = Man(Company(body(HEAVY), 0, "attack", "closest", False, 0, False), (1, 1))
+    field = Field([((body(HEAVY), 0, "attack", "closest", False, 0, False), [(1, 1)])], Dice(1), RULES)
+    man.pressed = 4
+    field.now = BLOW
+    assert field._pressed(man) == 4 * RULES.easing
+
+
+def test_a_changed_way_keeps_everybody_and_asks_no_more_of_the_commanders_than_they_can():
+    men, dice = {HEAVY: 20, ARCHER: 15}, random.Random(2)
+    way = arrange.usual(men)
+    for _ in range(300):
+        way = arrange._changed(way, 1, False, dice)
+        assert {k: sum(s.count for s in way if s.kind == k) for k in men} == men
+        assert len(way) <= arrange.MOST
+        assert all(matchup.shoots(s.kind) for s in way if s.order.startswith("fire"))
+
+
+def test_the_search_judges_both_ways_afresh(monkeypatch):
+    monkeypatch.setattr(arrange, "ROUNDS", 1)
+    monkeypatch.setattr(arrange, "TRIED", 4)
+    monkeypatch.setattr(arrange, "PROOF", 30)
+    found = arrange.search({HEAVY: 8}, 1, {HEAVY: 8}, [LEADER])
+    assert found.usual.squads == arrange.usual({HEAVY: 8})
+    assert found.best.battles == found.usual.battles == 30
+    assert found.best.worth >= found.usual.worth
