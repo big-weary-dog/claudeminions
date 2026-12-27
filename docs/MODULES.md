@@ -78,6 +78,7 @@ through `Month.do`.
 | The same, looking some months further | `brain/ahead.py` |
 | Whether the soldiers in a land are dealt out anew before that | `brain/dealing.py` |
 | Who takes a land whose garrison has lost its leaders (optional) | `brain/follow.py` |
+| Whether an army that could win now may wait for others (optional) | `brain/waiting.py` |
 | Which of two ways to go on brings more, played through on paper | `brain/playout.py` |
 | Where an army can be next month, and how many months it takes to a place | `brain/marching.py` |
 | Where armies march, and which stay to guard a fort | `brain/marches.py` |

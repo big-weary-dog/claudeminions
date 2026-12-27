@@ -217,6 +217,16 @@ def nobody(m: Month, parties: list[Party], options: list[Play], worth_of: Callab
     return parties, options
 
 
+WAITING = Part("waiting", "whether an army that could win now may wait for recruits or others: gives the plays that are carried out",
+               scores="Choosing moves", usual="planned")
+
+
+@WAITING.version("planned")
+def planned(m: Month, options: list[Play]) -> list[Play]:
+    """If the plan is worth more that way."""
+    return best(options)
+
+
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     """Attack, or go to where the others will be. Who is there already waits for them."""
     m.claimed.add(p.land)
@@ -252,7 +262,7 @@ def war(m: Month) -> None:
     parties, worth_of = gathered(m, teams, next_levy(m)), prizes.PRIZE(m)
     parties, options = FOLLOW(m, parties, PLAN(m, parties, worth_of), worth_of)
     m.parties = parties
-    m.chosen = best(options)
+    m.chosen = WAITING(m, options)
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")

@@ -60,7 +60,7 @@ def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
         "buyer": "greedy", "credit": "none", "dealing": "stand", "faith": "free", "follow": "none", "formation": "sorted",
         "forecast": "taught", "groups": "nearest", "leading": "fetch", "marching": "step", "mercenaries": "leftover", "officers": "crowd", "plan": "ahead", "prize": "income", "recruiting": "rules",
-        "talk": "moody", "unseen": "average"}
+        "talk": "moody", "unseen": "average", "waiting": "planned"}
 
 
 @pytest.fixture(scope="module")
