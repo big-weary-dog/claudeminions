@@ -119,8 +119,9 @@ CREDIT = Part("credit", "how much better the odds are because of how our soldier
 # against 158 garrisons say 0.53 +- 0.08 and 0.87 +- 0.09 next to `taught`; this is less on purpose, for the garrisons were known to a man there.
 # Most of it comes from garrisons with 25 or more men to a leader (1.0 and 1.5, others 0.2 and 0.45), but those held back show little of that.
 SQUADS = {2: 0.35, 3: 0.6}
-# The same for `formation=throwing`. 4,200 staged fights of 208 armies, each against another garrison, say 0.55 +- 0.27 next to `taught`; again less on purpose
-THROWING = 0.35
+# The same for `formation=throwing`. 4,200 staged fights of 208 armies, each against another garrison, say 0.55 +- 0.27 next to `taught`,
+# but most garrisons had a mage or priest, who are too easy to beat in staged fights. The 39 armies that met none say 0.26 +- 0.39.
+THROWING = 0.25
 ENOUGH = 20                     # men. Nobody has staged it with fewer
 
 

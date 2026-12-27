@@ -50,7 +50,7 @@ Against the game's normal AI, over six mixed games on one map and 13 months, the
   | the line attacks at once, nobody throws | 85% (+5 points, give or take 3) | 120 (-4, give or take 6) |
   | and javelin men throw from beside it | 86% (+6, give or take 3) | 110 (-15, give or take 7) |
 
-  So attacking wins the fights, and throwing saves men. In an earlier round, 20 armies with archers gained nothing. At their full size, armies win 94% whatever the orders. No whole game has been played with it.
+  So attacking wins the fights, and throwing saves men. In an earlier round, 20 armies with archers gained nothing. **Doubt:** 172 of 211 garrisons had a mage or priest, and those are easier to beat staged than in real games. Among the 39 armies that met none, today's orders won 56% and the new ones 5 points more, give or take 8: the same size, but not proven. At their full size, armies win 94% whatever the orders. No whole game has been played with it.
 - In 24 recorded games, 35% of the attacks on barbarians and tribes had five or more javelin men. Of these, 91% were won already.
 - Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
 
