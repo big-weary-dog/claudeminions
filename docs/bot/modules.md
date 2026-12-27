@@ -132,6 +132,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/find_blunders.py` | Known blunders in such a game |
 | `bot_lab/army_drills.py` | Armies tried in many staged battles |
 | `bot_lab/random_battles.py` | Random armies, to test forecasts on the unforeseen |
+| `bot_lab/forecast_check.py` | Is the stated chance right, from easy fights to hard ones? |
 | `bot_lab/learn_unit_lessons.py` | How good is each unit type, from recorded attacks? |
 | `bot_lab/learn_odds.py` | Scouting and battle, learned and judged apart |
 | `bot_lab/odds_calculator.py` | A fight under any conditions |
