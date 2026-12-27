@@ -1,6 +1,7 @@
 """Who leads whom, and who can be hired for which job."""
 from __future__ import annotations
 
+import math
 from typing import Callable
 
 from ...dominions import game_tables, order_codes
@@ -9,6 +10,8 @@ from . import recruitable_units, situation, unit_strength
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
+WON = 500                   # gold that a won attack counts for when captains are compared. The war plan values a land at more than twice that
+PLACE = 0.4                 # gold for each man that a captain can lead. It costs 1.2 to hire, but parties have 20 men and most places stay empty
 
 
 def armies(view, least: int = 5) -> list[list[Commander]]:
@@ -26,9 +29,21 @@ def scouting(kind: game_tables.Kind) -> bool:
     return kind.stealthy and not kind.mage and not kind.assassin and kind.leads < CAPTAIN
 
 
+def brings_home(kind: game_tables.Kind) -> float:
+    """The chance that a party wins with this captain, all else equal. If he dies they run, and armour is what keeps him alive, though more than
+    20 did no better. Who can lead 100 gives them heart. From 4,519 staged fights with 26 captains: docs/bot/findings.md."""
+    return 1 / (1 + math.exp(0.27 - 0.044 * min(kind.arms, 20) - 0.0126 * min(kind.leads, 100)))
+
+
 def leader(view, province: int) -> tuple[int, int] | None:
-    can = [(k, price) for k, price in recruitable_units.hiring(view, province)["commanders"].items() if game_tables.kind(k).leads >= CAPTAIN]
-    return min(can, key=lambda x: (x[1] / min(game_tables.kind(x[0]).leads, FULL_SQUAD), x[1]), default=None)
+    """The captain to hire here, as (type, gold): who wins most for his price, among those who do not hold up the soldiers that wait here.
+    A mage only if there is nobody else."""
+    can = {k: price for k, price in recruitable_units.hiring(view, province)["commanders"].items() if game_tables.kind(k).leads >= CAPTAIN}
+    can = {k: price for k, price in can.items() if not game_tables.kind(k).mage} or can
+    men = {u.kind for u in situation.idle_troops(view, province)} | {k for k, _ in view.orders.provinces[province].troops}
+    pace = min((game_tables.kind(k).march() for k in men), default=0)
+    quick = {k: price for k, price in can.items() if game_tables.kind(k).march(True) >= pace}
+    return max((quick or can).items(), key=lambda x: (WON * brings_home(k := game_tables.kind(x[0])) + PLACE * min(k.leads, FULL_SQUAD) - x[1], -x[0]), default=None)
 
 
 def ours(view, test: Callable[[game_tables.Kind], bool]) -> int:
