@@ -71,6 +71,23 @@ A fort hired one commander a month and let its other places lapse. Now the usual
 - **No gold was idle to pay them with.** In the first six months 15 gold a month were left before and 4 after. So a mage more is soldiers less: 16.0 attacks were won in the year instead of 18.8.
 - Turning to mages only from month 3 did not help: 16.7 lands and 7.2 mages.
 
+### A prophet in month 1
+
+The first prophet came in month 6 or 7, because captains had land to win until then. But in month 1 the starting captain only waits for recruits. Now whoever is not sent out that month becomes the prophet, and marches the month after. 6 starts of Jotunheim alone on MapNuke maps, 12 months, against the bot that fills its forts' places. Margins are 95%.
+
+| | Before | After | Difference |
+|---|---|---|---|
+| Lands, month 7 | 5.8 | 6.2 | +0.3 ± 1.1 |
+| Lands, month 13 | 17.0 | 18.0 | +1.0 ± 3.4 |
+| Mages, month 13 | 8.3 | 8.3 | 0.0 ± 1.1 |
+| Levels of research, month 13 | 5.0 | 5.0 | 0.0 ± 0.0 |
+| Attacks won in the year | 16.0 | 17.2 | +1.2 ± 3.2 |
+
+- **No gain is proven**, and none is lost: it is free. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
+- **He fights in twice as many battles**: 63 instead of 31 in the six years. By himself he casts Holy Avenger first, then mostly Sermon of Courage (275 times) and Smite (273 times). He needs no script.
+- Dominion in the score graph is the same in months 4, 7 and 13.
+- **Still open:** the stated chance to win does not know his spells.
+
 ### Caelum: long flights, separate fliers, less waiting
 
 24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
