@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -33,7 +34,9 @@ LOSSES = ("soldiers lost", "commanders lost", "armies lost")
 
 
 def nations(world: Path, seed: int) -> list[int]:
-    """Who plays on this map with this seed. Each map sees all of them in turn."""
+    """Who plays on this map with this seed. Each map sees all of them in turn, unless it gives its starts to certain nations."""
+    if own := re.findall(r"^#specstart (\d+) ", (world / f"{world.name}.map").read_text("latin-1"), re.M):
+        return list(map(int, own))
     return NATIONS[(sum(world.name.encode()) + seed) % len(NATIONS)][:Ground.read(world).starts]
 
 

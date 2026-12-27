@@ -64,6 +64,8 @@ Both versions play in the same games, half the nations each, and swap in a secon
 
 Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
 
+Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
+
 ## Run big batches
 
 Without `--workers`, `measure_expansion.py` plays as many games side by side as the computer bears. On Linux that is three games for every four processor threads, as long as they fit into a third of the memory and into the memory limit of the program's control group (version 2), with 0.65 GB for a game and its Python. On other systems it is three hosting games at most, because more was not tried there. `DOMINIONS_GAMES=8` sets the number by hand, for all programs that start games.

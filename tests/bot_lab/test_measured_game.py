@@ -47,3 +47,10 @@ def test_a_changed_map_gives_a_new_first_turn(world, tmp_path):
     (here / "isle.map").write_text("#start 2\n#start 1\n")
     measured_game.begin(here, 1, tmp_path / "b")
     assert drawn(tmp_path / "b") == "draw 2"
+
+
+def test_a_map_can_say_who_plays_on_it(world):
+    here, _ = world
+    assert measured_game.nations(here, 1) != measured_game.nations(here, 2)
+    (here / "isle.map").write_text("#specstart 60 4\n#specstart 80 9\n")
+    assert measured_game.nations(here, 1) == measured_game.nations(here, 2) == [60, 80]
