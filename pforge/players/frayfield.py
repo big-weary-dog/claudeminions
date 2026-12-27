@@ -32,6 +32,7 @@ class Field:
         self.grid: dict[tuple[int, int], list[Man]] = {}
         self.columns = [[0] * (march.LONG + 2) for _ in range(2)]       # how many of each side stand so far along the field
         self.queue: list = []
+        self.looked, self.rows = [-1, -1], [[], []]                     # the enemies of each side, those in front first, and when
         self.dead = 0.0                                                 # gold of ours
         for own, (_, places) in zip(self.squads, plan):
             squad = own if own.mate is None else self.squads[own.mate]
@@ -138,15 +139,15 @@ class Field:
         foe = self._goal(man)
         if foe is None:
             return BLOW
-        far = max(abs(foe.x - man.x), abs(foe.y - man.y)) if body.bows or man.soars else 0
-        if body.bows and (squad.fires or squad.holds and self.now >= LOOSED):        # those told to attack only walk
+        if body.bows and any(man.shots) and (squad.fires or not self.rules.ordered or squad.holds and self.now >= LOOSED):
+            mark = self._mark(man)
+            far = max(abs((mark or foe).x - man.x), abs((mark or foe).y - man.y))
             for i, bow in enumerate(body.bows):
                 if man.shots[i] > 0 and far <= bow.reach:
                     man.shots[i] -= 1
-                    foe = self._nearest(man, [foe.squad]) or foe          # everybody aims at their own, though all at one squad
-                    self._shoot(body.precision, bow, foe, far)
+                    self._shoot(body.precision, bow, mark or self._nearest(man, [foe.squad]) or foe, far)
                     return BLOW / min(1, bow.pace)
-        if man.soars and far > 2:
+        if man.soars and max(abs(foe.x - man.x), abs(foe.y - man.y)) > 2:
             man.aloft, man.foe = True, foe  # they strike the moment they land, a round later
             return BLOW
         return self._walk(man, foe)
@@ -203,6 +204,25 @@ class Field:
             return aim
         man.foe = self._nearest(man, [s for s in self.squads if s.side != man.side])
         return man.foe
+
+    def _mark(self, man: Man) -> Man | None:
+        """The enemy nearest to somebody who shoots, for those who pick their own. The others shoot at the squad they go for."""
+        if not self.rules.own or man.squad.target != "closest":
+            return None
+        x, y, side, chance = man.x, man.y, man.side, self.dice.random.random
+        if self.looked[side] != self.now:                           # a squad shoots at one moment, so it is worth putting them in a row
+            self.looked[side], ahead = self.now, -1 if side else 1
+            self.rows[side] = sorted((ahead * m.x, i, m) for i, m in enumerate(m for s in self.squads if s.side != side for m in s.men if m.up))
+        best, least, here = None, 1e9, -x if side else x
+        for at, _, m in self.rows[side]:
+            if at - here > least:
+                break                                               # all the others are further ahead
+            if m.up:
+                a, b = m.x - x, m.y - y
+                far = (a if a > 0 else -a) + (b if b > 0 else -b) / 2 + 2 * chance()
+                if far < least:
+                    best, least = m, far
+        return best
 
     def _nearest(self, man: Man, squads: list[Squad]) -> Man | None:
         best, least = None, 1e9
@@ -313,12 +333,14 @@ class Field:
     def _throw(self, man: Man) -> None:
         """The crew shoots while the beast walks."""
         foe = self._goal(man)
+        mark = foe and self._mark(man)
+        foe = mark or foe
         far = foe and max(abs(foe.x - man.x), abs(foe.y - man.y))
         for i, (precision, bow) in enumerate(man.body.crew):
             if foe and foe.up and man.health[2 + i] > 0 and man.darts[i] > 0 and 1 < far <= bow.reach:
                 man.darts[i] -= 1
                 man.threw = self.now
-                self._shoot(precision, bow, self._nearest(man, [foe.squad]) or foe, far)
+                self._shoot(precision, bow, mark or self._nearest(man, [foe.squad]) or foe, far)
 
     def _ours(self, at: tuple[int, int], man: Man) -> bool:
         here = self.grid.get(at)

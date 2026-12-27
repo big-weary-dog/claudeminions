@@ -61,7 +61,8 @@ def test_every_leader_has_a_share_of_everybody_and_one_line():
 
 def test_two_squads_or_as_many_men_as_he_can_lead_need_one_captain():
     assert parties.leaders({HEAVY: 20, ARCHER: 20}, 50) == 1
-    assert parties.leaders({HEAVY: 20, ARCHER: 20, MILITIA: 5}, 50) == 1            # the militia stand in the line, one squad with the others
+    assert parties.leaders({HEAVY: 20, ARCHER: 20, MILITIA: 5}, 50) == 2
+    assert parties.leaders({HEAVY: 20, ARCHER: 20, MILITIA: 5}, 50, mixed=True) == 1        # the militia stand in the line with the others
     assert parties.leaders({HEAVY: 60}, 50) == 2
 
 

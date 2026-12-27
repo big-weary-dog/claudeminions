@@ -46,6 +46,12 @@ class Party(NamedTuple):
     worth: float            # in gold
 
 
+def apart(men: Men) -> list[Squad]:
+    """Placed and ordered as the bot does it, but every type in a squad of its own."""
+    from ..staged import Squad
+    return [Squad(k, n, o.formation, o.x, o.y, o.order, o.target) for k, n in men.items() for o in [lineup.ORDERS[lineup.role(k)]]]
+
+
 def squads(men: Men, leaders: int = 1) -> tuple[list[Squad], list[int], list[int]]:
     """Placed and ordered as the bot does it: every leader has a share of everybody, and those with the same part to play are one squad.
 
@@ -62,9 +68,9 @@ def squads(men: Men, leaders: int = 1) -> tuple[list[Squad], list[int], list[int
     return list(drawn), list(led), list(joined)
 
 
-def leaders(men: Men, leads: int) -> int:
-    """How many it takes to lead them: each only so many soldiers, and two squads without strain."""
-    parts = sum(map(bool, lineup.parts(men).values()))
+def leaders(men: Men, leads: int, mixed: bool = False) -> int:
+    """How many it takes to lead them: each only so many soldiers, and two squads without strain. *mixed*: types may share a squad."""
+    parts = sum(map(bool, lineup.parts(men).values())) if mixed else len(men)
     return max(1, math.ceil(sum(men.values()) / max(1, leads)), math.ceil(parts / fray.EASY))
 
 
@@ -86,8 +92,8 @@ def rated(men: Men, prices: Mapping[int, int], leads: int, win: float, lost: flo
 class Trials:
     """The battles fought so far, a few more whenever somebody wants to know better."""
 
-    def __init__(self, prices: Mapping[int, int], leads: int, foes: Sequence[Garrison]):
-        self.prices, self.leads, self.foes = prices, leads, foes
+    def __init__(self, prices: Mapping[int, int], leads: int, foes: Sequence[Garrison], rules: fray.Rules = fray.RULES):
+        self.prices, self.leads, self.foes, self.rules = prices, leads, foes, rules
         self.quick: dict[tuple, float] = {}
         self.fought: dict[tuple, list[tuple[float, float]]] = {}
 
@@ -114,9 +120,9 @@ class Trials:
     def battle(self, men: Men, foe: int, seed: int) -> tuple[float, float]:
         """One battle against one of the garrisons: whether it is won, and the share of our gold that dies."""
         chiefs, troops = self.foes[foe]
-        n = leaders(men, self.leads)
-        ours, led, joined = squads(men, n)
-        o = fray.judge(ours, n, dict(troops), chiefs, 1, seed=seed, led=led, joined=joined)
+        n = leaders(men, self.leads, self.rules.mixed)
+        ours, led, joined = squads(men, n) if self.rules.mixed else (apart(men), None, None)
+        o = fray.judge(ours, n, dict(troops), chiefs, 1, seed=seed, rules=self.rules, led=led, joined=joined)
         return o.win, o.lost
 
     def told(self, men: Men, battles: Sequence[tuple[float, float]]) -> Party:

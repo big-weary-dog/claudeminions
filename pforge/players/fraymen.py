@@ -22,9 +22,14 @@ class Rules:
     breath: float = 1.0             # what a blow tires, next to the armour
     easing: float = 0.5             # the share of the harassment that is left a round later
     tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
+    # what the game's logs settled later (docs/BATTLE_RULES.md); off, because the forecasts were fitted without
+    mixed: bool = False             # several types in one squad share one courage, and break together
+    ordered: bool = False           # only those told to fire shoot, and late those who held; otherwise whoever has a bow or javelin
+    own: bool = False               # everybody shoots at the enemy nearest to him, not at the squad that his own goes for
 
 
 RULES = Rules()
+GAME = Rules(mixed=True, ordered=True)
 
 
 class Half(NamedTuple):
