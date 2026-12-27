@@ -52,9 +52,16 @@ def test_whoever_goes_home_after_one_battle_takes_one_land():
     assert got.lost == 1 and got.lands == 1
 
 
+def test_every_leader_has_a_share_of_everybody_and_one_line():
+    drawn, led, joined = parties.squads({HEAVY: 21, MILITIA: 10, ARCHER: 9}, 2)
+    assert [(s.kind, s.count) for s in drawn] == [(HEAVY, 11), (MILITIA, 5), (ARCHER, 5), (HEAVY, 10), (MILITIA, 5), (ARCHER, 4)]
+    assert led == [0, 0, 0, 1, 1, 1]
+    assert joined[0] == joined[1] and joined[3] == joined[4] and len(set(joined)) == 4
+
+
 def test_two_squads_or_as_many_men_as_he_can_lead_need_one_captain():
     assert parties.leaders({HEAVY: 20, ARCHER: 20}, 50) == 1
-    assert parties.leaders({HEAVY: 20, ARCHER: 20, MILITIA: 5}, 50) == 2
+    assert parties.leaders({HEAVY: 20, ARCHER: 20, MILITIA: 5}, 50) == 1            # the militia stand in the line, one squad with the others
     assert parties.leaders({HEAVY: 60}, 50) == 2
 
 

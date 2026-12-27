@@ -46,15 +46,26 @@ class Party(NamedTuple):
     worth: float            # in gold
 
 
-def squads(men: Men) -> list[Squad]:
-    """Placed and ordered as the bot does it."""
+def squads(men: Men, leaders: int = 1) -> tuple[list[Squad], list[int], list[int]]:
+    """Placed and ordered as the bot does it: every leader has a share of everybody, and those with the same part to play are one squad.
+
+    For each type under each leader: the soldiers, who leads them, and the number of their squad.
+    """
     from ..staged import Squad                      # only now: the stage starts games and so knows the bots, and they ask here
-    return [Squad(k, n, o.formation, o.x, o.y, o.order, o.target) for k, n in men.items() for o in [lineup.ORDERS[lineup.role(k)]]]
+    out = []
+    for who in range(leaders):
+        share = {k: n // leaders + (who < n % leaders) for k, n in men.items()}
+        for i, (part, kinds) in enumerate(lineup.parts(share).items()):
+            o = lineup.ORDERS[part]
+            out += [(Squad(k, n, o.formation, o.x, o.y, o.order, o.target), who, who * len(lineup.ORDERS) + i) for k, n in kinds.items()]
+    drawn, led, joined = zip(*out)
+    return list(drawn), list(led), list(joined)
 
 
 def leaders(men: Men, leads: int) -> int:
     """How many it takes to lead them: each only so many soldiers, and two squads without strain."""
-    return max(1, math.ceil(sum(men.values()) / max(1, leads)), math.ceil(len(men) / fray.EASY))
+    parts = sum(map(bool, lineup.parts(men).values()))
+    return max(1, math.ceil(sum(men.values()) / max(1, leads)), math.ceil(parts / fray.EASY))
 
 
 def row(win: float, lost: float) -> tuple[float, float]:
@@ -103,7 +114,9 @@ class Trials:
     def battle(self, men: Men, foe: int, seed: int) -> tuple[float, float]:
         """One battle against one of the garrisons: whether it is won, and the share of our gold that dies."""
         chiefs, troops = self.foes[foe]
-        o = fray.judge(squads(men), leaders(men, self.leads), dict(troops), chiefs, 1, seed=seed)
+        n = leaders(men, self.leads)
+        ours, led, joined = squads(men, n)
+        o = fray.judge(ours, n, dict(troops), chiefs, 1, seed=seed, led=led, joined=joined)
         return o.win, o.lost
 
     def told(self, men: Men, battles: Sequence[tuple[float, float]]) -> Party:

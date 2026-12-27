@@ -71,6 +71,18 @@ def test_a_few_lose_heart_as_soon_as_one_is_hurt_and_many_do_not():
     assert squad.tested(10)
 
 
+def test_a_mixed_squad_has_the_mean_courage_of_those_still_there():
+    brave = next(k.number for k in map(gamedata.kind, range(1, 3000)) if k.morale == 14 and not k.rides and "undisciplined" not in k.abilities)
+    timid = next(k.number for k in map(gamedata.kind, range(1, 3000)) if k.morale == 8 and not k.rides and "undisciplined" not in k.abilities)
+    ours = [Squad(brave, 5, "line"), Squad(timid, 10, "line")]
+    dice = Dice(1)
+    apart, one = (Field(fray.drawn_up(ours, 1, {HEAVY: 5}, [LEADER], RULES, [0, 0], dice.random, joined), dice, RULES).squads for joined in (None, [7, 7]))
+    assert [len(s.men) for s in apart if s.side == 0] == [5, 10, 1] and [len(s.men) for s in one if s.side == 0] == [15, 1]
+    squad, = (s for s in one if s.side == 0 and not s.chief)
+    assert squad.many == 15 and squad.average(squad.men) == 10
+    assert squad.average([m for m in squad.men if m.body is body(brave)]) == 14
+
+
 def test_only_the_first_blow_of_a_lance_does_more():
     rider = next(k for k in map(gamedata.kind, range(1, 3000)) if k.rides and any(a.charges and a.once for a in k.arsenal))
     field = Field([((body(k), side, "attack", "closest", False, 0, False), [(10 + side, 10)])

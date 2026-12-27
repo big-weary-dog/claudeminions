@@ -389,6 +389,9 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 fights it was built with it is right about the winner in 81% of 878 random ones and 77% of 1,790 of first parties against garrisons. Independents start at random: each of their squads
 anywhere within 10 squares of the commanders, archers 10 further back (150 recorded battles).
 
+Our own army stands as `ask/parties.py` draws it up: a squad for each leader, with a share of every type in it. `judge(…, joined=…)` says which entries stand
+in one squad. They keep their own bodies and weapons, but have one place, one order and one morale, the average of those still standing.
+
 `arrange.py` searches with it for a better way to stand, and **that does not help yet**. In 77 match-ups, fought up to three times each in the real game, the usual way won 52% and the found
 one 50%: a difference of -2 points, give or take 10, where the model had promised +17. Gold lost went from 141 to 155, give or take 18. An earlier search over 93 match-ups found nothing either
 (-1, give or take 7). `lab/sparring.py` draws and fights such match-ups.

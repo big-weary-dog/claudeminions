@@ -99,6 +99,10 @@ A squad's morale M starts from that of its unit type, give or take 1:
 | 200 | +3 for all five |
 
 Sparse line and skirmish take 1 more. Undisciplined units always count as skirmish, and one of them makes the whole squad undisciplined.
+
+A squad of several types has one morale: the average of those still standing, rounded, anew at each check. So the brave break with the timid:
+8 Sobek Warriors (13) among 22 Runners (8) are checked at 9 or 10 (480 real fights of C'tis). Every type of a garrison of independents stands in
+a squad of its own; not one of theirs was mixed. The rule is the same for both sides.
 Friendly dominion and the home province add 1 each, a standard or an inspiring commander adds its own bonus. Independent garrisons run about
 half a point above their type's morale with one or two kinds in them, 0.5 to 1 below with three, 1.2 to 1.5 below with four, and undisciplined
 ones about 1.5 to 2 lower still. Commanders have their type's morale or 1 more.

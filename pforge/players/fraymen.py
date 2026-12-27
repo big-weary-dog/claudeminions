@@ -106,14 +106,20 @@ class Dice:
 
 
 class Squad:
-    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "morale", "soars", "behind",
-                 "stays", "holds", "fires")
+    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "nerve", "morale", "soars",
+                 "behind", "stays", "holds", "fires", "mate", "mixed")
 
-    def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool):
+    def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool, mate: int | None = None):
+        """With *mate* they are not a squad, but stand in that one."""
         self.body, self.side, self.order, self.target, self.chief = body, side, order, target, chief
         self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
-        self.morale, self.soars, self.behind = body.morale + nerve, soars, None
+        self.nerve, self.morale, self.soars, self.behind = nerve, body.morale + nerve, soars, None
+        self.mate, self.mixed = mate, False
         self.stays, self.holds, self.fires = chief or order == "stay behind troops", order.startswith("hold"), order.startswith("fire")
+
+    def average(self, up: list[Man]) -> float:
+        """The courage of a mixed squad: the mean of those still there. When the timid are dead the others stand firmer."""
+        return int(sum(m.body.morale for m in up) / len(up) + 0.5) + self.nerve
 
     def tested(self, up: int) -> bool:
         """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs."""
@@ -124,11 +130,13 @@ class Squad:
 
 
 class Man:
-    __slots__ = ("squad", "body", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
+    __slots__ = ("squad", "body", "soars", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
                  "threw", "fresh", "up", "foe", "aloft")
 
-    def __init__(self, squad: Squad, at: tuple[int, int]):
-        self.squad, self.body, self.side = squad, squad.body, squad.side
+    def __init__(self, squad: Squad, at: tuple[int, int], own: Squad | None = None):
+        """*own* are those of his type, if he stands in a mixed squad."""
+        own = own or squad
+        self.squad, self.body, self.soars, self.side = squad, own.body, own.soars, squad.side
         self.x, self.y = at
         self.health = [h.health for h in self.body.halves]
         self.tired, self.pressed, self.since = 0.0, 0.0, 0

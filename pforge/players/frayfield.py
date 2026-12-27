@@ -32,15 +32,18 @@ class Field:
         self.columns = [[0] * (march.LONG + 2) for _ in range(2)]       # how many of each side stand so far along the field
         self.queue: list = []
         self.dead = 0.0                                                 # gold of ours
-        for i, (squad, places) in enumerate(zip(self.squads, (places for _, places in plan))):
+        for own, (_, places) in zip(self.squads, plan):
+            squad = own if own.mate is None else self.squads[own.mate]
+            squad.mixed = squad is not own
             late = dice.random.randrange(1000)
             for at in places:
-                man = Man(squad, at)
+                man = Man(squad, at, own)
                 squad.men.append(man)
                 self.grid.setdefault(at, []).append(man)
                 self.columns[man.side][man.x] += 1
                 self.queue.append((late + (0 if squad.side else 1), len(self.queue), man))
             squad.many = len(squad.men)
+        self.squads = [s for s in self.squads if s.mate is None]
         heapq.heapify(self.queue)
         self.count = len(self.queue)
         self.whole = [self._health(side) for side in (0, 1)]
@@ -82,6 +85,8 @@ class Field:
             if s.side != side:
                 continue
             up = [m for m in s.men if m.up]
+            if up and s.mixed:
+                s.morale = s.average(up)
             if up and s.morale < 29:
                 if s.tested(len(up)) or half and (len(up) == 1 or s.chief):
                     cheer = int(5 * len(up) / len(s.men) + 0.5)
@@ -132,7 +137,7 @@ class Field:
         foe = self._goal(man)
         if foe is None:
             return BLOW
-        far = max(abs(foe.x - man.x), abs(foe.y - man.y)) if body.bows or squad.soars else 0
+        far = max(abs(foe.x - man.x), abs(foe.y - man.y)) if body.bows or man.soars else 0
         if body.bows and (squad.fires or self.rules.fling):
             for i, bow in enumerate(body.bows):
                 if man.shots[i] > 0 and far <= bow.reach:
@@ -140,7 +145,7 @@ class Field:
                     foe = self._nearest(man, [foe.squad]) or foe          # everybody aims at their own, though all at one squad
                     self._shoot(body.precision, bow, foe, far)
                     return BLOW / min(1, bow.pace)
-        if squad.soars and far > 2:
+        if man.soars and far > 2:
             man.aloft, man.foe = True, foe  # they strike the moment they land, a round later
             return BLOW
         return self._walk(man, foe)

@@ -40,18 +40,23 @@ Plan = list[tuple[tuple, list[tuple[int, int]]]]        # what a Squad is made o
 
 
 def drawn_up(ours: Sequence, leaders: int, theirs: Mapping[int, int], chiefs: Sequence[int], rules: Rules, led: Sequence[int],
-             dice: random.Random) -> Plan:
-    """Who stands where. The independents' squads stand somewhere else in every battle, as 150 recorded ones showed."""
+             dice: random.Random, joined: Sequence[int] | None = None) -> Plan:
+    """Who stands where. The independents' squads stand somewhere else in every battle, as 150 recorded ones showed, every type in its own."""
     squads, stands, middle = [], [], march.WIDE // 2
+    joined = joined or range(len(ours))
+    rough = {j for s, j in zip(ours, joined) if s.formation in LOOSE or body(s.kind).rough}     # one undisciplined soldier is enough
 
-    def add(kind: int, n: int, side: int, x: float, y: float, form: str, order: str, target: str, chief: bool, nerve: float = 0) -> None:
+    def add(kind: int, n: int, side: int, x: float, y: float, form: str, order: str, target: str, chief: bool, nerve: float = 0,
+            mate: int | None = None) -> None:
         soars = body(kind).flies and not (order == "attack" and form in RANKS)
-        squads.append(((body(kind), side, order, target, chief, nerve, soars), n))
+        squads.append(((body(kind), side, order, target, chief, nerve, soars, mate), n))
         stands.append({"x": x, "y": y, "chief": chief, "formation": codes.FORMATIONS[form], "side": -1 if side else 1})
 
-    for s, by in zip(ours, led):
-        loose = s.formation in LOOSE or body(s.kind).rough
-        add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, s.formation, s.order, s.target, False, -max(0, led.count(by) - EASY) - loose)
+    for i, (s, by, j) in enumerate(zip(ours, led, joined)):
+        strain = max(0, len({k for k, who in zip(joined, led) if who == by}) - EASY)
+        first = joined.index(j)
+        add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, s.formation, s.order, s.target, False, -strain - (j in rough),
+            first if first < i else None)
     for _ in range(leaders):
         add(CAPTAIN, 1, 0, LEFT + STAY[0], middle + STAY[1], "box", "stay behind troops", "closest", True)
     for kind, n in sorted(theirs.items()):
@@ -63,21 +68,25 @@ def drawn_up(ours: Sequence, leaders: int, theirs: Mapping[int, int], chiefs: Se
     ends = np.cumsum([n for _, n in squads])
     members = [np.arange(e - n, e) for e, (_, n) in zip(ends, squads)]
     sizes = np.concatenate([np.full(n, float(min(s[0].size, march.ROOM))) for s, n in squads])
+    for i, (s, _) in enumerate(squads):                             # a mixed squad is drawn up as one
+        if s[-1] is not None:
+            members[s[-1]], members[i] = np.concatenate([members[s[-1]], members[i]]), members[i][:0]
     here = march.deploy(stands, members, sizes).astype(int)
-    return [(s, [tuple(at) for at in here[men].tolist()]) for (s, _), men in zip(squads, members)]
+    return [(s, [tuple(at) for at in here[e - n:e].tolist()]) for e, (s, n) in zip(ends, squads)]
 
 
 def judge(ours: Sequence, leaders: int, theirs: Mapping[int, int], chiefs: Sequence[int], times: int = 20, seed: int = 1,
-          rules: Rules = RULES, led: Sequence[int] | None = None) -> Outcome:
+          rules: Rules = RULES, led: Sequence[int] | None = None, joined: Sequence[int] | None = None) -> Outcome:
     """Fight it *times* over. *ours* are the squads of staged.py; *theirs* are independents, who stand as the game puts them.
 
-    *led* says which commander leads each squad; otherwise they are shared out.
+    *led* says which commander leads each of them; otherwise they are shared out. *joined* gives the number of the squad in which each stands:
+    several types with the same number are one mixed squad, with the place and orders of the first. Otherwise each is a squad of its own.
     """
     dice, led = Dice(seed), led or [i % leaders for i in range(len(ours))]
     gold = max(1, sum(s.count * gamedata.gold(s.kind) for s in ours))
     wins = lost = rounds = deserted = 0.0
     for _ in range(times):
-        field = Field(drawn_up(ours, leaders, theirs, chiefs or [CAPTAIN], rules, led, dice.random), dice, rules)
+        field = Field(drawn_up(ours, leaders, theirs, chiefs or [CAPTAIN], rules, led, dice.random, joined), dice, rules)
         won, n, alone = field.run()
         wins, lost, rounds, deserted = wins + won, lost + field.dead / gold, rounds + n, deserted + alone
     return Outcome(wins / times, lost / times, rounds / times, deserted / times)
