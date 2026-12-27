@@ -86,6 +86,15 @@ Measured on 8 cores with 16 threads and 30 GB, twelve months with six nations ea
 - A memory limit around the program, such as that of a job queue, counts too: 6 GB leave room for 8 games, 9 GB for 12.
 - Do not compare times taken while other programs work hard. Lands and losses do not depend on it.
 
+## Full games
+
+Three games of six bots each were played on to month 150, on small `bench` maps and while other programs worked:
+
+- **None ended by itself, so give a full game a last month.** One nation of eighteen was wiped out, in month 41. Between months 30 and 120 the largest nation mostly kept 15 to 21 lands. One then grew to more than 40, and had still not won.
+- **Late months are slow because of our bots.** For all six they need 0.4 seconds a month in the first year and 3 to 9 after month 50, often most of it for a single nation. Dominions itself stays at 2 to 3. A whole month goes from 3 seconds to between 6 and 13, and a game to month 150 took 13 to 29 minutes.
+- Memory is no limit: 0.47 GB for the game and up to 0.45 GB for our Python.
+- Dominions deletes the turn file of a nation that is wiped out. That counts as no lands, not as a broken game.
+
 ## Other tools
 
 | Question | Command |
