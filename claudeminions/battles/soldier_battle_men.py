@@ -23,10 +23,14 @@ class Rules:
     breath: float = 1.0             # what a blow tires, next to the armour
     easing: float = 0.5             # the share of the harassment that is left a round later
     tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
-    fling: bool = True              # whether those told to attack shoot on the way
+    # what the game's logs settled later (docs/dominions/battle-rules.md); off, because the forecasts were fitted without
+    mixed: bool = False             # several types in one squad share one courage, and break together
+    ordered: bool = False           # only those told to fire shoot, and late those who held; otherwise whoever has a bow or javelin
+    own: bool = False               # everybody shoots at the enemy nearest to him, not at the squad that his own goes for
 
 
 RULES = Rules()
+GAME = Rules(mixed=True, ordered=True)
 
 
 class Half(NamedTuple):
@@ -84,12 +88,20 @@ class Spot(NamedTuple):
     y: int
 
 
+@lru_cache(64)
+def _thrown(seed: int, many: int) -> tuple[list[int], tuple]:
+    """So many gaps, and where chance stands after them. The same few seeds are used all the time."""
+    dice = random.Random(seed)
+    gaps, odds = zip(*matchups.GAP.items())
+    return dice.choices(gaps, odds, k=many), dice.getstate()
+
+
 class Dice:
     """The game's dice, thrown beforehand."""
     def __init__(self, seed: int, many: int = 1 << 14):
-        self.random = random.Random(seed)
-        gaps, odds = zip(*matchups.GAP.items())
-        self.gaps = self.random.choices(gaps, odds, k=many)
+        self.gaps, state = _thrown(seed, many)
+        self.random = random.Random()
+        self.random.setstate(state)
         self.at, self.many = 0, many
 
     def gap(self) -> int:
@@ -99,12 +111,20 @@ class Dice:
 
 
 class Squad:
-    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "morale", "soars", "behind")
+    __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "nerve", "morale", "soars",
+                 "behind", "stays", "holds", "fires", "mate", "mixed")
 
-    def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool):
+    def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool, mate: int | None = None):
+        """With *mate* they are not a squad, but stand in that one."""
         self.body, self.side, self.order, self.target, self.chief = body, side, order, target, chief
         self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
-        self.morale, self.soars, self.behind = body.morale + nerve, soars, None
+        self.nerve, self.morale, self.soars, self.behind = nerve, body.morale + nerve, soars, None
+        self.mate, self.mixed = mate, False
+        self.stays, self.holds, self.fires = chief or order == "stay behind troops", order.startswith("hold"), order.startswith("fire")
+
+    def average(self, up: list[Man]) -> float:
+        """The courage of a mixed squad: the mean of those still there. When the timid are dead the others stand firmer."""
+        return int(sum(m.body.morale for m in up) / len(up) + 0.5) + self.nerve
 
     def tested(self, up: int) -> bool:
         """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs."""
@@ -115,11 +135,13 @@ class Squad:
 
 
 class Man:
-    __slots__ = ("squad", "body", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
+    __slots__ = ("squad", "body", "soars", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
                  "threw", "fresh", "up", "foe", "aloft")
 
-    def __init__(self, squad: Squad, at: tuple[int, int]):
-        self.squad, self.body, self.side = squad, squad.body, squad.side
+    def __init__(self, squad: Squad, at: tuple[int, int], own: Squad | None = None):
+        """*own* are those of his type, if he stands in a mixed squad."""
+        own = own or squad
+        self.squad, self.body, self.soars, self.side = squad, own.body, own.soars, squad.side
         self.x, self.y = at
         self.health = [h.health for h in self.body.halves]
         self.tired, self.pressed, self.since = 0.0, 0.0, 0

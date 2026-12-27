@@ -98,6 +98,10 @@ A squad's morale M starts from that of its unit type, give or take 1:
 | 200 | +3 for all five |
 
 Sparse line and skirmish take 1 more. Undisciplined units always count as skirmish, and one of them makes the whole squad undisciplined.
+
+A squad of several types has one morale: the average of those still standing, rounded, anew at each check. So the brave break with the timid:
+8 Sobek Warriors (13) among 22 Runners (8) are checked at 9 or 10 (480 real fights of C'tis). Every type of a garrison of independents stands in
+a squad of its own; not one of theirs was mixed. The rule is the same for both sides.
 Friendly dominion and the home province add 1 each, a standard or an inspiring commander adds its own bonus. Independent garrisons run about
 half a point above their type's morale with one or two kinds in them, 0.5 to 1 below with three, 1.2 to 1.5 below with four, and undisciplined
 ones about 1.5 to 2 lower still. Commanders have their type's morale or 1 more.
@@ -122,6 +126,12 @@ From 14,595 logged shots, at about 25 foes.
 | 12 to 36 | about 0.15 to 0.30 |
 | 36 and more | 0.05 |
 
+- Whether a squad shoots is a matter of its order, for javelins as for bows. On "attack" nobody throws (40 fights, 0 javelins). On "fire" they throw
+  as soon as somebody is in reach, until nothing is left. On "hold and attack" nobody throws while they hold or walk; from about tick 30,000,
+  twice the time they hold, those who have met nobody yet are given the order to fire (13 javelins a fight from 20 men, or none if the foe was
+  there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
+- Everybody who shoots takes the enemy nearest to him, not one of the squad that his own squad goes for (C'tis: 186 shots a fight at the
+  Runners in front; 175 when reckoned so, 81 when the whole squad aims at one squad).
 - An arrow that lands does about the damage that weapon and protection say on paper.
 - Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
 

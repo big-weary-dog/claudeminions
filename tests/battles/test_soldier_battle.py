@@ -1,11 +1,12 @@
 """Battles fought out soldier by soldier, and the search for a better way to stand. No game is started here."""
 import random
+from dataclasses import replace
 
 import pytest
 
 from claudeminions.battles import arrange_army, matchups, soldier_battle
-from claudeminions.battles.soldier_battle_men import BLOW, RULES, Dice, Man, Squad as Company, body
-from claudeminions.battles.soldier_battle_rules import CHARGE, Field
+from claudeminions.battles.soldier_battle_men import BLOW, GAME, RULES, Dice, Man, Squad as Company, body
+from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, Field
 from claudeminions.battles.staged_battles import Squad
 from claudeminions.dominions import game_tables
 
@@ -72,6 +73,18 @@ def test_a_few_lose_heart_as_soon_as_one_is_hurt_and_many_do_not():
     assert squad.tested(10)
 
 
+def test_a_mixed_squad_has_the_mean_courage_of_those_still_there():
+    brave = next(k.number for k in map(game_tables.kind, range(1, 3000)) if k.morale == 14 and not k.rides and "undisciplined" not in k.abilities)
+    timid = next(k.number for k in map(game_tables.kind, range(1, 3000)) if k.morale == 8 and not k.rides and "undisciplined" not in k.abilities)
+    ours = [Squad(brave, 5, "line"), Squad(timid, 10, "line")]
+    dice = Dice(1)
+    apart, one = (Field(soldier_battle.drawn_up(ours, 1, {HEAVY: 5}, [LEADER], GAME, [0, 0], dice.random, joined), dice, GAME).squads for joined in (None, [7, 7]))
+    assert [len(s.men) for s in apart if s.side == 0] == [5, 10, 1] and [len(s.men) for s in one if s.side == 0] == [15, 1]
+    squad, = (s for s in one if s.side == 0 and not s.chief)
+    assert squad.many == 15 and squad.average(squad.men) == 10
+    assert squad.average([m for m in squad.men if m.body is body(brave)]) == 14
+
+
 def test_only_the_first_blow_of_a_lance_does_more():
     rider = next(k for k in map(game_tables.kind, range(1, 3000)) if k.rides and any(a.charges and a.once for a in k.arsenal))
     field = Field([((body(k), side, "attack", "closest", False, 0, False), [(10 + side, 10)])
@@ -115,3 +128,42 @@ def test_the_search_judges_both_ways_afresh(monkeypatch):
     assert found.usual.squads == arrange_army.usual({HEAVY: 8})
     assert found.best.battles == found.usual.battles == 30
     assert found.best.worth >= found.usual.worth
+
+
+def test_javelins_fly_on_the_order_to_fire_and_late_from_those_who_held_but_never_on_the_attack():
+    thrower = next(k.number for k in map(game_tables.kind, range(1, 3000)) if 0 < sum(a.shots for a in k.arsenal if a.far) <= 3 and not k.rides)
+
+    def thrown(order, ours, theirs, rules=GAME):
+        field = Field([((body(thrower), 0, order, "closest", False, 0, False), [(ours, 20 + i) for i in range(10)]),
+                       ((body(HEAVY), 1, "hold and attack", "closest", False, 0, False), [(theirs, 20 + i) for i in range(10)]),
+                       *(((body(LEADER), side, "stay behind troops", "closest", True, 0, False), [(3 + 73 * side, 45)]) for side in (0, 1))],
+                      Dice(1), rules)
+        shots = []
+        field._shoot, field._strike = lambda *a: shots.append(field.now), lambda *a: None
+        field.run()
+        return shots
+
+    assert not thrown("attack", 40, 48) and not thrown("attack", 5, 75)
+    assert min(thrown("fire", 40, 48)) < BLOW
+    assert not thrown("hold and attack", 40, 48)                    # met before they may
+    assert min(thrown("hold and attack", 5, 75)) >= LOOSED
+    assert thrown("attack", 40, 48, RULES)                          # as the forecasts were fitted
+
+
+def test_who_picks_his_own_mark_shoots_at_the_nearest_of_all():
+    plan = [((body(ARCHER), 0, "fire", "closest", False, 0, False), [(40, 25)]),
+            ((body(HEAVY), 1, "attack", "closest", False, 0, False), [(60, 25)]),
+            ((body(LEADER), 1, "attack", "closest", False, 0, False), [(50, 25), (70, 25)])]
+    for rules in (RULES, replace(GAME, own=True)):
+        field = Field(plan, Dice(1), rules)
+        archer, far, near = (s.men[0] for s in field.squads)
+        field.squads[0].aim, shots = far, []
+        field._shoot = lambda precision, bow, foe, away: shots.append(foe)
+        field._act(archer)
+        assert shots == [near if rules.own else far]
+
+
+def test_the_usual_rules_keep_every_type_in_its_own_squad():
+    ours = [Squad(HEAVY, 10, "line"), Squad(ARCHER, 10, "line")]
+    usual, joined = (soldier_battle.judge(ours, 1, {HEAVY: 15}, [LEADER], 5, joined=j) for j in (None, [0, 0]))
+    assert usual == joined

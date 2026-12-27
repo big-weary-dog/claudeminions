@@ -8,7 +8,9 @@ from ..dominions import game_tables
 from . import battle_lines
 from .soldier_battle_men import BLOW, Dice, Half, Man, Rules, Spot, Squad
 
+LONG, WIDE, ROOM = battle_lines.LONG, battle_lines.WIDE, battle_lines.ROOM
 GO = 16000                          # when those who hold set off
+LOOSED = 30000                      # and when those of them who have met nobody yet take to their bows
 PATIENCE = 1000                     # until somebody in a crowd tries again
 HORSE = 0.25                        # how much the health of a mount counts towards that of its side
 CLOSE = 6                           # squares: from here on everybody picks a foe of their own
@@ -29,16 +31,22 @@ class Field:
         self.dice, self.rules, self.now = dice, rules, 0
         self.squads = [Squad(*s) for s, _ in plan]
         self.grid: dict[tuple[int, int], list[Man]] = {}
+        self.columns = [[0] * (battle_lines.LONG + 2) for _ in range(2)]       # how many of each side stand so far along the field
         self.queue: list = []
+        self.looked, self.rows = [-1, -1], [[], []]                     # the enemies of each side, those in front first, and when
         self.dead = 0.0                                                 # gold of ours
-        for i, (squad, places) in enumerate(zip(self.squads, (places for _, places in plan))):
+        for own, (_, places) in zip(self.squads, plan):
+            squad = own if own.mate is None else self.squads[own.mate]
+            squad.mixed = squad is not own
             late = dice.random.randrange(1000)
             for at in places:
-                man = Man(squad, at)
+                man = Man(squad, at, own)
                 squad.men.append(man)
                 self.grid.setdefault(at, []).append(man)
+                self.columns[man.side][man.x] += 1
                 self.queue.append((late + (0 if squad.side else 1), len(self.queue), man))
             squad.many = len(squad.men)
+        self.squads = [s for s in self.squads if s.mate is None]
         heapq.heapify(self.queue)
         self.count = len(self.queue)
         self.whole = [self._health(side) for side in (0, 1)]
@@ -70,7 +78,9 @@ class Field:
             if s.side == side:
                 for m in s.men:
                     if m.up:
-                        total += sum(max(0, h) * (HORSE if i == 1 else 1) for i, h in enumerate(m.health))
+                        for i, h in enumerate(m.health):
+                            if h > 0:
+                                total += h * HORSE if i == 1 else h
         return total
 
     def _nerves(self, side: int, half: bool) -> None:
@@ -78,6 +88,8 @@ class Field:
             if s.side != side:
                 continue
             up = [m for m in s.men if m.up]
+            if up and s.mixed:
+                s.morale = s.average(up)
             if up and s.morale < 29:
                 if s.tested(len(up)) or half and (len(up) == 1 or s.chief):
                     cheer = int(5 * len(up) / len(s.men) + 0.5)
@@ -89,6 +101,7 @@ class Field:
 
     def _leave(self, man: Man) -> None:
         man.up = False
+        self.columns[man.side][man.x] -= 1
         here = self.grid[man.x, man.y]
         here.remove(man)
         if not here:
@@ -101,13 +114,12 @@ class Field:
         if man.tired >= WEARY:
             man.tired -= 5
             return BLOW
-        stays = squad.chief or squad.order == "stay behind troops"
+        stays = squad.stays
         if body.crew and self.now >= man.threw + BLOW:
             self._throw(man)
-        waits = squad.order == "hold and attack" and self.now < GO and man.foe is not None
-        if body.tramples and man.health[1 if len(man.health) > 1 else 0] > 0 and not stays and not waits:
-            prey = self._beside(man, body.size)
-            if prey:
+        if body.tramples and man.health[1 if len(man.health) > 1 else 0] > 0 and not stays:
+            waits = squad.order == "hold and attack" and self.now < GO and man.foe is not None
+            if not waits and (prey := self._beside(man, body.size)):
                 return self._tread(man, prey)
         if man.aloft:
             man.aloft = False
@@ -116,27 +128,27 @@ class Field:
                 self._land(man, foe)        # all of them round the one they set out for, though he be dead by now
                 if not self._beside(man):
                     return BLOW             # who comes down out of reach has spent the round
-        near = self._beside(man)
-        if near:
+        x, theirs = man.x, self.columns[1 - man.side]
+        if (theirs[x] or theirs[x + 1] or theirs[x - 1]) and (near := self._beside(man)):
             foe = near if near.up else None
             self._strike(man, foe)
             return BLOW
         if stays:
             return self._follow(man)
-        if squad.order.startswith("hold") and self.now < GO:
+        if squad.holds and self.now < GO:
             return PATIENCE
         foe = self._goal(man)
         if foe is None:
             return BLOW
-        far = max(abs(foe.x - man.x), abs(foe.y - man.y))
-        if body.bows and (squad.order.startswith("fire") or self.rules.fling):
+        if body.bows and any(man.shots) and (squad.fires or not self.rules.ordered or squad.holds and self.now >= LOOSED):
+            mark = self._mark(man)
+            far = max(abs((mark or foe).x - man.x), abs((mark or foe).y - man.y))
             for i, bow in enumerate(body.bows):
                 if man.shots[i] > 0 and far <= bow.reach:
                     man.shots[i] -= 1
-                    foe = self._nearest(man, [foe.squad]) or foe          # everybody aims at their own, though all at one squad
-                    self._shoot(body.precision, bow, foe, far)
+                    self._shoot(body.precision, bow, mark or self._nearest(man, [foe.squad]) or foe, far)
                     return BLOW / min(1, bow.pace)
-        if squad.soars and far > 2:
+        if man.soars and max(abs(foe.x - man.x), abs(foe.y - man.y)) > 2:
             man.aloft, man.foe = True, foe  # they strike the moment they land, a round later
             return BLOW
         return self._walk(man, foe)
@@ -147,22 +159,31 @@ class Field:
         if squad.behind is None and not squad.body.casts:
             own = [s for s in self.squads if s.side == man.side and not s.chief and any(m.up for m in s.men)]
             squad.behind = own[int(self.dice.random.random() * len(own))] if own else None
-        men = [m for m in squad.behind.men if m.up] if squad.behind else []
-        if not men:
+        many = across = 0
+        back, last = (1, -1) if man.side else (-1, LONG)
+        for m in squad.behind.men if squad.behind else ():
+            if m.up:
+                many, across = many + 1, across + m.y
+                if (m.x - last) * back > 0:
+                    last = m.x
+        if not many:
             squad.behind = None
             return 2 * PATIENCE
-        back = 1 if man.side else -1
-        spot = Spot(back + (max if man.side else min)(m.x for m in men), round(sum(m.y for m in men) / len(men)))
+        spot = Spot(back + last, round(across / many))
         if back * (man.x - spot.x) <= 0 and abs(man.y - spot.y) <= 1:
             return PATIENCE
         return self._walk(man, spot)
 
     def _beside(self, man: Man, under: int = 0) -> Man | None:
         """An enemy within reach, one of those next to him by chance. With *under*, only one small enough to walk over."""
+        x, y, side, get = man.x, man.y, man.side, self.grid.get
+        theirs = self.columns[1 - side]
+        if not (theirs[x] or theirs[x + 1] or theirs[x - 1]):       # most of the time everybody is still on the way
+            return None
         found = []
         for a, b in AROUND:
-            here = self.grid.get((man.x + a, man.y + b))
-            if here and here[0].side != man.side and (not under or max(m.body.size for m in here) < under):
+            here = get((x + a, y + b))
+            if here and here[0].side != side and (not under or max(m.body.size for m in here) < under):
                 found += here
         if not found:
             return None
@@ -185,13 +206,33 @@ class Field:
         man.foe = self._nearest(man, [s for s in self.squads if s.side != man.side])
         return man.foe
 
+    def _mark(self, man: Man) -> Man | None:
+        """The enemy nearest to somebody who shoots, for those who pick their own. The others shoot at the squad they go for."""
+        if not self.rules.own or man.squad.target != "closest":
+            return None
+        x, y, side, chance = man.x, man.y, man.side, self.dice.random.random
+        if self.looked[side] != self.now:                           # a squad shoots at one moment, so it is worth putting them in a row
+            self.looked[side], ahead = self.now, -1 if side else 1
+            self.rows[side] = sorted((ahead * m.x, i, m) for i, m in enumerate(m for s in self.squads if s.side != side for m in s.men if m.up))
+        best, least, here = None, 1e9, -x if side else x
+        for at, _, m in self.rows[side]:
+            if at - here > least:
+                break                                               # all the others are further ahead
+            if m.up:
+                a, b = m.x - x, m.y - y
+                far = (a if a > 0 else -a) + (b if b > 0 else -b) / 2 + 2 * chance()
+                if far < least:
+                    best, least = m, far
+        return best
+
     def _nearest(self, man: Man, squads: list[Squad]) -> Man | None:
         best, least = None, 1e9
         x, y, chance = man.x, man.y, self.dice.random.random
         for s in squads:
             for m in s.men:
                 if m.up:
-                    far = abs(m.x - x) + abs(m.y - y) / 2 + 2 * chance()
+                    a, b = m.x - x, m.y - y
+                    far = (a if a > 0 else -a) + (b if b > 0 else -b) / 2 + 2 * chance()
                     if far < least:
                         best, least = m, far
         return best
@@ -212,20 +253,33 @@ class Field:
     # moving
 
     def _room(self, at: tuple[int, int], man: Man) -> bool:
-        if not (0 <= at[0] < battle_lines.LONG and 0 <= at[1] < battle_lines.WIDE):
+        if not (0 <= at[0] < LONG and 0 <= at[1] < WIDE):
             return False
         here = self.grid.get(at)
         if not here:
             return True
-        return here[0].side == man.side and sum(m.body.size for m in here) + man.body.size <= battle_lines.ROOM
+        if here[0].side != man.side:
+            return False
+        full = man.body.size
+        for m in here:
+            full += m.body.size
+        return full <= ROOM
 
     def _put(self, man: Man, at: tuple[int, int]) -> None:
-        here = self.grid[man.x, man.y]
+        grid = self.grid
+        here = grid[man.x, man.y]
         here.remove(man)
         if not here:
-            del self.grid[man.x, man.y]
+            del grid[man.x, man.y]
+        columns = self.columns[man.side]
+        columns[man.x] -= 1
+        columns[at[0]] += 1
         man.x, man.y = at
-        self.grid.setdefault(at, []).append(man)
+        there = grid.get(at)
+        if there is None:
+            grid[at] = [man]
+        else:
+            there.append(man)
 
     def _walk(self, man: Man, foe: Man) -> float:
         dx, dy = foe.x - man.x, foe.y - man.y
@@ -237,9 +291,10 @@ class Field:
             tries = ((a, 0), (a, c), (a, -c), (0, c))
         else:
             tries = ((0, b), (1, b), (-1, b))
+        x, y, get = man.x, man.y, self.grid.get
         for u, v in tries:
-            at = man.x + u, man.y + v
-            if self._room(at, man):
+            at = p, q = x + u, y + v
+            if self._room(at, man) if get(at) else 0 <= p < LONG and 0 <= q < WIDE:     # most squares are empty
                 self._put(man, at)
                 return man.body.slant if u and v else man.body.step
         man.foe = None
@@ -279,12 +334,14 @@ class Field:
     def _throw(self, man: Man) -> None:
         """The crew shoots while the beast walks."""
         foe = self._goal(man)
+        mark = foe and self._mark(man)
+        foe = mark or foe
         far = foe and max(abs(foe.x - man.x), abs(foe.y - man.y))
         for i, (precision, bow) in enumerate(man.body.crew):
             if foe and foe.up and man.health[2 + i] > 0 and man.darts[i] > 0 and 1 < far <= bow.reach:
                 man.darts[i] -= 1
                 man.threw = self.now
-                self._shoot(precision, bow, self._nearest(man, [foe.squad]) or foe, far)
+                self._shoot(precision, bow, mark or self._nearest(man, [foe.squad]) or foe, far)
 
     def _ours(self, at: tuple[int, int], man: Man) -> bool:
         here = self.grid.get(at)

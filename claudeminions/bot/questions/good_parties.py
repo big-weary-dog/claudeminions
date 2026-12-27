@@ -48,15 +48,32 @@ class Party(NamedTuple):
     worth: float            # in gold
 
 
-def squads(men: Men) -> list[Squad]:
-    """Placed and ordered as the bot does it."""
-    from ...battles.staged_battles import Squad                      # only now: the stage starts games and so knows the bots, and they ask here
+def apart(men: Men) -> list[Squad]:
+    """Placed and ordered as the bot does it, but every type in a squad of its own."""
+    from ...battles.staged_battles import Squad
     return [Squad(k, n, o.formation, o.x, o.y, o.order, o.target) for k, n in men.items() for o in [unit_roles.ORDERS[unit_roles.role(k)]]]
 
 
-def leaders(men: Men, leads: int) -> int:
-    """How many it takes to lead them: each only so many soldiers, and two squads without strain."""
-    return max(1, math.ceil(sum(men.values()) / max(1, leads)), math.ceil(len(men) / soldier_battle.EASY))
+def squads(men: Men, leaders: int = 1) -> tuple[list[Squad], list[int], list[int]]:
+    """Placed and ordered as the bot does it: every leader has a share of everybody, and those with the same part to play are one squad.
+
+    For each type under each leader: the soldiers, who leads them, and the number of their squad.
+    """
+    from ...battles.staged_battles import Squad                      # only now: the stage starts games and so knows the bots, and they ask here
+    out = []
+    for who in range(leaders):
+        share = {k: n // leaders + (who < n % leaders) for k, n in men.items()}
+        for i, (part, kinds) in enumerate(unit_roles.parts(share).items()):
+            o = unit_roles.ORDERS[part]
+            out += [(Squad(k, n, o.formation, o.x, o.y, o.order, o.target), who, who * len(unit_roles.ORDERS) + i) for k, n in kinds.items()]
+    drawn, led, joined = zip(*out)
+    return list(drawn), list(led), list(joined)
+
+
+def leaders(men: Men, leads: int, mixed: bool = False) -> int:
+    """How many it takes to lead them: each only so many soldiers, and two squads without strain. *mixed*: types may share a squad."""
+    parts = sum(map(bool, unit_roles.parts(men).values())) if mixed else len(men)
+    return max(1, math.ceil(sum(men.values()) / max(1, leads)), math.ceil(parts / soldier_battle.EASY))
 
 
 def row(win: float, lost: float) -> tuple[float, float]:
@@ -77,8 +94,8 @@ def rated(men: Men, prices: Mapping[int, int], leads: int, win: float, lost: flo
 class Trials:
     """The battles fought so far, a few more whenever somebody wants to know better."""
 
-    def __init__(self, prices: Mapping[int, int], leads: int, foes: Sequence[Garrison]):
-        self.prices, self.leads, self.foes = prices, leads, foes
+    def __init__(self, prices: Mapping[int, int], leads: int, foes: Sequence[Garrison], rules: soldier_battle.Rules = soldier_battle.RULES):
+        self.prices, self.leads, self.foes, self.rules = prices, leads, foes, rules
         self.quick: dict[tuple, float] = {}
         self.fought: dict[tuple, list[tuple[float, float]]] = {}
 
@@ -99,11 +116,21 @@ class Trials:
             self.glance(men)
         known = self.fought.setdefault(key, [])
         for _ in range(times):
-            for chiefs, troops in self.foes:
-                o = soldier_battle.judge(squads(men), leaders(men, self.leads), dict(troops), chiefs, 1, seed=len(known) + 1)
-                known.append((o.win, o.lost))
-        win, lost = (sum(x) / len(known) for x in zip(*known))
-        return rated(men, self.prices, self.leads, (win + self.quick[key]) / 2, lost)
+            known += [self.battle(men, i, len(known) + 1 + i) for i in range(len(self.foes))]
+        return self.told(men, known)
+
+    def battle(self, men: Men, foe: int, seed: int) -> tuple[float, float]:
+        """One battle against one of the garrisons: whether it is won, and the share of our gold that dies."""
+        chiefs, troops = self.foes[foe]
+        n = leaders(men, self.leads, self.rules.mixed)
+        ours, led, joined = squads(men, n) if self.rules.mixed else (apart(men), None, None)
+        o = soldier_battle.judge(ours, n, dict(troops), chiefs, 1, seed=seed, rules=self.rules, led=led, joined=joined)
+        return o.win, o.lost
+
+    def told(self, men: Men, battles: Sequence[tuple[float, float]]) -> Party:
+        """What to expect after these battles and the quick forecast, which has to be there already."""
+        win, lost = (sum(x) / len(battles) for x in zip(*battles))
+        return rated(men, self.prices, self.leads, (win + self.quick[_key(men)]) / 2, lost)
 
 
 def _key(men: Men) -> tuple:

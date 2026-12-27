@@ -7,6 +7,8 @@ Which orders are best was found out with `scripts/drill_armies.py tactics`. The 
 """
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Mapping
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -64,12 +66,22 @@ def shares(men: float, places: int) -> int:
 
 
 def squads(units: list) -> dict[str, list]:
-    """An army by the part that each soldier plays, in the order of `ORDERS`. A squad too small to stand alone joins the line."""
+    """An army by the part that each soldier plays, in the order of `ORDERS`."""
+    told = {k: part for part, kinds in parts(Counter(u.kind for u in units)).items() for k in kinds}
     out: dict[str, list] = {part: [] for part in ORDERS}
-    for u in units:
-        out[role(u.kind)].append(u)
+    for u in sorted(units, key=lambda u: list(ORDERS).index(role(u.kind))):
+        out[told[u.kind]].append(u)
+    return out
+
+
+def parts(men: Mapping[int, int]) -> dict[str, dict[int, int]]:
+    """How many of each type play which part. Those too few to be a squad join the line."""
+    out: dict[str, dict[int, int]] = {part: {} for part in ORDERS}
+    for k, n in men.items():
+        if n:
+            out[role(k)][k] = n
     for part, least in FEWEST.items():
-        if len(out[part]) < least and out["line"]:
-            out["line"] += out[part]
-            out[part] = []
+        if sum(out[part].values()) < least and out["line"]:
+            out["line"] |= out[part]
+            out[part] = {}
     return out

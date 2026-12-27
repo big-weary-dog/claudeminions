@@ -47,6 +47,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/travel.py` | How far does an army get in a month? |
 | `questions/unit_strength.py` | What is a soldier worth in battle? |
 | `questions/good_parties.py` | Which party takes the independents around us? |
+| `questions/recruit_value.py` | Which of several lots of soldiers is worth most, when the dead have to be bought again? |
 | `questions/garrisons.py` | How many stand in a land, and who? |
 | `questions/scouting.py` | Given the reports, who may stand there? |
 | `questions/unscouted_lands.py` | Who may stand in a land nobody has looked at? |

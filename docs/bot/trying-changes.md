@@ -25,7 +25,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `officers` | captain before the next mage? | **`crowd`**: when soldiers lack a leader, or captains are few. `winning`: also for fewer who would likely win a land |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
 | `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land. `hire`: all lands in one plan. `monthly`: one plan, best party against the garrisons ahead |
-| `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket. `party`: this month's share of the party that takes the most land |
+| `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket, unless one much like it takes clearly more land for the gold and iron of its dead. `party`: this month's share of the party that takes the most land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |
 | `build` | forts, laboratories, builders, savings | **`circles`** |
 | `study` | what to research | **`liked`** |
