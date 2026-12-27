@@ -127,6 +127,10 @@ From 14,595 logged shots, at about 25 foes.
 | 12 to 36 | about 0.15 to 0.30 |
 | 36 and more | 0.05 |
 
+- Whether a squad shoots is a matter of its order, for javelins as for bows. On "attack" nobody throws (40 fights, 0 javelins). On "fire" they throw
+  as soon as somebody is in reach, until nothing is left. On "hold and attack" nobody throws while they hold or walk; from about tick 30,000,
+  twice the time they hold, those who have met nobody yet are given the order to fire (13 javelins a fight from 20 men, or none if the foe was
+  there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
 - An arrow that lands does about the damage that weapon and protection say on paper.
 - Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
 

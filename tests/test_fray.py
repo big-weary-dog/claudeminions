@@ -4,7 +4,7 @@ import random
 import pytest
 
 from pforge.players import arrange, fray, gamedata, matchup
-from pforge.players.frayfield import CHARGE, Field
+from pforge.players.frayfield import CHARGE, LOOSED, Field
 from pforge.players.fraymen import BLOW, RULES, Dice, Man, Squad as Company, body
 from pforge.players.staged import Squad
 
@@ -126,3 +126,22 @@ def test_the_search_judges_both_ways_afresh(monkeypatch):
     assert found.usual.squads == arrange.usual({HEAVY: 8})
     assert found.best.battles == found.usual.battles == 30
     assert found.best.worth >= found.usual.worth
+
+
+def test_javelins_fly_on_the_order_to_fire_and_late_from_those_who_held_but_never_on_the_attack():
+    thrower = next(k.number for k in map(gamedata.kind, range(1, 3000)) if 0 < sum(a.shots for a in k.arsenal if a.far) <= 3 and not k.rides)
+
+    def thrown(order, ours, theirs):
+        field = Field([((body(thrower), 0, order, "closest", False, 0, False), [(ours, 20 + i) for i in range(10)]),
+                       ((body(HEAVY), 1, "hold and attack", "closest", False, 0, False), [(theirs, 20 + i) for i in range(10)]),
+                       *(((body(LEADER), side, "stay behind troops", "closest", True, 0, False), [(3 + 73 * side, 45)]) for side in (0, 1))],
+                      Dice(1), RULES)
+        shots = []
+        field._shoot, field._strike = lambda *a: shots.append(field.now), lambda *a: None
+        field.run()
+        return shots
+
+    assert not thrown("attack", 40, 48) and not thrown("attack", 5, 75)
+    assert min(thrown("fire", 40, 48)) < BLOW
+    assert not thrown("hold and attack", 40, 48)                    # met before they may
+    assert min(thrown("hold and attack", 5, 75)) >= LOOSED

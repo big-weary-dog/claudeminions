@@ -62,7 +62,7 @@ def drawn_up(ours: Sequence, leaders: int, theirs: Mapping[int, int], chiefs: Se
     for kind, n in sorted(theirs.items()):
         bows, nerve = matchup.shoots(kind), rules.home - max(0, len(theirs) - EASY) + rules.rough * body(kind).rough
         x, y = RIGHT + BACK * bows + dice.randint(-ASTRAY, ASTRAY), middle + dice.randint(-ASTRAY, ASTRAY)
-        add(kind, n, 1, x, y, "box", "fire" if bows else "attack", "closest", False, nerve)
+        add(kind, n, 1, x, y, "box", "fire" if body(kind).bows else "attack", "closest", False, nerve)
     for kind in chiefs:
         add(kind, 1, 1, RIGHT, middle, "box", "stay behind troops", "closest", True)
     ends = np.cumsum([n for _, n in squads])

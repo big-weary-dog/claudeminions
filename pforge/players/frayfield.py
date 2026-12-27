@@ -9,6 +9,7 @@ from .fraymen import BLOW, Dice, Half, Man, Rules, Spot, Squad
 
 LONG, WIDE, ROOM = march.LONG, march.WIDE, march.ROOM
 GO = 16000                          # when those who hold set off
+LOOSED = 30000                      # and when those of them who have met nobody yet take to their bows
 PATIENCE = 1000                     # until somebody in a crowd tries again
 HORSE = 0.25                        # how much the health of a mount counts towards that of its side
 CLOSE = 6                           # squares: from here on everybody picks a foe of their own
@@ -138,7 +139,7 @@ class Field:
         if foe is None:
             return BLOW
         far = max(abs(foe.x - man.x), abs(foe.y - man.y)) if body.bows or man.soars else 0
-        if body.bows and (squad.fires or self.rules.fling):
+        if body.bows and (squad.fires or squad.holds and self.now >= LOOSED):        # those told to attack only walk
             for i, bow in enumerate(body.bows):
                 if man.shots[i] > 0 and far <= bow.reach:
                     man.shots[i] -= 1

@@ -22,7 +22,6 @@ class Rules:
     breath: float = 1.0             # what a blow tires, next to the armour
     easing: float = 0.5             # the share of the harassment that is left a round later
     tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
-    fling: bool = True              # whether those told to attack shoot on the way
 
 
 RULES = Rules()
