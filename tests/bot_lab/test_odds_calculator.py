@@ -11,7 +11,7 @@ from claudeminions.bot.questions import attack_odds, garrisons, scouting
 from claudeminions.bot_lab import army_drills, learn_odds, odds_calculator
 
 NAMES = ("Militia", "Archer")
-OURS = odds_calculator.army("40 Heavy Infantry, 1 Commander")
+OURS = odds_calculator.army("40 39, 1 34")
 
 
 def width(k):
@@ -82,7 +82,7 @@ def test_what_the_bot_was_told_is_found_again_from_a_record():
 
 
 def test_a_grid_has_a_line_for_every_condition():
-    foes = [odds_calculator.enemy(t) for t in ("40 Militia, 10 Archer", "about 50, 60: Militia, Archer", "nobody looked")]
+    foes = [odds_calculator.enemy(t) for t in ("40 30, 10 17", "about 50, 60: Militia, Archer", "nobody looked")]
     lines = odds_calculator.grid([OURS], foes, sizes=(10, 40), leaders=(1, 3), orders=("attack/closest", "hold and attack/closest"))
     assert len(lines) == 24
     few, many = (next(x for x in lines if x.ours.men == n).chance for n in (10, 40))
@@ -97,6 +97,14 @@ def test_a_report_names_somebody():
 
 def test_the_command_prints_a_table():
     root = Path(__file__).resolve().parents[2]
-    out = subprocess.run([sys.executable, str(root / "scripts/battle_odds.py"), "25 Heavy Infantry", "about 50 +-10: Militia", "--sizes", "20", "40"],
+    out = subprocess.run([sys.executable, str(root / "scripts/battle_odds.py"), "25 39", "about 50 +-10: Militia", "--sizes", "20", "40"],
                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert "about 50 +-10: Militia" in out and out.count("chance moves by") == 2
+    assert "39 Heavy Infantry: Scale Mail Hauberk" in out and "34 Commander" in out
+
+
+def test_a_name_that_fits_several_types_is_refused_and_they_are_listed():
+    with pytest.raises(army_drills.DrillError) as e:
+        odds_calculator.army("25 Heavy Infantry")
+    assert "38 Heavy Infantry: Ring Mail Hauberk, Iron Cap, Shield; Spear" in str(e.value) and "39 Heavy Infantry" in str(e.value)
+    assert odds_calculator.army("25 Warden of Avalon").types[0] == 65

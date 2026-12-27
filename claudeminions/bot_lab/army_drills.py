@@ -44,18 +44,37 @@ class DrillError(Exception):
 # armies
 
 def squads(text: str, among: Iterable[int] = ()) -> list[Squad]:
-    """"20 Militia line 3 -4 hold and attack/closest, 5 419". Several types can share a name: those *among* a nation's come first."""
-    out, among = [], list(among)
+    """"20 Militia line 3 -4 hold and attack/closest, 5 419". Several types can share a name: those *among* a nation's come first, and a name that
+    still fits several is refused, because they fight differently."""
+    out, among = [], tuple(among)
     for part in text.split(","):
         m = SQUAD.match(part.strip())
         if not m:
             raise DrillError(f'"{part.strip()}" is not a squad. Write for example "20 Militia line".')
-        named = [k for k in (*among, *(x.number for x in game_tables.kinds())) if game_tables.kind(k).name.lower() == m[2].lower()]
-        number = int(m[2]) if m[2].isdigit() else next(iter(named), 0)
-        if not number:
-            raise DrillError(f"No troops are called {m[2]}.")
+        number = int(m[2]) if m[2].isdigit() else _only(m[2], among)
         out.append(Squad(number, int(m[1]), m[3] or "box", int(m[4] or 0), int(m[5] or 0), m[6] or "attack", m[7] or "closest"))
     return out
+
+
+def _only(name: str, among: Iterable[int]) -> int:
+    fits = named(name, among) or named(name)
+    if not fits:
+        raise DrillError(f"No troops are called {name}.")
+    if len(fits) > 1:
+        raise DrillError(f"{len(fits)} types are called {name}. Write the number of the one you mean:\n" + "\n".join(f"  {described(k)}" for k in fits))
+    return fits[0]
+
+
+def named(name: str, among: Iterable[int] | None = None) -> list[int]:
+    """The numbers of all types of that name, or of those *among* some."""
+    kinds = game_tables.kinds() if among is None else map(game_tables.kind, dict.fromkeys(among))
+    return [k.number for k in kinds if k.name.lower() == name.lower()]
+
+
+def described(kind: int) -> str:
+    """The number of a type, and what tells it from others of its name."""
+    k = game_tables.kind(kind)
+    return f"{k.number} {k.name}: {', '.join(k.armour) or 'no armour'}; {', '.join(k.weapons) or 'no weapon'}"
 
 
 def troops_of(nation: int) -> tuple[int, ...]:

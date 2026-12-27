@@ -6,7 +6,8 @@
     python scripts/drill_armies.py versus 71 "25 Spire Horn Warrior line 5 0 hold and attack/closest" "25 Spire Horn Warrior box 5 9 fly and attack/commanders"
     python scripts/drill_armies.py garrisons out/expansion/some.json           # take the foes from other recorded games
 
-The number is the nation's. An army is squads with commas between them: how many, which troops (a name or a number), and then, if you like,
+The number is the nation's. An army is squads with commas between them: how many, which troops (a number, or a name that
+only one of the nation's types has, or else only one of all), and then, if you like,
 the formation, how far ahead, how far sideways, and order/target. *tactics* tries every way to use the first squad.
 All armies meet the same garrisons of independents. The first figure of each line is the share of their own gold that armies brought
 through on average, counting a lost battle as nothing. Fights are kept in out/drills, so that asking again, or for more, is cheap.
