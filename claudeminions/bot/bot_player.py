@@ -51,6 +51,7 @@ class Bot:
         building.BUILD(m)
         magic.MAGIC(m)
         choose_attacks.war(m)
+        prophets_and_thrones.first(m)
         idle_commanders.ERRANDS(m)
         recruiting.RECRUIT(m)
         self.memory["marches"] = {str(c.number): [c.unit.province, c.target] for c in m.f.commanders if c.order == order_codes.MOVE}
