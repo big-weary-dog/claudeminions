@@ -26,7 +26,7 @@ def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> in
 
 
 def local_builder(m: Month, sites: list[int]) -> bool:
-    """Hire a builder among conquered people, near the site: the capital's one commander a month had better be a mage."""
+    """Hire a builder among conquered people, near the site: the capital's places for commanders had better go to mages."""
     f, v = m.f, m.view
     if any(not game_tables.kind(k).mage for n in v.mine if not v.reports[n].fort for k, _ in f.provinces[n].commanders):
         return True                                 # already on the way

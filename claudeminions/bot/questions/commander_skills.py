@@ -49,13 +49,14 @@ def leader(view, province: int, purse: float | None = None) -> tuple[int, int] |
 
 
 def ours(view, test: Callable[[game_tables.Kind], bool]) -> int:
-    """How many of our commanders are like that."""
-    return sum(bool(test(game_tables.kind(c.unit.kind))) for c in view.orders.commanders)
+    """How many of our commanders are like that, with those who wait to be raised."""
+    f = view.orders
+    return sum(bool(test(game_tables.kind(k))) for k in (*(c.unit.kind for c in f.commanders), *(k for p in f.provinces.values() for k, _ in p.commanders)))
 
 
 def spies(view) -> int:
     """How many of ours look around: scouts, and assassins."""
-    return sum(scouting(k) or k.assassin for c in view.orders.commanders for k in [game_tables.kind(c.unit.kind)])
+    return ours(view, lambda k: scouting(k) or k.assassin)
 
 
 def staying(view, province: int, on_site: set[int]) -> list[Commander]:

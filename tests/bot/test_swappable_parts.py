@@ -14,8 +14,9 @@ from claudeminions.bot.decisions import buy_for_all_lands, swappable_parts
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.swappable_parts import PARTS
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, setting, tuned
-from claudeminions.bot.questions import good_parties
+from claudeminions.bot.questions import good_parties, land_production
 from claudeminions.bot_lab import measured_game
+from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View
 
 MONTHS = sorted((Path(__file__).parents[2] / "out" / "same_orders").glob("*.pickle"))           # from scripts/check_same_orders.py record
@@ -91,10 +92,12 @@ def test_every_version_plays_a_month(months, part, version, monkeypatch):
         bot.turn(view)
         assert bot.month.given and set(json.loads(json.dumps(bot.memory))) <= keeps | set(memory)
         assert view.orders.gold >= 0
-        heads = Counter()
+        heads: dict[int, list[int]] = {}
         for a in bot.month.given:
-            heads[a.get("at")] += sum(a.get("commanders", {}).values()) if a["do"] == "hire" else 0
-        assert max(heads.values()) <= 1                                 # a land hires one commander a month
+            if a["do"] == "hire":
+                heads.setdefault(a["at"], []).extend(int(k) for k, many in a.get("commanders", {}).items() for _ in range(many))
+        for at, kinds in heads.items():                                 # another is only begun while places are left
+            assert len(kinds) < 2 or sum(game_tables.kind(k).place for k in kinds[:-1]) < land_production.places(view, at)
 
 
 def test_the_part_that_plans_the_shopping_gives_no_orders(months):

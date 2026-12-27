@@ -79,8 +79,8 @@ def in_time(view, province: int, have: Means) -> list[int]:
 
 
 def places(view, province: int) -> int:
-    """What is left of the month for commanders, after those in the queue. Below zero, someone there takes longer than this month."""
-    return fort_types.kind(view.reports[province].fort or 0).places - sum(game_tables.kind(k).place for k, _ in view.orders.provinces[province].commanders)
+    """What commanders of one month may take together there: see game_tables.Kind.place."""
+    return fort_types.kind(view.reports[province].fort or 0).places
 
 
 def income(view) -> int:
