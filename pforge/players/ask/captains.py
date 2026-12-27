@@ -5,7 +5,7 @@ from typing import Callable
 
 from .. import codes, gamedata
 from ..orders import Commander
-from . import hiring, strength
+from . import hiring, situation, strength
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
@@ -17,7 +17,7 @@ def armies(view, least: int = 5) -> list[list[Commander]]:
     for c in view.orders.commanders:
         if view.orders.army(c) and c.unit.province > 0:
             groups.setdefault(c.unit.province, []).append(c)
-    out = [g for g in groups.values() if sum(len(view.orders.army(c)) for c in g) >= least]
+    out = [g for g in groups.values() if sum(len(situation.led(view, c)) for c in g) >= least]
     return sorted(out, key=lambda g: -strength.army(view, g))
 
 

@@ -1,0 +1,134 @@
+"""Horses and the crews of mammoths are units of their own in the files, but take up no place under a leader: only the rider counts."""
+import struct
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+from test_players import needs_game, order_file, unit
+
+from pforge.dominions.install import find_install
+from pforge.players import brief, gamedata
+from pforge.players import orders as o
+from pforge.players.ask import captains, companies, options, situation
+from pforge.players.brain import dealing, leading
+
+KNIGHT, MAMMOTH, SPEARMAN, CHIEF = 19, 419, 18, 34
+HORSE = gamedata.kind(KNIGHT).rides.number if find_install() else 0
+pytestmark = needs_game
+ALONE, RIDES = 0xFFFFFFFF, 0xFFFFFFFE
+
+
+def record(number, kind, link):
+    b = bytearray(unit(number, kind, 3))
+    struct.pack_into("<I", b, o.RIDER, link)
+    return bytes(b)
+
+
+def party(first, rider, *crew):
+    """A rider and those who belong to him, numbered one after the other as the game does."""
+    return [record(first, rider, RIDES if crew else ALONE), *(record(first + i, k, first) for i, k in enumerate(crew, 1))]
+
+
+def realm(*parties, chief_horse=True):
+    """A commander who leads 50 in land 3, on a horse of his own, and these parties in the garrison."""
+    old, body = [unit(50, 114, 3), unit(51, 67, 3), unit(52, 67, 3), unit(60, 67, 9)], order_file()[:-2]
+    assert b"".join(old) in body
+    chief = [record(50, CHIEF, RIDES), record(49, HORSE, 50)] if chief_horse else [record(50, CHIEF, ALONE)]
+    men = [x for i, p in enumerate(parties) for x in party(100 + 10 * i, *p)]
+    body = body.replace(b"".join(old), b"".join(chief + men))
+    f = o.OrderFile(body + struct.pack("<H", o.checksum(body)))
+    return SimpleNamespace(orders=f, mine={3}, gods={}, far=False, near=lambda n: [], links={}, holders={}, treaties={})
+
+
+def tell(view, do, *args):
+    d = SimpleNamespace(view=view, f=view.orders, who=lambda n: next(c for c in view.orders.commanders if c.number == n), place=str)
+    return do(d, 4, *args)
+
+
+def crew(kind):
+    k = gamedata.kind(kind)
+    return (kind, *(x.number for x in ((k.rides,) if k.rides else ()) + k.crew))
+
+
+def types(units):
+    return Counter(u.kind for u in units)
+
+
+def test_the_file_says_whose_horse_it_is():
+    f = realm((KNIGHT, HORSE), (SPEARMAN,)).orders
+    assert {n: u.rider for n, u in f.units.items()} == {50: 0, 49: 50, 100: 0, 101: 100, 110: 0}
+
+
+def test_a_horse_whose_rider_is_gone_belongs_to_nobody():
+    body = b"".join([record(100, KNIGHT, RIDES), record(101, HORSE, 100)])
+    view = realm((KNIGHT, HORSE))
+    data = bytes(view.orders.data())[:-2]
+    data = data.replace(body, record(101, HORSE, 100))
+    assert o.OrderFile(data + struct.pack("<H", o.checksum(data))).units[101].rider == 0
+
+
+def test_horses_do_not_wait_for_a_leader():
+    view = realm((KNIGHT, HORSE), (KNIGHT, HORSE), (SPEARMAN,))
+    assert types(situation.idle_troops(view, 3)) == {KNIGHT: 2, SPEARMAN: 1}
+    assert companies.crowds(view, 3) == {3: 3} and companies.crowds(view, 4) == {}
+
+
+def test_forty_knights_and_their_horses_go_with_one_commander():
+    """As the game hosted it: he may lead 50, and before this he took 40 horses and 10 knights, and 30 knights stayed at home."""
+    view = realm(*[(KNIGHT, HORSE)] * 40)
+    c, = view.orders.commanders
+    assert situation.leads(view, c) == 50
+    assert tell(view, brief._gather).startswith("40 troops join")
+    assert types(view.orders.army(c)) == {KNIGHT: 40, HORSE: 40} and len(situation.led(view, c)) == 40
+    assert view.orders.units[49].squad == -1                                                # his own horse is no soldier
+
+
+def test_a_full_commander_takes_no_more_riders_and_the_rest_keep_their_mounts():
+    view = realm(*[crew(MAMMOTH)] * 60)
+    c, = view.orders.commanders
+    tell(view, brief._gather)
+    army = view.orders.army(c)
+    assert len(situation.led(view, c)) == 50 and len(army) == 50 * len(crew(MAMMOTH))
+    assert {u.rider or u.number for u in army} == {u.number for u in situation.counted(army)}
+    with pytest.raises(brief.BadAction, match="can lead no more"):
+        tell(view, brief._gather)
+
+
+def test_riders_asked_for_by_type_bring_their_own_horses():
+    view = realm(*[(KNIGHT, HORSE)] * 5, (SPEARMAN,))
+    c, = view.orders.commanders
+    tell(view, brief._gather, {str(KNIGHT): 2})
+    army = view.orders.army(c)
+    assert types(army) == {KNIGHT: 2, HORSE: 2} and {u.rider for u in army if u.rider} == {u.number for u in army if not u.rider}
+    tell(view, brief._dismiss)
+    assert not view.orders.army(c)
+
+
+def test_places_left_are_counted_in_riders_everywhere(monkeypatch):
+    monkeypatch.setattr(options, "_here", lambda view, c, name: "no")                      # nothing else he could do matters here
+    view = realm(*[(KNIGHT, HORSE)] * 30, *[(SPEARMAN,)] * 30)
+    c, = view.orders.commanders
+    tell(view, brief._gather, {str(KNIGHT): 30})
+    assert next(x for x in options.commander_options(view, c)["can"] if x["do"] == "gather")["room"] == 20
+    assert leading.muster(view) == [{"do": "gather", "who": 4}]
+    assert captains.armies(view, 30) and not captains.armies(view, 31)
+
+
+def test_dealing_soldiers_out_anew_keeps_riders_and_horses_together():
+    view = realm(*[(KNIGHT, HORSE)] * 40)
+    chief, = view.orders.commanders
+    men = [u for u in view.orders.units.values() if u.number >= 100]
+    other = SimpleNamespace(number=5, unit=chief.unit)
+    alone, both = dealing.dealt(men, [chief], (1,)), dealing.dealt(men, [chief, other], (1, 1))
+    assert len(alone[4]) == 80                                                              # 40 places, and not 80
+    for lot in both.values():
+        assert types(lot) == {KNIGHT: 20, HORSE: 20} and {u.rider for u in lot if u.rider} == {u.number for u in lot if not u.rider}
+    assert dealing._types(both) == {4: {KNIGHT: 20}, 5: {KNIGHT: 20}}
+
+
+def test_soldiers_on_foot_are_counted_as_ever():
+    view = realm(*[(SPEARMAN,)] * 60, chief_horse=False)
+    c, = view.orders.commanders
+    tell(view, brief._gather)
+    assert len(view.orders.army(c)) == len(situation.led(view, c)) == 50
+    assert situation.saddled(men := situation.idle_troops(view, 3), men) == men

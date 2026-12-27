@@ -19,7 +19,7 @@ def someone(number, kind, land, order=codes.DEFEND):
 def realm(*people, idle=None, nation=52):
     """Lands 1 to 5 in a row are ours and 1 is the capital; 6, at the end, is free. *idle* says how many wait for a leader in each land."""
     why_not = lambda c, what: "" if what == codes.PREACH and gamedata.kind(c.unit.kind).priest else "no"             # noqa: E731
-    soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18)
+    soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18, rider=0)
                 for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
     f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
     mine = {1, 2, 3, 4, 5}

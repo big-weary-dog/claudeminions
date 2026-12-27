@@ -8,7 +8,7 @@ from .. import orders as o
 from ..commander_orders import BUILDING, COMMANDS
 from ..gamedata import PATHS
 from .hiring import hiring
-from .situation import idle_troops, kind_name, kinds_of, leads, offers, others
+from .situation import idle_troops, kind_name, kinds_of, leads, led, offers, others
 from . import means, travel
 
 UNDEAD_PRIESTS = 210            # in a nation's list of values
@@ -77,7 +77,7 @@ def commander_options(view, c: o.Commander) -> dict:
                 continue
         can.append(row)
     if idle := idle_troops(view, here):
-        room = leads(view, c) - len(f.army(c))
+        room = leads(view, c) - len(led(view, c))
         if room > 0:
             can.append({"do": "gather", "idle": kinds_of(idle), "room": room})
     return {"who": c.number, "name": c.name, "at": here, "can": can, "cannot": cannot}

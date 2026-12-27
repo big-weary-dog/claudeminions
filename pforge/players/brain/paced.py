@@ -30,7 +30,7 @@ class Paced(Fetch):
         view, apart, out, sorted_out = self.m.view, {*self.m.apart, *self.m.on_site}, [], set()
         for n in sorted(view.mine):
             heads = leaders(view, n, spare, apart)
-            armies = {c.number: Counter(u.kind for u in view.orders.army(c)) for c in heads}
+            armies = {c.number: Counter(u.kind for u in situation.led(view, c)) for c in heads}
             idle = Counter(u.kind for u in situation.idle_troops(view, n))
             if not heads or any(_bound(k) for men in armies.values() for k in men):
                 continue

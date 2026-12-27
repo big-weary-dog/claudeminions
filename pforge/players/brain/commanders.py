@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import codes, gamedata
-from ..ask import captains, hiring, means
+from ..ask import captains, hiring, means, situation
 from ..ask.borders import front
 from . import leading, mages
 from .month import Month
@@ -36,7 +36,7 @@ def queued(m: Month, n: int) -> list[gamedata.Kind]:
 def room(m: Month, n: int) -> int:
     """How many more soldiers the captains in this land could lead, with those about to be raised. Those who march off lead nobody here."""
     squad = leading.LEAD(m).squad
-    return sum(k.leads for k in queued(m, n)) + sum(max(0, squad(c) - len(m.f.army(c))) for c in m.f.commanders
+    return sum(k.leads for k in queued(m, n)) + sum(max(0, squad(c) - len(situation.led(m.view, c))) for c in m.f.commanders
                if not gamedata.kind(c.unit.kind).mage and c.unit.province == n and c.order != codes.MOVE)
 
 

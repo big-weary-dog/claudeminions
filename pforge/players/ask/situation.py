@@ -47,12 +47,32 @@ def leads(view, c: o.Commander) -> int:
     return gamedata.kind(c.unit.kind).leads
 
 
+def counted(units) -> list[o.Unit]:
+    """Those who take up a place under a leader. The files list horses and mammoth crews as units of their own, but in the game only the
+    rider counts: hosted, a commander for 50 marched with 50 knights and their horses, and with 50 mammoths and their crews."""
+    return [u for u in units if not u.rider]
+
+
+def led(view, c: o.Commander) -> list[o.Unit]:
+    """Whom this commander leads, as the game counts them against `leads`."""
+    return counted(view.orders.army(c))
+
+
+def saddled(riders: list[o.Unit], among) -> list[o.Unit]:
+    """These soldiers, each followed by their own horse and crew, if those are *among* the units given."""
+    whose: dict[int, list[o.Unit]] = {}
+    for u in among:
+        if u.rider:
+            whose.setdefault(u.rider, []).append(u)
+    return [x for u in riders for x in (u, *whose.get(u.number, ()))] if whose else list(riders)
+
+
 def idle_troops(view, province: int, special: bool = False) -> list[o.Unit]:
     """Ordinary troops in no army, fastest first. Or, with *special*, the undead and magical ones, who need leaders
-    with a gift for them: necromancers and priests, or mages."""
+    with a gift for them: necromancers and priests, or mages. Horses and crews are left out, see `counted`."""
     f = view.orders
     heads = {c.unit.number for c in f.commanders}
-    out = [u for u in f.units.values() if u.province == province and u.squad == -1 and u.number not in heads
+    out = [u for u in counted(f.units.values()) if u.province == province and u.squad == -1 and u.number not in heads
            and u.owner == f.nation and gamedata.kind(u.kind).map_move
            and special == (gamedata.kind(u.kind).undead or gamedata.kind(u.kind).magical)]
     return sorted(out, key=lambda u: (-gamedata.kind(u.kind).map_move, u.kind))

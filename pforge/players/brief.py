@@ -149,7 +149,7 @@ def _move(d, who, to):
     if n in d.view.mine:
         return f"{c.name} moves to {d.place(n)}."
     pact = " You have a treaty with them." if d.view.treaties.get(holder or 0, 0) < 0 else ""
-    return f"{c.name} attacks {d.place(n)} with {len(d.f.army(c))} troops.{pact}"
+    return f"{c.name} attacks {d.place(n)} with {len(situation.led(d.view, c))} troops.{pact}"
 
 
 @_command("sneak", "who to")
@@ -219,7 +219,7 @@ def _empower(d, who, path):
 def _gather(d, who, troops=None, squad=0):
     c = d.who(who)
     idle = situation.idle_troops(d.view, c.unit.province)
-    room = situation.leads(d.view, c) - len(d.f.army(c))
+    room = situation.leads(d.view, c) - len(situation.led(d.view, c))
     if troops:
         chosen = []
         for kind, count in Counter(_units(troops, "troops")).items():
@@ -233,8 +233,8 @@ def _gather(d, who, troops=None, squad=0):
         chosen = idle[:max(room, 0)]
     if not chosen:
         raise BadAction(f"{c.name} can lead no more troops." if idle else f"No idle troops stand in {d.place(c.unit.province)}.")
-    d.f.join(c, chosen, squad)
-    return f"{len(chosen)} troops join {c.name}, who now leads {len(d.f.army(c))}."
+    d.f.join(c, situation.saddled(chosen, [u for u in d.f.units.values() if u.squad == -1 and u.province == c.unit.province]), squad)
+    return f"{len(chosen)} troops join {c.name}, who now leads {len(situation.led(d.view, c))}."
 
 
 @_action("dismiss", "Send all of a commander's troops to the garrison where they stand.", "who")
@@ -242,7 +242,7 @@ def _dismiss(d, who):
     c = d.who(who)
     army = d.f.army(c)
     d.f.release(army)
-    return f"{len(army)} troops leave {c.name}."
+    return f"{len(situation.counted(army))} troops leave {c.name}."
 
 
 @_action("arrange", "Sort a commander's troops into squads by type. Types not named stay where they are.", "who groups")

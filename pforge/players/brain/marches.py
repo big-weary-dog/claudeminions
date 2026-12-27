@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .. import gamedata
 from ..orders import Commander
-from ..ask import captains, fights, strength
+from ..ask import captains, fights, situation, strength
 from . import forecast, formations, study
 from .marching import MARCHING
 from .month import Month
@@ -18,7 +18,7 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team on its way *to* a land, with up to two mages who get there too and know something useful in battle, if enough of them stay
     with their books."""
     f, v, here = m.f, m.view, team[0].unit.province
-    if sum(len(f.army(c)) for c in team) < 20 or here not in v.mine:
+    if sum(len(situation.led(v, c)) for c in team) < 20 or here not in v.mine:
         return team
     mages = [c for c in f.commanders if gamedata.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
     lab = v.reports[here].lab

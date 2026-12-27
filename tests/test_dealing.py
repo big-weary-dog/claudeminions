@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from pforge.players import gamedata
-from pforge.players.ask import captains, companies, fights, strength
+from pforge.players.ask import captains, companies, fights, situation, strength
 from pforge.players.bots import Bot
 from pforge.players.brain import dealing, forecast, leading, playout, prizes, war
 from pforge.players.brain.month import Month
@@ -27,7 +27,9 @@ def realm(monkeypatch):
     monkeypatch.setattr(gamedata, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(gamedata, "kind", lambda k: SimpleNamespace(undead=k == GHOST, magical=False, map_move=16, mage=False, leads=80))
     monkeypatch.setattr(strength, "worth", lambda kind: 1.0)
+    monkeypatch.setattr(strength, "mounted", lambda kind: 1.0)
     monkeypatch.setattr(strength, "army", lambda view, team: sum(len(view.orders.army(c)) for c in team))
+    monkeypatch.setattr(strength, "men", lambda view, team, more=Counter(): sum(len(view.orders.army(c)) for c in team) + more.total())
     monkeypatch.setattr(fights.Army, "of", lambda view, team, more=Counter(): strength.army(view, team))
     monkeypatch.setattr(forecast.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=20))
     monkeypatch.setitem(forecast.FORECAST.versions, "taught", lambda m, us, foe: forecast.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
@@ -39,7 +41,7 @@ def realm(monkeypatch):
 
     def month(*armies, room=80, **settings):
         heads = [SimpleNamespace(number=i, room=room, unit=SimpleNamespace(province=1, kind=i), order=0) for i in range(1, len(armies) + 1)]
-        men = {i: [SimpleNamespace(kind=k, number=100 * i + 10_000 * k + j) for k, n in a.items() for j in range(n)] for i, a in enumerate(armies, 1)}
+        men = {i: [SimpleNamespace(kind=k, number=100 * i + 10_000 * k + j, rider=0) for k, n in a.items() for j in range(n)] for i, a in enumerate(armies, 1)}
         orders = SimpleNamespace(turn=6, nation=5, commanders=heads, army=lambda c: men[c.number])
         view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, holders={}, treaties={}, companies=[], orders=orders, gods={},
                                reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)})
@@ -193,11 +195,11 @@ def test_recorded_months_give_orders_that_go_through(version, tmp_path, monkeypa
     file, games, seen = tmp_path / "turn.trn", [pickle.loads(x.read_bytes()) for x in MONTHS], []
 
     def hand_over(m, heads, lots, usual=dealing.hand_over):
-        men = lambda: Counter(u.kind for c in m.f.commanders for u in m.f.army(c))                               # noqa: E731
+        men = lambda: Counter(u.kind for c in m.f.commanders for u in situation.led(m.view, c))                               # noqa: E731
         before = men()
         usual(m, heads, lots)
         assert men() == before and not {c.number for c in heads} & m.moved
-        assert all(Counter(u.kind for u in m.f.army(c)) == dealing._types(lots).get(c.number, Counter()) for c in heads)
+        assert all(Counter(u.kind for u in situation.led(m.view, c)) == dealing._types(lots).get(c.number, Counter()) for c in heads)
         seen.append(m.f.turn)
     monkeypatch.setattr(dealing, "hand_over", hand_over)
     for game, month in ((g, x) for g in games for x in g["months"][::2]):

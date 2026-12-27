@@ -28,6 +28,7 @@ AFTER_NAME = 205                # bytes of a commander after the name
 ORDER, TARGET = 164, 116        # from the end of a commander's name
 SQUADS = 4                      # five squad numbers, -1 for none
 SQUAD, KIND, OWNER = 28, 32, 64 # in a unit
+RIDER = 81                      # in a unit: whose horse or crew it is. The two highest numbers stand for nobody
 QUEUE = 28                      # from the end of a province's names: how many units are queued there
 UNREST, DEFENCE = 24, 44        # likewise
 BUILDING = 22                   # from the end of the queue: which fort is going up
@@ -76,6 +77,7 @@ class Unit:
     squad: int                  # -1 while in the garrison
     owner: int
     at: int
+    rider: int = 0              # for a horse, or the crew of a mammoth: the number of the unit in the saddle
 
 
 @dataclass
@@ -156,6 +158,9 @@ def _rolls(b: bytes, only_map: bool) -> list[tuple[list[Unit], list[Commander]]]
                                   *struct.unpack_from("<i", b, p + SQUAD), *struct.unpack_from("<h", b, p + OWNER), p))
                 p -= UNIT
             by = {u.number: u for u in units}
+            for u in units:
+                whose = struct.unpack_from("<I", b, u.at + RIDER)[0]
+                u.rider = whose if whose in by and whose != u.number else 0
             heads = [struct.unpack_from("<I", b, spot)[0] for _, _, spot, _ in coms]
             # someone who just died is still listed, without a unit; if that is everybody, it only looks like a list
             if any(heads) and all(h in by for h in heads if h):

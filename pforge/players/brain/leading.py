@@ -23,7 +23,7 @@ def leaders(view, n: int, spare: int = 0, apart: set[int] = frozenset()) -> list
     """Who could take soldiers in this land, the biggest armies first."""
     heads = [c for c in view.orders.commanders if c.unit.province == n and gamedata.kind(c.unit.kind).leads and not gamedata.kind(c.unit.kind).mage
              and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
-    return sorted(heads, key=lambda c: (-len(view.orders.army(c)), -gamedata.kind(c.unit.kind).leads))
+    return sorted(heads, key=lambda c: (-len(situation.led(view, c)), -gamedata.kind(c.unit.kind).leads))
 
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
@@ -33,7 +33,7 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     for n in sorted(view.mine):
         idle = len(situation.idle_troops(view, n))
         for c in leaders(view, n, spare, apart):
-            left = room(c) - len(view.orders.army(c))
+            left = room(c) - len(situation.led(view, c))
             if idle > 0 and left > 0:
                 out.append({"do": "gather", "who": c.number})
                 idle -= left
@@ -114,10 +114,10 @@ class Bands(Fetch):
     def fill(self) -> None:
         super().fill()
         for n in sorted(self.m.view.mine):
-            self.m.do(*share([(c, self.m.f.army(c)) for c in heads(self.m, n)], self.m.dials.band), quiet=True)
+            self.m.do(*share([(c, situation.led(self.m.view, c)) for c in heads(self.m, n)], self.m.dials.band), quiet=True)
 
     def squad(self, c: Commander) -> int:
-        men = self.m.f.army(c) or situation.idle_troops(self.m.view, c.unit.province)
+        men = situation.led(self.m.view, c) or situation.idle_troops(self.m.view, c.unit.province)
         each = sum(gamedata.gold(u.kind) for u in men) / len(men) if men else 11
         return max(FEW, min(room(c), round(self.m.dials.band / max(each, 1))))
 

@@ -9,7 +9,7 @@ from collections import Counter
 from copy import copy, deepcopy
 
 from .. import gamedata
-from ..ask import captains, companies, strength
+from ..ask import captains, companies, situation, strength
 from ..orders import Commander, Unit
 from . import leading, marches, playout, prizes, war
 from .month import Month
@@ -57,19 +57,19 @@ def dealers(m: Month, armies: Armies) -> dict[int, list[Commander]]:
 
 def dealt(men: list[Unit], heads: list[Commander], shares: tuple[int, ...]) -> Armies | None:
     """These soldiers in lots as strong as the *shares* say, or None if the leaders cannot lead so many. Each type is dealt out by itself, so
-    whoever gets archers gets a part of the screen in front of them as well."""
+    whoever gets archers gets a part of the screen in front of them as well. Horses and crews go with their riders and take no place."""
     lots: Armies = {c.number: [] for c in heads}
     share, room, might = {c.number: s for c, s in zip(heads, shares)}, {c.number: companies.room(c) for c in heads}, Counter()
     types: Counter = Counter()
-    for u in sorted(men, key=lambda u: (-strength.worth(u.kind), u.kind, u.number)):
+    for u in sorted(situation.counted(men), key=lambda u: (-strength.mounted(u.kind), u.kind, u.number)):
         able = [n for n in share if len(lots[n]) < room[n]]
         if not able:
             return None
         who = min(able, key=lambda n: ((types[n, u.kind] + 1) / share[n], might[n] / share[n]))
         lots[who].append(u)
         types[who, u.kind] += 1
-        might[who] += strength.worth(u.kind)
-    return lots
+        might[who] += strength.mounted(u.kind)
+    return {n: situation.saddled(lot, men) for n, lot in lots.items()}
 
 
 def deals(armies: Armies, heads: list[Commander]) -> list[Armies]:
@@ -85,7 +85,7 @@ def deals(armies: Armies, heads: list[Commander]) -> list[Armies]:
 
 
 def _types(lots: Armies) -> dict[int, Counter]:
-    return {n: Counter(u.kind for u in lot) for n, lot in lots.items()}
+    return {n: Counter(u.kind for u in situation.counted(lot)) for n, lot in lots.items()}
 
 
 def hand_over(m: Month, heads: list[Commander], lots: Armies) -> None:
