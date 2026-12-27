@@ -286,7 +286,7 @@ class Kind:
 
     @property
     def arms(self) -> int:
-        """Resources it takes to equip one, mount included. Gear is dearer for the big and cheaper for the small: measured by
+        """Resources it takes to equip one, with mount and crew. Gear is dearer for the big and cheaper for the small: measured by
         hosting, a size 6 giant pays double and a size 2 dog two thirds."""
         weapon, armour = _start(WEAPON, (1, "Spear"), (2, "Pike")), _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
         at = _units() + self.number * UNIT
@@ -294,7 +294,7 @@ class Kind:
             + sum(_read("h", armour + n * ARMOR + ARMOR_ARMS)[0] for n in _read("5h", at + ARMOR_AT) if n > 0)
         mount = self.value(MOUNT)
         fit = (self.abilities.get("ressize") or self.size) / 3
-        return max(1, int(self.resources + gear * fit) + (kind(mount).arms if mount > 0 and mount != self.number else 0))
+        return max(1, int(self.resources + gear * fit) + (kind(mount).arms if mount > 0 and mount != self.number else 0) + sum(k.arms for k in self.crew))
 
     @property
     def points(self) -> int:
@@ -730,6 +730,11 @@ class Nation:
     home_commanders: tuple[int, ...]
     sites: tuple[int, ...]
     values: tuple = field(repr=False, default=())
+
+    @property
+    def surcharge(self) -> int:
+        """How much more mercenaries ask of it than of others, in percent."""
+        return sum(v for k, v in self.values if k == 271)
 
     @property
     def lives_on_sacrifice(self) -> bool:

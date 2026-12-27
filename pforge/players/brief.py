@@ -16,6 +16,7 @@ from typing import Callable
 
 from . import codes, gamedata
 from . import orders as o
+from .actions import STAY
 from .commander_orders import BUILDING, COMMANDS, PLAIN
 from .gamedata import DataError, PATHS
 from .ask import hiring, options, situation
@@ -352,14 +353,18 @@ def _alchemy(d, path, gems, to_path="astral"):
 FIELDS["to_path"] = {"enum": list(PATHS[:8]), "description": "what the pearls become, when path is astral"}
 
 
-@_action("bid", "Offer gold for a mercenary company, to arrive in one of your provinces. 0 withdraws the bid.", "company gold", "at")
+@_action("bid", "Offer gold for a mercenary company, to arrive in one of your provinces, or to keep your own when its contract ends. 0 withdraws the bid.",
+         "company gold", "at")
 def _bid(d, company, gold, at=None):
     n = d.land(at) if at else min(d.view.mine)
-    free = {c.number: c for c in d.view.companies if c.employer < 0}
+    free = {c.number: c for c in d.view.companies if c.employer < 0 or c.months <= 1}
     if company not in free:
         raise BadAction(f"Company {company} is not for hire.")
-    d.f.bid(company, gold, n)
-    return f"Bid {gold} gold for {free[company].name}, to arrive in {d.place(n)}." if gold else "Bid withdrawn."
+    stays = free[company].employer == d.f.nation
+    d.f.bid(company, gold, STAY if stays else n)
+    if not gold:
+        return "Bid withdrawn."
+    return f"Bid {gold} gold for {free[company].name}, " + ("to stay three more months." if stays else f"to arrive in {d.place(n)}.")
 
 
 @_action("letter", "Write to another player, with at most one present: gold, gems with a path, or an item.", "nation words",

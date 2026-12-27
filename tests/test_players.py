@@ -342,6 +342,9 @@ def test_mercenaries_and_letters():
     assert f.gold == 220 and f.bids[2] == (80, 3)
     f.bid(2, 0, 3)
     assert f.gold == 300 and 2 not in f.bids
+    f.bid(2, 50, -2)                                                        # a company of ours that stays where it is
+    assert f.bids[2] == (50, -2)
+    f.bid(2, 0, -2)
     with pytest.raises(o.OrderError):
         f.bid(2, 301, 3)
     f.message(79, "Hello", gold=50)

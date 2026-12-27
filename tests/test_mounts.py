@@ -9,8 +9,9 @@ from test_players import needs_game, order_file, unit
 from pforge.dominions.install import find_install
 from pforge.players import brief, gamedata, lineup, matchup
 from pforge.players import orders as o
-from pforge.players.ask import captains, companies, options, situation, strength
+from pforge.players.ask import captains, companies, means, options, situation, strength
 from pforge.players.brain import buying, dealing, leading
+from pforge.players.party import Means
 
 KNIGHT, MAMMOTH, SPEARMAN, CHIEF = 19, 419, 18, 34
 HORSE = gamedata.kind(KNIGHT).rides.number if find_install() else 0
@@ -143,3 +144,17 @@ def test_a_rider_is_bought_for_the_beast_and_its_crew_too():
     known = lineup.counts(MAMMOTH) * matchup.merit(MAMMOTH, foes)           # this has all of them in it already, so they are not added again
     assert buying.liked(prices, foes)[1][MAMMOTH] == pytest.approx(known)
     assert buying.liked(prices, foes, 0.5)[1][MAMMOTH] == pytest.approx((everybody * known) ** 0.5)
+
+
+def test_the_crew_has_to_be_equipped_as_well():
+    k = gamedata.kind(MAMMOTH)
+    assert k.crew and k.arms > k.resources + sum(c.arms for c in k.crew)
+
+
+def test_commanders_in_the_queue_take_resources_but_no_points():
+    here = SimpleNamespace(troops=[(SPEARMAN, 0)] * 2, commanders=[(CHIEF, 0)])
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={3: here}))
+    left, man = means.left(view, 3, Means(100, 100, 1)), gamedata.kind(SPEARMAN)
+    assert left.arms == 100 - 2 * man.arms - gamedata.kind(CHIEF).arms and left.points == 100 - 2 * man.points
+    here.troops = [(SPEARMAN, 0)]
+    assert means.late(view, 3, Means(man.arms / 2, 100, 1)) == {SPEARMAN: 1}            # alone he would just have come in time

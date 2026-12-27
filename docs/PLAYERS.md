@@ -167,6 +167,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
 | `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers; `party` this month's share of the party that takes the most land, whole parties being fought out beforehand | `buying.py`, `ask/parties.py` |
+| `mercenaries` | which companies are hired, for how much, and whether before or after our own soldiers | `leftover` last of all, now and then, for what such soldiers cost elsewhere; `worth` first of all, whoever is likely to win more land in three months than the price they ask, compared with the soldiers it would have bought, and such a company gets none of our own soldiers, so it is one more party for the war plan, and may be kept for half the price | `mercenaries.py`, `ask/hired.py` |
 | `build` | forts, laboratories, who builds and what to save | `circles` | `building.py` |
 | `study` | which spell or item the research is for | `liked` | `study.py` |
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
@@ -206,7 +207,8 @@ The steward and the rivals share these habits. The numbers were measured by host
 - **Recruiting.** Gold, resources and recruitment points all run out separately, and the levy is planned around whichever goes first.
   Resources are what the province shows, times 1.15 for each step of productivity and 1.03 for order. Points come from population and are multiplied
   by a fort. What each kind of fort multiplies, draws from the lands next door and has places for is read from the game's own table (`forts.py`):
-  15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel.
+  15% of their resources to a palisade, 30% to a fortress, 45% to a castle and 60% to a citadel. Commanders in the queue and the crews of mammoths
+  and chariots take resources too: counted so, 127 of 176 recorded deliveries come out right, and 58 without them.
 - **Commanders.** A palisade has one place a month, a fortress or castle two, a citadel three. Plain leaders, scouts and small priests take
   one place, mages, high priests and leaders of 150 take two, and those who are slow to recruit four. What does not fit waits for the next month. The dial
   `heads` says how many a fort may hire in a month, one unless it is changed.

@@ -17,6 +17,7 @@ GEMS_CARRIED, PLACE_X, PLACE_Y, SQUAD_ORDER, SQUAD_TARGET = 165, 176, 181, 186, 
 STAND, OWN_ORDER, OWN_TARGET, FORMATION = 196, 198, 199, 200
 SLOT_AT = {"hand": (24, 8), "missile weapon": (40, 4), "helmet": (48, 3), "armor": (54, 1), "boots": (56, 1), "misc": (58, 6)}
 TREASURY, TREASURY_SIZE, BIDS, BID_LANDS, COMPANIES = 30, 250, 590, 610, 10      # in the nation's page
+STAY = -2                       # instead of a land, in a bid for a company that works for us
 MESSAGES_END = 9                        # from the end of the file to the end of the message list
 FIRST_LEVEL, EACH_LEVEL = 50, 15
 WOUNDS, EXPERIENCE = 4, 40               # in a unit
@@ -356,10 +357,11 @@ class Actions:
     # mercenaries
 
     def bid(self, company: int, gold: int, province: int) -> None:
-        """Offer gold for a mercenary company, to appear in *province*. A losing bid is paid back. 0 withdraws it."""
+        """Offer gold for a mercenary company, to appear in *province*. A losing bid is paid back. 0 withdraws it.
+        A company of ours whose contract ends stays where it is with `STAY`."""
         if not 0 <= company < COMPANIES or gold < 0 or gold > 30000:
             raise _error("That is not a company or not a bid.")
-        if province not in self._land:
+        if province != STAY and province not in self._land:
             raise _error(f"Province {province} is not yours.")
         at = self._page + BIDS + 2 * company
         old, = struct.unpack_from("<h", self.body, at)

@@ -32,6 +32,7 @@ through `Month.do`.
 | How does such a battle run, deed by deed? | `frayfield.py` |
 | How could an army stand better against that foe? (an experiment, no part of the bot uses it) | `arrange.py` |
 | What is a good party to take the independent lands around us, for this nation with these means? | `ask/parties.py` |
+| What would a company of mercenaries bring us during its contract, and which can be had? | `ask/hired.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
@@ -62,7 +63,8 @@ through `Month.do`.
 | How much of the gold each kind of buying may have | `brain/purse.py` |
 | Who is the one commander of the month, and where scouts are hired | `brain/commanders.py` |
 | Which priest or mage a fort gets | `brain/mages.py` |
-| Soldiers in the forts, mercenaries and gold left over | `brain/soldiers.py` |
+| Soldiers in the forts, and gold left over | `brain/soldiers.py` |
+| Which mercenaries are hired, and for how much | `brain/mercenaries.py` |
 | Which soldiers a land raises for so much gold | `brain/buying.py` |
 | Soldiers raised among conquered people | `brain/villages.py` |
 | Local guards | `brain/defences.py` |
