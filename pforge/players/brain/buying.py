@@ -1,18 +1,21 @@
 """Which soldiers to buy with what a land can raise."""
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-from .. import gamedata, lineup, matchup
+from .. import gamedata, hire, lineup, matchup
 from ..party import Means
-from ..ask import garrisons, hiring, means, strength
+from ..ask import captains, garrisons, hiring, means, parties, strength
 from .month import Month
 from .parts import Part
 
 MOST_A_MONTH = 120          # soldiers from one province
+STEP = 1.6                  # a party is thought out anew when the means of a month have changed by so much
+LEAST = 200                 # gold: with less a month the party is planned as if there were so much, and takes longer to raise
 
 
 def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
@@ -94,7 +97,7 @@ def prey(m: Month, n: int) -> dict[int, float]:
     return garrisons.prey(m.view, n, (m.memory.get("massing") or [0])[0])
 
 
-BUYER = Part("buyer", "which soldiers to buy in a land for so much gold: {type: number}", scores="Recruiting")
+BUYER = Part("buyer", "which soldiers to buy in a land for so much gold: {type: number}", scores="Recruiting", keeps=("parties",))
 
 
 @BUYER.version("greedy")
@@ -108,6 +111,32 @@ def optimum(m: Month, province: int, purse: int, taste: float = 0.0, have: Means
     free = means.left(m.view, province, have or means.means(m.view, province))
     shop = hiring.hiring(m.view, province)["troops"], free, prey(m, province)
     return fullest([shop], purse, taste, m.dials.tailor)[0][0]
+
+
+def _about(x: float) -> float:
+    """Only roughly, in steps of `STEP`."""
+    return STEP ** round(math.log(x) / math.log(STEP)) if x >= 1 else 0.0
+
+
+@BUYER.version("party")
+def fielded(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
+    """This month's share of the party that takes the most land, by battles fought out beforehand: see `ask/parties.py`.
+
+    What "greedy" would buy is one of the parties tried. The answer is kept in the memory until the means change, because it takes
+    some seconds. A land without a fort raises no party of its own, only a levy as ever.
+    """
+    if not m.view.reports[province].fort:
+        return levy(m, province, purse, taste, have)
+    have, prices = have or means.means(m.view, province), hiring.hiring(m.view, province)["troops"]
+    gold, about = max(LEAST, _about(purse)), Means(_about(have.arms), _about(have.points), have.holy)
+    kept, key = m.memory.setdefault("parties", {}), " ".join(map(str, (province, *map(round, (gold, about.arms, about.points, about.holy)))))
+    if key not in kept or not kept[key].keys() <= {str(k) for k in prices}:
+        lead = captains.leader(m.view, province)
+        leads = min(gamedata.kind(lead[0]).leads, captains.FULL_SQUAD) if lead else captains.CAPTAIN
+        usual = raised(prices, gold, about, taste, prey(m, province), m.dials.tailor)
+        found = parties.best(prices, gold, about, leads, months=hire.MONTHS, also=[usual])
+        kept[key] = {str(k): n for k, n in found.men.items()} if found else {}
+    return hire.month_of({int(k): n for k, n in kept[key].items()}, prices, purse, means.left(m.view, province, have))
 
 
 def measured(m: Month, n: int, learn: bool = True) -> Means:

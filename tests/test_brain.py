@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from pforge.lab import trial
+from pforge.players.ask import parties
 from pforge.players.bots import Bot
 from pforge.players.brain import parts, shopping
 from pforge.players.brain.month import Month
@@ -81,7 +82,9 @@ def months(tmp_path_factory):
 
 
 @pytest.mark.parametrize("part, version", [(p.name, v) for p in PARTS.values() for v in p.versions if v != p.usual])
-def test_every_version_plays_a_month(months, part, version):
+def test_every_version_plays_a_month(months, part, version, monkeypatch):
+    long = parties.best                                                 # it takes ten seconds with all twelve garrisons
+    monkeypatch.setattr(parties, "best", lambda *a, **b: long(*a, **b, foes=parties.unseen.garrisons()[:1]))
     keeps = SHARED | {key for p in PARTS.values() for key in p.keeps}
     for look, memory, seed in months:
         view, bot = look(), Bot(tuned(STEWARD, {part: version}), seed, json.loads(json.dumps(memory)))

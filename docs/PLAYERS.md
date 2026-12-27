@@ -165,7 +165,7 @@ first one in this table: `tests/test_brain.py` lists the usual version of every 
 | `leading` | who leads whom, and when a captain is hired | `muster`; `fetch` leaders walk to soldiers next door and are hired outside forts too; `bands` big armies are also shared out among the captains at hand; `paced` like `fetch`, but captains who stand together sort their soldiers so that slow ones do not hold up fast ones | `leading.py`, `paced.py` |
 | `formation` | squads, places and orders | `sorted` | `formations.py` |
 | `recruiting` | everything the gold is spent on, except buildings | `rules` one land after another; `hire` all lands in one plan, same soldiers; `monthly` all lands in one plan, and the party that does best against the garrisons ahead | `recruiting.py`, `shopping.py` |
-| `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers | `buying.py` |
+| `buyer` | which soldiers one land raises for so much gold, for `rules` | `greedy` one by one, whoever adds the most; `best` the best basket there is, in whole numbers; `party` this month's share of the party that takes the most land, whole parties being fought out beforehand | `buying.py`, `ask/parties.py` |
 | `build` | forts, laboratories, who builds and what to save | `circles` | `building.py` |
 | `study` | which spell or item the research is for | `liked` | `study.py` |
 | `magic` | rituals, forging, searching for sites | `eager` | `magic.py` |
@@ -370,6 +370,16 @@ are measured on the same attacks that the mix was fitted to. 84% of those were w
 
 - Mages, spells and poison are left out, and so is everything sideways: flanks are only a share of men who get past the line.
 - A fight takes about 0.3 to 0.5 milliseconds. Answers are kept, so the same fight is not played twice. In a made-up realm with 8 armies, a month's plan took 0.1 seconds.
+
+### Soldier by soldier
+
+`pforge/players/fray.py` fights a battle out with a square, a foe and nerves for every soldier, some twenty times over, and counts who wins. Only the buyer `party` uses it. On the
+fights it was built with it is right about the winner in 81% of 878 random ones and 77% of 1,790 of first parties against garrisons. Independents start at random: each of their squads
+anywhere within 10 squares of the commanders, archers 10 further back (150 recorded battles).
+
+`arrange.py` searches with it for a better way to stand, and **that does not help yet**. In 77 match-ups, fought up to three times each in the real game, the usual way won 52% and the found
+one 50%: a difference of -2 points, give or take 10, where the model had promised +17. Gold lost went from 141 to 155, give or take 18. An earlier search over 93 match-ups found nothing either
+(-1, give or take 7). `lab/sparring.py` draws and fights such match-ups.
 
 ### Choosing moves
 

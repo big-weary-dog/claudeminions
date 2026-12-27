@@ -27,10 +27,16 @@ through `Month.do`.
 | Where do our forts stand, which are unfinished, and where could a fort or laboratory go? | `ask/buildings.py` |
 | What can a land raise in a month, soldiers and commanders, and what is still free of it? | `ask/means.py` |
 | What does each kind of fort cost and do? | `forts.py` |
+| How often does an army win, fought out soldier by soldier? | `fray.py` |
+| What does one soldier bring to such a battle, and when does a squad lose heart? | `fraymen.py` |
+| How does such a battle run, deed by deed? | `frayfield.py` |
+| How could an army stand better against that foe? (an experiment, no part of the bot uses it) | `arrange.py` |
+| What is a good party to take the independent lands around us, for this nation with these means? | `ask/parties.py` |
 | Which of our lands are exposed, quiet, or next to rivals? | `ask/borders.py` |
 | Who is good at what among commanders, and who leads whom? | `ask/captains.py` |
 | What does a mage bring, in research and paths? | `ask/scholars.py` |
 | Which soldiers have no leader, and who could lead them? | `ask/companies.py` |
+| How many places do riders, horses and crews take under a leader? | `counted` and `led` in `ask/situation.py`: only the rider |
 | Whom can a province of ours recruit, and for how much? | `ask/hiring.py` |
 | What is a soldier worth in battle, whoever they meet? | `ask/strength.py` |
 | How many stand in a land, and who, from what scouts and battles have told? | `ask/garrisons.py` |
@@ -107,6 +113,7 @@ through `Month.do`.
 | Write a game down month by month for a language model | `lab/review.py` |
 | Find known blunders in such a game | `lab/blunders.py` |
 | Try armies in many small staged battles | `lab/drill.py` |
+| Random armies against random foes in the real game, to test a forecast on the unforeseen | `lab/sparring.py` |
 | Learn from recorded attacks how good each soldier is | `lab/school.py` |
 | Learn and judge scouting and battle, each by itself | `lab/odds.py` |
 | Work out a fight under any conditions (`scripts/odds.py`) | `lab/calculator.py` |
