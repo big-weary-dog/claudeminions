@@ -38,23 +38,26 @@ def tell_refused(place: army_drills.Range) -> None:
         print(f"  {why}: {n}, won {sum(r['won'] for r in rows if r['why'] == why)}")
 
 
-def show(book: Path) -> int:
-    lot = forecast_check.read(book) if book.exists() else []
-    lines, right = forecast_check.judge(lot)
-    print(f"{len(lot)} fights. Won minus said, in points, ± two standard errors by types of garrison:")
-    for x in lines:
-        print(f"{x}   {x.verdict}")
-    if lines:
+def show(book: Path, after: int = 0) -> int:
+    lot = forecast_check.read(book)[after:] if book.exists() else []
+    plain, magic = [j for j in lot if not forecast_check.casters(j.foe)], [j for j in lot if forecast_check.casters(j.foe)]
+    v = forecast_check.judge(lot)
+    print(f"{len(lot)} fights. Won minus said, in points, ± two standard errors:")
+    for title, some in (("Tenths of stated chance", v.tenths), ("Types of ours", v.types), ("Sorts of ours on sorts of garrison", v.matchups)):
+        print(title)
+        for x in some:
+            print(f"  {x}   {x.verdict}")
+    if plain:
+        print(f"Typical error beyond luck: {100 * v.by_type:.0f} points by type, {100 * v.by_matchup:.0f} by matchup. Skill {forecast_check.skill(plain):.2f}.")
         print("Garrisons as met in games, and the same types in other numbers, without a say:")
-        for x in forecast_check.lines([j for j in lot if not forecast_check.casters(j.foe)], forecast_check.origin):
-            print(x)
-    if magic := [j for j in lot if forecast_check.casters(j.foe)]:
+        for x in forecast_check.lines(plain, forecast_check.origin):
+            print(f"  {x}")
+    if magic:
         print("Garrisons with a mage or priest, without a say:")
         for x in forecast_check.lines(magic, forecast_check.tenth):
-            print(x)
-    off = [x.group for x in lines if x.verdict == "OFF"]
-    print("PASS" if right else f"FAIL: {', '.join(off)}" if off else "Too few fights to say.")
-    return 0 if right else 1 if off else 2
+            print(f"  {x}")
+    print("Too few fights to say." if v.right is None else "PASS" if v.right else f"FAIL: {', '.join(v.off)}")
+    return 2 if v.right is None else 0 if v.right else 1
 
 
 def main() -> None:
@@ -65,6 +68,7 @@ def main() -> None:
     p.add_argument("--casters", action="store_true", help="fight garrisons with a mage or priest instead of those without")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--book", type=Path, default=Path("out/forecast_check/fights.jsonl"))
+    p.add_argument("--after", type=int, default=0, help="judge without the first so many fights, because the forecast was changed after a look at them")
     p.add_argument("--world", type=Path, default=Path("out/Forge_Test"))
     p.add_argument("--workers", type=int, default=2, help="games side by side")
     args = p.parse_args()
@@ -79,7 +83,7 @@ def main() -> None:
             sys.exit(str(e))
         tell_refused(place)
         print(f"{place.failed} fights could not be staged and are left out. {max(0, len(left) - (args.now or len(left)))} are still to be fought.")
-    sys.exit(show(args.book))
+    sys.exit(show(args.book, args.after))
 
 
 if __name__ == "__main__":

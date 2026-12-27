@@ -37,7 +37,12 @@ python scripts/check_forecast.py judge --book out/forecast_check/seed_2.jsonl   
 
 Armies come from what nations can hire, garrisons from those met in games, half of them in other numbers. Every tenth of stated chance gets 400 pairs, spread evenly over heavy infantry, light infantry, archers, riders and big units, and over kinds of garrison. Both sides are known to a man, so this judges `KNOWN` in `battle_forecast.py` and not the scouting. `Stage` refuses a fight that strangers joined or that somebody missed, and stages it again.
 
-**The rule**, for each tenth and each sort of troops: OFF if won and said are more than 10 points apart beyond the margin of two standard errors, with fights against garrisons of the same types counted together. One group that is off fails the check. Under 100 fights nothing is said. Garrisons with a mage or priest (`--casters`) are listed apart and have no say.
+**The rule** fails the forecast if one of these is true:
+
+- A tenth of stated chance (100 fights or more), a type of soldier of ours, or a sort of ours against a sort of garrison (20 or more) is off by more than 10 points beyond the margin of two standard errors.
+- The typical error beyond luck is 5 points or more, by type or by matchup. Luck is taken away as the variance that dice give to so many fights.
+
+Broad sorts have no say: errors of single types cancel in them. In throws of dice, a perfect forecast passes the part on types 9 times in 10, one that is typically 10 points off 1 time in 100. Garrisons with a mage or priest (`--casters`) are listed apart and have no say. Whoever changes the forecast after a look at a book judges it with `--after` so many fights, on those nobody had seen.
 
 Not covered: flyers, mages of ours, terrain, armies of several sorts, fights against nations.
 

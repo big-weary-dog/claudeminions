@@ -43,16 +43,23 @@ def test_everybody_can_be_led_and_no_caster_leads_on_either_side():
 
 
 def test_an_honest_forecast_passes_and_one_that_is_far_off_fails():
-    assert forecast_check.judge(fought(lambda p: p))[1]
-    lines, right = forecast_check.judge(fought(lambda p: min(1, p + 0.4) if p < 0.3 else p))
-    assert not right
-    assert [x.group.strip() for x in lines if x.verdict == "OFF" and "to" in x.group] == ["0 to 10%", "10 to 20%", "20 to 30%"]
+    assert forecast_check.judge(fought(lambda p: p)).right
+    v = forecast_check.judge(fought(lambda p: min(1, p + 0.4) if p < 0.3 else p))
+    assert v.right is False and {"0 to 10%", "10 to 20%", "20 to 30%", "typical error by type"} <= set(v.off)
+    assert [x.group.strip() for x in v.tenths if x.verdict == "OFF"] == ["0 to 10%", "10 to 20%", "20 to 30%"]
+
+
+def test_errors_that_cancel_in_every_tenth_fail_all_the_same():
+    dice, some = random.Random(5), set(sorted({forecast_check.soldier(j) for j in fought(lambda p: p, times=1)})[::2])
+    lot = [forecast_check.Judged(j.army, j.foe, 0.5, dice.random() < (0.8 if forecast_check.soldier(j) in some else 0.2)) for j in fought(lambda p: p)]
+    v = forecast_check.judge(lot)
+    assert abs(sum(j.won - j.said for j in lot)) / len(lot) < 0.1 and v.by_type > 0.25 and any("typical error by type" == x for x in v.off)
 
 
 def test_a_group_is_off_only_beyond_ten_points_and_its_margin():
     def verdict(won, fights=400):
         return forecast_check.Line("", fights, 0.5, won, 0.05).verdict
-    assert verdict(0.64) == verdict(0.36) == "right" and verdict(0.66) == verdict(0.34) == "OFF" and verdict(0.9, 20) == "too few"
+    assert verdict(0.64) == verdict(0.36) == "not proven off" and verdict(0.66) == verdict(0.34) == "OFF" and verdict(0.9, 20) == "too few"
 
 
 def test_garrisons_with_casters_have_no_say_and_too_few_fights_are_no_pass():
@@ -60,7 +67,7 @@ def test_garrisons_with_casters_have_no_say_and_too_few_fights_are_no_pass():
     lot = fought(lambda p: p)
     wrong = [forecast_check.Judged(PAIRS[0][0], priest, 0.05, True)] * 500
     assert forecast_check.casters(priest) and forecast_check.judge(lot + wrong) == forecast_check.judge(lot)
-    assert not forecast_check.judge(lot[:90])[1] and forecast_check.judge(wrong) == ([], False)
+    assert forecast_check.judge(lot[:90]).right is None and forecast_check.judge(wrong).right is None
 
 
 def test_refused_fights_are_counted_by_cause_over_all_runs(tmp_path, capsys):
