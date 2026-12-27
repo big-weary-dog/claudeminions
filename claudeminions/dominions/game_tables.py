@@ -427,7 +427,8 @@ class Kind:
 
     @property
     def leads(self) -> int:
-        return next((n for flag, n in LEADS.items() if flag in self.flags), 50)
+        """How many troops it can lead as a commander. A Beast Trainer leads 25 fewer than its flags say: seen in staged fights."""
+        return max(0, next((n for flag, n in LEADS.items() if flag in self.flags), 50) + self.abilities.get("command", 0))
 
     @property
     def stealthy(self) -> bool:
@@ -550,7 +551,7 @@ def _alone(k: Kind, commander: bool, best: bool = False) -> int:
     priest = 0
     if commander:
         half = _half_levels(k, best)
-        lead = LEAD_GOLD.get(k.leads, 10) + (10 * max(k.value(INSPIRES), -2) if k.leads else 0)
+        lead = LEAD_GOLD.get(k.leads - k.abilities.get("command", 0), 10) + (10 * max(k.value(INSPIRES), -2) if k.leads else 0)
         magic = half[:9]
         top = magic.index(max(magic))
         paths = sum((TOP_PATH if p == top else OTHER_PATH)[min(11, n)] for p, n in enumerate(magic)) if any(magic) else 0

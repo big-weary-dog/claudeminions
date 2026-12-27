@@ -66,7 +66,7 @@ def test_garrisons_with_casters_have_no_say_and_too_few_fights_are_no_pass():
 def test_refused_fights_are_counted_by_cause_over_all_runs(tmp_path, capsys):
     import check_forecast
     men, none = Counter({39: 5}), Counter()
-    fights = [Result(SimpleNamespace(winner=61, defender=d), fought=f, missing={"left": none, "right": m}, strangers={"left": none, "right": none})
+    fights = [Result(SimpleNamespace(winner=61, province=13, defender=d), fought=f, missing={"left": none, "right": m}, strangers={"left": none, "right": none})
               for d, f, m in ((50, {}, none), (0, {"left": men}, men))]
     place = SimpleNamespace(book=tmp_path / "book.jsonl", stage=SimpleNamespace(refused=fights))
     check_forecast.tell_refused(place)

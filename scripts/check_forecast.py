@@ -31,7 +31,7 @@ def tell_refused(place: army_drills.Range) -> None:
     with kept.open("a", encoding="utf-8") as out:
         for r in place.stage.refused:
             who = [{s: dict(n) for s, n in side.items()} for side in (r.missing, r.strangers)]
-            out.write(json.dumps({"why": r.spoiled, "won": r.battle.winner == staged_battles.LEFT, "missing": who[0], "strangers": who[1]}) + "\n")
+            out.write(json.dumps({"why": r.spoiled, "province": r.battle.province, "won": r.battle.winner == staged_battles.LEFT, "missing": who[0], "strangers": who[1]}) + "\n")
     rows = [json.loads(line) for line in kept.read_text("utf-8").splitlines()]
     print(f"{len(rows)} tries refused so far:")
     for why, n in Counter(r["why"] for r in rows).most_common():

@@ -172,14 +172,15 @@ def test_a_bare_copy_keeps_every_plane_with_its_picture(tmp_path):
     old.mkdir()
     for name in ("Two_Floors", "Two_Floors_plane2"):
         (old / f"{name}.tga").write_bytes(b"")
-    (old / "Two_Floors.map").write_text("#imagefile Two_Floors.tga\n#terrain 1 32\n#terrain 2 4\n#neighbour 1 2\n#gate 1 1\n#start 1\n")
+    (old / "Two_Floors.map").write_text("#imagefile Two_Floors.tga\n#terrain 1 32\n#terrain 2 4\n#neighbour 2 1\n#gate 1 1\n#start 1\n")
     (old / "Two_Floors_plane2.map").write_text(
         "#imagefile Two_Floors_plane2.tga\n#terrain 1 4096\n#terrain 2 68719480832\n#gate 1 1\n#land 1\n#units 5 30\n")
-    new = staged_battles.bare(old, tmp_path / "Staged")
+    new = staged_battles.bare(old, tmp_path / "Staged", [(1, 2)])
     assert hosted_game.lost_pictures(old) == hosted_game.lost_pictures(new) == []
     top, cave = ((new / f"{name}.map").read_text() for name in ("Staged", "Staged_plane2"))
     assert "#terrain 1 0\n#terrain 2 4\n#neighbour 1 2" in top and "#terrain 2 68719480832" in cave
-    assert not any(word in top + cave for word in ("Two_Floors", "#gate", "#land", "#units"))
+    assert not any(word in top + cave for word in ("Two_Floors", "#gate", "#land", "#units", "#start", "#neighbour 2 1"))
+    assert "#neighbour" not in (staged_battles.bare(old, tmp_path / "Alone") / "Alone.map").read_text()
 
 
 def test_a_map_without_one_of_its_pictures_is_not_played(tmp_path, monkeypatch):
@@ -207,7 +208,26 @@ def test_a_fight_with_strangers_or_without_some_of_those_ordered_is_refused(tmp_
     assert not fine(ours | {39: 19}, theirs) and not fine(ours, theirs | {30: 4}) and not fine({39: 20}, theirs)
     riders = staged_battles.Fight([staged_battles.Squad(1085, 3)], fight.right)
     assert fine({1085: 6, 3551: 3, 34: 1}, theirs, riders) and not fine({1085: 4, 3551: 2, 34: 1}, theirs, riders)
+    carried = staged_battles.Fight([staged_battles.Squad(39, 20)], fight.right, captains=[2660])
+    assert fine({39: 20, 2660: 1, 3586: 4}, theirs, carried) and not fine({39: 20, 2660: 1, 3586: 5}, theirs, carried)
     many = staged_battles.Fight([staged_battles.Squad(39, 60)], [staged_battles.Squad(30, 5)])
     assert fine({39: 50, 34: 1}, theirs, many) and not fine({39: 49, 34: 1}, theirs, many)
     stage.exact = True
     assert not fine({39: 50, 34: 1}, theirs, many)
+
+
+def test_a_beast_trainer_leads_fewer_than_other_commanders():
+    assert game_tables.kind(214).leads == 25 and game_tables.kind(34).leads == 50
+
+
+def test_only_the_commanders_who_were_ordered_lead_a_staged_fight(tmp_path):
+    stage, done = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2)]), []
+    head = lambda number, kind: SimpleNamespace(unit=SimpleNamespace(number=number, kind=kind, province=1))      # noqa: E731
+    men = {n: SimpleNamespace(number=n, kind=39, province=1, owner=61) for n in range(10, 15)}
+    fight = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 5)])
+    note = lambda what: lambda c, *_: done.append((what, c.unit.number))                                         # noqa: E731
+    orders = SimpleNamespace(commanders=[head(1, 4), head(2, 34)], units=men, **{w: note(w) for w in ("join", "deploy", "stand", "script", "order")})
+    assert len(stage._line_up(orders, fight, "left", 1, 2)) == 5 and {number for _, number in done} == {2}
+    orders.commanders.pop()
+    with pytest.raises(staged_battles.Upset):
+        stage._line_up(orders, fight, "left", 1, 2)

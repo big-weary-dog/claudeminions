@@ -3,6 +3,9 @@
 Two armies of your choice are put into neighbouring provinces of a plain copy of a map, lined up and sent at each other, and the game hosts
 the month without a window. Several fights go into one month, and several months run side by side, so dozens take seconds.
 
+Nobody can disturb them. No way leads into the two provinces but the one between them, nobody plays but the two nations, and the armies meet
+in the first month. The game fights battles before that month's random events, so no event finds an army waiting.
+
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which
 it does not do otherwise; that only works on sacred troops. Stage the same fight with different rounds to see how it goes on.
 
@@ -16,7 +19,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +31,6 @@ from . import matchups
 from .battle_log import TICK, Battle, read_battles
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight; any two would do
-OTHERS = 50, 51                         # they get the other starting places, so that nobody starts among the armies
 CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
 TRIAL = 30                              # militia, to try a province out
@@ -39,7 +41,7 @@ SQUARE = re.compile(r"\(unr (\d+), hp -?\d+, lnr -?\d+ \[(\d+),(\d+)\]\)")
 CLOSEST = re.compile(r"Closest enemy \(for .+, w -?\d+\) = .+, dist (\d+),")
 GROUP = re.compile(r"putgrouporder (\d+) -?\d+ (-?\d+) \d+")
 DROP = set("land setland commander comname units bodyguards feature knownfeature owner gate neighbourspec poptype fort temple lab unrest "
-           "population defence xp randomequip additem killfeatures clearmagic specstart batmap skybox groundcol rockcol fogcol".split())
+           "start neighbour population defence xp randomequip additem killfeatures clearmagic specstart batmap skybox groundcol rockcol fogcol".split())
 
 
 class StageError(Exception):
@@ -94,8 +96,9 @@ class Result:
                             for side in ("left", "right") if who[side])
 
 
-def bare(world: Path, new: Path) -> Path:
-    """A copy of a map under the name of the folder *new*, with nobody and nothing in it. Its main plane is all plains and sea.
+def bare(world: Path, new: Path, joined: Iterable[tuple[int, int]] = ()) -> Path:
+    """A copy of a map under the name of the folder *new*, with nobody and nothing in it. Its main plane is all plains and sea, and there is
+    no way from one province to another except between those *joined*.
 
     Every plane's file has to name its picture anew. A plane whose picture is missing gets no lands, and the game then lays its ground,
     rock walls and all, over the lands of the main plane, where nobody can go any more."""
@@ -108,6 +111,7 @@ def bare(world: Path, new: Path) -> Path:
         text = "\n".join(line for line in text.split("\n") if not (line.startswith("#") and line[1:].split(" ")[0] in DROP))
         if not i:
             text = re.sub(r"^#terrain (\d+) (\d+)", lambda m: f"#terrain {m[1]} {int(m[2]) & 4}", text, flags=re.M)
+            text = "\n".join([text.rstrip("\n"), *(f"#neighbour {a} {b}" for a, b in joined), ""])
         file.write_text(text, "utf-8")
     return new
 
@@ -121,7 +125,7 @@ class Stage:
         self.ground = Ground.read(self.world)
         self.map = next(self.world.glob("*.map"))
         text = self.map.read_text("utf-8")
-        self.starts = [int(p) for p in re.findall(r"^#start (\d+)", text, re.M)][:4]
+        self.starts = [int(p) for p in re.findall(r"^#start (\d+)", text, re.M)][:2]
         self.wet = {int(p) for p, bits in re.findall(r"^#terrain (\d+) (\d+)", text, re.M) if int(bits) & 4}
         size = max(int(p) for p in re.findall(r"^#terrain (\d+)", text, re.M))
         self.land = [p for p in range(1, size + 1) if p not in self.wet and p not in self.starts]
@@ -156,7 +160,8 @@ class Stage:
         """Neighbours where armies stay as they are staged. Some provinces have guards of their own, so it is tried out once."""
         if self._pairs is None:
             lines = [line for p in self.land for line in self._army(p, LEFT if p % 2 else RIGHT, [Squad(TRIAL, 1)], None)]
-            match = self._game(lines)
+            match = self._game(lines, joined=())
+            match.host()
             good = {}
             for n in (LEFT, RIGHT):
                 view = match.view(n)
@@ -194,20 +199,15 @@ class Stage:
             out += [f"#units {n} {kind}" for kind, n in kinds.items()]
         return out
 
-    def _game(self, lines: list[str]) -> Match:
-        """A new game on a bare copy of the map: nothing in it but what *lines* put there."""
+    def _game(self, lines: list[str], joined: Iterable[tuple[int, int]] | None = None) -> Match:
+        """A new game on a bare copy of the map: nothing in it but what *lines* put there, and no ways but between those *joined*, which are
+        the pairs unless told otherwise. The two nations are at war from the start."""
         root = Path(tempfile.mkdtemp(prefix="staged_", dir=self.folder))
-        new = bare(self.world, root / "Staged")
+        new = bare(self.world, root / "Staged", self.pairs if joined is None else joined)
         text = (new / "Staged.map").read_text("utf-8")
-        homes = [f"#specstart {n} {p}" for n, p in zip((LEFT, RIGHT, *OTHERS), self.starts)]
+        homes = [f"#specstart {n} {p}" for n, p in zip((LEFT, RIGHT), self.starts)]
         (new / "Staged.map").write_text("\n".join([text, *homes, "", *lines, ""]), "utf-8")
-        match = Match.create(root / "game", new, seats=[LEFT, RIGHT], level="easy", seed=3)
-        for one, other in ((LEFT, RIGHT), (RIGHT, LEFT)):
-            view = match.view(one)
-            view.orders.declare_war(other)
-            match.save(view)
-        match.host()
-        return match
+        return Match.create(root / "game", new, seats=[LEFT, RIGHT], seed=3, diplomacy=False)
 
     # the fights
 
@@ -271,11 +271,15 @@ class Stage:
     def _line_up(self, orders, f: Fight, side: str, here: int, there: int) -> dict[int, Who]:
         """Give one side its places and orders, and send the left off. Nothing has been ordered when it raises Upset."""
         heads = {c.unit.number for c in orders.commanders}
-        chiefs = [c for c in orders.commanders if c.unit.province == here]
+        due, chiefs = Counter(_led_by(f, side)), []
+        for c in orders.commanders:                                     # only those we put there, not one who walked in
+            if c.unit.province == here and due[c.unit.kind] > 0:
+                due[c.unit.kind] -= 1
+                chiefs.append(c)
         free = sorted((u for u in orders.units.values() if u.province == here and u.owner == (LEFT if side == "left" else RIGHT)
                        and u.number not in heads), key=lambda u: u.number)
         squads, lots = getattr(f, side), []
-        if len(chiefs) < -(-len(squads) // HEAD):
+        if due.total():
             raise Upset(f"The commanders for province {here} did not appear.")
         for s in squads:
             men = [u for u in free if u.kind == s.kind][:s.count]
@@ -322,6 +326,16 @@ def _riders(kind: int) -> int:
     return 1 if more.get("coridermnr") else max(1, more.get("nofriders", 1))
 
 
+def _bearers(there: Counter) -> Counter:
+    """Mounts beyond the first under one rider, whom `dismounted` leaves over: a Mallqui is carried by four."""
+    out: Counter = Counter()
+    for k, n in there.items():
+        kind = game_tables.kind(k)
+        if kind.rides:
+            out[kind.rides.number] += n * (kind.abilities.get("nofmounts", 1) - 1)
+    return out
+
+
 def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
     """Who fought on each side, who of those ordered did not, and who else did. Leaders too, but not province defence. Known only from a turn file."""
     if not battle.certain:
@@ -330,6 +344,7 @@ def _took_part(battle: Battle, f: Fight) -> tuple[dict[str, Counter], ...]:
     for side in ("left", "right"):
         there = Counter(matchups.dismounted(Counter(u.kind for u in battle.units if (u.owner == LEFT) == (side == "left"))))
         there = Counter({k: -(-n // _riders(k)) for k, n in there.items()})
+        there -= _bearers(there)
         want = Counter(_led_by(f, side))
         for s in getattr(f, side):
             want[s.kind] += s.count
