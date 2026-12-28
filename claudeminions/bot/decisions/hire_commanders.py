@@ -72,6 +72,9 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
         return [w for w in hire_mages.specialists(m, n, can) if w and game_tables.kind(w[0]).mage]      # new forts are there to train mages
     waiting = assign_leaders.waiting(m, n)
     wants = []
+    if fort and m.priest:
+        wants.append(commander_skills.cheapest(can, lambda k: k.sacred and k.mage) or commander_skills.cheapest(can, lambda k: k.sacred and not k.stealthy))
+        m.priest = False
     if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False

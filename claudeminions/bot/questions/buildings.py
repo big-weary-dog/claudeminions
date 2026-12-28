@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from ...dominions import game_tables, order_codes
 from ...dominions.fort_types import kind, price as fort_price
+from ...dominions.order_codes import LAB, TEMPLE
 from . import mage_value, recruitable_units
 
 
@@ -55,11 +56,23 @@ def months_left(view, site: int) -> int:
     return kind(now.building).months - (now.months or 0)
 
 
-def would_train(view, site: int) -> bool:
-    """Whether a fort here could hire a mage once it has a laboratory. Holy mages need a temple too, and some nations have no others."""
-    then = copy(view)
-    then.reports = {**view.reports, site: replace(view.reports[site], lab=True, fort=view.reports[site].fort or 1)}
+def would_train(view, site: int, temple: bool = False) -> bool:
+    """Whether a fort here could hire a mage once it has a laboratory, and a *temple* if that is said."""
+    then, now = copy(view), view.reports[site]
+    then.reports = {**view.reports, site: replace(now, lab=True, fort=now.fort or 1, temple=now.temple or temple)}
     return any(game_tables.kind(k).mage for k in recruitable_units.hiring(then, site)["commanders"])
+
+
+def lacking(view, n: int) -> list[int]:
+    """What a fort, finished or not, still needs to train mages: a laboratory, and a temple where nobody but holy mages can be had. Nothing if
+    it would train none anyway."""
+    now = view.reports[n]
+    if not (now.fort or now.building) or now.lab and now.temple:
+        return []
+    temple = not would_train(view, n)
+    if temple and not would_train(view, n, temple=True):
+        return []
+    return [LAB] * (not now.lab) + [TEMPLE] * temple
 
 
 def lab_sites(view) -> list[int]:
