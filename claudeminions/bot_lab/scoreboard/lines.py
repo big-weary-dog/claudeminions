@@ -61,7 +61,8 @@ TOPICS = (
         _n("commanders", "commanders lost, each nation in the year", lambda g, m: obs.lost_commanders(g), up=False, form="{:.2f}"),
     )),
     Topic("idle", "Idle armies", "decisions/choose_attacks.py, decisions/army_moves.py, decisions/assign_leaders.py", (
-        _n("idle", "army-months with no attack, siege or guard", lambda g, m: obs.army_months(g), up=False, form="{:.0%}"),
+        _n("idle", "soldiers' gold in no attack or siege, after orders", lambda g, m: obs.army_gold(g), up=False, form="{:.0%}"),
+        _n("leaderless", "soldiers' gold without a commander, after orders", lambda g, m: obs.leaderless_gold(g), up=False, form="{:.0%}"),
     )),
     Topic("forts", "Forts", "decisions/building.py, decisions/budget.py", (
         _n("forts", "forts finished, each nation, as month 12 begins", lambda g, m: obs.at_end(g, "forts done"), form="{:.2f}"),

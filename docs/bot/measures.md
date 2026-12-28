@@ -121,7 +121,7 @@ It reads runs played with `--trace`. A case is a start: margins are two standard
 | Attacks won, all year and first six months | higher | 90% | on independents |
 | Gold of soldiers lost per land won | lower | | dead of attacks, without mounts and commanders |
 | Commanders lost per nation in the year | lower | | in attack and defence |
-| Idle army-months | lower | | armies of 4 or more that neither attacked, besieged nor guarded |
+| Soldiers' gold in no attack, and without a commander | lower | | once orders are given, all soldiers of the year. Attacks and sieges count as use, guards and marches do not. Runs recorded before the gold was noted show a dash |
 | Forts finished, mages, research | higher | | as month 12 begins |
 | Gold unspent, capital's resources and recruitment points unused | lower | gold 10% `?` | share of the month's |
 | Lands next to the capital that are ours, after 6 and 12 months | higher | | those armies can walk to |
