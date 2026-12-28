@@ -6,7 +6,7 @@ from typing import Callable
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from . import recruitable_units, situation, unit_strength
+from . import recruitable_units, situation, travel, unit_strength
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
@@ -43,8 +43,7 @@ def leader(view, province: int, purse: float | None = None) -> tuple[int, int] |
     purse = view.orders.gold if purse is None else purse
     can = {k: price for k, price in can.items() if price <= purse} or can
     men = {u.kind for u in situation.idle_troops(view, province)} | {k for k, _ in view.orders.provinces[province].troops}
-    pace = min((game_tables.kind(k).march() for k in men), default=0)
-    quick = {k: price for k, price in can.items() if game_tables.kind(k).march(True) >= pace}
+    quick = {k: price for k, price in can.items() if travel.keeps_up(k, men)}
     return max((quick or can).items(), key=lambda x: (WON * brings_home(k := game_tables.kind(x[0])) + PLACE * min(k.leads, FULL_SQUAD) - x[1], -x[0]), default=None)
 
 

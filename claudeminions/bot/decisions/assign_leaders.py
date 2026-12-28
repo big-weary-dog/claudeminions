@@ -9,7 +9,7 @@ from typing import Callable
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, situation
+from ..questions import commander_skills, situation, travel
 from ..questions.leaderless_soldiers import affordable, crowds, free, room
 from . import building
 from .march_range import Range
@@ -20,23 +20,25 @@ CROWD = 12                      # so many take the builder of our forts along, i
 
 
 def leaders(view, n: int, spare: int = 0, apart: set[int] = frozenset()) -> list[Commander]:
-    """Who could take soldiers in this land: whoever is likeliest to bring them home first, and among equals the biggest army."""
-    heads = [c for c in view.orders.commanders if c.unit.province == n and game_tables.kind(c.unit.kind).leads and not game_tables.kind(c.unit.kind).mage
-             and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
-    return sorted(heads, key=lambda c: (-commander_skills.brings_home(game_tables.kind(c.unit.kind)), -len(situation.led(view, c))))
+    """Who could take soldiers in this land."""
+    return [c for c in view.orders.commanders if c.unit.province == n and game_tables.kind(c.unit.kind).leads and not game_tables.kind(c.unit.kind).mage
+            and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
 
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
+    First comes who gets as far as the soldiers he would take, then who is likeliest to bring them home, and among equals the biggest army.
     The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
-        idle = len(situation.idle_troops(view, n))
-        for c in leaders(view, n, spare, apart):
-            left = room(c) - len(situation.led(view, c))
-            if idle > 0 and left > 0:
-                out.append({"do": "gather", "who": c.number})
-                idle -= left
+        idle = [u.kind for u in situation.idle_troops(view, n)]                    # the fastest first, as he takes them
+        left = {c.number: (c, many) for c in leaders(view, n, spare, apart) if (many := room(c) - len(situation.led(view, c))) > 0}
+        while idle and left:
+            c, many = max(left.values(), key=lambda x: (travel.keeps_up((k := x[0].unit.kind), idle[:x[1]]),
+                                                        commander_skills.brings_home(game_tables.kind(k)), len(situation.led(view, x[0]))))
+            out.append({"do": "gather", "who": c.number})
+            idle = idle[many:]
+            del left[c.number]
     return out
 
 

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production, recruitable_units
+from claudeminions.bot.questions import commander_skills, land_production, recruitable_units, travel
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -41,6 +41,22 @@ def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():
     view = realm(someone(1, commander, 4), someone(2, herse, 4), someone(3, herse, 5), someone(4, herse, 5), idle={4: 10, 5: 10}, nation=80)
     view.orders.army = lambda c: [SimpleNamespace(rider=0)] * men[c.number]
     assert [a["who"] for a in assign_leaders.muster(view)] == [2, 3]                             # among equals the bigger army is filled up
+
+
+def test_soldiers_who_fly_go_to_a_captain_who_flies():
+    commander, tempest, warrior, militia = 36, 1287, 131, 30
+    view = realm(someone(1, commander, 4), someone(2, tempest, 4), idle={4: 20}, nation=71)
+    assert commander_skills.brings_home(game_tables.kind(commander)) > commander_skills.brings_home(game_tables.kind(tempest))
+    for kind, first in ((warrior, 2), (militia, 1)):                                            # men on foot get the one in better armour
+        for u in view.orders.units.values():
+            u.kind = kind
+        assert [a["who"] for a in assign_leaders.muster(view)] == [first]
+
+
+def test_a_fast_captain_on_foot_does_not_keep_up_with_flyers():
+    rider, iceclad = 46, 132
+    assert game_tables.kind(rider).march(True) > game_tables.kind(iceclad).march()               # but no mountain or river stops them
+    assert not travel.keeps_up(rider, [iceclad]) and travel.keeps_up(418, [iceclad]) and travel.keeps_up(rider, [iceclad, 30]) and travel.keeps_up(rider, [])
 
 
 @pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])

@@ -73,6 +73,15 @@ def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
     return Pace(points, skills, all(WET & set(k.flags) for k in feet))
 
 
+def keeps_up(captain: int, men: Iterable[int]) -> bool:
+    """Whether soldiers of these types get as far under this captain as they would alone: he marches as fast, and flies if all of them do.
+    `march` alone does not say it, for only flyers cross mountains and rivers, and at a lower cost."""
+    if not (men := set(men)):
+        return True
+    alone, led = pace((), men), pace((captain,), men)
+    return led.points >= alone.points and (FLIES in led.skills or FLIES not in alone.skills)
+
+
 def chill(lands: Lands, land: int) -> int:
     return month_view.chill(lands.cold.get(land, 0), lands.terrain.get(land, 0), lands.turn)
 
