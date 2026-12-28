@@ -96,7 +96,7 @@ def test_the_first_fort_is_ordered_in_its_month(dated):
 
 
 def test_nothing_is_kept_while_there_is_no_place_for_a_fort(dated, monkeypatch):
-    """One of 72 recorded nations stood in its capital for a year and kept 780 gold that its soldiers needed to get out."""
+    """One of 72 recorded nations stood in its capital for a year and kept up to 820 gold that its soldiers needed to get out."""
     monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [])
     building.BUILD(m := dated(8, 900, commander(7, 1)))
     assert (m.saving, m.due, m.builder, m.given) == (0, 0, False, [])
@@ -128,6 +128,19 @@ def test_a_mage_comes_for_the_laboratory_as_late_as_he_can(month, monkeypatch, d
     m.f.gold, m.f.levels, m.f.bill = 700, lambda c: {"fire": 1}, lambda land, what: 600
     building.BUILD(m)
     assert [a["do"] for a in m.given] == given and m.saving == kept
+
+
+@pytest.mark.parametrize("somebody", [False, True])
+def test_gold_is_kept_for_a_laboratory_only_if_somebody_can_build_it(month, monkeypatch, somebody):
+    """The fort stands in a month, and an income of 400 less 150 for commanders brings too little for a laboratory of 600."""
+    monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
+    m = month(commander(7, 3, order_codes.FORT), *[commander(8, 3)] * somebody)
+    m.view.reports[3] = SimpleNamespace(fort=0, building=1, months=3, lab=False)
+    m.view.scores = {5: [SimpleNamespace(income=400)]}
+    m.f.gold, m.f.levels, m.f.bill, m.memory = 500, lambda c: {"fire": 1} if c.number == 8 else {}, lambda n, what: 600, {"heads": 150}
+    building.BUILD(m)
+    assert (m.saving > 0, m.due > 0, m.given) == (somebody, somebody, [])
 
 
 def test_of_two_builders_the_one_who_is_there_in_time_goes(dated):

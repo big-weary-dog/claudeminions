@@ -448,6 +448,7 @@ The first new fort stands by month 12 with its laboratory (`first_fort`): it is 
 - **That Bandar Log kept up to 820 gold for a fort that had no place**, which its soldiers needed; without the date it had 9 lands by month 13. Mended after these games: with no place for a fort nothing is kept. It was the only nation of the 72 that kept gold without a place, so the other numbers stand.
 - **The thirteen late laboratories** belong to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia.
 - **Marignon** bought no soldiers in months 5 to 8 of one game and stood at 3 lands from month 5 to 10.
+- **New forts are there to train mages**: away from the capital a fort that has mages on offer hires nobody else, no captain, builder or scout, whether we built or conquered it. If the capital is lost, this no longer holds.
 - Snow and passes can make a mage's way of one month take two. No month is added for that: it would cost a month of study at every fort.
 - **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 347, 335, 163; Marignon 165, 246, 195, 57; T'ien Ch'i 285, 490, 342, 206; Ulm 195, 287, 160, 83. Four games each.
 - **A better mage was no use for it.** Idle gold paid the step to a better mage in none of the 45 nation-months of 288 that had one on offer. On 432 other months a rule for it made 3 exchanges. Tried and dropped.
