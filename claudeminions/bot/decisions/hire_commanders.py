@@ -68,6 +68,8 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     """Who we would like to have from here, as (type, gold), whoever is needed most first."""
     f, v, t = m.f, m.view, m.temper
     fort = bool(v.reports[n].fort)
+    if fort and n != v.home and v.home in v.mine and any(game_tables.kind(k).mage for k in can):
+        return [w for w in hire_mages.specialists(m, n, can) if w and game_tables.kind(w[0]).mage]      # new forts are there to train mages
     waiting = assign_leaders.waiting(m, n)
     wants = []
     if fort and m.builder and f.turn > 2:
