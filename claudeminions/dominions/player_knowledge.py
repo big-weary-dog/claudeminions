@@ -190,15 +190,25 @@ class Score:
     points: int                 # ascension points: thrones claimed
 
 
+def _score_table(b: bytes) -> tuple[int, int]:
+    """Where the mark before the score table stands, and where the table starts. (0, 0) if there is none. Fights are told further down in the
+    file, and the same bytes can turn up in them, so we ask for the start of the table as well."""
+    mark = len(b)
+    while (mark := b.rfind(struct.pack("<i", 7761), 0, mark)) >= 0:
+        at = b.find(b"\xff\xff", mark + 4) + 2         # after the last table of treaties
+        if at >= 6 and b[at:at + 4] + b[at + 8:at + 16] == struct.pack("<3i", 1, 500, 289):
+            return mark, at
+    return 0, 0
+
+
 def scores(turn_file: bytes) -> dict[int, list[Score]]:
     """The score graphs, month by month: your own always, the others only if the game was set up to show them.
 
     The game itself blanks the rivals' numbers in the file when the graphs are off.
     """
     b = o._opened(turn_file)
-    me = int.from_bytes(b[26:30], "little")
-    at = b.find(b"\xff\xff", b.rfind(struct.pack("<i", 7761)) + 4) + 2       # after the last table of treaties
-    if at < 6 or at + 16 > len(b):
+    me, at = int.from_bytes(b[26:30], "little"), _score_table(b)[1]
+    if not at:
         return {}
     months, out = struct.unpack_from("<i", b, at + 4)[0], {}
     at += 16
@@ -248,7 +258,7 @@ def treaties(turn_file: bytes) -> dict[int, int]:
     """How things stand with each nation we have dealt with: below zero for a non-aggression pact, above for war."""
     b = o._opened(turn_file)
     me = int.from_bytes(b[26:30], "little")
-    at = b.rfind(struct.pack("<i", 7711)) + 4               # the mark before the table
+    at = b.rfind(struct.pack("<i", 7711), 0, _score_table(b)[0] or len(b)) + 4      # the mark before the table
     out = {}
     while 4 <= at < len(b) - 4 and b[at:at + 2] != b"\xff\xff":
         one, other, state = struct.unpack_from("<2hb", b, at)
