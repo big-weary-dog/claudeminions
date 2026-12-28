@@ -28,7 +28,7 @@ from claudeminions.dominions.install import find_install
 from claudeminions.dominions.month_view import View
 from claudeminions.dominions.monthly_news import HEAD, read_news
 from claudeminions.dominions.order_file import Unit
-from claudeminions.dominions.player_knowledge import GRANTS, Report, look
+from claudeminions.dominions.player_knowledge import GRANTS, Report, _score_table, look
 from claudeminions.dominions.special_orders import masked as hidden
 from claudeminions.map_maker.world import land_value
 
@@ -103,6 +103,19 @@ def test_damaged_and_foreign_files_are_refused():
         o.OrderFile(bytes(data))
     with pytest.raises(o.OrderError, match="version"):
         o.OrderFile(b"something else entirely")
+
+
+def test_the_dominion_of_our_god_is_read_from_his_record():
+    """He is told by the number in the nation's page. Imprisoned or dead he belongs to no unit in any land. Nobody else's counts."""
+    plain = order_file()[:-2]
+    assert o.OrderFile(order_file()).god_dominion == 5                                          # no god at all
+    god = bytearray(commander(77, "Bari", 0))
+    god[4 + len(masked("Bari")) + o.DOMINION] = 9
+    rival = bytearray(commander(78, "Bari", 0))
+    rival[4 + len(masked("Bari")) + o.DOMINION] = 3
+    body = bytearray(plain.replace(commander(5, "Fallen", 0), commander(5, "Fallen", 0) + bytes(rival) + bytes(god)))
+    struct.pack_into("<H", body, body.index(nation_page(300)[:10]) + o.GOD, 77)
+    assert o.OrderFile(bytes(body) + struct.pack("<H", o.checksum(bytes(body)))).god_dominion == 9
 
 
 def test_moving_an_army():
@@ -1027,3 +1040,11 @@ def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     assert plain[at:at + 8] == bytes(8)
     blessed = plain[:at] + struct.pack("<4i", 2, 0, 40, 37) + plain[at + 8:]
     assert pretender.reseat(blessed, 71, form) == plain
+
+
+def test_the_score_table_is_found_when_its_mark_turns_up_again_in_a_fight():
+    """That hid the table in 31 of 2592 recorded turns."""
+    mark = struct.pack("<i", 7761)
+    table = struct.pack("<4i", 1, 4, 500, 289)
+    assert _score_table(b"abcd" + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (4, 10)
+    assert _score_table(mark + bytes(40)) == (0, 0)

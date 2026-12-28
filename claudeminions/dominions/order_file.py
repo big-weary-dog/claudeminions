@@ -27,6 +27,7 @@ UNIT = 173                      # bytes per unit, its number included
 AFTER_NAME = 205                # bytes of a commander after the name
 ORDER, TARGET = 164, 116        # from the end of a commander's name
 SQUADS = 4                      # five squad numbers, -1 for none
+DOMINION = 153                  # likewise from the end of the name: what a god was made with, 0 for anybody else
 SQUAD, KIND, OWNER = 28, 32, 64 # in a unit
 RIDER = 81                      # in a unit: whose horse or crew it is. The two highest numbers stand for nobody
 QUEUE = 28                      # from the end of a province's names: how many units are queued there
@@ -34,7 +35,7 @@ UNREST, DEFENCE = 24, 44        # likewise
 BUILDING = 22                   # from the end of the queue: which fort is going up
 MARK = b"\x4f\x4f" + b"\xff" * 18
 NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
-PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
+GOD, PRETENDER, GEMS_AFTER_NAME = 10, 630, 3193             # in the nation's page
 GOAL = 48                       # from the school levels: what is being studied
 GROUND = 24                     # from the end of a province's queue: its ground, as the bits of a map file. What the map file said follows 8 later
 COMMANDERS_QUEUED = 10          # in one province; with an eleventh the game stops when it is hosted
@@ -305,6 +306,7 @@ class OrderFile(Actions):
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
         self._read()
+        self.begun = {n for n, p in self.provinces.items() if p.commanders}     # where the first in the queue was begun and equipped last month
         self._sent = self._count_messages()
 
     def _read(self) -> None:
@@ -521,6 +523,15 @@ class OrderFile(Actions):
     def search(self, who: Commander) -> None:
         """Look for magic sites."""
         self.do(who, SEARCH)
+
+    @property
+    def god_dominion(self) -> int:
+        """The dominion our own god was made with, from his record as a commander. It is there while he is imprisoned, too. A nation without
+        a god counts as 5."""
+        name = self._page + PRETENDER
+        record = bytes(self.body[self._page + GOD:self._page + GOD + 2]) + b"\0\0" + bytes(self.body[name:self.body.index(MASK, name) + 1])
+        at = self.body.find(record, max(u.at for u in self.units.values()))
+        return self.body[at + len(record) + DOMINION] if at >= 0 else 5
 
     @property
     def gems(self) -> dict[str, int]:
