@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from ..questions.land_production import equipped, means
-from . import assign_leaders, building, hire_commanders, local_guards, mercenaries, raise_soldiers
+from . import assign_leaders, building, hire_commanders, hire_mages, local_guards, mercenaries, raise_soldiers
 from .month import Month
 from .swappable_parts import Part
 
@@ -21,7 +21,7 @@ RECRUIT = Part("recruiting", "everything the month's gold is spent on, except bu
 
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
-    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards. In this order."""
+    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards, better mages for idle gold. In this order."""
     before = m.f.gold
     assign_leaders.hire(m)
     hire_commanders.scouts(m)
@@ -37,7 +37,9 @@ def purse(m: Month) -> None:
     mercenaries.MERCS(m).last()
     local_guards.guards(m)
     local_guards.walls(m)
+    spent = before - m.f.gold
     building.with_idle_gold(m)
+    hire_mages.better(m, spent)
 
 
 def next_month(m: Month) -> dict[int, Counter]:
