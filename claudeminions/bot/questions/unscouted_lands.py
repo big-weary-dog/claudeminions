@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from ...battles.battle_forecast import BEATEN, MEN, Curve
+from ...battles.battle_forecast import MEN, Curve
 from ...dominions import game_tables
 from . import fight_outcome, unit_strength
 
@@ -61,12 +61,12 @@ class Spread(Curve):
         return sum(p for p, _ in self.fought(odds, nation, men)) / len(self.among)
 
     def losses(self, odds: float, nation: bool = False, men: float = MEN) -> float:
-        return sum(p * Curve.toll(self, x) + (1 - p) * BEATEN for p, x in self.fought(odds, nation, men)) / len(self.among)
+        return sum(p * Curve.toll(self, x, men) + (1 - p) * self.wreck(x) for p, x in self.fought(odds, nation, men)) / len(self.among)
 
-    def toll(self, odds: float) -> float:
+    def toll(self, odds: float, men: float = MEN) -> float:
         """The dead of a fight we win, where the fights we are likelier to win count for more."""
-        won = self.fought(odds, False, MEN)
-        return sum(p * Curve.toll(self, x) for p, x in won) / max(SURE, sum(p for p, _ in won))
+        won = self.fought(odds, False, men)
+        return sum(p * Curve.toll(self, x, men) for p, x in won) / max(SURE, sum(p for p, _ in won))
 
 
 def averaged(curve: Curve, odds: list[float], units: float, men: float) -> tuple[float, Spread]:

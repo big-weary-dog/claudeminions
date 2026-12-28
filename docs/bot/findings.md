@@ -443,6 +443,34 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
 
+### The forecast learned anew from staged fights
+
+`TAUGHT` and `KNOWN` start from their old tables and learn the blend, the curve, a correction for each type and the cost of a fight from 4,797 staged fights (`scripts/learn_staged_fights.py`). Armies and garrisons come from 24 recorded games but never met there, the men are scaled, and the bot's own code draws them up. The old games were in Heat 3: only their armies, garrisons and scout reports are used, and all fights are on the mild stage.
+
+**On the building fights, each foretold by a table that had not seen it.** This is not the check.
+
+| | Fights | Log loss before | Now | A new nation, left out whole |
+|---|---|---|---|---|
+| `KNOWN` | 4,797 | 0.554 | 0.530 | 0.550 |
+| `TAUGHT`, the one in use | 1,400 | 0.579 | 0.553 | 0.562 |
+
+- **Old table and new numbers together are best.** The new blend with the old table takes a fifth of the gain, a new table alone fails for nations it has not seen.
+- **`TAUGHT` needs fights of its own.** Its 1,400 were drawn evenly by its own chance from the scout's report. Drawn evenly by the true garrison, fights look as if a report told nearly nothing, and the curve comes out much too flat.
+- **Commanders who fall, and uneven losses (#35, #42), are left out.** With the blend learned the same way for both, main's played fight foretells as well: they lose 0.0016 to 0.0021 on `KNOWN` and win 0.0007 on `TAUGHT`. Learned from fights, the played part gets a small weight either way.
+- **Large armies lose more:** at the same odds the share of dead in a won fight grows with the men to the power of 0.2 (`KNOWN`) or 0.1 (`TAUGHT`). A lost fight costs less the better the odds were.
+- **Chances over 75% are not said too low for such random pairs:** `TAUGHT` said 85% and 86% were won, before anything was learned.
+
+**The rule for the check, written before its fights.** 2,800 new fights, half drawn evenly by `KNOWN` against the true garrison, half by `TAUGHT` against the scout's report, each by the middle of what main and the new version say, so the choice favours neither.
+
+- One version is judged, the one committed with this text, against main (b295327). Main's tables were in git before the games of these attacks ended, so it has not learned from them.
+- The games (nuke_picked) are not unseen: their attacks were in the tests of #25, #35 and #42. So armies are paired with garrisons of another of these games and scaled. No pair was fought before, in the games or while building; 24 of about 1,200 garrisons also occur in the building fights, alike in kind and number.
+- **It passes if the log loss is lower by more than two standard errors, for `TAUGHT` in its half and for `KNOWN` in its half.** The standard error is the larger of two: over fights, and over garrisons.
+- **It fails for flyers, for riders (a third or more of our army, or of the garrison) or for Jotunheim** if there, in either half, its log loss is higher by more than two standard errors, or if it says over 5 points more, or less, than is won, by more than two standard errors, and is further off than main. Then it is not taken as it is.
+- **It fails for sure fights** if, of those it states at 75% and more, it says over 5 points more than are won, by more than two standard errors.
+- **Losses:** the foretold share of gold must not miss by more than before. By size of army, and in fights stated at 75% and more, it is reported and not judged.
+- Reported, not judged: how well said and won go together over nations and over the garrisons' main types.
+- After the verdict and outside the rule: attacks the bot chose in whole games since. They can show that a forecast says too little, not that it says too much: whoever picks by a forecast also picks its errors, and random pairs cannot show those.
+
 ### Attacks that the bot refused
 
 **On the stage they were won about as often as the bot said: 52% against 51% (+1 ± 3 points). But the stage failed the check set beforehand, so this is no proof that the chance is right.** The attacks made should have been won 82% of the time, as in the records, and came out 4.1 ± 2.8 points lower. If refused attacks suffer as much, the bot says some points too little for them.

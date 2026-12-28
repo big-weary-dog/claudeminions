@@ -52,7 +52,7 @@ class Band:
         gold, odds, curve, nation = known
         odds, men = odds * share, self.men * share
         return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.blood, nation), curve.chance(odds, nation, men),
-                share * (1 - curve.toll(odds)))
+                share * (1 - curve.toll(odds, men)))
 
     def onward(self, land: int, share: float, sure: float, months: int, been: frozenset[int]) -> tuple[float, Steps]:
         """The best way on from *land*: what it adds, and its steps. *sure* is how much a gold piece won there counts for now."""

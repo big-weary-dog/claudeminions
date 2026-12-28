@@ -137,6 +137,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/dominion_of_lands.py` | Which lands had our dominion, among those attacked and those refused? From saved turns |
 | `bot_lab/real_armies.py` | Is the bot's chance right for its own mixed armies, on attacks it made and on those it refused? |
 | `bot_lab/learn_unit_lessons.py` | How good is each unit type, from recorded attacks? |
+| `bot_lab/learn_staged_fights.py` | What do staged fights add to both tables, and what does a fight cost? |
 | `bot_lab/learn_odds.py` | Scouting and battle, learned and judged apart |
 | `bot_lab/odds_calculator.py` | A fight under any conditions |
 | `bot_lab/paper_campaign.py` | A year of expansion on paper |

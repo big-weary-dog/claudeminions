@@ -23,8 +23,8 @@ from .quick_battle import GROUND, Ground
 from .unit_lessons import Lessons
 
 MEN = 30                        # the odds hold for this many soldiers
-MOST = 0.25                  # no fight that we win costs a greater share
-BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
+MOST = 0.5                      # no fight that we win costs a greater share
+BEATEN = 0.62                   # share of an army's gold lost with a lost battle, whatever the odds: 636 staged fights
 
 
 class Outcome(NamedTuple):
@@ -46,6 +46,9 @@ class Curve:
     nations: float = 0.33        # and this much less against a nation
     dead: float = 0.24          # the share of the army that dies in a fight won at even odds, never more than MOST
     ease: float = 1.2           # how fast that falls as the odds rise. `scripts/measure_expansion.py losses` measures both
+    size: float = 0.0           # how fast it grows with the army: a handful that wins loses a smaller share than a host at the same odds
+    beaten: float = BEATEN      # the share that dies in a fight lost at even odds
+    spared: float = 0.0         # how fast that falls as the odds rise
 
     def chance(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         odds *= (self.nations if nation else 1) * (max(men, 1) / MEN) ** self.few
@@ -54,11 +57,15 @@ class Curve:
     def losses(self, odds: float, nation: bool = False, men: float = MEN) -> float:
         """The share of the army that such an attack costs on average."""
         p = self.chance(odds, nation, men)
-        return p * self.toll(odds) + (1 - p) * BEATEN
+        return p * self.toll(odds, men) + (1 - p) * self.wreck(odds)
 
-    def toll(self, odds: float) -> float:
+    def toll(self, odds: float, men: float = MEN) -> float:
         """The share of the army that dies in a fight we win."""
-        return min(MOST, self.dead / max(odds, 0.01) ** self.ease)
+        return min(MOST, self.dead / max(odds, 0.01) ** self.ease * (max(men, 1) / MEN) ** self.size)
+
+    def wreck(self, odds: float) -> float:
+        """The share of the army that dies in a fight we lose."""
+        return min(1.0, self.beaten / max(odds, 0.01) ** self.spared)
 
     def gain(self, odds: float, men: float, land: float, cost: float, blood: float, nation: bool = False) -> float:
         """What an attack is worth in gold: the land if we win it, less the soldiers it is expected to cost."""
@@ -110,7 +117,7 @@ def _bodies(side: quick_battle.Force, times: Callable[[int], float]) -> dict[int
 
 RAW = Forecast()
 TAUGHT = taught(Lessons.read())
-# For armies known to a man: lessons and curve from true garrisons only, by scripts/learn_odds.py. `TAUGHT` learned from what scouts had said, so
+# For armies known to a man: lessons and curve from true garrisons only, by scripts/learn_odds.py and then learn_staged_fights.py. `TAUGHT` learned from what scouts had said, so
 # its curve is flatter by the doubt about who stands there. Not among `FORECASTS`, because it would be too sure of itself about a scout's guess:
 # questions/attack_odds.py asks it about every garrison that could be there, and averages.
 KNOWN = taught(Lessons.read(Path(__file__).parent / "learned" / "unit_lessons_for_odds.json"))
