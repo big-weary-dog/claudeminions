@@ -520,6 +520,27 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 - Reported, not judged: how well said and won go together over nations and over the garrisons' main types.
 - After the verdict and outside the rule: attacks the bot chose in whole games since. They can show that a forecast says too little, not that it says too much: whoever picks by a forecast also picks its errors, and random pairs cannot show those.
 
+### Why chosen attacks were won more often than said
+
+**It was the old forecast itself, and the new one mends it. Hardly anything in whole games is missing.** In 120 games of Jotunheim and Caelum alone the bot made 2,058 attacks, 222 of them stated below 85%. 221 of these were staged again, twice each way; one garrison has too many types for the stage. ± is one standard error.
+
+| | All 222 | Jotunheim, 115 | Caelum, 107 |
+|---|---|---|---|
+| Said when chosen | 72% | 73% | 72% |
+| Said by the new `TAUGHT` | 80% | 78% | 82% |
+| Won in the games | 82% | 85% | 79% |
+| Games minus the same fight staged, with our dominion where it was | +2 ± 3 | +4 ± 3 | -1 ± 5 |
+| Staged minus said when chosen | +8 ± 2 | +9 ± 2 | +7 ± 3 |
+| Staged minus said by the new one | 0 ± 2 | +4 ± 2 | -3 ± 3 |
+
+These attacks were chosen by the old forecast, so they are no proof for what the new one would choose. Nothing was learned from them. The suspects:
+
+- **The prophet: 1 point at most.** Added to all these armies he wins 3 ± 2 in a hundred more. He was in 59 of the 222, and there he adds -1 ± 4. Those armies won 88%, but staged without him they win 91%: they were better armies.
+- **Our dominion: worth 6 ± 2, and the forecast gives it 1, the new one 0.4.** That cannot be why too little was said: the stage behind the tables always has it, so lands without it should be said too high. Yet in games the 94 without it were won as often as the others (83% and 81%), 7 ± 3 more than staged without it. Not explained, and close to chance among so many comparisons.
+- **The count of the garrison: right.** The reports named 61 men and 61 stood there. The bot then reckons with 28% more. The staged fights that `TAUGHT` learned from have the same surplus (32%), so its new blend allows for it. The old one did not enough: told the true garrison, main's `KNOWN` said 79%.
+- **The captains: no sign.** Nearly every Jotunheim army had a Herse, so games cannot compare. The same fights staged with the same captains leave nothing to explain.
+- **Small armies and Jotunheim are what is left.** With up to 12 men the new forecast still says 9 ± 3 too little, for Jotunheim 7 ± 3; these are mostly the same fights. The stage shows 2 ± 3 and 4 ± 2 of it. Experience was not tested: the stage gives everybody four months.
+
 ### Attacks that the bot refused
 
 **On the stage they were won about as often as the bot said: 52% against 51% (+1 ± 3 points). But the stage failed the check set beforehand, so this is no proof that the chance is right.** The attacks made should have been won 82% of the time, as in the records, and came out 4.1 ± 2.8 points lower. If refused attacks suffer as much, the bot says some points too little for them.
