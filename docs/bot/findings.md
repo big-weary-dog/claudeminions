@@ -59,7 +59,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 ### What the bot gets wrong about morale
 
-The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure is the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knows neither the leader nor the mounts, and nothing reads the new rules yet.
+The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure was the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knew neither the leader nor the mounts. Now the forecast reads the new rules: see the next section.
 
 - **Real squads are braver than it thinks, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also make up for other faults. What misleads it is that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
 - **The leader is one cause, mounts are another.** Under a Friar Marignon's Crossbowmen (11) fight with 10; under a Commander of Ulm Infantry of Ulm (10) fight with 12.
@@ -77,6 +77,26 @@ The rule, written before anybody looked:
 - **BETTER** if the log loss of all these fights falls by more than its margin, and the spread over nations is no larger. The margin is two standard errors of the difference in the same fights, drawn by recorded game. The spread is the root mean square of won minus said over nations with 20 attacks or more.
 - **WORSE** if the log loss rises by more than its margin. Otherwise it **CANNOT BE TOLD**.
 - Told besides, but without a vote: `KNOWN` against the true garrison, each nation, and the fights under a Chief against those under a Herse.
+
+**Result: it CANNOT BE TOLD whether the forecast got better.** 1,998 fights of 1,000 attacks from 24 games; two of the attacks were each fought one way only.
+
+| | Log loss before | After | Gain | Spread over 16 nations, before | After |
+|---|---|---|---|---|---|
+| `TAUGHT`, the scout report: this decides | 0.5004 | 0.4990 | +0.0013 ± 0.0017 | 8.1 points | 8.2 |
+| `KNOWN`, the true garrison | 0.4257 | 0.4249 | +0.0008 ± 0.0021 | 7.1 | 7.2 |
+
+- **The chance hardly moves, by 1 point on average.** True morale goes in, but too little of it comes out. Our dominion was worth 6 ± 3 points in these fights, and the forecast gives it 1. So nations keep their errors: Caelum is won 17 points more often than said, Pyrène 14 and Mictlan 13 less often.
+- **It does not know who leads.** Same soldiers, same garrison, another captain, fights of "The captain decides the fight" that could be found again:
+
+| Captains | Fights each | Really | Forecast before | After |
+|---|---|---|---|---|
+| Jotunheim, Chief to Herse | 220 | +17 ± 6 | +4.3 | +4.4 |
+| Machaka, Chief to Commander | 130 | +29 ± 9 | +1.8 | +1.9 |
+| C'tis, Taskmaster to Commander of C'tis | 130 | +28 ± 9 | +2.2 | +2.2 |
+| T'ien Ch'i, Eunuch to General | 130 | +19 ± 8 | +3.0 | +3.2 |
+
+- **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
+- **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
 
 ### All of a fort's places for commanders
 

@@ -46,8 +46,7 @@ def ground(view, land: int) -> Ground:
     now, holder = view.reports.get(land), view.holders.get(land) or 0
     if not now:
         return Ground(holder > INDEPENDENTS)
-    ours = "dominion" in now.seen or now.faith == view.orders.nation and bool(now.strength)
-    return Ground(holder > INDEPENDENTS, 1 if ours else -1 if now.faith and now.strength else 0)
+    return Ground(holder > INDEPENDENTS, 0 if not now.strength else 1 if now.faith == view.orders.nation else -1)
 
 
 @dataclass
