@@ -92,11 +92,27 @@ def means(view, province: int) -> Means:
     return Means(arms, points, holy_points(view))
 
 
+def needs(view, province: int) -> tuple[list[Means], list[Means]]:
+    """What each commander and each soldier in the queue still takes. The first of each kind may have got a part of it in earlier months. The
+    points of a commander are places."""
+    here = view.orders.provinces[province]
+    kinds = [[game_tables.kind(k) for k, _ in queue] for queue in (here.commanders, here.troops)]
+    out = [Means(k.arms, k.place, k.holy) for k in kinds[0]], [Means(k.arms, k.points, k.holy) for k in kinds[1]]
+    for queue, got in zip(out, here.begun):
+        if queue:
+            queue[0] = Means(max(0, queue[0].arms - got.arms), max(0, queue[0].points - got.points), max(0, queue[0].holy - got.holy))
+    return out
+
+
 def captains(view, province: int) -> Means:
-    """What the commanders in the queue take. They need no recruitment points, and one begun last month was equipped then."""
-    f = view.orders
-    kinds = [game_tables.kind(k) for k, _ in f.provinces[province].commanders[province in f.begun:]]
-    return Means(sum(k.arms for k in kinds), 0, sum(k.holy for k in kinds))
+    """What the commanders in the queue still take. They need no recruitment points."""
+    heads = needs(view, province)[0]
+    return Means(sum(k.arms for k in heads), 0, sum(k.holy for k in heads))
+
+
+def free_places(view, province: int) -> int:
+    """How many of the month's places the commanders in the queue leave. Below zero if they take more than a month has."""
+    return places(view, province) - sum(k.points for k in needs(view, province)[0])
 
 
 def beside(have: Means, commander: int) -> Means:
@@ -107,7 +123,7 @@ def beside(have: Means, commander: int) -> Means:
 
 def left(view, province: int, have: Means) -> Means:
     """The same after everyone who already waits in the queue."""
-    queue, first = [game_tables.kind(k) for k, _ in view.orders.provinces[province].troops], captains(view, province)
+    queue, first = needs(view, province)[1], captains(view, province)
     return Means(have.arms - first.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue),
                  have.holy - first.holy - sum(k.holy for k in queue))
 
@@ -117,11 +133,10 @@ def equipped(view, province: int, have: Means) -> tuple[list[int], list[int]]:
     first = captains(view, province)
     arms, points, holy = have.arms - first.arms, have.points, have.holy - first.holy
     now, later = [], []
-    for k, _ in view.orders.provinces[province].troops:
-        kind = game_tables.kind(k)
-        if kind.arms <= arms and kind.points <= points and kind.holy <= holy:
+    for (k, _), need in zip(view.orders.provinces[province].troops, needs(view, province)[1]):
+        if need.arms <= arms and need.points <= points and need.holy <= holy:
             now.append(k)
-            arms, points, holy = arms - kind.arms, points - kind.points, holy - kind.holy
+            arms, points, holy = arms - need.arms, points - need.points, holy - need.holy
         else:
             later.append(k)
     return now, later
@@ -161,8 +176,8 @@ def late(view, province: int, have: Means | None = None) -> Counter:
     f, have = view.orders, have or means(view, province)
     arms, points = captains(view, province).arms, 0
     out: Counter = Counter()
-    for k, _ in f.provinces[province].troops:
-        arms, points = arms + game_tables.kind(k).arms, points + game_tables.kind(k).points
+    for (k, _), need in zip(f.provinces[province].troops, needs(view, province)[1]):
+        arms, points = arms + need.arms, points + need.points
         if arms > 2 * have.arms or points > 2 * have.points:
             out[k] += 1
     return out

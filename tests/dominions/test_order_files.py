@@ -19,7 +19,7 @@ from claudeminions.battles.battle_recorder import ASK, BUILD, READ, RECORD, Reco
 from claudeminions.battles.recorded_film import _units, attach
 from claudeminions.battles.staged_battles import Fight, Squad, Stage, picture
 from claudeminions.battles.walked_battle import Act, cost, walk
-from claudeminions.bot.questions import recruitable_units
+from claudeminions.bot.questions import land_production, recruitable_units
 from claudeminions.bot.simple_player import Captain
 from claudeminions.bot_lab import film_checker
 from claudeminions.dominions import fort_types, game_tables, month_view, order_codes, order_file as o, special_orders, unit_pictures
@@ -39,14 +39,14 @@ def masked(text):
     return bytes(c ^ MASK for c in text.encode("latin-1")) + bytes([MASK])
 
 
-def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0, ground=0):
+def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0, ground=0, given=bytes(12)):
     both = [*commanders, *troops]
     head = struct.pack("<I", number) + masked(name) * 2 + bytes(24)
     head += bytes(2) + struct.pack("<2H", len(commanders), len(troops)) + bytes(2) + struct.pack("<H", 96)
     head += struct.pack("<3h", owner, owner, faith) + bytes([0, lab, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
     head += b"\x50\0" + bytes([strength])
     lists = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
-    rest = bytes(12) + struct.pack("<H", people) + bytes(10) + struct.pack("<I", ground) + bytes(16) + o.MARK + bytes(20)
+    rest = given + struct.pack("<H", people) + bytes(10) + struct.pack("<I", ground) + bytes(16) + o.MARK + bytes(20)
     return head + b"\x63\1\xff\xff" + lists + rest + b"\x1a\x02"
 
 
@@ -115,7 +115,10 @@ def test_the_dominion_of_our_god_is_read_from_his_record():
     rival[4 + len(masked("Bari")) + o.DOMINION] = 3
     body = bytearray(plain.replace(commander(5, "Fallen", 0), commander(5, "Fallen", 0) + bytes(rival) + bytes(god)))
     struct.pack_into("<H", body, body.index(nation_page(300)[:10]) + o.GOD, 77)
-    assert o.OrderFile(bytes(body) + struct.pack("<H", o.checksum(bytes(body)))).god_dominion == 9
+    f = o.OrderFile(bytes(body) + struct.pack("<H", o.checksum(bytes(body))))
+    assert f.god_dominion == 9
+    f.units = {}                                                                                # while he sleeps we can lose everybody else
+    assert f.god_dominion == 9
 
 
 def test_moving_an_army():
@@ -261,6 +264,33 @@ def test_hiring_is_always_paid_for():
         f.hire(3, [114])
     with pytest.raises(o.OrderError, match="no unit type"):
         f.hire(3, [], [8999])
+
+
+@needs_game
+def test_who_is_hired_now_takes_all_he_needs_also_when_the_orders_are_read_again():
+    f = o.OrderFile(order_file(gold=1000))
+    f.hire(3, [114, 114])
+    again = o.OrderFile(f.data())
+    for orders in (f, again):
+        assert land_production.captains(SimpleNamespace(orders=orders), 3).arms == 2 * game_tables.kind(114).arms
+
+
+@needs_game
+def test_who_waited_takes_only_what_the_game_has_not_given_him_yet():
+    """The game writes down what the first commander and the first soldier have got: resources, places or points, and holy points."""
+    given = struct.pack("<6H", 5, 3, 1, 4, 0, 0)
+    f = o.OrderFile(order_file(gold=1000, commanders=[(114, 95)], given=given))
+    assert f.provinces[3].begun == (o.Given(5, 1, 0), o.Given(3, 4, 0)) and f.facts(3)["population"] == 5000
+    f.hire(3, [114], [67])
+    again = o.OrderFile(f.data())
+    for orders in (f, again):
+        view, man = SimpleNamespace(orders=orders), game_tables.kind(67)
+        assert land_production.captains(view, 3).arms == 2 * game_tables.kind(114).arms - 5
+        assert [(k.arms, k.points) for k in land_production.needs(view, 3)[1]] == [(man.arms - 3, man.points - 4), (man.arms, man.points)]
+    again.unhire(3, [114, 114])
+    assert again.provinces[3].begun == (o.Given(), o.Given(3, 4, 0))            # nobody else gets what was his
+    again.hire(3, [114])
+    assert o.OrderFile(again.data()).provinces[3].begun[0] == o.Given()
 
 
 @needs_game

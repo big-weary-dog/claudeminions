@@ -7,6 +7,7 @@ from claudeminions.bot.questions import land_production
 from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
+from claudeminions.dominions.order_file import Given, Province
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 CAELUM, ULM, IND, ICE_FORT, GREAT_IRON_MINE, IRON_THRONE, MASTER_SMITH, FRIAR = 71, 60, 67, 23, 603, 1363, 325, 148
@@ -64,10 +65,10 @@ def test_sacred_soldiers_are_limited_by_the_god_and_not_by_the_land():
 
 
 def test_a_sacred_commander_takes_holy_points_in_the_month_he_is_begun():
-    queue = SimpleNamespace(commanders=[(FRIAR, 60)] * 2, troops=[])
-    view = SimpleNamespace(orders=SimpleNamespace(provinces={1: queue}, begun=set()))
+    queue = Province(1, "", [(FRIAR, 60)] * 2, [])
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={1: queue}))
     assert land_production.left(view, 1, Means(100, 100, 7)).holy == 5
-    view.orders.begun = {1}
+    queue.begun = Given(holy=1), Given()
     assert land_production.left(view, 1, Means(100, 100, 7)).holy == 6
 
 

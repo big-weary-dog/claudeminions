@@ -14,7 +14,7 @@ import re
 import struct
 from contextlib import contextmanager
 from copy import copy
-from dataclasses import dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -224,12 +224,21 @@ def _holder(record: bytes) -> int:
     return struct.unpack_from("<h", record, _names_end(record) + QUEUE + 6)[0]
 
 
+@dataclass(frozen=True)
+class Given:
+    """What the first in a queue has got in earlier months, when there was not enough for all he needs."""
+    arms: int = 0                           # resources
+    points: int = 0                         # places for a commander, recruitment points for a soldier
+    holy: int = 0
+
+
 @dataclass
 class Province:
     number: int
     name: str
     commanders: list[tuple[int, int]]       # what is queued there: (monster type, gold)
     troops: list[tuple[int, int]]
+    begun: tuple[Given, Given] = (Given(), Given())      # the first commander and the first soldier
 
 
 def _queue_spot(record: bytes) -> tuple[int, int]:
@@ -248,7 +257,8 @@ def _read_province(record: bytes) -> Province:
     kinds, costs = struct.unpack_from(f"<{n}h", record, at), struct.unpack_from(f"<{n}h", record, at + 2 * n)
     both = list(zip(kinds, costs))
     name = readable(bytes(c ^ MASK for c in record[4:record.index(MASK, 4)]))
-    return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:])
+    given = struct.unpack_from("<6H", record, at + 4 * n)                # commander and soldier by turns
+    return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:], (Given(*given[::2]), Given(*given[1::2])))
 
 
 @lru_cache(maxsize=16)
@@ -306,7 +316,6 @@ class OrderFile(Actions):
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
         self._read()
-        self.begun = {n for n, p in self.provinces.items() if p.commanders}     # where the first in the queue was begun and equipped last month
         self._sent = self._count_messages()
 
     def _read(self) -> None:
@@ -409,8 +418,12 @@ class OrderFile(Actions):
         both = heads + bodies
         entries = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
         after = at + 4 * (len(old.commanders) + len(old.troops))
+        given = [0] * 6                     # goes with whom it was given to, and is lost when somebody else stands first
+        for i, (before, now) in enumerate(((old.commanders, heads), (old.troops, bodies))):
+            if before and now and before[0][0] == now[0][0]:
+                given[i::2] = astuple(old.begun[i])
         self.body[start:stop] = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
-                                 + record[counts + 4:at] + entries + record[after:])
+                                 + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
         self._read()
 
     def line_up(self, province: int, troops: list[int]) -> None:
@@ -528,9 +541,11 @@ class OrderFile(Actions):
     def god_dominion(self) -> int:
         """The dominion our own god was made with, from his record as a commander. It is there while he is imprisoned, too. A nation without
         a god counts as 5."""
-        name = self._page + PRETENDER
-        record = bytes(self.body[self._page + GOD:self._page + GOD + 2]) + b"\0\0" + bytes(self.body[name:self.body.index(MASK, name) + 1])
-        at = self.body.find(record, max(u.at for u in self.units.values()))
+        name, number = self._page + PRETENDER, bytes(self.body[self._page + GOD:self._page + GOD + 2])
+        if not any(number):
+            return 5
+        record = number + b"\0\0" + bytes(self.body[name:self.body.index(MASK, name) + 1])
+        at = self.body.find(record, max((u.at for u in self.units.values()), default=name))
         return self.body[at + len(record) + DOMINION] if at >= 0 else 5
 
     @property
