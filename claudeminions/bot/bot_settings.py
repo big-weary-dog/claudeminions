@@ -20,7 +20,6 @@ class Dials:
     months: int = 8                 # how many months of its income a land is worth
     land: float = 400               # gold that any land is worth besides
     blood: float = 2.0              # what a gold piece's worth of soldiers is worth: they would have taken more land
-    levy: float = 0.6               # share of the income that next month's recruits are expected to cost
     play: float = 1.0               # how far to trust a fight played through over adding up both sides
     ring: float = 1.5               # gold for each resource of a land beside a fort
     people: float = 1.0             # eagerness for big populations
@@ -75,7 +74,6 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("months", "months of income a land is worth", 2, 20),
     Knob("land", "gold any land is worth besides", 0.0, 500.0),
     Knob("blood", "how dearly soldiers are held", 0.5, 8.0),
-    Knob("levy", "income expected to go into the next recruits", 0.0, 1.2),
     Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
     Knob("glance", "distrust of what reports leave open", 0.0, 1.0),
     Knob("unknown", "units expected where nobody has looked", 25.0, 80.0),
