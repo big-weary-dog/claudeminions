@@ -146,8 +146,8 @@ def with_the_fort(m: Month, free: list[Commander]) -> list[tuple[int, int]]:
         here = send(m, who[house], site) if spare <= way < FAR else None
         if spare <= 0 and here and f.gold >= cost and m.do({"do": "build lab" if house == LAB else "build temple", "who": here.number}):
             continue
-        if way < FAR:                               # nothing is kept while nobody could build it
-            bills.append((cost, max(1, spare)))
+        if way < FAR:                               # in time for whoever builds it, and nothing while nobody can
+            bills.append((cost, max(1, spare, way)))
     return bills
 
 
