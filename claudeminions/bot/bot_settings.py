@@ -28,8 +28,7 @@ class Dials:
     ahead: int = 4                  # months that the plan "ahead" looks forward
     patience: float = 0.85          # what a gold piece next month is worth now, to the same plan
     gather: int = 4                 # months of marching within which small armies meet up
-    fort_month: int = 7             # the second fort is saved for from this month
-    fort_lands: int = 6             # or from this many lands
+    first_fort: int = 12            # the month in which the first new fort stands, at the latest
     fort_pace: int = 4              # months between forts after that
     locals_lot: int = 4             # and soldiers that have to come together there, or it is not worth a leader
     captains: int = 2               # captains wanted in the first half-year
@@ -81,8 +80,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("patience", "what gold next month is worth now", 0.6, 1.0),
     Knob("early", "months with likely wins only", 0, 8),
     Knob("sure", "the chance to win that this asks for", 0.6, 0.95),
-    Knob("fort_month", "month to start saving for the second fort", 3, 14),
-    Knob("fort_lands", "or lands to start saving at", 3, 14),
+    Knob("first_fort", "month in which the first new fort stands", 9, 19),
     Knob("fort_pace", "months between later forts", 2, 8),
     Knob("locals_lot", "smallest lot of local troops", 1, 16),
     Knob("captains", "captains in the first half-year", 1, 4),

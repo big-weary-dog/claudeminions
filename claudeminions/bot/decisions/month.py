@@ -38,6 +38,7 @@ class Month:
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
+        self.due = 0                                                    # the part of it that is for a building with a date: soldiers wait for that
         self.unspent = ""                                               # why there is gold left, from raise_soldiers.py
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts

@@ -358,7 +358,7 @@ def _forts(now: Draft) -> dict:
     """What there is, what the steward wants, and what is in the way."""
     v, bot = now.view, now.bot
     have = buildings.forts(v)
-    want = building.forts_wanted(v, bot.temper.forts, bot.temper.mages)
+    want = building.forts_wanted(v, bot.temper.forts, bot.temper.mages, bot.month.dials)
     begun = [r for r in now.rows if r["do"]["do"] == "build fort" and r["ok"] and not r["off"]]
     site = bot.memory.get("site")
     if len(have) >= want:
@@ -368,7 +368,7 @@ def _forts(now: Draft) -> dict:
     elif not (sites := buildings.fort_sites(v)):
         why = "no good place for the next one yet"
     elif v.orders.gold < (cost := fort_types.price(v.orders.nation)):
-        why = f"saving for the next one: {v.orders.gold} of {cost} gold"
+        why = f"not enough gold for the next one: {v.orders.gold} of {cost}"
     elif not bot.memory.get("mason"):
         why = "waiting for a builder"
     else:

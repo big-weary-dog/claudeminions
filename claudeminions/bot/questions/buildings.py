@@ -1,9 +1,12 @@
 """Where our forts stand, which are unfinished, and where a fort or a laboratory could go."""
 from __future__ import annotations
 
+from copy import copy
+from dataclasses import replace
+
 from ...dominions import game_tables, order_codes
 from ...dominions.fort_types import kind, price as fort_price
-from . import mage_value
+from . import mage_value, recruitable_units
 
 
 def forts(view) -> list[int]:
@@ -17,8 +20,8 @@ def unfinished(view) -> list[int]:
     return [n for n in view.mine if view.reports[n].building and n not in busy]
 
 
-def fort_sites(view) -> list[int]:
-    """Own provinces where a fort would do most, best first.
+def fort_sites(view, crowded: bool = False) -> list[int]:
+    """Own provinces where a fort would do most, best first. *crowded*: after them also those next to one fort.
 
     A fort frees the other half of its own province's resources and draws on the neighbours that have none themselves. Two
     forts that share neighbours take from the same pot, and a fort next door takes the whole province out of it. So
@@ -42,7 +45,21 @@ def fort_sites(view) -> list[int]:
     free = [x for x in out if not x[0]]
     if not free and view.orders.turn >= 4 and view.orders.gold > 0.3 * fort_price(me):
         free = [x for x in out if x[0] == 1]
-    return [n for _, _, n in sorted(free, reverse=True)]
+    rest = [x for x in out if x[0] == 1 and x not in free] if crowded else []
+    return [n for some in (free, rest) for _, _, n in sorted(some, reverse=True)]
+
+
+def months_left(view, site: int) -> int:
+    """How many months a fort that is going up still takes. The report counts those done."""
+    now = view.reports[site]
+    return kind(now.building).months - (now.months or 0)
+
+
+def would_train(view, site: int) -> bool:
+    """Whether a fort here could hire a mage once it has a laboratory. Holy mages need a temple too, and some nations have no others."""
+    then = copy(view)
+    then.reports = {**view.reports, site: replace(view.reports[site], lab=True, fort=view.reports[site].fort or 1)}
+    return any(game_tables.kind(k).mage for k in recruitable_units.hiring(then, site)["commanders"])
 
 
 def lab_sites(view) -> list[int]:

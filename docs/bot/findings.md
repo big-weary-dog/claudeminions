@@ -426,6 +426,33 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 - Dominion in the score graph is the same in months 4, 7 and 13.
 - **Still open:** the stated chance to win does not know his spells.
 
+### The first new fort has a date
+
+The first new fort stands by month 12 with its laboratory (`first_fort`): it is ordered by month 7, for it takes five months. The gold is kept in time, a builder looked for eight months ahead and a mage sent so that he builds the laboratory in the last month of the work. Against the bot without a date on the same starts, 18 nations, six maps, seeds 204 and 205, 72 games of one nation each. Margins are 95%.
+
+| | Before | After | Difference |
+|---|---|---|---|
+| First new fort stands by month 12 | 13 of 72 | 64 of 72 | |
+| Laboratory in the same month | 7 of 69 | 55 of 68 | |
+| Mages trained there by month 15 | 0.2 | 1.2 | +0.9 ± 0.2 |
+| Mages, month 15 | 11.6 | 12.3 | +0.8 ± 0.3 |
+| Lands, month 7 | 6.2 | 6.1 | -0.1 ± 0.3 |
+| Lands, month 13 | 15.5 | 14.6 | **-0.9 ± 0.8** |
+| Lands, month 15 | 18.1 | 17.4 | -0.8 ± 1.0 |
+| Levels of research, month 13 | 6.0 | 5.8 | -0.3 ± 0.2 |
+| Levels of research, month 15 | 6.8 | 6.7 | -0.1 ± 0.2 |
+| Attacks lost by month 12 | 1.3 | 1.4 | +0.1 ± 0.4 |
+
+- **It costs about a land and brings about a mage.** Most land went to Bandar Log (16 to 11), Marignon (11 to 8), Shinuyama (17 to 14) and Nidavangr (18 to 15), four games each; Caelum has more (11 to 14).
+- **The eight late ones:** three were taken by an enemy while they went up (Jotunheim, Gath, Abysia). Marignon had too little gold three times. Pythium had the gold in month 7, but its builder was not at the place; another one began elsewhere in month 8. Bandar Log never got out of its capital.
+- **That Bandar Log kept up to 820 gold for a fort that had no place**, which its soldiers needed; without the date it had 9 lands by month 13. Mended after these games: with no place for a fort nothing is kept. It was the only nation of the 72 that kept gold without a place, so the other numbers stand.
+- **The thirteen late laboratories** belong to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia.
+- **Marignon** bought no soldiers in months 5 to 8 of one game and stood at 3 lands from month 5 to 10.
+- **New forts are there to train mages**: away from the capital a fort that has mages on offer hires nobody else, no captain, builder or scout, whether we built or conquered it. If the capital is lost, this no longer holds.
+- Snow and passes can make a mage's way of one month take two. No month is added for that: it would cost a month of study at every fort.
+- **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 347, 335, 163; Marignon 165, 246, 195, 57; T'ien Ch'i 285, 490, 342, 206; Ulm 195, 287, 160, 83. Four games each.
+- **A better mage was no use for it.** Idle gold paid the step to a better mage in none of the 45 nation-months of 288 that had one on offer. On 432 other months a rule for it made 3 exchanges. Tried and dropped.
+
 ### Caelum: long flights, separate fliers, less waiting
 
 24 starts on MapNuke maps, 6 nations with 24 lands each, both sides from the same first turns. The rule, written before playing: MET if Caelum gains at least 1.0 lands and more than its margin, and the others together lose no more than 0.5 or their margin. NOT MET if it gains less than 1.0 with a margin under 1.0. Otherwise it cannot be told. Margins are 95%.
@@ -900,7 +927,7 @@ Resources, recruitment points and holy points lapse with the month. The bot used
 
 - **Earlier attempts** weighed whole baskets but left gold without a use elsewhere (`buyer=best`: the same lots in 322 of 336 months), or bought by the forecast (see above). New is that gold competes across lands.
 - **Nothing is kept for better soldiers.** Tried: keep gold as far as next month's income will not pay for soldiers worth more. Rebuilt from recorded turns, with the kept gold there again next month: one game of each of the 18 nations, months 1 to 6, and all three sides as shares of the worth the old buyer bought. Keeping bought 103%, spending at once 107%, with 91 mages each. Only Caelum is level (12 games, six months: 99% and 98%, 97 and 95 mages, 97 with the old buyer). Both trials were given 540 gold as the income of month 1, where the game's score table still says 0. On paper only.
-- **Buildings** are kept for only if they can be paid and begun next month. Before, half a month's income a month was trusted, and gold could wait for several months.
+- **Buildings** are kept for only if they can be paid and begun next month; the first new fort and laboratories beside forts going up [have dates](#the-first-new-fort-has-a-date). Before, half a month's income a month was trusted, and gold could wait for several months.
 
 In whole games, together with the mines of #82, on 60 Caelum starts with each buyer: month 4 +0.20 ± 0.13 lands, months 5 to 10 +0.13 ± 0.25, month 13 +0.55 ± 0.62, mages +0.41 ± 0.37, a second fort in 35 of 60 games against 22. The year's end proves nothing: the same bot played twice differed by 0.80 ± 0.76. Staged fights and other nations were not tried.
 
