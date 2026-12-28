@@ -311,6 +311,25 @@ def test_a_book_keeps_to_fights_with_our_dominion_or_without(tmp_path):
                 army_drills.Range(tmp_path / "world", tmp_path / "book.jsonl", FOES, dominion=dominion)
 
 
+def test_a_garrison_that_was_not_wholly_put_in_its_place_is_refused(tmp_path, monkeypatch):
+    stage = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2), (3, 4)])
+    fight = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 9), staged_battles.Squad(33, 9)], wild=True, chiefs=[34, 34])
+    view = SimpleNamespace(reports={p: SimpleNamespace(seen={"dominion"}) for p in (2, 4)})
+    turn = tmp_path / "turn"
+    turn.write_bytes(b"")
+    match = SimpleNamespace(host=lambda **_: SimpleNamespace(log="", everywhere=[]), view=lambda _: view, save=lambda _: None, save_folder=tmp_path,
+                            turn_file=lambda _: turn)
+    monkeypatch.setattr(stage, "_game", lambda lines: match)
+    monkeypatch.setattr(stage, "_line_up", lambda *_: {})
+    monkeypatch.setattr(stage, "_as_ordered", lambda *_: True)
+    monkeypatch.setattr(staged_battles, "read_battles", lambda *_: [SimpleNamespace(province=p) for p in (2, 4)])
+    monkeypatch.setattr(staged_battles, "_read", lambda battle, *_: battle.province)
+    monkeypatch.setattr(staged_battles.garrison_lines, "line_up", lambda *_: Counter({2: 2, 4: 1}))
+    assert stage._host([fight, fight], strict=False) == [2, None]
+    with pytest.raises(staged_battles.StageError, match=r"in its place in \[4\]"):
+        stage._host([fight, fight])
+
+
 def test_only_armies_against_independents_wait_for_dominion(tmp_path, monkeypatch):
     class Told(Exception):
         pass

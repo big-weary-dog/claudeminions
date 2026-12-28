@@ -39,13 +39,13 @@ from ..dominions import game_tables, order_codes
 from ..dominions.hosted_game import Ground, Match
 from . import garrison_lines, matchups
 from .battle_log import TICK, Battle, read_battles
+from .garrison_lines import HEAD
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight. Both like a mild climate, and that is what their gods give them
 CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
 VERSION = 2                             # of the stage. It goes up whenever the same fight would come out otherwise than before
 TRIAL = 30                              # militia, to try a province out
-HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 TRIES = 3
 WAIT = 4                                # months until our dominion is everywhere, and both sides are about as experienced as garrisons in games
 TAXPAYERS = 30000                       # in the land of an army that waits
@@ -206,9 +206,8 @@ class Stage:
         """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
             out = [f"#land {province}"]
-            chiefs, lots = garrison_lines.shared_out(chiefs or [CAPTAIN], [(s.kind, s.count) for s in squads], random.Random())
-            for i, k in enumerate(chiefs):                              # each has a squad of his own, as in games: several under one cost them morale
-                out += [f"#commander {k}", *(f"#units {n} {kind}" for kind, n in lots[i::len(chiefs)])]
+            for k, own in garrison_lines.shared_out(chiefs or [CAPTAIN], [(s.kind, s.count) for s in squads], random.Random()):
+                out += [f"#commander {k}", *(f"#units {n} {kind}" for kind, n in own)]          # several squads under one cost them morale
             return out
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
@@ -245,12 +244,14 @@ class Stage:
         """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
         if len({f.wild for f in fights}) > 1:
             raise StageError("Fights against independents and fights between nations need a stage each: only the first wait for dominion.")
-        lines, places, wait = [], list(zip(self.pairs, fights)), WAIT if fights[0].wild else 0
+        lines, squads, places, wait = [], {}, list(zip(self.pairs, fights)), WAIT if fights[0].wild else 0
         for (a, b), f in places:
             lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
             if wait:                                                    # without forts the gold for the soldiers runs out
                 lines += ["#fort 1", f"#population {TAXPAYERS}", *["#temple"] * self.dominion]
-            lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
+            theirs = self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
+            squads[b] = sum(line.startswith("#units") for line in theirs)
+            lines += theirs
         match = self._game([f"#dominionstr {LEFT} 10", *lines] if wait and self.dominion else lines)
         for _ in range(wait):
             match.host(replays=False)
@@ -270,8 +271,12 @@ class Stage:
                     if strict:
                         raise
             match.save(view)
+        astray = set()                                                  # lands where some independents could not be put in their places
         if wait:
-            garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
+            placed = garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
+            astray = {b for b, n in squads.items() if placed[b] != n}
+            if astray and strict:
+                raise StageError(f"Not every squad of independents was put in its place in {sorted(astray)}.")
         hosted = match.host()
         battles = {b.province: b for b in read_battles(hosted.log, {}, match.turn_file(LEFT).read_bytes(), {})}
         for b in hosted.everywhere:
@@ -280,7 +285,7 @@ class Stage:
         missing = [b for (_, b), _ in places if b not in battles]
         if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
-        results = [_read(battles[b], who, f) if b in battles else None for (_, b), f in places]
+        results = [_read(battles[b], who, f) if b in battles and b not in astray else None for (_, b), f in places]
         self._tidy(match)
         for i, (r, f) in enumerate(zip(results, fights)):
             if r and not self._as_ordered(r, f):

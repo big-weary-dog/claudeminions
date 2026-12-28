@@ -28,6 +28,7 @@ BARBARIANS = frozenset((139, 140))
 WARLIKE = ("Barbarian Chief", "Knight Commander")       # commanders who stay close even to those who shoot
 ATTENDED = frozenset((240, 302, 312, 339, 3489))        # a Priest and four sorts of wizards have next to nobody with them
 ATTENDANTS = 2
+HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 GUARD = 5                               # so few with discipline guard their commander
 LIST = re.compile(rb"(?s)(?=\xff\xff\xff\xff\0\0\0\0)")         # the list of units ends, and commander 0 follows
 
@@ -49,28 +50,37 @@ def post(kind: int, count: int, chief: int) -> Post:
     return Post(stand, BACK if far else FRONT, order, "skirmish" if rough else "box")
 
 
-def shared_out(chiefs: Sequence[int], troops: Iterable[tuple[int, int]], dice: random.Random) -> tuple[list[int], list[tuple[int, int]]]:
-    """Chiefs and squads of (type, number) so that squad *i* is that of chief *i*. Those who lead the same type have unlike numbers, as in games: of two, the
-    larger squad has 60% of the men, often 70%. Even squads were harder to beat. Some have only `ATTENDANTS`. With more types than chiefs the last squads
-    are left over, and with fewer soldiers than chiefs some chiefs are."""
-    heads = sorted(chiefs, key=lambda k: k in ATTENDED)
+def shared_out(chiefs: Sequence[int], troops: Iterable[tuple[int, int]], dice: random.Random) -> list[tuple[int, list[tuple[int, int]]]]:
+    """Each chief with his squads of (type, number). Those who lead the same type have unlike numbers, as in games: of two, the larger squad has 60% of
+    the men, often 70%. Even squads were harder to beat. The attended have only a few men: a type of `GUARD` or fewer if there are more types than
+    other chiefs, or else `ATTENDANTS`. No attended one led more than `GUARD` in the games. Types left over go to the others as second squads, and with
+    fewer soldiers than chiefs some chiefs have none."""
     men: Counter = Counter()
     for kind, n in troops:
         men[kind] += n
     men = Counter(dict((+men).most_common()))
-    small = []
-    for _ in range(sum(k in ATTENDED for k in heads) if len(heads) > len(men) else 0):
-        kind = max(men, key=lambda k: men[k])
-        if (some := min(ATTENDANTS, men[kind] // 2)):
+    plain = [(k, []) for k in chiefs if k not in ATTENDED]
+    attended = [(k, []) for k in chiefs if k in ATTENDED]
+    if not plain:
+        plain, attended = attended, []
+    for _, squads in attended:
+        least = min(men, key=lambda k: men[k], default=0)
+        if len(men) > len(plain) and men[least] <= GUARD:
+            squads.append((least, men.pop(least)))
+        elif men and (some := min(ATTENDANTS, max(men.values()) // 2)):
+            kind = max(men, key=lambda k: men[k])
             men[kind] -= some
-            small.append((kind, some))
+            squads.append((kind, some))
     parts = dict.fromkeys(men, 1)
-    while parts and sum(parts.values()) + len(small) < len(heads):
+    while parts and sum(parts.values()) < len(plain):
         kind = max(men, key=lambda k: men[k] / parts[k])
         if parts[kind] == men[kind]:
             break
         parts[kind] += 1
-    return heads, [(kind, some) for kind, n in men.items() for some in _unlike(n, parts[kind], dice)] + small
+    for i, squad in enumerate((kind, some) for kind, n in men.items() for some in _unlike(n, parts[kind], dice)):
+        room = plain if i < HEAD * len(plain) else attended
+        room[i % len(room)][1].append(squad)
+    return plain + attended
 
 
 def _unlike(men: int, squads: int, dice: random.Random) -> list[int]:
@@ -80,9 +90,9 @@ def _unlike(men: int, squads: int, dice: random.Random) -> list[int]:
     return [b - a for a, b in zip(ends, ends[1:])]
 
 
-def line_up(state: Path, lands: Collection[int], dice: random.Random) -> int:
-    """Puts the independents of these *lands* where the game would have. *state* is the file with the whole game. Gives how many squads it placed."""
-    data, placed = bytearray(state.read_bytes()), 0
+def line_up(state: Path, lands: Collection[int], dice: random.Random) -> Counter:
+    """Puts the independents of these *lands* where the game would have. *state* is the file with the whole game. Gives how many squads it placed in each."""
+    data, placed = bytearray(state.read_bytes()), Counter()
     units, chiefs = _lists(bytes(data))
     men: dict[int, list[int]] = {}
     for at in units.values():
@@ -105,7 +115,7 @@ def line_up(state: Path, lands: Collection[int], dice: random.Random) -> int:
                 struct.pack_into("b", data, spot + field + i, value)
             if not i:
                 struct.pack_into("2b", data, spot + STAND, here.chief, y)
-            placed += 1
+            placed[land] += 1
     state.write_bytes(bytes(data))
     return placed
 

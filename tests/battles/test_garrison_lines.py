@@ -18,15 +18,33 @@ def test_a_squad_that_shoots_stands_back_with_its_commander_far_behind():
 
 
 def test_every_chief_gets_a_squad_of_his_own():
-    heads, squads = lines.shared_out([PRIEST, COMMANDER, COMMANDER, COMMANDER], [(HEAVY, 40), (ARCHER, 21)], random.Random(1))
-    assert heads == [COMMANDER, COMMANDER, COMMANDER, PRIEST]
-    assert [k for k, _ in squads] == [HEAVY, HEAVY, ARCHER, HEAVY] and squads[2:] == [(ARCHER, 21), (HEAVY, 2)]
-    assert squads[0][1] + squads[1][1] == 38
+    led = lines.shared_out([PRIEST, COMMANDER, COMMANDER, COMMANDER], [(HEAVY, 40), (ARCHER, 21)], random.Random(1))
+    assert [k for k, _ in led] == [COMMANDER, COMMANDER, COMMANDER, PRIEST]
+    assert [squad[0] for _, (squad,) in led] == [HEAVY, HEAVY, ARCHER, HEAVY] and led[2:] == [(COMMANDER, [(ARCHER, 21)]), (PRIEST, [(HEAVY, 2)])]
+    assert led[0][1][0][1] + led[1][1][0][1] == 38
+
+
+def test_a_priest_leads_only_a_few_even_if_others_must_then_lead_two_squads():
+    led = lines.shared_out([COMMANDER, PRIEST, PRIEST], [(HEAVY, 40), (ARCHER, 20)], random.Random(1))
+    assert led == [(COMMANDER, [(HEAVY, 36), (ARCHER, 20)]), (PRIEST, [(HEAVY, 2)]), (PRIEST, [(HEAVY, 2)])]
+
+
+def test_the_few_of_a_further_type_go_to_the_priest():
+    led = lines.shared_out([PRIEST, COMMANDER, COMMANDER], [(HEAVY, 20), (ARCHER, 9), (MILITIA, 1)], random.Random(1))
+    assert led == [(COMMANDER, [(HEAVY, 20)]), (COMMANDER, [(ARCHER, 9)]), (PRIEST, [(MILITIA, 1)])]
+
+
+def test_priests_lead_everybody_if_there_is_nobody_else():
+    led = lines.shared_out([PRIEST, PRIEST], [(HEAVY, 40), (ARCHER, 20)], random.Random(1))
+    assert led == [(PRIEST, [(HEAVY, 40)]), (PRIEST, [(ARCHER, 20)])]
 
 
 def test_no_soldier_is_lost_or_made_up():
-    for chiefs, troops in (([COMMANDER] * 4, [(HEAVY, 2)]), ([PRIEST], [(HEAVY, 1)]), ([COMMANDER], [(HEAVY, 7), (ARCHER, 3)]), ([COMMANDER], [])):
-        _, squads = lines.shared_out(chiefs, troops, random.Random(1))
+    for chiefs, troops in (([COMMANDER] * 4, [(HEAVY, 2)]), ([PRIEST], [(HEAVY, 1)]), ([COMMANDER], [(HEAVY, 7), (ARCHER, 3)]), ([COMMANDER], []),
+                           ([COMMANDER, PRIEST, PRIEST, PRIEST], [(HEAVY, 3), (ARCHER, 2)])):
+        led = lines.shared_out(chiefs, troops, random.Random(1))
+        squads = [s for _, own in led for s in own]
+        assert sorted(k for k, _ in led) == sorted(chiefs)
         assert {k: sum(n for q, n in squads if q == k) for k, _ in troops} == dict(troops) and all(n for _, n in squads)
 
 
@@ -57,7 +75,7 @@ def state(tmp_path):
 
 def test_only_the_independents_of_these_lands_are_moved(state):
     before = state.read_bytes()
-    assert lines.line_up(state, {15, 16}, random.Random(1)) == 1
+    assert lines.line_up(state, {15, 16}, random.Random(1)) == {15: 1}
     after = state.read_bytes()
     spot = lines._lists(after)[1][0]
     x, y = struct.unpack_from("2b", after, spot + STAND)
