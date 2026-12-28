@@ -30,6 +30,7 @@ from claudeminions.dominions.monthly_news import HEAD, read_news
 from claudeminions.dominions.order_file import Unit
 from claudeminions.dominions.player_knowledge import GRANTS, Report, look
 from claudeminions.dominions.special_orders import masked as hidden
+from claudeminions.map_maker.world import land_value
 
 needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
 
@@ -160,6 +161,37 @@ def test_the_god_of_our_test_games_sleeps_and_likes_the_climate_his_nation_likes
     assert [pretender.climate(n) for n in (80, 63, 60)] == [2, -3, 0]
     for n in (80, 63, 60):
         assert {(b.wakes, b.cold) for b in pretender.builds(n, "imprisoned")} == {(pretender.IMPRISONED, pretender.climate(n))}
+
+
+@needs_game
+def test_our_sleeping_gods_have_only_what_a_player_may_choose():
+    from claudeminions.dominions import pretender
+
+    scales, wrong = ("order", "production", "growth", "luck", "magic", "cold"), []
+    nations = [n for n, row in land_value.nations().items() if row.get("era") == 2 and pretender.forms(n)]
+    assert len(nations) >= 18
+    for n in nations:
+        for form in (None, *pretender.forms(n)):
+            most, least = pretender.limits(n, form), form.value(game_tables.START_DOMINION) if form else 1
+            for b in pretender.builds(n, "imprisoned", form):
+                over = [s for s in scales if not most[s][0] <= getattr(b, s) <= most[s][1]]
+                if over or not least <= b.dominion <= 10:
+                    wrong.append(f"{game_tables.nation(n).name} as {form.name if form else 'the saved god'}: {', '.join(over) or 'dominion'} in {b}")
+    assert not wrong, "The game's menu would not give a player these gods, so every measure with them is flattered:\n" + "\n".join(wrong[:20])
+
+
+@needs_game
+def test_scales_go_further_for_the_attuned_only():
+    from claudeminions.dominions import pretender
+
+    ulm = pretender.limits(60)
+    assert (ulm["production"], ulm["magic"], ulm["order"]) == ((-1, 3), (-3, 1), (-2, 2))
+    assert pretender.limits(71)["cold"] == (-1, 3) and pretender.limits(63)["cold"][0] <= -3        # Caelum likes the cold, Abysia the heat
+    forge = game_tables.kind(1230)                                                                 # attuned to production
+    assert pretender.limits(60, forge)["production"] == (-1, 3)                                     # as his nation is: that does not add up
+    assert pretender.limits(80, forge)["production"] == (-1, 3)
+    decay = SimpleNamespace(abilities={"moreprod": -1})
+    assert pretender.limits(60, decay)["production"] == (-2, 2) and pretender.limits(80, decay)["production"] == (-3, 1)
 
 
 @needs_game
