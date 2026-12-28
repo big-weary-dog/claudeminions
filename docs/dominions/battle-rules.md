@@ -223,7 +223,7 @@ From 14,595 logged shots, at about 25 foes.
 - A missile strays at most 1.25 squares times distance / precision (above 10 precision counts double), each way. Mostly it is less: at targets of
   one single unit the usual deviation is 0.46 of that limit (31 volleys), about what two dice give (0.41).
 - It is in the air for a while: 5 % of a round from weapons that reach up to 10 squares, 10 % from those that reach 11 to 15, 25 % from
-  21 squares on (nothing seen in between). It comes down where the target stood when it was shot, not where it has gone since: of the two ways
+  21 squares on (nothing seen in between; the simulator takes 10 %). It comes down where the target stood when it was shot, not where it has gone since: of the two ways
   only this one gives the simulator the drift seen in 449 logged groups of shots.
 - In the log the horse of a mounted archer repeats each shot of its rider as "fired 0". That is no missile.
 - An arrow that lands does about the damage that weapon and protection say on paper.

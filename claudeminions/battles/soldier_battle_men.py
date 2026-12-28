@@ -21,7 +21,7 @@ class Rules:
     favour: float = 0.0             # blows of the independents, on top of their skill
     home: float = 0.5               # independents are a little braver than their kind
     rough: float = -2.0             # and the undisciplined among them less so
-    stray: float = 1.0              # how far arrows stray
+    stray: float = 1.0              # how far arrows stray, without *places*
     breath: float = 1.0             # what a blow tires, next to the armour
     easing: float = 0.5             # the share of the harassment that is left a round later
     tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
@@ -30,7 +30,8 @@ class Rules:
     mixed: bool = False             # several types in one squad share one courage, and break together
     ordered: bool = False           # only those told to fire shoot, and late those who held; otherwise whoever has a bow or javelin
     own: bool = False               # everybody shoots at the enemy nearest to him, not at the squad that his own goes for
-    places: bool = False            # a blow meets a place of the body within reach, armour can fail, shields break, own encumbrance tires
+    places: bool = False            # a blow meets a place of the body within reach, armour can fail, shields break, own encumbrance tires;
+                                    # missiles take time to land and stray as in the manual
     herd: bool = False              # a squad keeps going for the enemy closest to its first soldier; otherwise whoever is close picks their own
     wild: bool = False              # the undisciplined take no orders and no formation, unless their leader has them on a tight rein
     hearts: bool = False            # the morale of squad_morale.py, and the whole army is tested every round once half of it is gone
