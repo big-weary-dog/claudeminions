@@ -874,8 +874,8 @@ Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 
 Resources, recruitment points and holy points lapse with the month. The bot used to divide a soldier's worth by the sum of his shares in all of them and in the gold (since `47e1905`), so 120 gold went to a mammoth where two Iceclads for 30 were worth more. Now they are only limits (`choose_soldiers.py`), and a gold piece goes to whichever of our lands buys most for it (`raise_soldiers.py`). An exact solver finds the same purchases: the bot's own reaches 99.9% of the best worth on 441 recorded purchases.
 
-- **Earlier attempts** weighed whole baskets but left gold without a use elsewhere (`buyer=best`: the same lots in 322 of 336 months), or bought by the forecast (see above). New is that gold competes across lands and with next month.
-- **Next month counts, by what it could buy.** Spending all of it at once bought mammoths in month 1 with the gold for the Warriors of month 2. So gold is kept as far as next month's income will not pay for soldiers worth more (less `patience`), and never for longer.
+- **Earlier attempts** weighed whole baskets but left gold without a use elsewhere (`buyer=best`: the same lots in 322 of 336 months), or bought by the forecast (see above). New is that gold competes across lands.
+- **Nothing is kept for better soldiers.** Tried: keep gold as far as next month's income will not pay for soldiers worth more. Rebuilt from recorded turns, with the kept gold there again next month: one game of each of the 18 nations, months 1 to 6, and all three sides as shares of the worth the old buyer bought. Keeping bought 103%, spending at once 107%, with 91 mages each. Only Caelum is level (12 games, six months: 99% and 98%, 97 and 95 mages, 97 with the old buyer). Both trials were given 540 gold as the income of month 1, where the game's score table still says 0. On paper only.
 - **Buildings** are kept for only if they can be paid and begun next month. Before, half a month's income a month was trusted, and gold could wait for several months.
 
 No whole games or staged fights have been counted for this yet.

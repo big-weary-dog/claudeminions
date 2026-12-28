@@ -56,12 +56,10 @@ def test_never_more_than_the_purse_and_close_to_the_best():
         assert sum(lot.worth for lot in lots) >= 0.9 * best
 
 
-def test_gold_is_kept_only_where_next_month_could_use_it():
-    """Two months of one capital: the purse of today, and what comes in by next month."""
+def test_gold_is_never_kept_for_better_soldiers():
+    """Few resources are left for Iceclads, and still the rest goes to a mammoth now."""
     now = capital(200)
-    short = worth_of_gold([now, capital(400)], 100 + 50)
-    assert MAMMOTH not in share_out([now], 200, short)[0].troops and sum(lot.gold for lot in share_out([now], 200, short)) < 200
-    assert worth_of_gold([now, capital(400)], 5000) == 0 and MAMMOTH in share_out([now], 200, 0.0)[0].troops
+    assert worth_of_gold([now], 5000) == 0 and MAMMOTH in share_out([now], 200)[0].troops
 
 
 def test_no_land_buys_nothing():
