@@ -120,7 +120,7 @@ class _Side:
         self.shapes = [one]
         while self.shapes[-1].second is not None:
             self.shapes.append(self.shapes[-1].second)
-        self.many, self.width = many, max(len(s.bodies) for s in self.shapes)
+        self.many, self.fits, self.width = many, one.fits, max(len(s.bodies) for s in self.shapes)
         blank = one.bodies[0]._replace(health=0)
         table = [[*s.bodies, *[blank] * (self.width - len(s.bodies))] for s in self.shapes]
         flat = [b for row in table for b in row]                # a body's place in all of these is shape x width + body
@@ -200,7 +200,8 @@ class _Fight:
         g, there = g[some], there[some]
         if not len(g):
             return
-        whom = ((self.dice.chance(len(g)) * there.sum(1))[:, None] < there.cumsum(1)).argmax(1)
+        first = (i // me.fits * foe.fits) % foe.many            # each square has one of theirs before it, and goes at one man in it until he falls
+        whom = (np.roll(there, -first, 1).argmax(1) + first) % foe.many
         treads = np.zeros(len(g), bool)
         if shape.tramples:
             low = foe.shape[g, whom] * foe.width

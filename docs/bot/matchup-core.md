@@ -22,6 +22,7 @@ forecast (`matchups.py`, `quick_battle.py`) and the simulator (`soldier_battle.p
 | Awe: to strike, morale and dice must beat 6 + awe, not 10 + awe | 0.70, 0.37, 0.09 dared at awe 1, 5, 10 | flat bonus / missing |
 | A rider is about 3 harder to hit and his mount about 4 easier, while both live | logged blows | not in the simulator; `quick_battle` only lets riders be struck at less |
 | Who was struck at stays harassed: 0.3 of it is left a round later | 6,000 blows by 1 to 12 at one man | too weak in `quick_battle` |
+| All blows of a square go at one man of the square before it until he falls, then at the next | kills per blow of Spire Horn Warriors in their first round, two squares on one, on Militia, Heavy Infantry, Archers: game 0.26, 0.07, 0.27, here 0.27, 0.07, 0.25, with a man at random 0.20, 0.04, 0.19. On 172 staged duels no worse: error of the wins 0.100, at random 0.102 | in the simulator every man picks his own foe; `quick_battle` shares the blows out |
 | The unconscious are not easier to hit by another 10 | logged blows | the simulator adds it |
 | Long weapons driving off short ones was never seen (length 5 against 1) | all strikes made, normal hit rate | both have it |
 

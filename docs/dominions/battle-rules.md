@@ -101,6 +101,8 @@ How far this is checked:
 - NOT CHECKED: that blows go by place and not by one average. Without the reach limit both fit the damage of single blows equally well (-2089, above), and the losses of
   whole fights too; only for the most uneven armour (chest 6 or more above the limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of
   0.16. The log does not say where a blow lands.
+- The blows of a square go at one man until he falls, then at the next. (Not seen as such, the log names no single man among many: it fits the kills
+  per blow better than a man at random, see [matchup-core](../bot/matchup-core.md).)
 - NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
   reads it (`tired`), but only on Windows, and no recording is kept.
 
