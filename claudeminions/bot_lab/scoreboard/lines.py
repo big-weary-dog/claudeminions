@@ -43,7 +43,7 @@ TOPICS = (
         _n("all12", "lands after 12 months, all nations", lambda g, m: obs.lands(g, 12), target=LEAST, aim=f"{LEAST} least"),
         _n("all6", "lands after 6 months, all nations", lambda g, m: obs.lands(g, 6), target=6, aim="6 least ?"),
     )),
-    Topic("strong", "Strong openings", "decisions/choose_attacks.py, decisions/look_ahead.py, decisions/share_out_soldiers.py", (
+    Topic("strong", "Strong openings", "decisions/choose_attacks.py, decisions/look_ahead.py", (
         _n("s_all", f"nations with {STRONG}+ lands after 12 months", lambda g, m: obs.lands_of(g, 12, STRONG), form="{:.0%}"),
         _n("s_top", f"the same, top half", lambda g, m: obs.lands_of(g, 12, STRONG, True), form="{:.0%}"),
     )),
@@ -70,7 +70,7 @@ TOPICS = (
         _n("mages", "mages, each nation, as month 12 begins", lambda g, m: obs.at_end(g, "scholars")),
         _n("research", "research levels, each nation, as month 12 begins", lambda g, m: obs.at_end(g, "research")),
     )),
-    Topic("unused", "Left unused", "decisions/budget.py, decisions/buy_for_all_lands.py, decisions/choose_soldiers.py", (
+    Topic("unused", "Left unused", "decisions/budget.py, decisions/recruiting.py, decisions/choose_soldiers.py", (
         _n("gold", "share of the month's gold unspent", lambda g, m: obs.monthly(g, "left", "gold"), up=False, form="{:.0%}", target=0.1,
            aim="10% ?"),
         _n("arms", "capital's resources unused", lambda g, m: obs.monthly(g, "arms free", "home arms"), up=False, form="{:.0%}"),

@@ -214,7 +214,7 @@ def rest_tables(runs: Runs) -> dict[str, list[dict]]:
                   runs.month("Mages, by month", study, lambda g: obs.monthly(g, "scholars"), "{:.2f}"),
                   runs.month("Research levels, by month", study, lambda g: obs.monthly(g, "research"))],
         "unused": [spending(runs),
-                   runs.nation("Gold unspent a month, by nation", "decisions/budget.py, decisions/buy_for_all_lands.py", lambda g: obs.monthly(g, "left"), "{:.0f}",
+                   runs.nation("Gold unspent a month, by nation", "decisions/budget.py, decisions/recruiting.py", lambda g: obs.monthly(g, "left"), "{:.0f}",
                                up=False)],
         "circle": [runs.nation("Capital's circle after 12 months, by nation", "decisions/choose_attacks.py", lambda g: obs.circle(g, 12, runs.maps), "{:.0%}")],
     }
