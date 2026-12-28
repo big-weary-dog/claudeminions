@@ -3,20 +3,26 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import replace
+from functools import cache
+from operator import attrgetter
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from ...battles import matchups, unit_roles
-from ...dominions import game_tables
-from .. import recruiting_plan
+from ...dominions import game_tables, order_codes
+from .. import best_party, recruiting_plan
 from ..best_party import Means
-from ..questions import commander_skills, garrisons, good_parties, land_production, recruit_value, recruitable_units, unit_strength
+from ..questions import commander_skills, garrisons, good_parties, land_production, recruitable_units, unit_strength, unscouted_lands
+from . import win_chances
 from .month import Month
 from .swappable_parts import Part
 
 MOST_A_MONTH = 120          # soldiers from one province
+TRIES = 400                 # so many lots "best" compares
+THIN = 200                  # gold: where less than this stands, a lot is judged as so many months (`recruiting_plan.MONTHS`) of itself
 STEP = 1.6                  # a party is thought out anew when the means of a month have changed by so much
 LEAST = 200                 # gold: with less a month the party is planned as if there were so much, and takes longer to raise
 
@@ -109,32 +115,56 @@ def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | 
     return greedy(m.view, province, purse, taste, have, prey(m, province), m.dials.tailor)
 
 
-def baskets(first: dict[int, int], prices: dict[int, int], purse: float, have: Means, taste: float, foes: matchups.Army | None,
-            tailor: float) -> list[dict[int, int]]:
-    """Lots worth a thought: *first*, the best basket by our liking, the same with another taste or without one of its kinds, and what is picked one by one."""
-    def full(some: dict[int, int], taste: float = taste) -> dict[int, int]:
-        return fullest([(some, have, foes)], purse, taste, tailor)[0][0]
-    return [first, raised(prices, purse, have, taste, foes, tailor), full(prices, 0.0), full(prices, 1.0),
-            *(full({k: price for k, price in prices.items() if k != out}) for out in first)]
-
-
 def standing(view, province: int) -> Counter:
-    """The soldiers who are there already, and those who wait in the queue."""
-    lead = {c.unit.number for c in view.orders.commanders}
-    return Counter(u.kind for u in view.orders.units.values() if u.province == province and u.number not in lead and not u.rider) \
-        + Counter(k for k, _ in view.orders.provinces[province].troops)
+    """The soldiers who will be there next month: those who do not march off now, and those who wait in the queue."""
+    f = view.orders
+    away = {c.unit.number for c in f.commanders} | {u.number for c in f.commanders if c.order == order_codes.MOVE for u in f.army(c)}
+    return Counter(u.kind for u in f.units.values() if u.province == province and u.number not in away and not u.rider) \
+        + Counter(k for k, _ in f.provinces[province].troops)
+
+
+def chief(view, province: int) -> int:
+    """The type of the captain who will lead whom we raise: the best who stays there, or else whoever we would hire."""
+    if there := [game_tables.kind(c.unit.kind) for c in commander_skills.staying(view, province, set())]:
+        return max(there, key=lambda k: (not k.mage, k.leads)).number
+    lead = commander_skills.leader(view, province)
+    return lead[0] if lead else good_parties.CHIEF
+
+
+def prospects(m: Month, province: int, prices: dict[int, int], purse: int) -> Callable[[best_party.Men], float]:
+    """What a lot from *prices* is worth in gold, by our forecast: the lands that it takes together with those who stand there, one after the
+    other, and what is left of the army then. Every lot counts as if it had cost the whole *purse*: gold that it leaves over has no other use,
+    for mages and buildings have had theirs. It meets every garrison that scouts have seen in reach. If they have seen none, those that recorded
+    games met."""
+    stand = Counter({k: n for k, n in standing(m.view, province).items() if game_tables.kind(k).map_move})
+    cost, leads = {k: game_tables.gold(k) for k in stand} | prices, chief(m.view, province)
+    thin = sum(cost[k] * n for k, n in stand.items()) < THIN
+    foes = [win_chances.Foe.of(m, n) for n in garrisons.around(m.view, province)] or unscouted_lands.foes(province, False, m.dials.mage_fear)
+    times = recruiting_plan.MONTHS if thin else 1
+    whole = sum(cost[k] * n for k, n in stand.items()) + purse * times
+
+    @cache
+    def fought(lot: tuple) -> float:
+        men = stand + Counter({k: n * times for k, n in lot})
+        us = win_chances.Army.raised(men, leads)
+        said = [win_chances.against(m, us, foe) for foe in foes]
+        win, lost = (sum(ask(t.curve)(t.odds, False, men.total()) for t in said) / len(said) for ask in (attrgetter("chance"), attrgetter("losses")))
+        p = good_parties.rated(men, cost, game_tables.kind(leads).leads, win, lost)
+        return good_parties.LAND * p.lands + whole * max(0.0, 1 - p.lost * good_parties.row(p.win, p.lost)[1])
+    return lambda lot: fought(tuple(sorted(lot.items())))
 
 
 @BUYER.version("best")
 def optimum(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """The best basket there is, by the same liking as "greedy" (`fullest`), unless another takes more land for the soldiers it will
-    lose: see `questions/recruit_value.py`. A small purchase is not worth the thought."""
+    """The lot that takes the most land and brings the most of its army back, by our forecast: see `prospects`. Nobody is liked or disliked beforehand,
+    so *taste* says nothing here."""
     free, prices = land_production.left(m.view, province, have or land_production.means(m.view, province)), recruitable_units.hiring(m.view, province)["troops"]
-    foes = prey(m, province)
-    first = fullest([(prices, free, foes)], purse, taste, m.dials.tailor)[0][0]
-    if sum(prices[k] * n for k, n in first.items()) < good_parties.CLEARLY:
-        return first
-    return recruit_value.wisest(baskets(first, prices, purse, free, taste, foes, m.dials.tailor), standing(m.view, province), prices)
+    if not prices or purse < min(prices.values()):
+        return {}
+    worth = prospects(m, province, prices, purse)
+    lot = best_party.party(prices, purse, free, 0, [], TRIES, worth)
+    fuller = [best_party.filled(lot, k, prices, purse, free) for k in good_parties.willing(prices)]         # what is left over buys a third kind
+    return max([lot, *(some for some in fuller if best_party.fits(some, prices, purse, free))], key=worth)
 
 
 def _about(x: float) -> float:

@@ -11,6 +11,7 @@ fights each, there was no difference to be seen either.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -72,7 +73,7 @@ def worth(men: Men, chief: int, foes: list[quick_battle.Force]) -> float:
     return win - 0.5 * (lost + (1 - lost) * gone)
 
 
-def _fits(men: Men, prices: dict[int, int], gold: float, have: Means) -> bool:
+def fits(men: Men, prices: dict[int, int], gold: float, have: Means) -> bool:
     share, limit = used(men, prices, gold, have), {k: game_tables.kind(k).value(game_tables.LIMIT) for k in men}
     shoot = sum(n for k, n in men.items() if matchups.shoots(k) and unit_roles.role(k) == "shoot")
     return max(share.values()) <= 1 and shoot <= SHOOTERS * sum(men.values()) + 0.5 and all(not 0 < limit[k] < n for k, n in men.items())
@@ -92,25 +93,28 @@ def filled(men: Men, kind: int, prices: dict[int, int], gold: float, have: Means
     return men
 
 
-def party(prices: dict[int, int], gold: float, have: Means, chief: int, foes: list[quick_battle.Force], tries: int = 40) -> Men:
+def party(prices: dict[int, int], gold: float, have: Means, chief: int, foes: list[quick_battle.Force], tries: int = 40,
+          judge: Callable[[Men], float] | None = None) -> Men:
     """The purchase that does best against these garrisons, all limits kept.
 
     buying.greedy adds soldiers one by one by what each is worth alone. This one fights with whole parties: every kind alone,
     the best few in pairs, and then swaps, for at most *tries* parties. *gold* and *have* may be those of several months.
+    *judge* says what a party is worth, always more than 0, where `worth` against *foes* is not the question.
     A dozen garrisons and 40 parties take 0.15 seconds and are nearly as good as 16 and 150 (0.669 against 0.680 on others).
     """
     seen: dict[tuple, float] = {}
+    judge = judge or (lambda men: worth(men, chief, foes))
 
     def look(men: Men) -> float:
         key = tuple(sorted((k, n) for k, n in men.items() if n))
         if key not in seen:
-            if len(seen) >= tries or not key or not _fits(dict(key), prices, gold, have):
+            if len(seen) >= tries or not key or not fits(dict(key), prices, gold, have):
                 return -1.0
-            seen[key] = worth(dict(key), chief, foes)
+            seen[key] = judge(dict(key))
         return seen[key]
 
     kinds = [k for k in prices if game_tables.kind(k).map_move and "poisoncloud" not in game_tables.kind(k).abilities]
-    alone = {k: worth(m, chief, foes) if (m := filled({}, k, prices, gold, have)) else -1.0 for k in kinds}
+    alone = {k: judge(m) if (m := filled({}, k, prices, gold, have)) else -1.0 for k in kinds}
     for k in kinds:
         look(filled({}, k, prices, gold, have))
     top = sorted((k for k in kinds if alone[k] > 0), key=lambda k: -alone[k])[:7]
@@ -146,5 +150,5 @@ def monthly(prices: dict[int, int], gold: float, have: Means, chief: int, foes: 
     men = dict(_kept(tuple(sorted(prices.items())), _rounded(gold), low, chief, tuple(tuple(f) for f in foes)))
     for k in sorted(men, key=lambda k: -men[k] * prices[k]):
         more = filled(men, k, prices, gold, have)
-        men = more if _fits(more, prices, gold, have) else men
+        men = more if fits(more, prices, gold, have) else men
     return men

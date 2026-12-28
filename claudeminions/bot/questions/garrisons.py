@@ -112,11 +112,17 @@ def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
     return matchups.riders({k: units / len(kinds) * matchups.KNOWN.get(k, 1) for k in kinds})
 
 
+def around(view, start: int) -> list[int]:
+    """The lands whose garrison soldiers raised in *start* will meet, as far as scouts have seen them: independents up to two lands away,
+    or whoever borders on us if there are none."""
+    near = {n for m in (start, *view.near(start)) for n in view.near(m)} - set(view.mine)
+    return [n for n in sorted(near) if (view.holders.get(n) or 0) <= 4 and garrison(view, n)] \
+        or [n for m in view.mine for n in view.near(m) if n not in view.mine and garrison(view, n)]
+
+
 def prey(view, start: int, aim: int = 0) -> dict[int, float]:
     """The sort of enemy that soldiers raised in *start* will meet: those around it, and as many again of those we gather for."""
-    near = {n for m in (start, *view.near(start)) for n in view.near(m)} - set(view.mine)
-    lands = [g for n in near if (view.holders.get(n) or 0) <= 4 and (g := garrison(view, n))] \
-        or [g for m in view.mine for n in view.near(m) if n not in view.mine and (g := garrison(view, n))]
+    lands = [garrison(view, n) for n in around(view, start)]
     out: Counter = Counter()
     for g, weight in [(g, 1 / len(lands)) for g in lands] + ([(g, 1)] if aim and (g := garrison(view, aim)) else []):
         whole = sum(g.values())

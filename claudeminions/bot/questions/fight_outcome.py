@@ -40,6 +40,12 @@ class Army:
         line = quick_battle.drawn(unit_strength.soldiers(view, team) + more, Counter(c.unit.kind for c in team))
         return cls(unit_strength.army(view, team) + sum(unit_strength.mounted(k) * n for k, n in more.items()), bodies, line, unit_strength.men(view, team, more) + len(team))
 
+    @classmethod
+    def raised(cls, men: Counter, chief: int) -> Army:
+        """So many of each type under one commander of the type *chief*, whether they exist already or not."""
+        bodies = Counter(matchups.riders({k: n * unit_roles.counts(k) for k, n in men.items()}))
+        return cls(sum(unit_strength.mounted(k) * n for k, n in men.items()), bodies, quick_battle.drawn(dict(men), {chief: 1}), men.total() + 1)
+
 
 def ground(view, land: int) -> Ground:
     """Whose dominion a land has. Our own always shows; another god's only to our priests, so elsewhere it counts as nobody's."""
