@@ -39,6 +39,17 @@ def test_priests_lead_everybody_if_there_is_nobody_else():
     assert led == [(PRIEST, [(HEAVY, 40)]), (PRIEST, [(ARCHER, 20)])]
 
 
+def test_nobody_leads_a_fifth_type():
+    for plain, attended in ((1, 1), (1, 2), (2, 1), (2, 3)):
+        chiefs = [COMMANDER] * plain + [PRIEST] * attended
+        for types in range(1, lines.HEAD * len(chiefs) + 1):
+            for first in (1, 10):
+                troops = [(MILITIA + i, first if not i else 10) for i in range(types)]
+                led = lines.shared_out(chiefs, troops, random.Random(1))
+                assert all(len({k for k, _ in own}) <= lines.HEAD for _, own in led)
+                assert sum(n for _, own in led for _, n in own) == sum(n for _, n in troops)
+
+
 def test_no_soldier_is_lost_or_made_up():
     for chiefs, troops in (([COMMANDER] * 4, [(HEAVY, 2)]), ([PRIEST], [(HEAVY, 1)]), ([COMMANDER], [(HEAVY, 7), (ARCHER, 3)]), ([COMMANDER], []),
                            ([COMMANDER, PRIEST, PRIEST, PRIEST], [(HEAVY, 3), (ARCHER, 2)])):
@@ -82,6 +93,18 @@ def test_only_the_independents_of_these_lands_are_moved(state):
     assert x == -1 and abs(y) <= 6
     assert (after[spot + PLACE_X], struct.unpack_from("b", after, spot + PLACE_Y)[0]) == (2, y)
     assert {i for i, (a, b) in enumerate(zip(before, after)) if a != b} <= {spot + STAND, spot + STAND + 1, *(spot + f for f in (PLACE_X, PLACE_Y, SQUAD_ORDER, FORMATION))}
+
+
+def test_those_who_stand_up_again_get_one_life_to_spare(tmp_path):
+    nidbathed = 3677
+    units = [unit(500, COMMANDER, 15), unit(501, nidbathed, 15, squad=7), unit(502, HEAVY, 15, squad=7), unit(600, COMMANDER, 16, owner=61)]
+    file = tmp_path / "state"
+    file.write_bytes(bytes(300) + b"".join(units) + END + commander(0, 500, 7) + commander(1, 600, 8) + END + bytes(400))
+    before = file.read_bytes()
+    lines.spare_lives(file)
+    after = file.read_bytes()
+    spot = lines._lists(after)[0][501] + lines.LIVES
+    assert [i for i, (a, b) in enumerate(zip(before, after)) if a != b] == [spot] and after[spot] == 1
 
 
 def test_a_file_without_the_lists_is_left_alone(tmp_path):

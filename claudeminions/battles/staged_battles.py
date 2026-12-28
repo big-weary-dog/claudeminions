@@ -13,6 +13,8 @@ by name, `Stage(world, dominion=False)`. It waits as long, so that both sides ha
 **Independents stand where the game puts them** (`garrison_lines.py`), since December 2026. Before, their squads were strewn over the field and their
 commanders stood in the middle, and Caelum won 3 attacks in 100 more than it did against the same garrisons in games.
 
+**Those who stand up again** (Nidbathed) get one life to spare, which a map file does not give them.
+
 Results in a book carry `mark`, so that books of unlike stages are never joined (`same_stage`).
 
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which
@@ -44,7 +46,7 @@ from .garrison_lines import HEAD
 LEFT, RIGHT = 61, 57                    # the two nations that fight. Both like a mild climate, and that is what their gods give them
 CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
-VERSION = 2                             # of the stage. It goes up whenever the same fight would come out otherwise than before
+VERSION = 3                             # of the stage. It goes up whenever the same fight would come out otherwise than before
 TRIAL = 30                              # militia, to try a province out
 TRIES = 3
 WAIT = 4                                # months until our dominion is everywhere, and both sides are about as experienced as garrisons in games
@@ -272,6 +274,8 @@ class Stage:
                         raise
             match.save(view)
         astray = set()                                                  # lands where some independents could not be put in their places
+        if any(game_tables.kind(s.kind).stands_up for _, f in places for s in f.left + f.right):
+            garrison_lines.spare_lives(match.save_folder / "ftherlnd")
         if wait:
             placed = garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
             astray = {b for b, n in squads.items() if placed[b] != n}

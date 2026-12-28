@@ -3,7 +3,8 @@
 The game gives each of their commanders one squad, side by side and close together, the commander a few squares behind it. That was read from the start
 of the battles of 120 whole games: the rules in `post` are right for 3,900 of 3,948 squads, and in 97 of 100 for the order. But whoever comes out of a
 map file stands anywhere, up to 19 squares off, with every commander in the middle at 0, 0. So a stage has to put them where they belong
-(`line_up`), which it writes into the state of a game that it made itself and throws away. Nothing else may be changed like that.
+(`line_up`), which it writes into the state of a game that it made itself and throws away. Whoever comes out of a map file also has no life to spare,
+where a recruit of a type marked so has one at least: that is written there too (`spare_lives`). Nothing else may be changed like that.
 """
 from __future__ import annotations
 
@@ -19,17 +20,18 @@ from ..dominions import game_tables
 from ..dominions.order_codes import BATTLE, FORMATIONS
 from ..dominions.order_file import AFTER_NAME, END, KIND, MASK, OWNER, RIDER, SQUAD, SQUADS, UNIT
 from ..dominions.special_orders import FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
+from .unit_roles import LED_FROM_THE_FRONT
 
 ACROSS = 6                              # a commander stands at most so far to either side, every place as often as the others
 FRONT, BACK = 2, -3                     # how far forward a squad stands, the second if it has something to throw or shoot
 BEHIND, FAR_BEHIND = -1, -6             # and its commander
-AHEAD = 4                               # who leads Barbarians goes first
-BARBARIANS = frozenset((139, 140))
+AHEAD = 4                               # who leads Barbarians goes first (`unit_roles.LED_FROM_THE_FRONT`)
 WARLIKE = ("Barbarian Chief", "Knight Commander")       # commanders who stay close even to those who shoot
 ATTENDED = frozenset((240, 302, 312, 339, 3489))        # a Priest and four sorts of wizards have next to nobody with them
 ATTENDANTS = 2
 HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 GUARD = 5                               # so few with discipline guard their commander
+LIVES = 85                              # in a unit: how many lives it has to spare
 LIST = re.compile(rb"(?s)(?=\xff\xff\xff\xff\0\0\0\0)")         # the list of units ends, and commander 0 follows
 
 
@@ -45,7 +47,7 @@ def post(kind: int, count: int, chief: int) -> Post:
     """Where so many of a type stand under a *chief* of that type."""
     k = game_tables.kind(kind)
     far, rough = any(w.far for w in k.arsenal), "undisciplined" in k.abilities
-    stand = AHEAD if kind in BARBARIANS else FAR_BEHIND if far and game_tables.kind(chief).name not in WARLIKE else BEHIND
+    stand = AHEAD if kind in LED_FROM_THE_FRONT else FAR_BEHIND if far and game_tables.kind(chief).name not in WARLIKE else BEHIND
     order = "none" if rough else "guard commander" if count <= GUARD else "fly and attack" if k.flies else "fire" if far else "attack"
     return Post(stand, BACK if far else FRONT, order, "skirmish" if rough else "box")
 
@@ -54,7 +56,8 @@ def shared_out(chiefs: Sequence[int], troops: Iterable[tuple[int, int]], dice: r
     """Each chief with his squads of (type, number). Those who lead the same type have unlike numbers, as in games: of two, the larger squad has 60% of
     the men, often 70%. Even squads were harder to beat. The attended have only a few men: a type of `GUARD` or fewer if there are more types than
     other chiefs, or else `ATTENDANTS`. No attended one led more than `GUARD` in the games. Types left over go to the others as second squads, and with
-    fewer soldiers than chiefs some chiefs have none."""
+    fewer soldiers than chiefs some chiefs have none. Only types that the others have no room for go to the attended, who then have no `ATTENDANTS`,
+    so that nobody gets more than `HEAD`."""
     men: Counter = Counter()
     for kind, n in troops:
         men[kind] += n
@@ -67,7 +70,7 @@ def shared_out(chiefs: Sequence[int], troops: Iterable[tuple[int, int]], dice: r
         least = min(men, key=lambda k: men[k], default=0)
         if len(men) > len(plain) and men[least] <= GUARD:
             squads.append((least, men.pop(least)))
-        elif men and (some := min(ATTENDANTS, max(men.values()) // 2)):
+        elif len(men) <= HEAD * len(plain) and men and (some := min(ATTENDANTS, max(men.values()) // 2)):
             kind = max(men, key=lambda k: men[k])
             men[kind] -= some
             squads.append((kind, some))
@@ -78,8 +81,8 @@ def shared_out(chiefs: Sequence[int], troops: Iterable[tuple[int, int]], dice: r
             break
         parts[kind] += 1
     for i, squad in enumerate((kind, some) for kind, n in men.items() for some in _unlike(n, parts[kind], dice)):
-        room = plain if i < HEAD * len(plain) else attended
-        room[i % len(room)][1].append(squad)
+        chief = plain[i % len(plain)] if i < HEAD * len(plain) else min(attended, key=lambda c: len(c[1]))
+        chief[1].append(squad)
     return plain + attended
 
 
@@ -118,6 +121,17 @@ def line_up(state: Path, lands: Collection[int], dice: random.Random) -> Counter
             placed[land] += 1
     state.write_bytes(bytes(data))
     return placed
+
+
+def spare_lives(state: Path) -> None:
+    """One life to spare for all in *state* whose type has that (`Kind.stands_up`) and who have none. One is the least that a recruit has,
+    and what the forecast counts."""
+    data = bytearray(state.read_bytes())
+    for at in _lists(bytes(data))[0].values():
+        kind = struct.unpack_from("<h", data, at + KIND)[0]
+        if kind > 0 and game_tables.kind(kind).stands_up and not data[at + LIVES]:
+            data[at + LIVES] = 1
+    state.write_bytes(bytes(data))
 
 
 def _lists(data: bytes) -> tuple[dict[int, int], list[int]]:
