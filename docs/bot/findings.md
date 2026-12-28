@@ -341,7 +341,39 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
-- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Over all nations staged fights [agree with such chances](#attacks-that-the-bot-refused), on a stage that failed its own check. For Caelum alone too few were tried.
+- **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Over all nations staged fights [agree with such chances](#attacks-that-the-bot-refused), on a stage that failed its own check. For Caelum alone too few were tried. What holds it back when it plays alone is [below](#caelums-first-months-what-holds-it-back).
+
+### Caelum's first months: what holds it back
+
+30 recorded starts of Caelum alone, their turns read and planned again, and about 5,600 staged fights with the armies it really had. Jotunheim's 30 starts stand beside it. Margins are 95%.
+Caelum makes 4.2 attacks a game in months 2 to 6 and Jotunheim 5.6; in month 7 it has 5.1 lands against 6.6.
+Staged armies are compared with each other only: [the stage is too kind to small Caelum armies](#a-forecast-learned-from-staged-fights-land-for-jotunheim-none-for-caelum).
+
+**The walkers in its armies cost next to nothing.** 114 of 125 attacks in months 2 to 6 had some, 96 of them at most 5 men. Mostly it is the same two men of month 1, Temple Guards and a Mammoth Rider, who go along each time.
+The buyer likes them for how they fight and gives nothing for flight. 391 armies of months 2 to 4 against garrisons known to a man, beside the army as it is:
+
+| | Won, points | Gold that dies |
+|---|---|---|
+| The walkers' gold in Spire Horn Warriors, who fly | +3 ± 5 | -1 ± 14 |
+| The walkers' resources in Warriors | +5 ± 5 | -7 ± 13 |
+| Walkers left out | -2 ± 5 | -14 ± 14 |
+
+**The rule of one land a month is one cause, the smaller part of the gap at first.** Attacks a game when the recorded turns are planned again. This is what the plan would order, not land won; no game has yet shown whether it wins land:
+
+| | Months 2 to 6 | Months 7 to 10 |
+|---|---|---|
+| As it is | 4.2 | 5.7 |
+| Each walker turned into one Warrior | 4.1 (0.0 ± 0.1) | 5.7 (0.0 ± 0.2) |
+| As far as the slowest can go (`marching=full`) | 4.6 (+0.4 ± 0.3) | 6.7 (+1.0 ± 0.4) |
+| Both | 4.4 (+0.3 ± 0.3) | 6.8 (+1.1 ± 0.4) |
+
+- **Its share:** 0.4 of the 1.4 attacks that Caelum makes fewer than Jotunheim in months 2 to 6. In months 2 and 3 it gives nothing: no land at 80% or more lies beyond next door. There are 0.5 such lands a turn in month 4 and 4.1 in month 6.
+- **The rest** is less gold in soldiers and more turns without an attack, see below. The two hang together, so they were not split.
+- **Leaders on foot are not the reason:** 11 of 256 armies had one.
+- **Far targets are nearly all on our own border.** Of 339 attacks planned with `marching=full`, 5 went to a land that an ordinary army could not have entered from any land of ours. The 339 lie on average 1.4 lands from the capital in months 2 to 6, instead of 1.1, and reports on targets beyond next door were all of the same month.
+- **Less gold in soldiers:** 1,990 by month 6 against Jotunheim's 2,672. About half of the gap goes to mages, half is income from fewer lands. In month 1 resources run out on about five dear men, and 196 of 600 gold waits a month.
+- **Turns without an attack:** 1.2 a game in months 2 to 6, Jotunheim 0.2. Of these 35 turns 17 are in month 2 and 9 in month 3. In 18 the best chance was under 80%; in 17 a land stood at 80% or more, and the plan waited for a dearer one or a better chance.
+- **Other men for the same gold have little to give.** In month 2 none of 11 other purchases did better than what it buys (the best +1 ± 5 points). In month 1 21 Warriors for 210 gold, instead of 135 gold spent, gave +4 ± 6.
 
 ## Battle orders
 
