@@ -135,4 +135,4 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/paper_campaign_plans.py` | Who goes where in that year |
 | `bot_lab/film_checker.py` | Does a replay film keep the game's rules? |
 
-[Measures](measures.md) come from `claudeminions/bot_lab/part_scores` (each part by itself: `table.py`, `stats.py`, `fights.py`, `odds.py`, `drills.py`, `games.py`, `compare_versions.py`) and `claudeminions/bot_lab/scoreboard` (the whole bot: `board.py`, `lines.py`, `observations.py`, `breakdowns.py`, `certainty.py`, `text.py`, `page.py`).
+[Measures](measures.md) come from `claudeminions/bot_lab/part_scores` (each part by itself: `table.py`, `stats.py`, `fights.py`, `odds.py`, `drills.py`, `games.py`, `compare_versions.py`; `said_against_won.py`: for whom the chance is wrong) and `claudeminions/bot_lab/scoreboard` (the whole bot: `board.py`, `lines.py`, `observations.py`, `breakdowns.py`, `certainty.py`, `text.py`, `page.py`).
