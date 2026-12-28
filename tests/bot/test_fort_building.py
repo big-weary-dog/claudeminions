@@ -115,7 +115,7 @@ def test_it_is_ordered_earlier_only_with_idle_gold(dated):
     (3, 1100, 0, 3, [], 0),                         # it would cost mages, and without idle gold next month will not pay it either
     (3, 1100, 300, 3, [], 300),                     # next month pays it with what lay idle, so that is kept
     (3, 1200, 300, 3, ["build fort"], 0),
-    (2, 900, 100, 3, [], 0)])                       # nobody saves for it from month to month
+    (2, 900, 100, 3, [], 100)])                     # idle gold is put aside from the start, and nothing else
 def test_it_is_ordered_earlier_for_one_months_soldiers(dated, turn, gold, idle, land, given, kept):
     m = dated(turn, gold, commander(7, land))
     m.memory["idle"] = idle

@@ -38,7 +38,7 @@ def date_left(m: Month) -> int | None:
 
 def lacking_gold(m: Month) -> list[int]:
     """What would be missing for a fort now, next month and the month after that, beside the month's mages and captains and without soldiers in that
-    month. Until then only the gold that lay idle last month is kept: nobody saves for it."""
+    month. Until then the gold left idle is put aside, month after month: soldiers are never given up to save."""
     idle, now, heads = m.memory.get("idle", 0), land_production.income(m.view), m.memory.get("heads", 0)
     return [fort_price(m.f.nation) + heads - gold for gold in (m.f.gold, idle + now, idle + now * (1 + GROWS))]
 
@@ -226,9 +226,8 @@ def first_fort(m: Month, hands: list[Commander], left: int) -> None:
             return
         way = nearest(m, hands, [site])
         months = max(1, date, way)
-        if left < date and left <= 1 and way <= 1:      # next month it can be paid, if the idle gold is still there
-            m.saving = min(m.memory.get("idle", 0), f.gold)
-    m.saving = m.due = max(m.saving, hold(m, [(cost, months)]))
+    idle = min(m.memory.get("idle", 0), f.gold)         # nobody had a use for it, so it goes to the fort and not to next month's soldiers
+    m.saving = m.due = max(m.saving, idle, hold(m, [(cost, months)]))
 
 
 def with_idle_gold(m: Month) -> None:
