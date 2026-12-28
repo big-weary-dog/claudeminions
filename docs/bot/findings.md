@@ -142,7 +142,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **Speed is no reason for the Chief.** On his wolf he marches 22 and the Herse 14, but the giants march 12 to 16.
 - **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
 - **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
-- **Still open:** the stated chance to win does not know who leads.
+- **Still open:** the stated chance to win does not know who leads. [Letting him fall in it](#how-fights-are-lost-the-captain-and-uneven-losses) gained nothing.
 
 ### Where a captain goes in battle
 
@@ -228,6 +228,18 @@ The rule, written before anybody looked:
 
 - **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
 - **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
+
+### How fights are lost: the captain, and uneven losses
+
+Both were built into the forecast and left out again (branches `battle/captain-can-fall` and `battle/uneven-losses`). **Alone they made the played fight better, but with the blend learned anew they gain nothing**: `KNOWN` -0.002, `TAUGHT` +0.0007. Put in without learning the blend anew they make `KNOWN` worse. What they taught about the game stays true:
+
+- **We lose when the captain runs or falls.** In 240 staged fights whose captain we know from the log, we won all 168 in which he was never wounded. All 45 that the log shows as lost had a wounded captain, and in 36 of them more than a quarter of the army still stood.
+- **Foot soldiers kill him, mostly while our line still fights.** He fell 25 times, 24 times before anybody ran, and all were lost. 14 of the 24 fell to men on foot, one to a mount, none to a rider's own blow; the other 9 probably to arrows. In 11 of those 15 over 60% of our health was left. 14 of the 15 armies had under 30 men, so the foes come past the line or around its end.
+- **But his fall costs little that could be saved.** Going by the health of both armies in that round, 17 of the 24 should have been won with him alive. That was too much: an order that kept him back saved him half the time and [hardly won more fights](#where-a-captain-goes-in-battle).
+- **Armour, health and men keep him alive.** Of 40 each fell: Machaka Chief 7 (armour 0), Taskmaster 7 (5), Chief 6 (9), Commander of C'tis 1 (17), Jotun Herse 0 (19, 36 health). With fewer than 20 men he fell in 15 of 118 fights, with 40 or more in 2 of 22.
+- **A point of morale is worth about 4 in a hundred close fights** (4.2 ± 0.7). 459 fights of 16 nations were each fought with the same men 2 points less brave, as they are and 2 points braver: won 42.5%, 47.3% and 59.0%. The played fight gives a point half of that.
+- **Squads lose unevenly, so some are tested early.** When the army has lost 5 to 10%, 15% of its squads have lost enough to be tested; if all lost the same it would be 1%. At 20 to 30% it is 38% and 34%, at 30 to 50% 43% and 67%.
+- **On the stage each type stands in a squad of its own** unless the bot's own code draws the army up. That costs our side 0.7 points of morale, so about 3 fights in 100. New books must be drawn up by the bot.
 
 ### Who strikes in a round
 
@@ -479,9 +491,23 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 
 - **Old table and new numbers together are best.** The new blend with the old table takes a fifth of the gain, a new table alone fails for nations it has not seen.
 - **`TAUGHT` needs fights of its own.** Its 1,400 were drawn evenly by its own chance from the scout's report. Drawn evenly by the true garrison, fights look as if a report told nearly nothing, and the curve comes out much too flat.
-- **Commanders who fall, and uneven losses (#35, #42), are left out.** With the blend learned the same way for both, main's played fight foretells as well: they lose 0.0016 to 0.0021 on `KNOWN` and win 0.0007 on `TAUGHT`. Learned from fights, the played part gets a small weight either way.
+- **Commanders who fall, and uneven losses, are left out:** they [gain nothing once the blend is learned](#how-fights-are-lost-the-captain-and-uneven-losses).
 - **Large armies lose more:** at the same odds the share of dead in a won fight grows with the men to the power of 0.2 (`KNOWN`) or 0.1 (`TAUGHT`). A lost fight costs less the better the odds were.
 - **Chances over 75% are not said too low for such random pairs:** `TAUGHT` said 85% and 86% were won, before anything was learned.
+
+**The check: passed on every point.** 1,396 and 1,397 new fights, 7 did not come about. ± is one standard error.
+
+| | Fights | Won | Said before | Said now | Log loss before | Now | Gain |
+|---|---|---|---|---|---|---|---|
+| `TAUGHT`, from the scout's report | 1,397 | 57% | 53% | 54% | 0.578 | 0.539 | 0.039 ± 0.007 |
+| its flyers | 221 | 63% | 47% | 56% | 0.622 | 0.526 | 0.096 ± 0.021 |
+| its riders, on either side | 330 | 58% | 48% | 57% | 0.574 | 0.522 | 0.052 ± 0.018 |
+| its Jotunheim | 160 | 59% | 52% | 55% | 0.538 | 0.504 | 0.033 ± 0.015 |
+| `KNOWN`, from the true garrison | 1,396 | 54% | 52% | 54% | 0.591 | 0.553 | 0.038 ± 0.007 |
+
+- Of what it states at 75% and more, `TAUGHT` says 85% and 89% are won, `KNOWN` 86% and 85%. The share of gold lost is missed by 0.276 instead of 0.287, and 0.246 instead of 0.261.
+- **It tells nations apart now.** Over 18 nations said and won go together at 0.63, before at 0.21; with `KNOWN` 0.41, before -0.04.
+- `TAUGHT` still says 3 points too little over all, and 7 for flyers.
 
 **The rule for the check, written before its fights.** 2,800 new fights, half drawn evenly by `KNOWN` against the true garrison, half by `TAUGHT` against the scout's report, each by the middle of what main and the new version say, so the choice favours neither.
 
