@@ -3,7 +3,8 @@
 A land is worth more when it opens the way to others, and an army is worth what it can still take after its dead are buried. So each `choose_attacks.Play`
 gets a `then`: the lands that its armies could take from there in the months after, each with what it adds in gold. That counts only as far as
 they are likely to have won until then, with the soldiers they would have left. Armies that met for a hard fight may part again afterwards, and
-those that attacked two lands may meet again, or be met by whoever stayed at home with the recruits (`Road.after`).
+those that attacked two lands may meet again, or be met by whoever took no part, and the recruits with them (`Road.after`). `choose_attacks.war`
+then holds or sends those who are to join, so that they are there.
 
 Everybody has the same `ahead` months to fill, and a campaign that starts later is worth less: all of it is divided by the months until its
 first fight, as `careful` does with a single one. Without that a bot waits for more recruits month after month. The plan is made anew each
@@ -152,18 +153,19 @@ class Road:
             self.idle[busy] = sorted(out, key=lambda x: (x[0], sorted(x[1])))
         return self.idle[busy]
 
-    def after(self, chosen: tuple[choose_attacks.Play, ...]) -> float:
+    def after(self, chosen: tuple[choose_attacks.Play, ...]) -> choose_attacks.Later:
         """What may follow all these plays: each goes its own way, or it meets another army or those who stayed behind, if that is worth more.
         Without that, waiting for everybody looked better than an attack now, since only those who set out as one were thought to go on as one."""
         lands, ours = frozenset(p.land for p in chosen), tuple(p for p in chosen if p.after)       # `follow_up_attack.py` adds plays of its own
-        now, best = [p for p in ours if not p.months], sum(self.each(ours, lands))
+        now, best = [p for p in ours if not p.months], choose_attacks.Later(sum(self.each(ours, lands)))
 
         def with_others(way: tuple[float, Steps], *who: choose_attacks.Play) -> float:
             return way[0] + sum(self.each(tuple(p for p in ours if p not in who), lands | {n for n, _ in way[1]}))
         for p, q in combinations(now, 2):
-            best = max(best, with_others(self.reunited(p, q, lands), p, q))
+            best = max(best, choose_attacks.Later(with_others(self.reunited(p, q, lands), p, q)), key=lambda x: x.gold)
         for p in now:
-            best = max([best, *(with_others(self.joined(p, group, place, 1.0, 1.0, lands), p) for place, group in self.staying(chosen))])
+            for place, group in self.staying(chosen):
+                best = max(best, choose_attacks.Later(with_others(self.joined(p, group, place, 1.0, 1.0, lands), p), place, group), key=lambda x: x.gold)
         return best
 
     def further(self, p: choose_attacks.Play) -> choose_attacks.Play:

@@ -156,3 +156,16 @@ def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
 def test_others_plan_as_before(realm):
     view, _ = realm
     assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful"})), [party(1, 60)], lambda t: 600))
+
+
+def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkeypatch):
+    """The plan names the place and the parties, and they go there or stay: nobody else may march them away."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 1, (2, 3, 4))
+    guards |= {2: 200, 3: 25, 4: 50, 5: 200}
+    parties = [party(1, 40), party(2, 0), choose_attacks.Party((), 1, Counter({7: 40}))]
+    now = next(p for p in options(view, parties) if p.land == 3 and p.party == {0} and not p.months)
+    then, m = choose_attacks.later((now,)), Month(view, STEWARD)
+    assert (then.place, then.party) == (1, {1, 2})
+    choose_attacks.gather(m, then.place, [parties[i] for i in sorted(then.party)])
+    assert m.moved == {2} and not m.given

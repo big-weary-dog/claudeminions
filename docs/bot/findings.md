@@ -66,10 +66,27 @@ Jotunheim, Caelum, Ulm, T'ien Ch'i, Shinuyama and Pangaea, six MapNuke maps once
 - **Caelum is slow by itself.** It made no attack in month 3 in any of the six games. In the game read turn by turn nearly all its men follow one captain: 165 against 78, 160 against 30 barbarians, while four free lands stood at 99% or more.
 - **Borders are open.** In month 12 half of the rivals' lands beside a nation had no soldier in them, province defence not counted.
 
-### Armies that part and meet again: no gain shown
+### Armies that part and meet again
 
-Looking ahead lets only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counts for less than one big army or a month of waiting.
-Tried: two armies that attack two lands may take a third one together afterwards, and those who stay at home with the recruits may join an army that attacked.
+Looking ahead let only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counted for less than one big army or a month of waiting.
+That is a fault against the rules, for armies may meet again, so it is put right without a trial of land: two armies that attack two lands may take a third one together afterwards, and those who take no part may join an army that attacked, with the recruits raised where they wait. No land and no army counts twice.
+
+**The trials below lacked half of it.** The plan counted on armies to join next month, but nobody told them. On 720 recorded turns, of the 326 commanders it counted on, 221 were marched elsewhere the same month. Now the plan holds them or sends them there (`choose_attacks.gather`), and all are where they are counted.
+
+| On 720 recorded turns, 360 each | Caelum | Jotunheim |
+|---|---|---|
+| Turns with other orders | 219 | 131 |
+| Turns in which armies are held or sent to join | 207 | 73 |
+| Such armies | 250 | 87 |
+| of them already there, so they wait a month | 71 | 55 |
+| Seconds a turn, before | 0.204 | 0.214 |
+| now | 0.390 | 0.273 |
+
+- **No held army gives up an attack of its own worth more.** Every attack such armies could have made was put into the plan, also in place of what it was in the way of: the whole never became worth more.
+- The search keeps 100 half-made plans, not 40. Against a search that keeps 400, 40 missed a better plan in 33 of 780 turns and 100 in 11, which is 0.07% of the gold.
+- Leaders may lack room: 159 of the 7,133 recruits counted on to join are more than those who wait for them can lead. A fort hires a captain for such soldiers.
+
+What the trials of land said, before the armies were told:
 
 Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, both ways from the same first turns. The rule, fixed before: half a land more on average over months 4, 7 and 13,
 in none of them more than half a land fewer, and mages, research and gold in living soldiers no worse than set limits. Margins are 95%.
@@ -80,13 +97,12 @@ in none of them more than half a land fewer, and mages, research and gold in liv
 | With them | 0.0 ± 0.7 | +2.5 ± 2.3 | +0.8 | met |
 | With #39 too, and a fault in the trial repaired | -0.2 ± 0.8 | -1.2 ± 2.1 | -0.4 | **failed** |
 
-- **It did not go in.** In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
-- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth. It stayed out because nothing speaks for it, not because it was shown to do harm.
+- In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
+- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth.
 - In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
 - **It is not what mainly makes the start slow.** No set showed a gain in month 4 or 7 beyond its margin. A gain of half a land in month 7 would not have been seen.
 - **A lead: the plan leans against small armies.** What a won fight costs is counted, but for 9 men the plan foretells that 21% of their gold dies, and 14% did in staged fights. For 17 men it foretells 14%,
   and 12% did. So splitting looks dearer than it is. The chance to win matters too: see [dealing the men out anew](#dealing-the-men-out-anew-no-more-land).
-- The code is on the branch `fix/armies-meet-again`.
 
 ### Dealing the men out anew: no more land
 

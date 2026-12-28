@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, NamedTuple
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
@@ -22,7 +22,7 @@ from .month import Month
 from .swappable_parts import Part
 
 SURE = 0.7                      # chance to win of an attack that we call likely
-WIDTH = 40                      # how many half-made plans are kept while looking for the best
+WIDTH = 100                     # how many half-made plans are kept while looking for the best
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,13 @@ class Party:
         return int(not self.team)
 
 
+class Later(NamedTuple):
+    """What may follow some plays, and who of the others has to be where next month for that."""
+    gold: float = 0
+    place: int = 0
+    party: frozenset[int] = frozenset()
+
+
 @dataclass(frozen=True)
 class Play:
     land: int
@@ -48,7 +55,7 @@ class Play:
     win: float = 0              # the chance to win
     prize: float = 0            # gold for the land itself, 0 if we must not touch it
     then: tuple[tuple[int, float], ...] = ()        # the lands they could take after it, and the gold each adds: see look_ahead.py
-    after: Callable[[tuple[Play, ...]], float] | None = field(default=None, compare=False, repr=False)     # the gold of what follows several plays
+    after: Callable[[tuple[Play, ...]], Later] | None = field(default=None, compare=False, repr=False)     # what may follow several plays
 
     @property
     def total(self) -> float:
@@ -142,10 +149,15 @@ def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Targ
     return [p for p in plays(m, parties, worth_of) if p.win >= m.dials.sure or m.f.turn + p.months > m.dials.early]
 
 
-def altogether(chosen: tuple[Play, ...]) -> float:
-    """What these plays bring, with what may follow all of them if the plan looks ahead: no land counts twice, not even later."""
+def later(chosen: tuple[Play, ...]) -> Later:
+    """What may follow all of these plays, if the plan looks ahead: no land counts twice, not even later."""
     after = next((p.after for p in chosen if p.after), None)
-    return sum(p.worth for p in chosen) + (after(chosen) if after else 0)
+    return after(chosen) if after else Later()
+
+
+def altogether(chosen: tuple[Play, ...]) -> float:
+    """What these plays bring, now and later."""
+    return sum(p.worth for p in chosen) + later(chosen).gold
 
 
 def best(options: list[Play]) -> list[Play]:
@@ -177,21 +189,26 @@ def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter])
 
 
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
-    """Attack, or go to where the others will be. Who is there already waits for them."""
+    """Attack, or go to where the others will be."""
     m.claimed.add(p.land)
     team = [c for x in parties for c in x.team]
     if not p.months:
         return (army_moves.attack if any(m.f.army(c) for c in team) else army_moves.slip)(m, team, p.land)
+    if any(x.late for x in parties):                # the plans come with the best first, and that is the one to note
+        m.memory.setdefault("massing", [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
+    gather(m, p.meet, parties)
+
+
+def gather(m: Month, meet: int, parties: list[Party]) -> None:
+    """Go to where the others will be. Who is there already waits for them."""
     go, fetch = Range(m), {x.land for x in parties if x.late}
     for x in parties:
-        way = go.paths(p.meet, x.team, x.recruits)
+        way = go.paths(meet, x.team, x.recruits)
         for c in x.team:
-            if c.unit.province == p.meet or c.unit.province in fetch:        # whoever is with the recruits waits for them
+            if c.unit.province == meet or c.unit.province in fetch:        # whoever is with the recruits waits for them
                 m.moved.add(c.number)
             else:
                 m.all([c], "move", to=way[c.unit.province][1])
-    if fetch:                                       # the plans come with the best first, and that is the one to note
-        m.memory.setdefault("massing", [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
 
 
 def war(m: Month) -> None:
@@ -214,6 +231,9 @@ def war(m: Month) -> None:
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")
+    then = later(tuple(m.chosen))
+    gather(m, then.place, [parties[i] for i in sorted(then.party)])          # who is to join an army next month has to be there
+    m.mark("join")
     for team in teams:
         if unit_strength.men(m.view, team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
             army_moves.ONWARD(m, team)
