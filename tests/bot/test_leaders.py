@@ -43,10 +43,39 @@ def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():
     assert [a["who"] for a in assign_leaders.muster(view)] == [2, 3]                             # among equals the bigger army is filled up
 
 
+def test_health_counts_for_a_captain_and_so_does_how_many_he_can_take():
+    """A Wolf Lord leads 100 and a Herse 50, but has a third of his health."""
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    assert [a["who"] for a in assign_leaders.muster(view)] == [2]
+    assert commander_skills.wins(herse, ((giant, 10),)) < commander_skills.wins(wolf_lord, ((giant, 15),))
+
+
+def test_a_second_army_is_worth_more_than_filling_up_a_nearly_full_one():
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * (45 if c.number == 2 else 0)
+    assert [a["who"] for a in assign_leaders.muster(view)] == [1]
+    wins = lambda captain, many: commander_skills.wins(captain, ((giant, many),))                                               # noqa: E731
+    assert wins(herse, 45) + wins(wolf_lord, 15) > wins(herse, 50) + wins(wolf_lord, 10)
+
+
+def test_a_captain_takes_all_that_he_can_lead():
+    general = 418
+    assert game_tables.kind(general).leads == 100
+    people = [someone(n, general, 4) for n in (1, 2)]
+    assert len(assign_leaders.muster(realm(*people, idle={4: 100}, nation=71))) == 1
+    assert len(assign_leaders.muster(realm(*people, idle={4: 101}, nation=71))) == 2
+
+
 def test_soldiers_who_fly_go_to_a_captain_who_flies():
     commander, tempest, warrior, militia = 36, 1287, 131, 30
     view = realm(someone(1, commander, 4), someone(2, tempest, 4), idle={4: 20}, nation=71)
-    assert commander_skills.brings_home(game_tables.kind(commander)) > commander_skills.brings_home(game_tables.kind(tempest))
+    assert commander_skills.wins(commander, ((warrior, 20),)) > commander_skills.wins(tempest, ((warrior, 20),))
     for kind, first in ((warrior, 2), (militia, 1)):                                            # men on foot get the one in better armour
         for u in view.orders.units.values():
             u.kind = kind
