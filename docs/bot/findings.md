@@ -352,6 +352,7 @@ An army of the bot used to go one land a month (`marching=step`), although the g
 - **This found a fault.** 34 far marches never started, 16 of them attacks, and 3 of these armies were missed in a joint attack that was lost without them. 33 had mammoths, which walk, and one was a lone rider. All went out of the capital, through it or into it.
   The bot took the ground from the map file, where that capital is a plain. In the game it is a highland, 3 points dearer to leave and to enter for whoever has no wings.
 - **With the ground from the turn file** all 34 are known to be out of reach, and every march that did happen still counts as in reach. 12 other armies stood at home afterwards because they had arrived, lost their battle and fled.
+- **Still open:** 30 games of Caelum and 30 of Jotunheim, each played with `full` and with `step`, as a check that nobody loses land or battles by it.
 - **Followers and home:** nobody was left behind at the start of a far march. Whether home lies open longer cannot be told from these games, where Caelum had no rival. 416 of 420 far attacks met their enemy, and 396 of those were won.
 
 ## Battle orders

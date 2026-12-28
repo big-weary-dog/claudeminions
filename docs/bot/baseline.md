@@ -42,7 +42,7 @@ Lands at the start of the month; ± is two standard errors, by start.
 | 4. Armies larger than needed | 0.5 to 1.5 lands, a guess | Weak | `choose_attacks.py` |
 | 5. Gold saved for the second fort | Gold seen; at most 3 lands, probably far less | Lands unknown | `building.py`, `budget.py` |
 
-**2. Behind the front.** Share of army-months with no free land next door: bench 22% in months 7 to 9 and 44% in 10 to 12; roomy 12% and 30%. Most stand one step from the front, a third to a half in the capital. An army marches one land a month, whoever is in it.
+**2. Behind the front.** Share of army-months with no free land next door: bench 22% in months 7 to 9 and 44% in 10 to 12; roomy 12% and 30%. Most stand one step from the front, a third to a half in the capital. An army marches one land a month, whoever is in it. (Since changed: armies now go [as far as the game lets them](findings.md#armies-go-as-far-as-the-game-lets-them). The shares here are from before.)
 - bench_b seed 3, Arcoscephale, month 9: 111 men in land 31 march to meet others for land 10.
 - roomy_c seed 3, Pythium, month 10: 103 men in land 102 march for land 133.
 

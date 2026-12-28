@@ -119,7 +119,9 @@ def play(args) -> None:
                           "fights": [p for p, s in fought.items() if c["nation"] in s]}
                 cases.append({"seed": seed, "turn": done.turn - 1, "marches": sent, "refused": done.refused,
                               "mine": {n: sorted(v.mine) for n, v in views.items()},
-                              "cold": {n: r.cold for v in views.values() for n, r in v.reports.items() if r.cold is not None}})
+                              "cold": {n: r.cold for v in views.values() for n, r in v.reports.items() if r.cold is not None},
+                              # as the game has it, which for a capital is not what the map file says
+                              "ground": {n: v.terrain[n] for v in views.values() for n, r in v.reports.items() if r.ground is not None}})
                 print(f"seed {seed} month {done.turn - 1}: {len(sent)} marches, {sum(c['stands'] == c['to'] for c in sent)} arrived, "
                       f"{sum(map(len, done.refused.values()))} refused {done.ended}", flush=True)
                 if done.ended:
@@ -181,6 +183,7 @@ def games() -> list[tuple[travel.Lands, dict]]:
         whole = travel.Lands({int(k): v for k, v in g["links"].items()}, {int(k): v for k, v in g["terrain"].items()},
                              {frozenset((a, b)): v for a, b, v in g["borders"]}, set(), 0, set(g["blocked"]))
         out += [(replace(whole, mine=set(m["mine"][str(c["nation"])]), turn=c["month"],
+                         terrain=whole.terrain | {int(n): bits for n, bits in m.get("ground", {}).items()},
                          cold={int(n): much for n, much in m.get("cold", {}).items()}), c)
                 for m in g["months"] for c in m["marches"]]
     return out
