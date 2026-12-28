@@ -48,6 +48,7 @@ class Play:
     win: float = 0              # the chance to win
     prize: float = 0            # gold for the land itself, 0 if we must not touch it
     then: tuple[tuple[int, float], ...] = ()        # the lands they could take after it, and the gold each adds: see look_ahead.py
+    after: Callable[[tuple[Play, ...]], float] | None = field(default=None, compare=False, repr=False)     # the gold of what follows several plays
 
     @property
     def total(self) -> float:
@@ -142,13 +143,9 @@ def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Targ
 
 
 def altogether(chosen: tuple[Play, ...]) -> float:
-    """What these plays bring. A land that several could take later counts for the one who gains most by it."""
-    now, later = {p.land for p in chosen}, {}
-    for p in chosen:
-        for land, gold in p.then:
-            if land not in now:
-                later[land] = max(gold, later.get(land, 0))
-    return sum(p.worth for p in chosen) + sum(later.values())
+    """What these plays bring, with what may follow all of them if the plan looks ahead: no land counts twice, not even later."""
+    after = next((p.after for p in chosen if p.after), None)
+    return sum(p.worth for p in chosen) + (after(chosen) if after else 0)
 
 
 def best(options: list[Play]) -> list[Play]:
