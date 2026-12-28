@@ -60,7 +60,6 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 ### What the bot gets wrong about morale
 
 The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure was the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knew neither the leader nor the mounts. Now the forecast reads the new rules: see the next section.
-The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure is the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knows neither the leader nor the mounts, and nothing reads the new rules yet.
 
 - **Real squads are braver than it thinks, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also make up for other faults. What misleads it is that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
 - **The leader is one cause, mounts are another.** Under a Friar Marignon's Crossbowmen (11) fight with 10; under a Commander of Ulm Infantry of Ulm (10) fight with 12.
