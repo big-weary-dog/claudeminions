@@ -817,7 +817,8 @@ The last two rows take both runs with dominion together. All steps are of the sa
 |---|---|
 | 1,917 fights of armies of one sort | void as proof that the odds are off |
 | the first round of the 500 refused attacks (won 43%) | void, replaced by the table above |
-| rounds on javelins, holding or attacking, near or forward; the 960 on orders; fliers in several squads | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
+| rounds on javelins, holding or attacking, near or forward; the 960 on orders | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
+| fliers in several squads | void, replaced by [new fights](#flyers-in-several-squads) |
 | weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
 
 The tables behind the forecast come from recorded attacks, so the usual dominion is built into their level. It is not counted twice, though the forecast now asks whose dominion a land has: over the 463 recorded attacks made, with our dominion in 82% of the lands, the edge of the fight played through is 0.02 higher than before (0.04 higher with it, 0.06 lower without).
