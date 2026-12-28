@@ -147,8 +147,18 @@ def test_a_god_gets_the_best_build_the_game_accepts(affords, tmp_path, monkeypat
     pretender.remember([offer])
     again = pretender.Offer(61)
     assert again.settled and (again.forms[0], again.fits) == (offer.forms[0], affords)
+    assert not pretender.Offer(61, god="imprisoned").settled                     # another god is asked about by itself
     again.hear(False)                                                            # an update of the game changed its price
     assert not again.settled
+
+
+@needs_game
+def test_the_god_of_our_test_games_sleeps_and_likes_the_climate_his_nation_likes():
+    from claudeminions.dominions import pretender
+
+    assert [pretender.climate(n) for n in (80, 63, 60)] == [2, -3, 0]
+    for n in (80, 63, 60):
+        assert {(b.wakes, b.cold) for b in pretender.builds(n, "imprisoned")} == {(pretender.IMPRISONED, pretender.climate(n))}
 
 
 @needs_game

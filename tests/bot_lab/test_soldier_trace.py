@@ -94,7 +94,7 @@ def test_a_watched_bot_gives_the_same_orders(tmp_path):
     from claudeminions.dominions.hosted_game import Match
 
     world = export(forge_one(MapConfig(seed=5, players=2, provinces_per_player=10, candidates=1, winter=False)), tmp_path / "maps", winter=False).folder
-    match = Match.create(tmp_path / "game", world, [60, 63], seed=3, own_god=False)
+    match = Match.create(tmp_path / "game", world, [60, 63], seed=3, god="imprisoned")
     bots, watches = {n: Bot(STEWARD, n, {}) for n in (60, 63)}, {n: soldier_trace.Watch() for n in (60, 63)}
     for _ in range(6):
         for n, bot in bots.items():

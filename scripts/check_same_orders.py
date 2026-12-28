@@ -51,7 +51,7 @@ def record(args) -> None:
     for at, world in enumerate(map(Path, args.maps)):
         who, months = measured_game.nations(world, args.seed), []
         with tempfile.TemporaryDirectory(prefix="same_", ignore_cleanup_errors=True) as place:
-            match = Match.create(Path(place) / "game", world, who, seed=args.seed, own_god=False)
+            match = Match.create(Path(place) / "game", world, who, seed=args.seed, god="imprisoned")
             bots = {n: Bot(temper(SEATS[(i + at) % len(SEATS)]), args.seed + n, {}) for i, n in enumerate(who)}
             for _ in range(args.months):
                 turns = {}

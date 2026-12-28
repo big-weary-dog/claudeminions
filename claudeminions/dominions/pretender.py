@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,8 +17,9 @@ from .game_tables import PATHS
 from .order_file import KIND, MASK, UNIT, checksum
 
 NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nation's keys for the gods it may have
+CLIMATE = 705                              # a nation's key for the cold it likes, heat below zero
 MOVES = 1
-FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {nation: [form, build]}
+FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {"nation god": [form, build]}
 DOMINION, MAGIC, SCALES, WAKES, BLESSING = 153, 154, 207, 214, 226    # counted from the end of the god's name
 AWAKE, DORMANT, IMPRISONED = 0, 1, 2       # as the file says when the god wakes. To the game's 600 points: 150 more, nothing, 200 back
 # for gods of scripted rivals
@@ -36,13 +37,32 @@ class Build:
     growth: int = 0
     luck: int = 0
     magic: int = 0
-    cold: int | None = None                # heat below zero; None leaves it as in the saved god
+    cold: int | None = None                # heat below zero; None leaves it as in the saved god, which may be the wrong one
     wakes: int = AWAKE                     # ours stay at home in any case, so an early god only studies there
 
 
 # What most nations do well with, best first: money and resources pay for the armies. The game says which one a god can afford.
-BUILDS = (Build(6, growth=2), Build(6, growth=1), Build(6), Build(5), Build(5, production=2), Build(5, luck=-1), Build(5, luck=-2),
-          Build(5, luck=-2, magic=-1), Build(4, production=1, luck=-2, magic=-1), Build(3, 2, 1, luck=-2, magic=-1))
+AWAKE_BUILDS = (Build(6, growth=2), Build(6, growth=1), Build(6), Build(5), Build(5, production=2), Build(5, luck=-1), Build(5, luck=-2),
+                Build(5, luck=-2, magic=-1), Build(4, production=1, luck=-2, magic=-1), Build(3, 2, 1, luck=-2, magic=-1))
+# A step of order, production, growth or magic costs 40 of the 600 points, and so does each step towards the climate a nation likes: far off, the game
+# pays back 120 at most. Such a step is worth 5% income, one of order or production 3% and more men, one of growth 1% and more people every
+# month, one of magic a point of research for each mage. A god who sleeps for years pays for nearly all of it. What is left goes into dominion,
+# which carries the scales into new lands. No blessing.
+IMPRISONED_BUILDS = tuple(Build(d, growth=g, magic=m, wakes=IMPRISONED) for d, g, m in
+                          ((8, 3, 3), (7, 3, 3), (6, 3, 3), (6, 3, 2), (6, 3, 1), (6, 3, 0), (5, 3, 0), (5, 2, 0), (5, 1, 0), (5, 0, 0)))
+# "awake": for rivals in a story, in the climate of the saved god. "imprisoned": for games that test the bot, which must expand without any help
+GODS = {"awake": AWAKE_BUILDS, "imprisoned": IMPRISONED_BUILDS}
+
+
+@lru_cache(None)
+def climate(nation: int) -> int:
+    """The cold this nation likes, heat below zero."""
+    return next((v for k, v in game_tables.nation(nation).values if k == CLIMATE), 0)
+
+
+def builds(nation: int, god: str) -> tuple[Build, ...]:
+    """What a *god* of `GODS` could give this nation, best first."""
+    return tuple(replace(b, cold=climate(nation)) for b in GODS[god]) if god == "imprisoned" else GODS[god]
 
 
 @lru_cache(None)
@@ -69,14 +89,18 @@ def forms(nation: int) -> list[game_tables.Kind]:
 class Offer:
     """Finds a nation the best build its god can afford, by asking the game: a few tries, each time halving what is left."""
 
-    def __init__(self, nation: int, own: bool = False):
-        self.nation = nation
+    def __init__(self, nation: int, own: bool = False, god: str = "awake"):
+        self.nation, self.kind, self.builds = nation, god, builds(nation, god)
         self.forms = [None, *forms(nation)] if own else list(forms(nation))      # None is the saved god just as it is
-        self.best, self.fits = 0, len(BUILDS)                                    # the best build not ruled out, the best that fits
-        form, build = _found().get(str(nation), (0, 0))
-        if not own and build < len(BUILDS) and any(f.number == form for f in self.forms):
+        self.best, self.fits = 0, len(self.builds)                               # the best build not ruled out, the best that fits
+        form, build = _found().get(self.key, (0, 0))
+        if not own and build < len(self.builds) and any(f.number == form for f in self.forms):
             self.forms = [*(f for f in self.forms if f.number == form), *(f for f in self.forms if f.number != form)]
             self.best = self.fits = build
+
+    @property
+    def key(self) -> str:
+        return f"{self.nation} {self.kind}"
 
     @property
     def settled(self) -> bool:
@@ -84,22 +108,22 @@ class Offer:
 
     @property
     def _next(self) -> int:
-        return self.fits if self.settled else len(BUILDS) - 1 if self.fits == len(BUILDS) else (self.best + self.fits) // 2
+        return self.fits if self.settled else len(self.builds) - 1 if self.fits == len(self.builds) else (self.best + self.fits) // 2
 
     def god(self, saved: bytes, name: str = "") -> bytes:
-        return reseat(saved, self.nation, self.forms[0], name, BUILDS[self._next]) if self.forms[0] else saved
+        return reseat(saved, self.nation, self.forms[0], name, self.builds[self._next]) if self.forms[0] else saved
 
     def hear(self, accepted: bool) -> None:
         """What the game said to the last god."""
         at = self._next
         if self.settled:                                                         # it was fine once, and is no more
-            self.best, self.fits = (0, len(BUILDS)) if not accepted else (self.best, self.fits)
+            self.best, self.fits = (0, len(self.builds)) if not accepted else (self.best, self.fits)
         elif accepted:
             self.fits = at if self.forms[0] else 0
-        elif at < len(BUILDS) - 1:
+        elif at < len(self.builds) - 1:
             self.best = at + 1
         else:                                                                    # not even with the poorest build
-            self.forms, self.best, self.fits = self.forms[1:], 0, len(BUILDS)
+            self.forms, self.best, self.fits = self.forms[1:], 0, len(self.builds)
 
 
 def _found() -> dict[str, list[int]]:
@@ -111,7 +135,7 @@ def _found() -> dict[str, list[int]]:
 
 def remember(offers: list[Offer]) -> None:
     """Keep what the game accepted, so that the next game with these nations starts at once."""
-    new = {str(o.nation): [o.forms[0].number, o.fits] for o in offers if o.settled and o.forms[0]}
+    new = {o.key: [o.forms[0].number, o.fits] for o in offers if o.settled and o.forms[0]}
     old = _found()
     if any(old.get(n) != x for n, x in new.items()):
         FOUND.parent.mkdir(parents=True, exist_ok=True)
