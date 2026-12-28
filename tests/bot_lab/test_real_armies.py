@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.battles.staged_battles import HEAD, StageError
+from claudeminions.battles.staged_battles import HEAD, StageError, mark
 from claudeminions.bot_lab import real_armies
 from claudeminions.bot_lab.army_drills import Army
 from claudeminions.bot_lab.real_armies import MADE, REFUSED, Attack, Fought
@@ -91,7 +91,7 @@ def test_a_book_of_another_stage_is_refused(tmp_path):
     for dominion in (True, False):
         with pytest.raises(StageError):
             real_armies.results([a], book, dominion)
-    book.write_text(json.dumps(row | {"dominion": False}) + "\n")
+    book.write_text(json.dumps(row | mark(False)) + "\n")
     assert real_armies.results([a], book, False) == [Fought(a, True)]
     with pytest.raises(StageError):
         real_armies.results([a], book)

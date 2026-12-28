@@ -132,7 +132,7 @@ def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers
                     continue
                 (i, t), b = jobs[at], result.battle
                 fell = [(name, side, n) for (name, side), n in b.fallen().items()]
-                out.write(json.dumps({"number": i, "time": t, "bout": asdict(bouts[i]), "won": b.winner == LEFT, "dominion": stage.dominion,
+                out.write(json.dumps({"number": i, "time": t, "bout": asdict(bouts[i]), "won": b.winner == LEFT, **staged_battles.mark(stage.dominion),
                                       "start": {s: dict(c) for s, c in b.start.items()}, "fell": fell}) + "\n")
                 with gzip.open(logs / f"{i}_{t}.gz", "wt", encoding="utf-8") as z:
                     z.write("\n".join(b.lines))

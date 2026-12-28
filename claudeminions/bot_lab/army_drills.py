@@ -26,7 +26,7 @@ from types import SimpleNamespace
 from statistics import mean, stdev
 
 from ..battles import matchups, unit_roles
-from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by, same_stage
+from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by, mark, same_stage
 from ..bot.questions.land_production import Means
 from ..bot.decisions import formations
 from ..bot.decisions.month import Month
@@ -239,7 +239,7 @@ class Range:
                     fell = result.battle.fallen()
                     dead = sum(min(n, fell[game_tables.kind(k).name, "attacker"]) * game_tables.gold(k) for k, n in _counts(army).items())
                     self.known[key] = bout = Bout(result.battle.winner == LEFT, round(dead / max(1, army.gold), 3))
-                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost, "dominion": self.stage.dominion}) + "\n")
+                    out.write(json.dumps({"army": key[0], "foe": key[1], "won": bout.won, "lost": bout.lost, **mark(self.stage.dominion)}) + "\n")
                 out.flush()
 
     def bouts(self, army: Army, foes: Iterable[int] | None = None) -> dict[int, Bout]:

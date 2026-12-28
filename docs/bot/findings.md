@@ -146,7 +146,7 @@ Attacks by the chance they were given, stated → won, their number in brackets:
 
 - **It is not in the bot.** The trial is to be played again on new starts once the forecast has been learned again.
 - **For Caelum it says too much.** It sent 119 armies of less than 45 men instead of 40. They were given 80% and won 71%. Gold in Caelum's living soldiers fell by 16 to 23%.
-- **The stage wins fights of Caelum that games lose.** Its real attacks were staged once each, with the same men, captains and garrisons. Of those before, 95% were won in both. Of the new ones, 86% were won in the games
+- **The stage wins fights of Caelum that games lose.** The cause is found and mended: [the garrisons stood in the wrong places](#why-staged-fights-were-easier-than-the-same-fights-in-games). Its real attacks were staged once each, with the same men, captains and garrisons. Of those before, 95% were won in both. Of the new ones, 86% were won in the games
   and 95% on the stage (+9 ± 4 points; +19 ± 9 for less than 45 men). So a share won on the stage by small Caelum armies is an upper limit.
 - **A lead: raw recruits.** Armies whose soldiers had served a month or less won 76% in the games and 92% on the stage (121 fights, +16 ± 8). The stage gives everybody four months of experience.
   Many ways to split these fights were looked at, and it is not all of the gap.
@@ -643,6 +643,30 @@ The last two rows take both runs with dominion together. All steps are of the sa
 | weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
 
 The tables behind the forecast come from recorded attacks, so the usual dominion is built into their level. It is not counted twice, though the forecast now asks whose dominion a land has: over the 463 recorded attacks made, with our dominion in 82% of the lands, the edge of the fight played through is 0.02 higher than before (0.04 higher with it, 0.06 lower without).
+
+### Why staged fights were easier than the same fights in games
+
+**The garrisons stood in the wrong places.** The game lines up independents side by side and close together, each commander with a squad of his own a few squares before him. Whoever comes out of a map file stands anywhere, up to 19 squares off, and every commander stood in the middle at 0, 0. Armies of small flyers took such garrisons apart piece by piece. `garrison_lines.py` now puts them where the game would.
+
+2,178 attacks of whole games were staged again with the same men, those by the forecast in use and those by [the one learned from staged fights](#a-forecast-learned-from-staged-fights-land-for-jotunheim-none-for-caelum). Each once, and the 379 that were stated under 85% or made by a small army (Caelum under 45 men, Jotunheim under 13) three times or more, except in the column with dominion. The numbers are the share won on the stage minus that in the games. ± is two standard errors.
+
+| | Attacks | Won in games | As the stage was | Garrison as in games | + our dominion only where it was | + real months of service |
+|---|---|---|---|---|---|---|
+| Caelum | 813 | 89.9% | +3.4 ± 2.0 | +0.1 ± 1.8 | -2.6 ± 2.5 | -0.2 ± 1.8 |
+| chosen by the forecast in use | 404 | 95.3% | +0.6 ± 2.1 | -1.5 ± 1.9 | -4.2 ± 2.7 | -1.3 ± 2.0 |
+| by the new one | 409 | 84.6% | +6.2 ± 3.4 | +1.8 ± 3.1 | -1.0 ± 4.1 | +1.0 ± 3.1 |
+| under 45 men | 142 | 72.5% | +9.7 ± 7.4 | +1.8 ± 6.4 | -1.4 ± 8.0 | +0.9 ± 6.2 |
+| stated under 85% | 134 | 67.2% | +9.9 ± 8.1 | -3.4 ± 7.0 | -9.0 ± 9.3 | -2.2 ± 7.4 |
+| Jotunheim | 1,280 | 97.5% | -0.3 ± 0.8 | -0.6 ± 0.9 | -0.9 ± 1.1 | -0.7 ± 1.0 |
+| under 13 men | 166 | 91.0% | -3.9 ± 3.7 | -4.8 ± 3.7 | -6.9 ± 6.1 | -3.6 ± 4.1 |
+
+- **The places alone close the gap.** Between the two stages Caelum wins 3.3 ± 1.7 less, 13 ± 5 less where the odds are close, and Jotunheim 0.2 ± 0.7.
+- **Months of service and dominion cancel out.** The stage gives everybody four months and us dominion everywhere. Really a third of Caelum's lands lack it and recruits have a month or two, but veterans have many. A forecast learned on this stage needs to know neither.
+- **What is left:** Jotunheim's armies of up to 12 men still win 4 or 5 points more in games than staged. Not explained.
+- 85 attacks could not be staged alike, 54 of Caelum's and 31 of Jotunheim's, mostly because soldiers of the garrison had no leader or had too many types for one. Caelum won 96% of its own in games, Jotunheim 87%.
+- The repaired stage knows only types and numbers and shares out the men itself. On the same attacks it is off by -0.2 ± 2.1 for Caelum (small armies -0.9 ± 7.0, large ones 0.0 ± 2.0) and -0.5 ± 0.9 for Jotunheim. A first version gave every squad as many men and was too hard for Caelum by 2.2 ± 2.2; in games the squads of one type are uneven. That was changed after a look at these fights, so they are no independent check of it.
+- **In doubt until staged again: every earlier staged fight against independents,** above all where places matter: [what captains are worth](#the-captain-decides-the-fight) and [where they go](#where-a-captain-goes-in-battle), formations and orders ([battle orders](#battle-orders)), and whatever was found about flyers. The two sides of a comparison stood on the same stage, so their difference is safer than the shares won. The forecasts learned from staged fights, and their checks, share the fault.
+- Books say now on which stage they were fought. Unlike ones are refused.
 
 ### What the scouted garrison costs, and why more scouts would not pay
 

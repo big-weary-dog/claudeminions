@@ -101,6 +101,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/battle_lines.py` | How armies line up and what orders mean |
 | `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
+| `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |
 | `battles/battle_recorder.py` | Where every soldier stood, recorded from the running game |
 | `battles/recorded_film.py` | A film from a recording |
