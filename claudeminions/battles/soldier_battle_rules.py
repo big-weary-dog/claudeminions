@@ -200,7 +200,7 @@ class Field:
         return found[int(self.dice.random.random() * len(found))]
 
     def _goal(self, man: Man) -> Man | None:
-        """The squad goes for one enemy; whoever comes close looks for one of their own."""
+        """The squad goes for one enemy, by the game's rules (*herd*) to the end; by the others whoever comes close looks for one of their own."""
         squad = man.squad
         if self.rules.herd and not squad.chief:
             if self.now >= squad.told + TOLD or squad.aim is None or not squad.aim.up:

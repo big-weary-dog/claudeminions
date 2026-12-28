@@ -275,6 +275,18 @@ def test_those_told_to_hold_stand_for_two_rounds_but_the_undisciplined_go_at_onc
     assert not any(seen(WILD, TAMER, 2 * BLOW)[1])                  # on a tight rein they hold like the others
 
 
+def test_one_undisciplined_soldier_takes_the_orders_from_his_whole_squad_except_to_fire():
+    def order(kinds, given, joined):
+        ours = [Squad(k, 5, "line", order=given) for k in kinds]
+        plan = soldier_battle.drawn_up(ours, [LEADER], {HEAVY: 5}, [LEADER], GAME, [0] * len(ours), random.Random(1), joined)
+        return [s[2] for s, _ in plan[:len(ours)]]
+
+    assert order([HEAVY, WILD], "hold and attack", [0, 0]) == ["attack", "attack"]
+    assert order([HEAVY, WILD], "hold and attack", [0, 1]) == ["hold and attack", "attack"]
+    for given in ("fire", "fire and keep distance"):
+        assert order([WILD], given, [0]) == [given]
+
+
 def test_a_whole_squad_goes_for_the_enemy_closest_to_its_first_soldier():
     squads = [((body(HEAVY), side, "attack", "closest", False, 0, False, None), places)
               for side, places in ((0, [(20, 10), (20, 30)]), (1, [(24, 10), (24, 30)]))]

@@ -42,7 +42,8 @@ The log gives the distance of every squad of the attacker from the enemy it goes
   [findings.md](../bot/findings.md).
 - The undisciplined do not hold. They go at once, at their full pace: 75 of 82 such squads, against 52 of 1,783 others. So a few Salamanders or
   Revelers in an army meet the garrison alone, while the others still stand. The manual says it too: they take no orders and always
-  skirmish, unless the leader has `undisleader`. (That exception, and the formation, are from the manual, not measured.)
+  skirmish, unless the leader has `undisleader`, and one of them in a mixed squad makes the whole squad so. (The formation, the exception and the
+  mixed squad are from the manual, not measured.) Those told to fire do shoot; the simulator lets them keep both orders to fire.
 - Garrisons go at once, at the pace of their type.
 - A squad goes for the enemy closest to its first soldier, and all of it for that one. It is told anew about every 1,250 ticks, in the fight too.
 

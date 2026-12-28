@@ -71,7 +71,7 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
             nerve = has - sum(body(k).morale * n for k, n in men.items()) / men.total()
         form, order, target = s.formation, s.order, s.target
         if j in wild:
-            form, order, target = "skirmish", order if order == "fire" else "attack", "closest"
+            form, order, target = "skirmish", order if order.startswith("fire") else "attack", "closest"
         add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, form, order, target, False, nerve, first if first < i else None)
     for kind in captains:
         add(kind, 1, 0, LEFT + STAY[0], middle + STAY[1], "box", "stay behind troops", "closest", True, OUR_GROUND * rules.hearts)
