@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ...battles import battle_forecast, quick_battle, soldier_battle, unit_roles
 from ...dominions import game_tables
-from .. import best_party
-from ..best_party import Means, Men
 from . import unscouted_lands
+from .land_production import Means
 
 if TYPE_CHECKING:
     from ...battles.staged_battles import Squad
 
+Men = dict[int, int]
 Garrison = tuple[Sequence[int], Sequence[tuple[int, int]]]      # the commanders, and (kind, number) of the soldiers
 
 LAND = 500              # gold: what a land is worth: 400 and eight months of a plain land's income, as for the plan of the armies (decisions/choose_attacks.py)
@@ -83,9 +83,37 @@ def row(win: float, lost: float) -> tuple[float, float]:
     return win * fights, fights
 
 
+def single_use(kind: int) -> bool:
+    """Gladiators go home after one battle, won or lost. In recorded games 34 were hired, 34 were there the month after, and none after that."""
+    return "singlebattle" in game_tables.kind(kind).abilities
+
+
+def used(men: Men, prices: Mapping[int, int], gold: float, have: Means) -> dict[str, float]:
+    """The share of each limit that a purchase uses up."""
+    kinds = [(game_tables.kind(k), n) for k, n in men.items()]
+    return {"gold": sum(prices[k.number] * n for k, n in kinds) / max(1, gold),
+            "resources": sum(k.arms * n for k, n in kinds) / max(1, have.arms),
+            "points": sum(k.points * n for k, n in kinds) / max(1, have.points),
+            "holy": sum(k.holy * n for k, n in kinds) / max(1, have.holy)}
+
+
+def filled(men: Men, kind: int, prices: Mapping[int, int], gold: float, have: Means) -> Men:
+    """As many more of this kind as the limits allow."""
+    k, men = game_tables.kind(kind), dict(men)
+    kinds = [(game_tables.kind(x), n) for x, n in men.items()]
+    room = [(gold - sum(prices[x.number] * n for x, n in kinds), prices[kind]), (have.arms - sum(x.arms * n for x, n in kinds), k.arms),
+            (have.points - sum(x.points * n for x, n in kinds), k.points), (have.holy - sum(x.holy * n for x, n in kinds), k.holy)]
+    more = min([int(left // each) for left, each in room if each] or [0])
+    if limit := k.value(game_tables.LIMIT):
+        more = min(more, limit - men.get(kind, 0)) if limit > 0 else more
+    if more > 0:
+        men[kind] = men.get(kind, 0) + more
+    return men
+
+
 def rated(men: Men, prices: Mapping[int, int], leads: int, win: float, lost: float) -> Party:
     gold = sum(prices[k] * n for k, n in men.items())
-    once = sum(prices[k] * n for k, n in men.items() if best_party.single_use(k)) / max(1, gold)
+    once = sum(prices[k] * n for k, n in men.items() if single_use(k)) / max(1, gold)
     lost = lost + (1 - lost) * once
     lands, fights = row(win, lost)
     return Party(men, leaders(men, leads), gold, win, lost, lands, LAND * lands - gold * min(1.0, lost * fights))
@@ -141,7 +169,7 @@ def filler(prices: Mapping[int, int], gold: float, have: Means, most: int) -> Ca
     """A function that adds as many of a kind as gold, resources, points and leaders allow, or only a share of that."""
     def fill(kind: int, share: float = 1.0, to: Men | None = None) -> Men:
         to = to or {}
-        n = best_party.filled(to, kind, dict(prices), gold, have).get(kind, 0) - to.get(kind, 0)
+        n = filled(to, kind, dict(prices), gold, have).get(kind, 0) - to.get(kind, 0)
         n = int(min(n, most - sum(to.values())) * share)
         return to | {kind: to.get(kind, 0) + n} if n > 0 else dict(to)
     return fill

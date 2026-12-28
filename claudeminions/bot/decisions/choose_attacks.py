@@ -174,7 +174,7 @@ def next_levy(m: Month) -> Counter:
     v = m.view
     if v.home not in v.mine:
         return Counter()
-    return Counter(choose_soldiers.BUYER(m, v.home, int(m.dials.levy * land_production.income(v)), m.elite))
+    return Counter(choose_soldiers.levy(m, v.home, int(m.dials.levy * land_production.income(v)), m.elite))
 
 
 def gathered(m: Month, teams: list[list[Commander]], levy: Counter) -> list[Party]:
@@ -214,7 +214,7 @@ def war(m: Month) -> None:
     m.mark("guard")
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
-    parties, worth_of = gathered(m, teams, next_levy(m)), land_worth.PRIZE(m)
+    parties, worth_of = gathered(m, teams, next_levy(m)), land_worth.worth(m)
     options = PLAN(m, parties, worth_of)
     m.parties = parties
     m.chosen = best(options)

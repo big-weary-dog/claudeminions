@@ -7,10 +7,9 @@ import pytest
 from dominions.test_order_files import needs_game, order_file, unit
 
 from claudeminions.battles import matchups, unit_roles
-from claudeminions.bot import recruiting_plan
-from claudeminions.bot.best_party import Means
 from claudeminions.bot.decisions import assign_leaders, choose_soldiers
 from claudeminions.bot.questions import commander_skills, land_production, leaderless_soldiers, options, situation, unit_strength
+from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables, order_file as o, plain_orders
 from claudeminions.dominions.install import find_install
 
@@ -162,15 +161,3 @@ def test_who_cannot_be_equipped_this_month_stands_behind_those_who_can():
 def test_a_commander_is_equipped_before_the_soldiers_he_is_hired_for():
     have = land_production.beside(Means(100, 50, 1), CHIEF)
     assert (have.arms, have.points, have.holy) == (100 - game_tables.kind(CHIEF).arms, 50, 1)
-    shop = recruiting_plan.Shop(3, {SPEARMAN: 10}, {CHIEF: 30}, Means(5 * game_tables.kind(SPEARMAN).arms + game_tables.kind(CHIEF).arms, 1000, 1))
-    seen = []
-    recruiting_plan.recruit([shop], recruiting_plan.Need(500, []), lambda prices, gold, about, chief, foes: seen.append(about.arms) or {})
-    assert seen == [pytest.approx(recruiting_plan.MONTHS * 5 * game_tables.kind(SPEARMAN).arms)]
-
-
-def test_the_best_basket_leaves_no_gold_where_one_by_one_does():
-    """One by one, whoever is cheap in gold takes the resources that a dearer and better one would need."""
-    prices, have = {ICECLAD: 15, MAMMOTH: 120, GUARD: 20}, Means(4 * game_tables.kind(MAMMOTH).arms + game_tables.kind(GUARD).arms, 200, 3)
-    one_by_one, (lots, _) = choose_soldiers.raised(prices, 500, have), choose_soldiers.fullest([(prices, have, None)], 500)
-    assert lots[0] == {MAMMOTH: 4, GUARD: 1}
-    assert one_by_one.get(MAMMOTH, 0) < 4

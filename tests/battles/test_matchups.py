@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.battles import matchups
-from claudeminions.bot.best_party import Means
+from claudeminions.bot.questions.land_production import Means
 from claudeminions.bot.decisions import choose_soldiers
 from claudeminions.bot.questions import garrisons, land_production, recruitable_units
 from claudeminions.dominions import game_tables

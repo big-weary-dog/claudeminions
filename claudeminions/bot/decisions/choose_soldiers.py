@@ -1,24 +1,15 @@
 """Which soldiers to buy with what a land can raise."""
 from __future__ import annotations
 
-import math
-from collections import Counter
 from dataclasses import replace
-
-import numpy as np
-from scipy.optimize import Bounds, LinearConstraint, milp
 
 from ...battles import matchups, unit_roles
 from ...dominions import game_tables
-from .. import recruiting_plan
-from ..best_party import Means
-from ..questions import commander_skills, garrisons, good_parties, land_production, recruit_value, recruitable_units, unit_strength
+from ..questions import garrisons, land_production, recruitable_units, unit_strength
+from ..questions.land_production import Means
 from .month import Month
-from .swappable_parts import Part
 
 MOST_A_MONTH = 120          # soldiers from one province
-STEP = 1.6                  # a party is thought out anew when the means of a month have changed by so much
-LEAST = 200                 # gold: with less a month the party is planned as if there were so much, and takes longer to raise
 
 
 def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
@@ -67,97 +58,11 @@ def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0
     return out
 
 
-def fullest(shops: list[tuple[dict[int, int], Means, matchups.Army | None]], purse: float, taste: float = 0.0,
-            tailor: float = 1.0) -> tuple[list[dict[int, int]], float]:
-    """The best there is, where `raised` picks one by one: for each shop (prices, means, foes) its soldiers, all paid from one
-    *purse*, and how much they are liked altogether. The same limits and the same liking, solved in whole numbers."""
-    stalls = [liked(prices, foes, tailor) for prices, _, foes in shops]
-    wanted = [(at, k, price, good[k.number] ** (1 + 0.4 * taste)) for at, (can, good) in enumerate(stalls) for k, price in can]
-    lots: list[dict[int, int]] = [{} for _ in shops]
-    if not wanted:
-        return lots, 0.0
-    rows, room = [[price for _, _, price, _ in wanted]], [purse]
-    for at, (_, have, _) in enumerate(shops):
-        here = [k if a == at else None for a, k, _, _ in wanted]
-        rows += [[k.arms if k else 0 for k in here], [k.points if k else 0 for k in here], [k.holy if k else 0 for k in here],
-                 [1 if k else 0 for k in here]]
-        room += [have.arms, have.points, max(0, have.holy), MOST_A_MONTH]
-        shots = [(1 if matchups.shoots(k.number) else -1) if k else 0 for k in here]
-        if 1 in shots and -1 in shots:                  # somebody has to stand in front, where anybody can
-            rows, room = rows + [shots], room + [1]
-    most = [k.value(game_tables.LIMIT) if k.value(game_tables.LIMIT) > 0 else MOST_A_MONTH for _, k, _, _ in wanted]
-    found = milp(-np.array([x[3] for x in wanted]), constraints=LinearConstraint(np.array(rows, float), -np.inf, room),
-                 integrality=np.ones(len(wanted)), bounds=Bounds(0, most), options={"mip_rel_gap": 1e-4, "node_limit": 2000})
-    if found.x is None:
-        return lots, 0.0
-    for (at, k, _, _), many in zip(wanted, found.x):
-        if round(many):
-            lots[at][k.number] = round(many)
-    return lots, sum(x[3] * round(many) for x, many in zip(wanted, found.x))
-
-
 def prey(m: Month, n: int) -> dict[int, float]:
     """Who soldiers from here are likely to meet."""
     return garrisons.prey(m.view, n, (m.memory.get("massing") or [0])[0])
 
 
-BUYER = Part("buyer", "which soldiers to buy in a land for so much gold: {type: number}", scores="Recruiting", keeps=("parties",))
-
-
-@BUYER.version("greedy")
 def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
+    """Which soldiers to buy in a land for so much gold: {type: number}."""
     return greedy(m.view, province, purse, taste, have, prey(m, province), m.dials.tailor)
-
-
-def baskets(first: dict[int, int], prices: dict[int, int], purse: float, have: Means, taste: float, foes: matchups.Army | None,
-            tailor: float) -> list[dict[int, int]]:
-    """Lots worth a thought: *first*, the best basket by our liking, the same with another taste or without one of its kinds, and what is picked one by one."""
-    def full(some: dict[int, int], taste: float = taste) -> dict[int, int]:
-        return fullest([(some, have, foes)], purse, taste, tailor)[0][0]
-    return [first, raised(prices, purse, have, taste, foes, tailor), full(prices, 0.0), full(prices, 1.0),
-            *(full({k: price for k, price in prices.items() if k != out}) for out in first)]
-
-
-def standing(view, province: int) -> Counter:
-    """The soldiers who are there already, and those who wait in the queue."""
-    lead = {c.unit.number for c in view.orders.commanders}
-    return Counter(u.kind for u in view.orders.units.values() if u.province == province and u.number not in lead and not u.rider) \
-        + Counter(k for k, _ in view.orders.provinces[province].troops)
-
-
-@BUYER.version("best")
-def optimum(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """The best basket there is, by the same liking as "greedy" (`fullest`), unless another takes more land for the soldiers it will
-    lose: see `questions/recruit_value.py`. A small purchase is not worth the thought."""
-    free, prices = land_production.left(m.view, province, have or land_production.means(m.view, province)), recruitable_units.hiring(m.view, province)["troops"]
-    foes = prey(m, province)
-    first = fullest([(prices, free, foes)], purse, taste, m.dials.tailor)[0][0]
-    if sum(prices[k] * n for k, n in first.items()) < good_parties.CLEARLY:
-        return first
-    return recruit_value.wisest(baskets(first, prices, purse, free, taste, foes, m.dials.tailor), standing(m.view, province), prices)
-
-
-def _about(x: float) -> float:
-    """Only roughly, in steps of `STEP`."""
-    return STEP ** round(math.log(x) / math.log(STEP)) if x >= 1 else 0.0
-
-
-@BUYER.version("party")
-def fielded(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """This month's share of the party that takes the most land, by battles fought out beforehand: see `questions/good_parties.py`.
-
-    What "greedy" would buy is one of the parties tried. The answer is kept in the memory until the means change, because it takes
-    some seconds. A land without a fort raises no party of its own, only a levy as ever.
-    """
-    if not m.view.reports[province].fort:
-        return levy(m, province, purse, taste, have)
-    have, prices = have or land_production.means(m.view, province), recruitable_units.hiring(m.view, province)["troops"]
-    gold, about = max(LEAST, _about(purse)), Means(_about(have.arms), _about(have.points), have.holy)
-    kept, key = m.memory.setdefault("parties", {}), " ".join(map(str, (province, *map(round, (gold, about.arms, about.points, about.holy)))))
-    if key not in kept or not kept[key].keys() <= {str(k) for k in prices}:
-        lead = commander_skills.leader(m.view, province)
-        leads = min(game_tables.kind(lead[0]).leads, commander_skills.FULL_SQUAD) if lead else commander_skills.CAPTAIN
-        usual = raised(prices, gold, about, taste, prey(m, province), m.dials.tailor)
-        found = good_parties.best(prices, gold, about, leads, months=recruiting_plan.MONTHS, also=[usual])
-        kept[key] = {str(k): n for k, n in found.men.items()} if found else {}
-    return recruiting_plan.month_of({int(k): n for k, n in kept[key].items()}, prices, purse, land_production.left(m.view, province, have))

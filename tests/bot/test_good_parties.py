@@ -1,9 +1,8 @@
 """Which party takes the most land, by battles fought out beforehand. No game is started here."""
 import pytest
 
-from claudeminions.bot import best_party
-from claudeminions.bot.best_party import Means
 from claudeminions.bot.questions import good_parties
+from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables
 
 try:
@@ -21,7 +20,7 @@ def test_the_party_keeps_within_a_month_s_means_and_what_captains_can_lead():
     got = good_parties.best(PRICES, 300, HAVE, 20, FOES)
     lot = {k: n // 2 for k, n in got.men.items()}
     assert all(n % 2 == 0 for n in got.men.values())
-    assert max(best_party.used(lot, PRICES, 300, HAVE).values()) <= 1
+    assert max(good_parties.used(lot, PRICES, 300, HAVE).values()) <= 1
     assert sum(got.men.values()) <= good_parties.CAPTAINS * 20 and got.leaders <= good_parties.CAPTAINS
 
 

@@ -4,19 +4,12 @@ from __future__ import annotations
 import random
 from typing import Callable
 
-from ..best_party import Means
-from ..questions import land_production, recruitable_units
-from . import choose_soldiers, win_chances
+from . import win_chances
 from .month import Month
-from .swappable_parts import Part
 
 TAX = 0.01                              # gold a month from each inhabitant
 THRONE = 500                            # gold that a throne is worth to us
-UNPAID = 400                            # income before the first month has paid, as `land_production.income` guesses with no record
 UNCOUNTED = 100                         # resources of a land that no report has counted: the counted ones beside forts had a median of 112
-
-PRIZE = Part("prize", "what each land is worth to us in gold, 0 for one we must not touch: a function of a `win_chances.Target`",
-             scores="Choosing moves")
 
 
 def beside(m: Month, land: int) -> list[int]:
@@ -24,8 +17,8 @@ def beside(m: Month, land: int) -> list[int]:
     return [n for n in m.view.near(land) if n in m.view.mine and m.view.reports[n].fort]
 
 
-def priced(m: Month, circle: Callable[[int], float]) -> Callable[[win_chances.Target], float]:
-    """What a land is worth in gold: what it pays in the months ahead, and *circle*: what it is worth besides for lying beside our forts."""
+def worth(m: Month) -> Callable[[win_chances.Target], float]:
+    """What a land is worth in gold: what it pays in the months ahead, plus `ring` gold for each resource of a land beside a fort."""
     v, d, luck = m.view, m.dials, {}
     aim, foes = m.memory.get("aim", 0), m.memory.get("foes", [])
 
@@ -36,54 +29,8 @@ def priced(m: Month, circle: Callable[[int], float]) -> Callable[[win_chances.Ta
         if t.land not in luck:
             now = v.reports[t.land]
             gold = d.land + d.people * d.months * (now.population or 5000) * TAX + (THRONE if t.throne else 0)
-            gold += circle(t.land)
+            gold += d.ring * (now.resources or UNCOUNTED) if beside(m, t.land) else 0.0
             gold *= 4 if t.land == aim else 2 if t.holder in foes else 1
             luck[t.land] = gold * (m.temper.spite if rival else 1) * random.Random(1000 * m.seed + t.land).uniform(0.9, 1.1)
         return luck[t.land]
     return gold_of
-
-
-@PRIZE.version("income")
-def worth(m: Month) -> Callable[[win_chances.Target], float]:
-    """A land beside a fort, which draws on its resources, is worth `ring` gold more for each of them."""
-    return priced(m, lambda land: m.dials.ring * (m.view.reports[land].resources or UNCOUNTED) if beside(m, land) else 0.0)
-
-
-def shops(m: Month) -> list[tuple[int, dict[int, int], Means, dict[int, float]]]:
-    """Our forts as a month's levy sees them, the capital first: (land, whom it raises, what it can spend, who they will meet)."""
-    if "shops" not in m.__dict__:
-        v = m.view
-        ours = sorted((n for n in v.mine if v.reports[n].fort and v.reports[n].fort_holder == m.f.nation), key=lambda n: (n != v.home, n))
-        m.shops = [(n, recruitable_units.hiring(v, n)["troops"], land_production.means(v, n), choose_soldiers.prey(m, n)) for n in ours]
-    return m.shops
-
-
-def raised(m: Month, land: int = 0) -> tuple[float, float]:
-    """(liking, gold) of the best soldiers all our forts could raise in a month, with *land*'s resources too if one is named. They share
-    the gold that next month's recruits are expected to cost (`levy` of the income), so no land counts for gold we do not have. The
-    best basket, not the one bought one by one: that one gains and loses by chance when resources change (`choose_soldiers.fullest`)."""
-    ours = shops(m)
-    stalls = [(prices, Means(have.arms + (land_production.drawn(m.view, n, land, UNCOUNTED) if land else 0), have.points, have.holy), foes)
-              for n, prices, have, foes in ours]
-    purse = m.dials.levy * (land_production.income(m.view) or UNPAID)
-    lots, liking = choose_soldiers.fullest(stalls, purse, m.elite, m.dials.tailor)
-    return liking, sum(ours[at][1][k] * many for at, lot in enumerate(lots) for k, many in lot.items())
-
-
-def levied_gold(m: Month, land: int) -> float:
-    """What the soldiers that a land's resources add are worth, over the `months` that a land counts for. They are reckoned at what
-    today's soldiers give for a gold piece, gold for gold like the land's taxes, which would pay for them."""
-    known = m.__dict__.setdefault("levies", {})             # one month, asked many times
-    if land not in known:
-        if 0 not in known:
-            known[0] = raised(m)
-        (liking, gold), (more, spent) = known[0], raised(m, land)
-        rate = (liking or more) / max(1.0, gold or spent)                   # liking for each piece of gold
-        known[land] = m.dials.months * max(0.0, more - liking) / rate if rate else 0.0
-    return known[land]
-
-
-@PRIZE.version("levy")
-def levy(m: Month) -> Callable[[win_chances.Target], float]:
-    """A land beside a fort is worth besides what its resources would really buy there: nothing where gold or points run out first."""
-    return priced(m, lambda land: levied_gold(m, land) if beside(m, land) else 0.0)
