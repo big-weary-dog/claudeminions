@@ -112,6 +112,17 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 
 The parts the bot leans on most: `dominions/order_file.py` (order files), `dominions/player_knowledge.py` (the fair view), `dominions/month_view.py`, `dominions/plain_orders.py` (orders as plain objects), `dominions/hosted_game.py` (a game played turn by turn), `dominions/pretender.py` (gods for test games: scales, paths, blessings, prices), `dominions/game_tables.py` (units, spells and items from the installed game) and `dominions/fort_types.py`.
 
+## After-action pages
+
+`python scripts/make_after_action.py <recording>.z` turns a recorded game into pages to click through like the game itself.
+
+| Module | Answers |
+|---|---|
+| `after_action/recording.py` | A recorded game: each month as its player saw it, and with the orders given |
+| `after_action/month_data.py` | One recorded month as data: gold, lands, armies, messages, battles |
+| `after_action/unit_card.py` | Everything on the card of a unit type |
+| `after_action/pages.py` | The folder with pages, data and pictures |
+
 ## Lab
 
 | Module | Answers |
