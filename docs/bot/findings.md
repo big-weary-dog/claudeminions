@@ -242,8 +242,9 @@ thinking time were to follow. They were not played, since the staged part had fa
 - **It ranks lots well, and that is not enough.** Over 32 lots of Jotunheim, each fought alone, what it said goes with the staged results by 0.89. But those lots won from 0 to 83%. On the 38 turns
   here where the two buyers differed, the gain it promised goes with the gain that came by only 0.51.
 - **T'ien Ch'i:** it bought plain Imperial Footmen, `greedy` Imperial and Red Guards. The guards won more than foretold.
-- **Shinuyama is a lead:** the forecast's lots won more on 7 of 8 turns. Why is not known. `greedy` bought 7 to 16 Kappa each turn; the forecast
-  bought none on five turns and nearly as many on the other three, so Kappa alone do not explain it.
+- **Shinuyama is a lead:** the forecast's lots won more on 7 of 8 turns. Two Shinuyama soldiers are called Dai Bakemono, armed differently
+  at the same price. `greedy` bought 5 to 8 of type 1397 every turn. The forecast never did, it bought type 1396 or other kinds. Whether that is the cause has not been tested.
+  Kappa alone are not: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
   One of its nine turns could not be staged.
 - An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
 
