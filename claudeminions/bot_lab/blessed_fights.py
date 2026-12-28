@@ -17,7 +17,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -172,12 +172,16 @@ def begin(world: Path, parties: Mapping[int, Party], folder: Path, seed: int = 0
     raise MarchError(f"The game did not start in {TRIES} tries: {last}")
 
 
-def march(world: Path, parties: Mapping[int, Party], seed: int = 0, wait: int = WAIT, lines: bool = False, folder: Path | None = None) -> dict[int, March]:
-    """Send all of them through their rows, each until it has lost, or is through."""
+def march(world: Path, parties: Mapping[int, Party], seed: int = 0, wait: int = WAIT, lines: bool = False, folder: Path | None = None,
+          ready: Callable[[Match, dict[int, list[int]]], None] | None = None) -> dict[int, March]:
+    """Send all of them through their rows, each until it has lost, or is through. *ready* gets the game and the rows once the waiting is over, to set up
+    what a map file cannot say, as where the garrisons stand."""
     match, ways = begin(world, parties, folder, seed)
     try:
         for _ in range(wait):
             match.host(replays=False)
+        if ready:
+            ready(match, ways)
         out = {n: March(n, p) for n, p in parties.items()}
         for step in range(max(len(p.foes) for p in parties.values())):
             on, ours = [], {}
@@ -208,10 +212,12 @@ def march(world: Path, parties: Mapping[int, Party], seed: int = 0, wait: int = 
         shutil.rmtree(match.folder.parent, ignore_errors=True)
 
 
-def marches(world: Path, jobs: Sequence[tuple[Mapping[int, Party], int]], wait: int = WAIT, at_once: int = AT_ONCE) -> Iterator[tuple[int, dict[int, March] | str]]:
-    """Many games, each (parties, seed): (its place in the list, what came of it), as they finish. A game that fails gives the reason instead."""
+def marches(world: Path, jobs: Sequence[tuple[Mapping[int, Party], int]], wait: int = WAIT, at_once: int = AT_ONCE,
+            **how) -> Iterator[tuple[int, dict[int, March] | str]]:
+    """Many games, each (parties, seed): (its place in the list, what came of it), as they finish. A game that fails gives the reason instead.
+    *how* goes on to `march`."""
     with ThreadPoolExecutor(at_once) as pool:
-        going = {pool.submit(march, world, dict(parties), seed, wait): i for i, (parties, seed) in enumerate(jobs)}
+        going = {pool.submit(march, world, dict(parties), seed, wait, **how): i for i, (parties, seed) in enumerate(jobs)}
         for done in as_completed(going):
             try:
                 yield going[done], done.result()
