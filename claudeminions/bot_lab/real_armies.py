@@ -172,13 +172,13 @@ def _garrison(truth: list[quick_battle.Group]) -> Garrison:
                     tuple(sorted((g.kind, max(1, round(g.count / _riders(g.kind)))) for g in _summed(truth, False))))
 
 
-def _reported(sight: dict, men: float, unsure: float) -> list[quick_battle.Group]:
+def _reported(sight: dict, men: float) -> list[quick_battle.Group]:
     """Whom the bot reckoned with, as questions/fight_outcome.py does. Empty if the names tell nothing."""
     kinds = [fights._by_name().get(name) for name in sight["kinds"]]
     plain, dials = [k for k in kinds if k and not game_tables.kind(k).mage], Dials()
     if None in kinds or not plain:
         return []
-    crowd = men * UNSEEN * (1 + dials.glance * unsure) * (THRONE_GUARD if sight["throne"] else 1) * (dials.mage_fear if len(plain) < len(kinds) else 1)
+    crowd = men * UNSEEN * (THRONE_GUARD if sight["throne"] else 1) * (dials.mage_fear if len(plain) < len(kinds) else 1)
     return [quick_battle.wild(k, round(crowd * part, 1)) for k, part in scouting.shares(tuple(kinds)).items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
 
 
@@ -245,9 +245,9 @@ def _of(game: dict, name: str, roads: dict[int, set[int]], left_out: Counter) ->
         for n, s in t["sight"]["near"].items():
             if s["seen"]:
                 row = reports[nation][n] = garrisons.report(reports[nation].get(n), s["holder"], s["seen"], NEXT_DOOR, month)
-                men, unsure = garrisons.estimate(row)
+                men, _ = garrisons.estimate(row)
                 if s["holder"] == 0 and abs(round(men) - s["guess"]) <= 1:          # else the bot knew something that the record does not tell
-                    known[int(n)] = _reported(s, men, unsure)
+                    known[int(n)] = _reported(s, men)
         aims = {x.aim for x in forces[nation, month]}
         for force in forces[nation, month]:
             ours, party = fights.met({"ours": force.ours, "theirs": {}, "seen": 0}).ours, force.parties

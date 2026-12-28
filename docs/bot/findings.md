@@ -664,7 +664,7 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 
 5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The worst of each kind with 60 attacks or more:
 
-**What was asked:** the forecast of today, in which a captain can fall, about the garrison as the bot reckoned it that month, with the doubt that it adds to scouts' numbers (typically 7% more men). Before a captain could fall it said 92.6% of the Thrymshirdings below, not 93.6%. The attacks came from saved turns, given to the module directly. The command reads only recorded games and rebuilds garrisons without the doubt, so it does not give these numbers.
+**What was asked:** the forecast of today, in which a captain can fall, about the garrison as the bot reckoned it that month, with the doubt that it then still added to scouts' numbers (typically 7% more men, [since taken out](#the-doubt-was-counted-twice)). Before a captain could fall it said 92.6% of the Thrymshirdings below, not 93.6%. The attacks came from saved turns, given to the module directly. The command reads only recorded games and rebuilds garrisons without that doubt, so it does not give these numbers.
 
 | Attacks | Fights | Said | Won | Gap in points |
 |---|---|---|---|---|
@@ -679,6 +679,19 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 - **Jotunheim's main soldier is nearly unknown to the forecast.** Thrymshirdings were the main type in 1,827 of its 3,141 attacks, but the learned table has 6 fights of theirs, and calls them slightly worse than the rules say. Its other giants have 682 to 1,554 fights each and are called better. That is part of Jotunheim's gap and not all: 399 armies without any were still 3.5 ± 2.7 points too low (before a captain could fall in the forecast).
 - **Not the cause: counting an army by its heads.** The same odds count for less if fewer than 30 soldiers bring them, and eight giants are not eight men, so size by health looked better on these attacks. On 49,104 older attacks by the 16 other nations it did not hold (these numbers and the next are from before a captain could fall). The gap did not grow with the size of the soldiers, and Ashdod, with giants as big, was said 91.2% and won 92.2%. With the curve fitted anew and each nation held out, the log loss was worse by 0.0024 ± 0.0016 with health and by 0.0019 ± 0.0008 with size points.
 - In those older games Jotunheim itself was said 89.0% and won 89.4%, armies under 12 men 69% and 69%. The forecast had learned from most of them, so part of that fit is built in. Why its small armies do so much better in the newer games is not known.
+
+### The doubt was counted twice
+
+The bot used to tell the forecast of more men than it expected, by a share of its doubt about their number (`glance`). That was older than the forecast. The forecast's odds and curve are fitted to recorded attacks **as they were scouted** (only the numbers of the soldier types come half from the true garrisons), so what scouts miss was in its chance already. Now it hears the number expected. Checked on the 5,181 attacks above, 28 December:
+
+| | Attacks | Said before | Says now | Won | Gap now, in points | Log loss better by |
+|---|---|---|---|---|---|---|
+| Caelum | 2,040 | 91.9% | 92.9% | 94.0% | +1.1 ± 1.1 | 0.0039 ± 0.0024 |
+| Jotunheim | 3,141 | 93.5% | 94.2% | 97.4% | +3.1 ± 0.8 | 0.0060 ± 0.0011 |
+
+- From 80% up, neither says more than it wins: Caelum 85.8% and won 88.2% (said 80 to 90%), 97.0% and 97.6% (90% and more).
+- **In 720 recorded turns planned both ways, 175 came out differently, 120 with other targets.** The bot starts 1,103 attacks instead of 1,065 (+4%), at the same mean chance. Most changes swap one land for another worth about as much. Whether that brings land, no whole games have tried.
+- The setting still counts where scouts saw somebody but named no soldiers, so that strength is added up instead: 2 of the 720 turns.
 
 ### Attacks that the bot refused
 
