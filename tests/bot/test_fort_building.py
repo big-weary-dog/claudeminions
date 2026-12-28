@@ -158,6 +158,12 @@ def test_a_captain_may_build_if_a_stealthy_one_leads_the_army(dated, monkeypatch
     assert building.mason(m) == builder
 
 
+def test_a_captain_at_work_on_a_fort_does_not_lead_the_army(month, monkeypatch):
+    monkeypatch.setattr(building, "forts_wanted", lambda *a: 3)
+    now = month(commander(7, 3, order_codes.FORT), commander(8, 1))
+    assert now.on_site == {7} and building.mason(now) == 0
+
+
 def test_the_builder_does_not_leave_a_place_he_can_begin_at_for_one_that_is_too_far(dated, monkeypatch):
     monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3, 2] if crowded else [3])
     building.BUILD(m := dated(7, 1000, commander(7, 2)))
