@@ -26,6 +26,29 @@ What helps early: a prophet and second captain in month 1; troops by what is sca
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
 
+### Armies that part can meet again
+
+Looking ahead let only those armies go on together that had set out together. So attacking two lands, or attacking now while the recruits are raised, was worth less than one big army or a month of waiting.
+Now two armies that attack two lands may take a third one together, and those who stay at home with the recruits may join an army that attacked. If one of the two is beaten, the other goes on by itself.
+
+Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, both ways from the same first turns. Margins are 95%.
+
+| | Before | After | Difference |
+|---|---|---|---|
+| Lands in months 4 and 7 | 3.0 and 6.8 | 3.0 and 6.8 | 0.0, and 0.0 ± 0.7 |
+| Lands in month 13 | 19.9 | 22.4 | +2.5 ± 2.3 |
+| Mages in months 7 and 13 | 4.3 and 7.6 | 4.8 and 8.4 | +0.4 ± 0.5, and +0.8 ± 0.5 |
+| Research levels in month 13 | 7.1 | 7.3 | +0.2 ± 0.3 |
+| Gold in living soldiers, months 3, 5 and 7 | 1,730 | 1,757 | +2% |
+| Men alive in month 13 | 203 | 259 | +56 ± 33 |
+| Attacks in 12 months, and won | 20.1 and 19.1 | 22.2 and 21.5 | +2.1 ± 2.5, and +2.4 ± 2.4 |
+
+- **It met the rule fixed before**: half a land more on average over months 4, 7 and 13 (+0.8), and mages, research and living soldiers no worse. It does nothing for the slow start.
+- **The margin is thin.** The same twelve starts were played before with the forecast as it was before #36 and #37. There it won 0.3 lands on average (+0.8 in month 13), which would have failed the rule.
+- **Double attacks are not the rule by it.** On a turn where both captains walked home, one of them now attacks (81%) and the other, with four men, waits.
+- **The big army was not flattered.** What a won fight costs was counted already: 14% of its gold is foretold for 17 men and 12% die in staged fights, for 9 men 21% and 14%.
+- Waiting stays a choice. It is why looking ahead lost 104 armies instead of 165.
+
 ### Two attacks in month 2, and what stopped them there
 
 Jotunheim, made to attack two lands in month 2, had more land for a month and no more after that: 3.0 lands against 2.9 a month later where both attacks were won (28 of 54 replays). That was no verdict on attacking twice. In month 3 it made 0.17 attacks, where a single army made 0.85.
