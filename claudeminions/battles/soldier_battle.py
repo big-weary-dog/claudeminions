@@ -29,6 +29,7 @@ CAPTAIN = 34
 OUR_GROUND, THEIR_GROUND = 1, 0     # what province and dominion give to morale: so it was in the logged fights
 EASY = 2                            # squads that a commander leads without strain; every further one makes them all less brave
 RANKS = ("line", "double line", "sparse line")   # fliers who are told to attack in these go on foot
+TIGHT_REIN = "undisleader"          # whose undisciplined soldiers take orders all the same
 LOOSE = ("sparse line", "skirmish")  # these cost some courage too
 
 
@@ -50,6 +51,8 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
     captains = [CAPTAIN] * leaders if isinstance(leaders, int) else leaders
     rough = {j for s, j in zip(ours, joined) if s.formation in LOOSE or body(s.kind).rough}     # one undisciplined soldier is enough
 
+    wild = {j for s, by, j in zip(ours, led, joined) if rules.wild and body(s.kind).rough and TIGHT_REIN not in game_tables.kind(captains[by]).abilities}
+
     def add(kind: int, n: int, side: int, x: float, y: float, form: str, order: str, target: str, chief: bool, nerve: float = 0,
             mate: int | None = None) -> None:
         soars = body(kind).flies and not (order == "attack" and form in RANKS)
@@ -66,8 +69,10 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
                 men[other.kind] += other.count * (k == j)
             has = squad_morale.morale(+men, captains[by], len({k for k, who in zip(joined, led) if who == by}), ours[first].formation, ground=OUR_GROUND)
             nerve = has - sum(body(k).morale * n for k, n in men.items()) / men.total()
-        add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, s.formation, s.order, s.target, False, nerve,
-            first if first < i else None)
+        form, order, target = s.formation, s.order, s.target
+        if j in wild:
+            form, order, target = "skirmish", order if order.startswith("fire") else "attack", "closest"
+        add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, form, order, target, False, nerve, first if first < i else None)
     for kind in captains:
         add(kind, 1, 0, LEFT + STAY[0], middle + STAY[1], "box", "stay behind troops", "closest", True, OUR_GROUND * rules.hearts)
     for i, (kind, n) in enumerate(sorted(theirs.items())):
@@ -77,7 +82,8 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
             has = squad_morale.morale({kind: n}, chiefs[own], len(range(own, len(theirs), len(chiefs))), garrison=True, ground=THEIR_GROUND)
             nerve = has - body(kind).morale
         x, y = RIGHT + BACK * bows + dice.randint(-ASTRAY, ASTRAY), middle + dice.randint(-ASTRAY, ASTRAY)
-        add(kind, n, 1, x, y, "box", "fire" if bows or rules.ordered and body(kind).bows else "attack", "closest", False, nerve)
+        form = "skirmish" if rules.wild and body(kind).rough else "box"
+        add(kind, n, 1, x, y, form, "fire" if bows or rules.ordered and body(kind).bows else "attack", "closest", False, nerve)
     for kind in chiefs:
         add(kind, 1, 1, RIGHT, middle, "box", "stay behind troops", "closest", True, THEIR_GROUND * rules.hearts)
     ends = np.cumsum([n for _, n in squads])

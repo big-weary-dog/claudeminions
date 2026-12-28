@@ -9,8 +9,8 @@ from . import battle_lines
 from .soldier_battle_men import BLOW, DEAD, Body, Dice, Half, Man, Rules, Spot, Squad
 
 LONG, WIDE, ROOM = battle_lines.LONG, battle_lines.WIDE, battle_lines.ROOM
-GO = 16000                          # when those who hold set off
 LOOSED = 30000                      # and when those of them who have met nobody yet take to their bows
+TOLD = 1250                         # how often a squad is told anew whom to go for
 PATIENCE = 1000                     # until somebody in a crowd tries again
 HORSE = 0.25                        # how much the health of a mount counts towards that of its side
 CLOSE = 6                           # squares: from here on everybody picks a foe of their own
@@ -126,7 +126,7 @@ class Field:
             if not man.up:                      # an arrow of his own crew fell on him
                 return BLOW
         if body.tramples and man.health[1 if len(man.health) > 1 else 0] > 0 and not stays:
-            waits = squad.order == "hold and attack" and self.now < GO and man.foe is not None
+            waits = squad.order == "hold and attack" and self.now < self.rules.hold and man.foe is not None
             if not waits and (prey := self._beside(man, body.size)):
                 return self._tread(man, prey)
         if man.aloft:
@@ -143,7 +143,7 @@ class Field:
             return BLOW
         if stays:
             return self._follow(man)
-        if squad.holds and self.now < GO:
+        if squad.holds and self.now < self.rules.hold:
             return PATIENCE
         foe = self._goal(man)
         if foe is None:
@@ -200,8 +200,12 @@ class Field:
         return found[int(self.dice.random.random() * len(found))]
 
     def _goal(self, man: Man) -> Man | None:
-        """The squad goes for one enemy; whoever comes close looks for one of their own."""
+        """The squad goes for one enemy, by the game's rules (*herd*) to the end; by the others whoever comes close looks for one of their own."""
         squad = man.squad
+        if self.rules.herd and not squad.chief:
+            if self.now >= squad.told + TOLD or squad.aim is None or not squad.aim.up:
+                squad.told, squad.aim = self.now, self._pick(squad, next(m for m in squad.men if m.up))
+            return squad.aim
         if squad.aim is None or not squad.aim.up:
             squad.aim = self._pick(squad, man)
         aim = squad.aim

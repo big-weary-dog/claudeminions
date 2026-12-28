@@ -1,4 +1,5 @@
 """Battles fought out soldier by soldier, and the search for a better way to stand. No game is started here."""
+import heapq
 import random
 from dataclasses import replace
 
@@ -6,7 +7,7 @@ import pytest
 
 from claudeminions.battles import arrange_army, matchups, soldier_battle, squad_morale
 from claudeminions.battles.soldier_battle_men import BLOW, GAME, RULES, Dice, Man, Squad as Company, body
-from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, Field, _meets_mount
+from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, TOLD, Field, _meets_mount
 from claudeminions.battles.staged_battles import Squad
 from claudeminions.dominions import game_tables
 
@@ -16,6 +17,7 @@ except Exception:                                                               
     pytest.skip("needs Dominions 6", allow_module_level=True)
 
 ARCHER, HEAVY, LEADER = 17, 38, 34
+WILD, TAMER = 139, 296                 # a Barbarian, and one who keeps the undisciplined on a tight rein
 
 
 def plans(theirs, times=300):
@@ -253,6 +255,50 @@ def test_who_picks_his_own_mark_shoots_at_the_nearest_of_all():
         field._shoot = lambda precision, bow, foe, away: shots.append(foe)
         field._act(archer)
         assert shots == [near if rules.own else far]
+
+
+def test_those_told_to_hold_stand_for_two_rounds_but_the_undisciplined_go_at_once():
+    def seen(kind, leader, until):
+        plan = soldier_battle.drawn_up([Squad(kind, 5, order="hold and attack")], [leader], {HEAVY: 5}, [LEADER], GAME, [0], random.Random(1))
+        field = Field(plan, Dice(1), GAME)
+        start = [m.x for m in field.squads[0].men]
+        while field.queue[0][0] < until:
+            field.now, _, man = heapq.heappop(field.queue)
+            field.count += 1
+            heapq.heappush(field.queue, (field.now + int(field._act(man)), field.count, man))
+        return field, [m.x - x for m, x in zip(field.squads[0].men, start)]
+
+    assert body(WILD).rough and not body(HEAVY).rough
+    assert not any(seen(HEAVY, LEADER, 2 * BLOW)[1]) and all(seen(HEAVY, LEADER, 3 * BLOW)[1])
+    field, gone = seen(WILD, LEADER, BLOW)
+    assert min(gone) > 3 and field.squads[0].order == "attack"
+    assert not any(seen(WILD, TAMER, 2 * BLOW)[1])                  # on a tight rein they hold like the others
+
+
+def test_one_undisciplined_soldier_takes_the_orders_from_his_whole_squad_except_to_fire():
+    def order(kinds, given, joined):
+        ours = [Squad(k, 5, "line", order=given) for k in kinds]
+        plan = soldier_battle.drawn_up(ours, [LEADER], {HEAVY: 5}, [LEADER], GAME, [0] * len(ours), random.Random(1), joined)
+        return [s[2] for s, _ in plan[:len(ours)]]
+
+    assert order([HEAVY, WILD], "hold and attack", [0, 0]) == ["attack", "attack"]
+    assert order([HEAVY, WILD], "hold and attack", [0, 1]) == ["hold and attack", "attack"]
+    for given in ("fire", "fire and keep distance"):
+        assert order([WILD], given, [0]) == [given]
+
+
+def test_a_whole_squad_goes_for_the_enemy_closest_to_its_first_soldier():
+    squads = [((body(HEAVY), side, "attack", "closest", False, 0, False, None), places)
+              for side, places in ((0, [(20, 10), (20, 30)]), (1, [(24, 10), (24, 30)]))]
+    for herd in (True, False):
+        field = Field(squads, Dice(1), replace(GAME, herd=herd))
+        first, last = field.squads[0].men
+        near, far = field.squads[1].men
+        assert field._goal(first) is near
+        if herd:
+            assert field._goal(last) is near
+            first.up, field.now = False, field.now + TOLD           # the next one is the first now
+            assert field._goal(last) is far
 
 
 def test_the_usual_rules_keep_every_type_in_its_own_squad():

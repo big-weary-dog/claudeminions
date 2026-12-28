@@ -25,16 +25,19 @@ class Rules:
     breath: float = 1.0             # what a blow tires, next to the armour
     easing: float = 0.5             # the share of the harassment that is left a round later
     tread: float = 0.625            # a step into a square full of enemies takes so much longer than a step
+    hold: int = 16000               # when those who hold set off
     # what the game's logs settled later (docs/dominions/battle-rules.md); off, because the forecasts were fitted without
     mixed: bool = False             # several types in one squad share one courage, and break together
     ordered: bool = False           # only those told to fire shoot, and late those who held; otherwise whoever has a bow or javelin
     own: bool = False               # everybody shoots at the enemy nearest to him, not at the squad that his own goes for
     places: bool = False            # a blow meets a place of the body within reach, armour can fail, shields break, own encumbrance tires
+    herd: bool = False              # a squad keeps going for the enemy closest to its first soldier; otherwise whoever is close picks their own
+    wild: bool = False              # the undisciplined take no orders and no formation, unless their leader has them on a tight rein
     hearts: bool = False            # the morale of squad_morale.py, and the whole army is tested every round once half of it is gone
 
 
 RULES = Rules()
-GAME = Rules(mixed=True, ordered=True, places=True, hearts=True)
+GAME = Rules(hold=2 * BLOW, mixed=True, ordered=True, places=True, herd=True, wild=True, hearts=True)
 
 
 class Half(NamedTuple):
@@ -126,14 +129,14 @@ class Dice:
 
 class Squad:
     __slots__ = ("body", "side", "order", "target", "chief", "men", "aim", "many", "fell", "hurt", "nerve", "morale", "soars",
-                 "behind", "stays", "holds", "fires", "mate", "mixed")
+                 "behind", "stays", "holds", "fires", "mate", "mixed", "told")
 
     def __init__(self, body: Body, side: int, order: str, target: str, chief: bool, nerve: float, soars: bool, mate: int | None = None):
         """With *mate* they are not a squad, but stand in that one."""
         self.body, self.side, self.order, self.target, self.chief = body, side, order, target, chief
         self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
         self.nerve, self.morale, self.soars, self.behind = nerve, body.morale + nerve, soars, None
-        self.mate, self.mixed = mate, False
+        self.mate, self.mixed, self.told = mate, False, -BLOW
         self.stays, self.holds, self.fires = chief or order == "stay behind troops", order.startswith("hold"), order.startswith("fire")
 
     def average(self, up: list[Man]) -> float:

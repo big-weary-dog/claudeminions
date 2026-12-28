@@ -32,6 +32,21 @@ value in the log of 63 battles out of 63. Not found yet: where the starting dela
   aside. Bushes seem to take room too. (Not checked.)
 - Speed is what the unit type has, less the burden of all its armour. A rider has the speed of the mount. (Checked on seven types on foot, not on riders.)
 
+## Setting off
+
+The log gives the distance of every squad of the attacker from the enemy it goes for, about every 1,250 ticks. Read from that:
+
+- "Hold and attack" stands still for two rounds, 15,000 ticks, and then goes: half of 527 squads set off within 14,500 to 15,250 by the log, whose
+  ticks are rounded down to a thousand, and the pace of the squad made no difference. A line at x 5 then meets the garrison at about 22,600,
+  against 17,400 when told to attack; at x 14 it is 19,700 against 14,100 (259 armies). What it changes for the fight is in
+  [findings.md](../bot/findings.md).
+- The undisciplined do not hold. They go at once, at their full pace: 75 of 82 such squads, against 52 of 1,783 others. So a few Salamanders or
+  Revelers in an army meet the garrison alone, while the others still stand. The manual says it too: they take no orders and always
+  skirmish, unless the leader has `undisleader`, and one of them in a mixed squad makes the whole squad so. (The formation, the exception and the
+  mixed squad are from the manual, not measured.) Those told to fire do shoot; the simulator lets them keep both orders to fire.
+- Garrisons go at once, at the pace of their type.
+- A squad goes for the enemy closest to its first soldier, and all of it for that one. It is told anew about every 1,250 ticks, in the fight too.
+
 ## A blow
 
 A soldier strikes once in 7,500 ticks, with every weapon at once; claws and the like strike twice. Checked on soldiers who were the only one
@@ -99,7 +114,7 @@ How far this is checked:
 | Slaves and province defence count for less of the army's health | no |
 | Those who run | vanish at once; really they flee past the foe with -4 defence |
 | Fallen riders | the mount is gone; really some fight on, and riders who lose their mount are hurt by the fall |
-| Marching and arriving | different: twice as many strike in the first round of contact as in the log |
+| Marching and arriving* | yes, see [Setting off](#setting-off). In the round of contact still 27 blows a fight where the log has 19, mostly by fliers (49 for 29; on foot and mounted 23 for 17). In the next four rounds 30, 29, 22, 16 for 30, 29, 24, 20 (302 fights) |
 | Fear, awe, berserk, regeneration, poison and other effects, area weapons, magic weapons on the ethereal, formation fighters, skilled riders | no |
 | Spells | no |
 
@@ -162,7 +177,7 @@ it was right for 100 of our 108 squads (99 before Moose Riders were put right), 
 | Sparse line, skirmish | -1, but not with `skirmisher` | measured. How a squad counts in which only some have it: unknown |
 | Line, double line, box, `formationfighter` | nothing | measured |
 | `undisciplined` | nothing by itself, and nothing to the others in a mixed squad, 1 or 8 of 16. The manual says -1 for a mixed one; the log does not show it | measured |
-| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on 12 types: Barbarians and tribes; the reason is a guess |
+| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on 12 types: Barbarians and tribes; the manual says that the undisciplined always do |
 | Undisciplined troops take no orders and no formation, unless the leader has `undisleader` | not a matter of M | manual |
 | `bodyguard` | its value while told to guard the commander, otherwise nothing | measured |
 | Undead beside the living, demons beside others | -1 | measured. `tolerateund` prevents it: manual |
@@ -203,8 +218,6 @@ From 14,595 logged shots, at about 25 foes.
   as soon as somebody is in reach, until nothing is left. On "hold and attack" nobody throws while they hold or walk; from about tick 30,000,
   twice the time they hold, those who have met nobody yet are given the order to fire (13 javelins a fight from 20 men, or none if the foe was
   there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
-- "Hold and attack" holds until about tick 14,300, two rounds. A line at x 5 then meets the garrison at about 22,600, against 17,400 when told to
-  attack; at x 14 it is 19,700 against 14,100 (averages of 259 armies). What it changes for the fight is in [findings.md](../bot/findings.md).
 - Everybody who shoots takes the enemy nearest to him, not one of the squad that his own squad goes for (C'tis: 186 shots a fight at the
   Runners in front; 175 when reckoned so, 81 when the whole squad aims at one squad).
 - An arrow that lands does about the damage that weapon and protection say on paper.
