@@ -23,8 +23,8 @@ def hiring(view, province: int) -> dict[str, dict[int, int]]:
     now, own = view.reports[province], game_tables.nation(view.orders.nation)
     heads, bodies = list(own.open_commanders), list(own.open_troops)
     if now.fort and now.fort_holder == view.orders.nation:
-        heads += own.commanders
-        bodies += own.troops
+        heads += (k for k in own.commanders if game_tables.kind(k).value(game_tables.LIMIT) >= 0)
+        bodies += (k for k in own.troops if game_tables.kind(k).value(game_tables.LIMIT) >= 0)      # the game refuses Jotunheim its Niefel Giants
         if province == capital(view):
             heads += own.home_commanders
             bodies += own.home_troops
@@ -43,8 +43,8 @@ def hiring(view, province: int) -> dict[str, dict[int, int]]:
     for part, kinds in (("commanders", heads), ("troops", bodies)):
         for k in dict.fromkeys(kinds):
             kind = game_tables.kind(k)
-            if (cold := kind.value(game_tables.COLD_ONLY)) and (now.scales or {}).get("cold", 0) < cold - 10:
-                continue        # frost giants and the like. Everybody else is hired in any climate
+            if (cold := kind.value(game_tables.COLD_ONLY)) and view.chill(province) < cold - 10:
+                continue        # frost giants and the like. Everybody else is hired in any climate and season
             if part == "commanders" and kind.mage and not now.lab or kind.sacred and not now.temple:
                 continue
             out[part][k] = game_tables.gold(k, part == "commanders")
