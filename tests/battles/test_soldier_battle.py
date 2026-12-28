@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from claudeminions.battles import arrange_army, matchups, soldier_battle
+from claudeminions.battles import arrange_army, matchups, soldier_battle, squad_morale
 from claudeminions.battles.soldier_battle_men import BLOW, GAME, RULES, Dice, Man, Squad as Company, body
-from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, Field
+from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, Field, _meets_mount
 from claudeminions.battles.staged_battles import Squad
 from claudeminions.dominions import game_tables
 
@@ -81,8 +81,9 @@ def test_a_mixed_squad_has_the_mean_courage_of_those_still_there():
     apart, one = (Field(soldier_battle.drawn_up(ours, 1, {HEAVY: 5}, [LEADER], GAME, [0, 0], dice.random, joined), dice, GAME).squads for joined in (None, [7, 7]))
     assert [len(s.men) for s in apart if s.side == 0] == [5, 10, 1] and [len(s.men) for s in one if s.side == 0] == [15, 1]
     squad, = (s for s in one if s.side == 0 and not s.chief)
-    assert squad.many == 15 and squad.average(squad.men) == 10
-    assert squad.average([m for m in squad.men if m.body is body(brave)]) == 14
+    both = squad_morale.morale({brave: 5, timid: 10}, LEADER, ground=soldier_battle.OUR_GROUND)
+    assert squad.many == 15 and squad.average(squad.men) == both
+    assert squad.average([m for m in squad.men if m.body is body(brave)]) == both + 4
 
 
 def test_only_the_first_blow_of_a_lance_does_more():
@@ -91,7 +92,7 @@ def test_only_the_first_blow_of_a_lance_does_more():
                    for side, k in enumerate((rider.number, HEAVY))],
                   Dice(1), RULES)
     seen, (man, foe) = [], (s.men[0] for s in field.squads)
-    field._cut = lambda foe, j, other, arm, shield, more=0: seen.append(more)
+    field._cut = lambda foe, j, other, arm, shield, more=0, by=None: seen.append(more)
     for _ in range(40):
         man.fresh = True
         field._strike(man, foe)
@@ -102,12 +103,78 @@ def test_only_the_first_blow_of_a_lance_does_more():
     assert seen and not any(seen)
 
 
+def duel(one, other, rules=GAME):
+    """Two who stand side by side."""
+    plan = [((body(k), side, "attack", "closest", False, 0, False), [(10 + side, 10)]) for side, k in enumerate((one, other))]
+    field = Field(plan, Dice(1), rules)
+    return field, *(s.men[0] for s in field.squads)
+
+
+def test_a_blow_meets_only_what_is_within_reach():
+    giant, man = body(437).halves[0], body(HEAVY).halves[0]
+    field, *_ = duel(HEAVY, 437)
+    assert giant.size == 6 and {field._place(3 + 1, 3, giant) for _ in range(300)} == {2, 3}       # a mace: the arms and legs
+    assert {field._place(3 + 3, 3, giant) for _ in range(300)} == {0, 1, 2, 3}
+    met = [field._place(9, 6, man) for _ in range(4000)]
+    assert abs(met.count(0) / 4000 - 0.2) < 0.03 and abs(met.count(3) / 4000 - 0.1) < 0.03         # a giant strikes down at men
+
+
+def test_no_blow_at_a_limb_takes_more_than_half_of_the_health(monkeypatch):
+    field, _, foe = duel(HEAVY, HEAVY)
+    whole, half = foe.health[0], foe.body.halves[0]
+    club = replace(half.arms[0], damage=200)
+    monkeypatch.setattr(field, "_place", lambda *a: 3)
+    field._cut(foe, 0, half, club, False)
+    assert foe.health[0] == whole - whole // 2
+    assert foe.up
+    monkeypatch.setattr(field, "_place", lambda *a: 1)
+    field._cut(foe, 0, half, club, False)
+    assert not foe.up
+
+
+def test_a_hard_blow_breaks_a_shield():
+    field, _, foe = duel(HEAVY, 40)
+    half = foe.body.halves[0]
+    field._cut(foe, 0, half, replace(half.arms[0], damage=0), True)
+    assert half.guard == 16 and foe.shield == 1
+    field._cut(foe, 0, half, replace(half.arms[0], damage=200), True)
+    assert foe.shield == 0.5
+
+
+def test_the_longer_the_weapon_the_more_often_it_meets_the_rider():
+    knight, man = body(19), body(HEAVY).halves[0]
+    arm = man.arms[0]
+    odds = [_meets_mount(knight, man, replace(arm, length=n)) for n in range(6)]
+    assert odds == sorted(odds, reverse=True) and odds[0] == 1 and odds[-1] == pytest.approx(0.1)
+
+
+def test_with_half_of_the_army_gone_every_squad_is_tested():
+    def run(half):
+        left = 0
+        for seed in range(60):
+            plan = [((body(HEAVY), 0, "attack", "closest", False, -4, False), [(10, y) for y in range(10)])]
+            field = Field(plan, Dice(seed), GAME)
+            field._nerves(0, half)
+            left += not field.squads[0].men[0].up
+        return left
+    assert run(False) == 0 < run(True) < 60
+
+
+def test_a_soldier_killed_while_warded_off_does_not_strike_on():
+    field, man, foe = duel(HEAVY, HEAVY)
+    man.health[0], struck = 1, []
+    field._held_off = lambda man, *_: field._wound(man, 0, 1) or True
+    field._cut = lambda *a, **k: struck.append(1)
+    field._strike(man, foe)
+    assert not man.up and not struck
+
+
 def test_harassment_wears_off():
     man = Man(Company(body(HEAVY), 0, "attack", "closest", False, 0, False), (1, 1))
     field = Field([((body(HEAVY), 0, "attack", "closest", False, 0, False), [(1, 1)])], Dice(1), RULES)
-    man.pressed = 4
+    man.pressed[0] = 4
     field.now = BLOW
-    assert field._pressed(man) == 4 * RULES.easing
+    assert field._pressed(man, 0) == 4 * RULES.easing
 
 
 def test_a_changed_way_keeps_everybody_and_asks_no_more_of_the_commanders_than_they_can():
