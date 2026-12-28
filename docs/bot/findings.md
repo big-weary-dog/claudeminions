@@ -865,6 +865,20 @@ Gains in log-likelihood on starts held out, ± two standard errors:
 - Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength (taken since, [together with commanders who can fall](#a-commander-can-fall-in-the-forecast)), squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
 - Not tried: pursuit of the routed.
 
+### Ten lists of purchases compared, and dropped
+
+The idea was to rehearse up to ten whole lists of a month's purchases and buy the one the attack plan expects most from. On recorded turns of 36 nation-games (18 nations, seed 204) the best of eight mixes of soldiers, picked afterwards, was hardly better than what the bot bought:
+
+| Month | 2 | 3 | 4 | 5 | 6 | 7 | 9 |
+|---|---|---|---|---|---|---|---|
+| Gold the plan expects more, on average | 38 | 18 | 18 | 14 | 16 | 22 | 28 |
+| Turns of 36 that are better by over 100 | 4 | 1 | 1 | 0 | 3 | 3 | 4 |
+
+- "Light" alone was 7 to 123 gold worse every month, "many and cheap" 13 to 146 worse in all months but the ninth. The plan does tell mixes apart, so the small gain counts.
+- **One captain more pays at home, not in conquered lands.** There he paid in none of 114 lots. At home he paid by over 100 gold in 52 of 143, but in none of the 52 was a place free after the month's mages.
+- **Fetched when he is needed, he comes too late:** the gain falls from 405 gold to 98 if the soldiers wait a month for him.
+- All of this is forecast, nothing was fought. The forecast overrates knights and archers, so "light is worse" is its opinion and no fact. It is worth another look once that is mended.
+
 ## Garrisons: estimate against truth
 
 Checked in two games against the host's own file, on all 1,281 inexact reports.

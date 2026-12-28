@@ -5,7 +5,6 @@ from collections import Counter
 
 from ..questions.land_production import equipped, means
 from . import assign_leaders, building, hire_commanders, hire_mages, local_guards, mercenaries, raise_soldiers
-from .budget import allowance
 from .month import Month
 from .swappable_parts import Part
 
@@ -46,7 +45,7 @@ def purse(m: Month) -> None:
     local_guards.walls(m)
     building.with_idle_gold(m)
     hire_mages.better(m)
-    m.memory["idle"] = allowance(m)                 # nobody had a use for it: see `building.lacking_gold`
+    m.memory["idle"] = m.f.gold                      # nobody had a use for it: see `building.lacking_gold`
 
 
 def rehearsed(m: Month) -> Month:
