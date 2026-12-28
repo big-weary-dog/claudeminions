@@ -34,6 +34,7 @@ DOING = {
     "wait": "waits for others to come",
     "fetch": "marches to where next month's recruits are",
     "levy": "waits for next month's recruits",
+    "join": "waits, or marches, to join an army that attacks now",
     "walk": "marches to where there is something to attack",
     "shuffle": "marches to the front or to a stronger army, with nothing in mind",
     "patrol": "patrols",

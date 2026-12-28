@@ -59,7 +59,7 @@ class Foe:
     land: int
     units: float                # how many to expect
     might: float                # by `unit_strength.worth`, and more for what we could not see or have learnt the hard way
-    crowd: float                # as many of them as that strength amounts to
+    crowd: float                # how many the forecast is asked about: as in the fights it learned from, so without our doubt about their number
     share: dict[int, float]     # the types among them, mages left out. Empty if nobody has looked
     ground: Ground = quick_battle.GROUND
     leaders: int = LEADERS
@@ -82,13 +82,12 @@ class Foe:
         each = sum(unit_strength.mounted(k) * part for k, part in share.items()) if share else unit_strength.FOE_WORTH
         foes = plain = units * (UNSEEN if looked else 1) * each
         foes = max(foes, (beaten or 0) * unit_strength.PER_HEALTH)                   # who beat us once is no weaker than they look
-        if looked and beaten is None:
-            foes *= 1 + glance * view.unsure.get(land, 0.3)
         if now and now.throne and view.holders.get(land) == 0:
             foes *= THRONE_GUARD
         if casts:
             foes *= mage_fear
-        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share, ground(view, land), view.leaders.get(land, LEADERS))
+        doubt = 1 + glance * view.unsure.get(land, 0.3) if looked and beaten is None else 1
+        return cls(land, units, foes * doubt, units * UNSEEN * foes / max(plain, 1), share, ground(view, land), view.leaders.get(land, LEADERS))
 
     def line(self) -> list[quick_battle.Group]:
         """They as `clash` wants them, with their leaders."""

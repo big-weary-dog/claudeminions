@@ -66,10 +66,32 @@ Jotunheim, Caelum, Ulm, T'ien Ch'i, Shinuyama and Pangaea, six MapNuke maps once
 - **Caelum is slow by itself.** It made no attack in month 3 in any of the six games. In the game read turn by turn nearly all its men follow one captain: 165 against 78, 160 against 30 barbarians, while four free lands stood at 99% or more.
 - **Borders are open.** In month 12 half of the rivals' lands beside a nation had no soldier in them, province defence not counted.
 
-### Armies that part and meet again: no gain shown
+### Armies that part and meet again
 
-Looking ahead lets only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counts for less than one big army or a month of waiting.
-Tried: two armies that attack two lands may take a third one together afterwards, and those who stay at home with the recruits may join an army that attacked.
+Looking ahead let only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counted for less than one big army or a month of waiting.
+That is a fault against the rules, for armies may meet again, so it is put right without a trial of land: two armies that attack two lands may take a third one together afterwards, and those who take no part may join an army that attacked, with the recruits raised where they wait. No land and no army counts twice.
+
+**The trials below lacked half of it.** The plan counted on armies to join next month, but nobody told them. On 720 recorded turns, of the 326 commanders it counted on, 221 were marched elsewhere the same month. Now the plan holds them or sends them there (`choose_attacks.gather`), and all are where they are counted.
+
+| On 720 recorded turns, 360 each | Caelum | Jotunheim |
+|---|---|---|
+| Turns with other orders | 226 | 132 |
+| Turns in which armies are held or sent to join | 205 | 75 |
+| Such armies | 251 | 92 |
+| of them already there, so they wait a month | 71 | 55 |
+| Attacks at once, months 2 to 6, before → now | 124 → 131 | 174 → 181 |
+| the same, months 7 to 12 | 296 → 329 | 483 → 494 |
+| Seconds a turn, before → now | 0.287 → 0.461 | 0.278 → 0.340 |
+
+- **It does not attack less at once, but with fewer men each time.** Of the 343 armies told to join, 74 stood idle or merely walked before, 36 waited or gathered for something else, and 233 attacked, mostly beside others who now manage without them.
+- **Hardly anybody waits twice.** In four whole games of six bots, 88 times somebody was told to join. Of the 85 who could be followed a month later 53 attacked the land they were held for and 10 another; 3 were held again for the same land.
+- What recruits are waited for is told to whoever picks them, so they suit the land they are to attack.
+
+- **No held army gives up an attack of its own worth more.** Every attack such armies could have made was put into the plan, also in place of what it was in the way of: the whole never became worth more.
+- The search keeps 100 half-made plans, not 40. Against a search that keeps 400, 40 missed a better plan in 39 of 780 turns and 100 in 12, which is 0.07% of the gold.
+- Leaders may lack room: 82 of the 6,996 recruits counted on to join are more than those who wait for them can lead. A fort hires a captain for such soldiers.
+
+What the trials of land said, before the armies were told:
 
 Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, both ways from the same first turns. The rule, fixed before: half a land more on average over months 4, 7 and 13,
 in none of them more than half a land fewer, and mages, research and gold in living soldiers no worse than set limits. Margins are 95%.
@@ -80,13 +102,12 @@ in none of them more than half a land fewer, and mages, research and gold in liv
 | With them | 0.0 ± 0.7 | +2.5 ± 2.3 | +0.8 | met |
 | With #39 too, and a fault in the trial repaired | -0.2 ± 0.8 | -1.2 ± 2.1 | -0.4 | **failed** |
 
-- **It did not go in.** In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
-- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth. It stayed out because nothing speaks for it, not because it was shown to do harm.
+- In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
+- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth.
 - In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
 - **It is not what mainly makes the start slow.** No set showed a gain in month 4 or 7 beyond its margin. A gain of half a land in month 7 would not have been seen.
 - **A lead: the plan leans against small armies.** What a won fight costs is counted, but for 9 men the plan foretells that 21% of their gold dies, and 14% did in staged fights. For 17 men it foretells 14%,
   and 12% did. So splitting looks dearer than it is. The chance to win matters too: see [dealing the men out anew](#dealing-the-men-out-anew-no-more-land).
-- The code is on the branch `fix/armies-meet-again`.
 
 ### Dealing the men out anew: no more land
 
@@ -638,6 +659,39 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 | MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+
+### For whom the stated chance is wrong
+
+5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The worst of each kind with 60 attacks or more:
+
+**What was asked:** the forecast of today, in which a captain can fall, about the garrison as the bot reckoned it that month, with the doubt that it then still added to scouts' numbers (typically 7% more men, [since taken out](#the-doubt-was-counted-twice)). Before a captain could fall it said 92.6% of the Thrymshirdings below, not 93.6%. The attacks came from saved turns, given to the module directly. The command reads only recorded games and rebuilds garrisons without that doubt, so it does not give these numbers.
+
+| Attacks | Fights | Said | Won | Gap in points |
+|---|---|---|---|---|
+| Jotunheim's armies of mainly Thrymshirdings | 1,827 | 93.6% | 98.0% | +4.4 ± 1.1 |
+| armies under 12 men, nearly all Jotunheim's | 382 | 80.7% | 91.4% | +10.6 ± 3.8 |
+| armies of 200 to 400 health | 460 | 80.0% | 88.0% | +8.1 ± 3.4 |
+| garrisons of mainly Light Cavalry (#25) | 172 | 90.6% | 99.4% | +8.8 ± 4.1 |
+| Jotunheim, when it said 80 to 90% | 380 | 86.3% | 95.0% | +8.7 ± 3.5 |
+| Caelum against Deer Tribe Warriors, **the worst of those that said too much** | 69 | 88.6% | 78.3% | -10.3 ± 6.8 |
+
+- **These are leads.** They are the largest of about 100 lines looked at. The sizes in heads and in health say the same thing twice.
+- **Jotunheim's main soldier is nearly unknown to the forecast.** Thrymshirdings were the main type in 1,827 of its 3,141 attacks, but the learned table has 6 fights of theirs, and calls them slightly worse than the rules say. Its other giants have 682 to 1,554 fights each and are called better. That is part of Jotunheim's gap and not all: 399 armies without any were still 3.5 ± 2.7 points too low (before a captain could fall in the forecast).
+- **Not the cause: counting an army by its heads.** The same odds count for less if fewer than 30 soldiers bring them, and eight giants are not eight men, so size by health looked better on these attacks. On 49,104 older attacks by the 16 other nations it did not hold (these numbers and the next are from before a captain could fall). The gap did not grow with the size of the soldiers, and Ashdod, with giants as big, was said 91.2% and won 92.2%. With the curve fitted anew and each nation held out, the log loss was worse by 0.0024 ± 0.0016 with health and by 0.0019 ± 0.0008 with size points.
+- In those older games Jotunheim itself was said 89.0% and won 89.4%, armies under 12 men 69% and 69%. The forecast had learned from most of them, so part of that fit is built in. Why its small armies do so much better in the newer games is not known.
+
+### The doubt was counted twice
+
+The bot used to tell the forecast of more men than it expected, by a share of its doubt about their number (`glance`). That was older than the forecast. The forecast's odds and curve are fitted to recorded attacks **as they were scouted** (only the numbers of the soldier types come half from the true garrisons), so what scouts miss was in its chance already. Now it hears the number expected. Checked on the 5,181 attacks above, 28 December:
+
+| | Attacks | Said before | Says now | Won | Gap now, in points | Log loss better by |
+|---|---|---|---|---|---|---|
+| Caelum | 2,040 | 91.9% | 92.9% | 94.0% | +1.1 ± 1.1 | 0.0039 ± 0.0024 |
+| Jotunheim | 3,141 | 93.5% | 94.2% | 97.4% | +3.1 ± 0.8 | 0.0060 ± 0.0011 |
+
+- From 80% up, neither says more than it wins: Caelum 85.8% and won 88.2% (said 80 to 90%), 97.0% and 97.6% (90% and more).
+- **In 720 recorded turns planned both ways, 175 came out differently, 120 with other targets.** The bot starts 1,103 attacks instead of 1,065 (+4%), at the same mean chance. Most changes swap one land for another worth about as much. Whether that brings land, no whole games have tried.
+- The setting still counts where scouts saw somebody but named no soldiers, so that strength is added up instead: 2 of the 720 turns.
 
 ### Attacks that the bot refused
 

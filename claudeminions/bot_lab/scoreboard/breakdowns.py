@@ -18,7 +18,7 @@ SHOWN = 10                      # so many kinds of enemy get a row of their own;
 # which module answers for an army that stands or walks for this cause (a word of `soldier_trace.DOING` or `soldier_trace.LOOSE`)
 ANSWERS = {
     "guard": "decisions/army_moves.py", "meet": "decisions/choose_attacks.py", "wait": "decisions/choose_attacks.py", "fetch": "decisions/choose_attacks.py", "levy": "decisions/choose_attacks.py",
-    "walk": "decisions/army_moves.py", "shuffle": "decisions/army_moves.py", "patrol": "decisions/idle_commanders.py", "prophet": "decisions/prophets_and_thrones.py", "throne": "decisions/prophets_and_thrones.py",
+    "join": "decisions/look_ahead.py", "walk": "decisions/army_moves.py", "shuffle": "decisions/army_moves.py", "patrol": "decisions/idle_commanders.py", "prophet": "decisions/prophets_and_thrones.py", "throne": "decisions/prophets_and_thrones.py",
     "weak": "decisions/choose_attacks.py, decisions/win_chances.py", "dear": "decisions/choose_attacks.py, decisions/land_worth.py", "taken": "decisions/choose_attacks.py", "rival": "decisions/diplomacy.py",
     "none": "decisions/choose_attacks.py", "asked": "decisions/diplomacy.py", "site": "decisions/building.py", "other": "decisions/month.py", "attack": "decisions/choose_attacks.py",
     "siege": "decisions/choose_attacks.py", "loose coming": "decisions/hire_commanders.py", "loose slot": "decisions/hire_commanders.py", "loose gold": "decisions/budget.py",
