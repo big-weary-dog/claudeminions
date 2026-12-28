@@ -9,14 +9,14 @@ from ...dominions.order_file import Commander
 from ..bot_settings import Dials
 from ..questions import buildings, land_production, mage_value, recruitable_units, travel
 from ..questions.buildings import fort_sites, forts, unfinished
-from .budget import hold, to_keep
+from .budget import GROWS, hold, to_keep
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
 FAR = 99                        # months: there is no way
 NEAR = 5                        # places looked at when a builder is hired among conquered people
-AHEAD = 8                       # so many months before the first new fort stands we look for its place and builder: 5 it is built, 3 to get there
+AHEAD = 10                      # so many months before the first new fort stands we look for its place and builder: 5 it is built, and some pay it early
 
 
 def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> int:
@@ -29,11 +29,24 @@ def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> in
     return 1 + min(most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
 
 
-def time_left(m: Month) -> int | None:
+def date_left(m: Month) -> int | None:
     """Months until the first new fort has to be ordered, to stand by the date in `Dials.first_fort`. Below 0 if that is past, None for later forts."""
     if len(forts(m.view)) > 1:
         return None
     return m.dials.first_fort - fort_kind(1).months - m.f.turn
+
+
+def lacking_gold(m: Month) -> list[int]:
+    """What would be missing for a fort now, next month and the month after that, beside the month's mages and captains and without soldiers in that
+    month. Until then only the gold that lay idle last month is kept: nobody saves for it."""
+    idle, now, heads = m.memory.get("idle", 0), land_production.income(m.view), m.memory.get("heads", 0)
+    return [fort_price(m.f.nation) + heads - gold for gold in (m.f.gold, idle + now, idle + now * (1 + GROWS))]
+
+
+def time_left(m: Month) -> int | None:
+    """Months until the first new fort is ordered: by its date, or sooner if idle gold and one month's soldiers pay it."""
+    date = date_left(m)
+    return None if date is None else min([date] + [i for i, gold in enumerate(lacking_gold(m)) if gold <= 0])
 
 
 def local_builder(m: Month, sites: list[int], left: int | None = None) -> bool:
@@ -69,7 +82,7 @@ def mason(m: Month) -> int:
            and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
            and c.number != m.memory.get("prophet") and not game_tables.kind(c.unit.kind).stealthy]
     left = None if unfinished(v) else time_left(m)
-    if left is not None and left > 2:                                   # captains are for armies, if a cheaper one can be found by then
+    if left is not None and (date_left(m) or 0) > 2:                    # captains are for armies, if a cheaper one can be found by then
         can = [c for c in can if game_tables.kind(c.unit.kind).leads < 40]
     old = m.memory.get("mason", 0)
     sites = fort_sites(v, crowded=True) if left is not None else []
@@ -195,27 +208,32 @@ def chosen_site(m: Month, hands: list[Commander], sites: list[int]) -> int:
 
 
 def first_fort(m: Month, hands: list[Commander], left: int) -> None:
-    """The first new fort has a date: a place, a builder and the gold are there when it has to be ordered, in so many months."""
-    f, v = m.f, m.view
+    """The first new fort has a date: a place, a builder and the gold are there when it has to be ordered, in so many months. Before its date it is
+    ordered if that costs no mage and no more than one month's soldiers."""
+    f, v, date = m.f, m.view, date_left(m)
     cost, sites = fort_price(f.nation), fort_sites(v, crowded=True)     # next to the capital too: better there than late
     if not sites:
         return                                      # the way to a place is won by soldiers: the gold is theirs
     if not hands:
-        m.builder = not local_builder(m, sites[:NEAR], left) and left <= 2         # a place in the capital only if there is no other way
-    months = max(1, left)
+        found = local_builder(m, sites[:NEAR], date if left == date else 0)
+        m.builder = not found and date <= 2         # a place in the capital only if there is no other way
+    months = max(1, date)
     if hands:
         site = m.memory["site"] = chosen_site(m, hands, sites)
         here = send(m, hands, site)
         if left <= 0 and here and f.gold >= cost and m.do({"do": "build fort", "who": here.number}):
             return
-        months = max(1, left, nearest(m, hands, [site]))
-    m.saving = m.due = hold(m, [(cost, months)])
+        way = nearest(m, hands, [site])
+        months = max(1, date, way)
+        if left < date and left <= 1 and way <= 1:      # next month it can be paid, if the idle gold is still there
+            m.saving = min(m.memory.get("idle", 0), f.gold)
+    m.saving = m.due = max(m.saving, hold(m, [(cost, months)]))
 
 
 def with_idle_gold(m: Month) -> None:
     """Order the first new fort before its month if the gold for it is left when everything else is bought, and the builder is there."""
     f, v = m.f, m.view
-    if not (time_left(m) or 0) > 0 or f.gold < fort_price(f.nation):
+    if not (date_left(m) or 0) > 0 or f.gold < fort_price(f.nation):
         return
     who = mason(m)
     if any(c.number == who and c.unit.province == m.memory.get("site") for c in f.commanders) and m.do({"do": "build fort", "who": who}):
