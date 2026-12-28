@@ -184,6 +184,17 @@ Attacks on independents from whole games of 28 December that no stage check had 
 - **Left out, of 1,737:** 192 where a Fravashi stood beside a commander of Caelum, which the stage does not give; 7 with others than the two sides, or a side without a leader; 4 with a mage of ours; 2 whose start is not recorded.
 - **Checked before:** 20 attacks, 10 with a prophet, began on the stage with the same men in the same squads, places and orders, and our priests cast the same spells but for the dice.
 
+**Not met, on the error alone.** All 1,532 were staged both ways. Shares won in 100; ± is two standard errors.
+
+| | attacks | games | (a) | (b) | (a) minus games | (b) minus games | (b) minus (a) |
+|---|---|---|---|---|---|---|---|
+| Caelum | 782 | 92.1 | 91.9 | 92.5 | -0.1 ± 2.1 | +0.4 ± 2.4 | +0.5 ± 2.1 |
+| Jotunheim | 750 | 96.0 | 94.8 | 97.3 | -1.2 ± 1.5 | +1.3 ± 1.5 (1.51) | +2.5 ± 1.2 |
+
+- Both gaps of (b) are within their errors, but neither error is at most 1.5. Caelum's games won fewer than those of the earlier check, and attacks differed more than expected.
+- **The real experience did not move Caelum much.** So this check does not show that the missing veterans caused the earlier failure.
+- **Looks only, (b) minus games.** Caelum: with a prophet +0.3 ± 3.0, without +0.5 ± 3.8; lands of our dominion -1.7 ± 3.1, others +3.6 ± 4.1. Jotunheim: with a prophet 0.0 ± 1.9, without +2.3 ± 2.0; our dominion +0.7 ± 3.0, others +1.8 ± 1.3.
+
 ### Two attacks in month 2, and what stopped them there
 
 Jotunheim, made to attack two lands in month 2, had more land for a month and no more after that: 3.0 lands against 2.9 a month later where both attacks were won (28 of 54 replays). That was no verdict on attacking twice. In month 3 it made 0.17 attacks, where a single army made 0.85.
