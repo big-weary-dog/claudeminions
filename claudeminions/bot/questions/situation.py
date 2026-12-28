@@ -66,6 +66,11 @@ def saddled(riders: list[o.Unit], among) -> list[o.Unit]:
     return [x for u in riders for x in (u, *whose.get(u.number, ()))] if whose else list(riders)
 
 
+def present(view) -> list[o.Commander]:
+    """Our commanders who stand in some land. The file lists the dead and a god who is not awake yet as well, in no land."""
+    return [c for c in view.orders.commanders if c.unit.province > 0]
+
+
 def idle_troops(view, province: int, special: bool = False) -> list[o.Unit]:
     """Ordinary troops in no army, fastest first. Or, with *special*, the undead and magical ones, who need leaders
     with a gift for them: necromancers and priests, or mages. Horses and crews are left out, see `counted`."""

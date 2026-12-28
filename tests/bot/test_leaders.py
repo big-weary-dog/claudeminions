@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production, recruitable_units, travel
+from claudeminions.bot.questions import commander_skills, land_production, mage_value, recruitable_units, travel
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -34,6 +34,18 @@ def test_a_captain_who_can_hide_is_no_scout(nation, captain):
     assert kind.stealthy and kind.leads >= 40
     view = realm(someone(1, captain, 4), nation=nation)
     assert idle_commanders.household(view, {}) == []                    # and so _errands sends them for soldiers
+
+
+def test_a_sleeping_god_and_the_dead_do_not_count():
+    """The turn file lists both in land -7."""
+    god, mage = next(k.number for k in game_tables.kinds() if k.name == "Teotl of the Sky"), 42
+    view = realm(someone(1, god, -7), someone(2, mage, 1), someone(3, mage, -7))
+    view.orders.levels = lambda c: {"fire": 1} if c.unit.kind == god else {"astral": 2}
+    for n in view.reports.values():
+        n.lab = False
+    assert commander_skills.ours(view, lambda k: k.mage) == 1 and mage_value.reach(view) == {"astral": 2}
+    view.orders.commanders[0].unit.province = 1                         # he wakes up
+    assert commander_skills.ours(view, lambda k: k.mage) == 2 and mage_value.reach(view) == {"astral": 2, "fire": 1}
 
 
 def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():

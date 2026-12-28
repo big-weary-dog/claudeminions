@@ -5,7 +5,7 @@ from collections import Counter
 
 from ...dominions import game_tables
 from ...dominions.game_tables import PATHS
-from . import recruitable_units
+from . import recruitable_units, situation
 
 
 def research(kind: game_tables.Kind) -> float:
@@ -30,7 +30,7 @@ def likely(kind: game_tables.Kind) -> dict[str, int]:
 def reach(view) -> dict[str, int]:
     """The highest level in each path among our mages and those we could hire now."""
     best: Counter = Counter()
-    for c in view.orders.commanders:
+    for c in situation.present(view):
         for p, n in view.orders.levels(c).items():
             best[p] = max(best[p], n)
     for n in view.mine:

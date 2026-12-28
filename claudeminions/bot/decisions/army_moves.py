@@ -21,7 +21,7 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     here = {c.unit.province for c in team} & set(v.mine)
     if sum(len(situation.led(v, c)) for c in team) < 20 or not here:
         return team
-    mages = [c for c in f.commanders if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
+    mages = [c for c in situation.present(v) if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
     able = [c for c in mages if c.unit.province in here and c.number not in m.moved and not f.army(c) and c not in team]
     able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in Range(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
     if any(v.reports[c.unit.province].lab for c in able) and len(mages) - len(able) < 4:
