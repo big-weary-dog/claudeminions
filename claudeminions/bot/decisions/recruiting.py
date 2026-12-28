@@ -16,7 +16,7 @@ def offices(m: Month) -> list[int]:
     return [n for n in sorted(v.mine, key=lambda n: (n != v.home, n)) if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == m.f.nation]
 
 
-RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
+RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings, and the first new fort if the gold for it is left",
                scores="Recruiting", keeps=("led", "queued", "no mercs", "heads", "idle"))
 
 
