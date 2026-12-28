@@ -627,8 +627,13 @@ not used before, five of them giants against men with shields:
 
 - So few duels a pair make chi square rough, but by lot from the chances said, a spread so wide comes up about once in 700 times.
 - Nearly half of it is one pair: Imperial City Guard against Chief, a wolf rider (won 0 of 4, said 0.78; 3 kills in 45 strikes at the rider, said 0.23 a strike).
-  The cause was not found. Next: Gileadite against Slave of Belphegor (1 of 5, said 0.71), Fomorian Warrior against Man at Arms (4 of 5, said 0.36).
-- Riders were already underrated in the older fights: Knight against Temple Guard 0.82 for 0.47, Heavy Cavalry against Barbarian 0.91 for 0.78.
+  Most of that is the riders, see below. Next: Gileadite against Slave of Belphegor (1 of 5, said 0.71), Fomorian Warrior against Man at Arms (4 of 5, said 0.36).
+- Riders do better than said. On five foot-against-rider pairs without tramplers they won 31 of 35 squares; the duel says 22.6, today's forecast 19 to 21.
+  **Blows at a rider miss more often than his defence says**, as if he had about 3 points more. With 3 more in memory the duel says 27.5, with 4 28.9. This is not
+  in `duels.py`. The measurement is in [battle-rules.md](../dominions/battle-rules.md#where-a-blow-lands).
+- Today's forecast lacks the same thing: `matchups._blows` goes by the bare defence, and `PASSING` in `quick_battle.py` stands in for it. But 3 points more
+  bring it only to 21 to 22.5 of 31, so most of its error with riders has another cause, not found.
+- Trampling is a fault of its own: Barbarians died 38 times for 66 times that a mammoth walked over them, where the duel has 0.17 killed at one stroke. Why was not found.
 
 Before that, 160 fights with 311 duels of 20 other pairs, from which the rules were corrected, so this is no fresh test. Squares: 97 won, 88.4 said; chi
 square 44.4 where 31 is the most, **failed**; length 1.04 times, 16 of 20 within a quarter. Trampling is said too weak and poison too strong, both by 2.7

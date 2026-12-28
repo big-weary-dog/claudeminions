@@ -85,6 +85,11 @@ piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Ki
 - At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
   25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
 
+- **A rider is harder to hit than his defence says, by about 3.** Not in the manual; what rule it is, is not known. It shows in how many blows meet the shield, which
+  depends on defence and not on armour: 10,354 blows at 14 mounted types in 3,894 logs fit best with 3 more, where 54,717 blows at 35 types on foot, reckoned
+  the same way, fit with none. Longer weapons are not the reason. How crowded a rider is was assumed, not measured: it moves the 3 by a point or so either
+  way. Nor is it the same for all: Horse Tribe Cavalry and Red Guard fit 3 to 4, Black Knights none.
+
 How far this is checked:
 
 - The values are right: hide, armour of each place, own encumbrance and that of armour are the same as in the community's Dom6 Inspector for all 4,066
