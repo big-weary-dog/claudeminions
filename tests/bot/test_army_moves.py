@@ -190,6 +190,18 @@ def test_whoever_is_with_the_recruits_waits_for_them(realm):
     assert [(o["do"], o["who"], o["to"]) for o in sent] == [("move", 2, 2)] and m.moved == {1, 2}
 
 
+def test_a_captain_without_soldiers_brings_the_recruits_of_his_land(realm):
+    """12 cannot take a place with 30, and nobody else can fetch the 33 of land 2 in time. Their own captain stays for them and joins later."""
+    view, _ = realm
+    parties, m = [party(1, 3, 12), Party(party(2, 2, 0).team, 2, Counter({1: 33}))], Month(view, STEWARD)
+    p, = choose_attacks.best(choose_attacks.plays(m, parties, lambda t: 600))
+    assert (p.land, p.party, p.months) == (4, {0, 1}, 2)
+    sent = []
+    m.do = lambda *orders, quiet=False: sent.extend(orders) or True
+    choose_attacks.carry_out(m, p, parties)
+    assert not sent and m.moved == {1, 2} and m.awaited == {2: 4}
+
+
 def test_two_plans_wait_for_recruits_each_against_its_own_land(realm, monkeypatch):
     """The recruits of a land are picked against whom their own plan attacks. For all other lands the best plan counts."""
     view, _ = realm
