@@ -121,7 +121,7 @@ class Road:
             taken |= {n for n, _ in steps}
         return [gold[p.land] for p in chosen]
 
-    def joined(self, p: choose_attacks.Play, others: frozenset[int], place: int, sure: float, alive: float, taken: frozenset[int]) -> float:
+    def joined(self, p: choose_attacks.Play, others: frozenset[int], place: int, sure: float, alive: float, taken: frozenset[int]) -> tuple[float, Steps]:
         """What the armies of *p* add if, after winning, they attack together with *others* who are at *place* by then: one land that both can reach,
         each from where it stands, as `choose_attacks.crossing` lets them. *sure* is how likely the others are there, *alive* their share left."""
         if (key := (p.land, p.party, others, place, sure, alive, taken)) not in self.ways:
@@ -129,14 +129,16 @@ class Road:
             share, counts = (left * mine.cost + alive * theirs.cost) / max(1, band.cost), counts * sure
             lands = set(mine.near(p.land)) & set(theirs.near(place)) - taken if months > 0 else ()
             fights = [(n, *f) for n in sorted(lands) if (f := band.fight(n, share)) and f[0] > 0]
-            self.ways[key] = max((counts * gain + band.onward(n, rest, counts * win * self.m.dials.patience, months - 1, taken | {n})[0]
-                                  for n, gain, win, rest in fights), default=0.0), ()
-        return self.ways[key][0]
+            self.ways[key] = 0.0, ()
+            for n, gain, win, rest in fights:
+                more, steps = band.onward(n, rest, counts * win * self.m.dials.patience, months - 1, taken | {n})
+                self.ways[key] = max(self.ways[key], (counts * gain + more, ((n, counts * gain), *steps)), key=lambda x: x[0])
+        return self.ways[key]
 
-    def reunited(self, p: choose_attacks.Play, q: choose_attacks.Play, taken: frozenset[int]) -> float:
+    def reunited(self, p: choose_attacks.Play, q: choose_attacks.Play, taken: frozenset[int]) -> tuple[float, Steps]:
         """What two armies add that attack two lands now and then one land from both. If one is beaten, the other goes on by itself."""
-        return self.joined(p, q.party, q.land, q.win, self.start(q)[0], taken) \
-            + (1 - q.win) * self.alone(p, taken)[0] + (1 - p.win) * self.alone(q, taken)[0]
+        ways = [(1.0, self.joined(p, q.party, q.land, q.win, self.start(q)[0], taken)), (1 - q.win, self.alone(p, taken)), (1 - p.win, self.alone(q, taken))]
+        return sum(share * gold for share, (gold, _) in ways), tuple((n, share * gold) for share, (_, steps) in ways for n, gold in steps)
 
     def staying(self, chosen: tuple[choose_attacks.Play, ...]) -> list[tuple[int, frozenset[int]]]:
         """(place, parties): who has nothing to do in these plays and can be in one place next month, recruits only where somebody leads them."""
@@ -153,13 +155,15 @@ class Road:
     def after(self, chosen: tuple[choose_attacks.Play, ...]) -> float:
         """What may follow all these plays: each goes its own way, or it meets another army or those who stayed behind, if that is worth more.
         Without that, waiting for everybody looked better than an attack now, since only those who set out as one were thought to go on as one."""
-        lands = frozenset(p.land for p in chosen)
-        now, best = [p for p in chosen if not p.months], sum(self.each(chosen, lands))
+        lands, ours = frozenset(p.land for p in chosen), tuple(p for p in chosen if p.after)       # `follow_up_attack.py` adds plays of its own
+        now, best = [p for p in ours if not p.months], sum(self.each(ours, lands))
+
+        def with_others(way: tuple[float, Steps], *who: choose_attacks.Play) -> float:
+            return way[0] + sum(self.each(tuple(p for p in ours if p not in who), lands | {n for n, _ in way[1]}))
         for p, q in combinations(now, 2):
-            best = max(best, self.reunited(p, q, lands) + sum(self.each(tuple(x for x in chosen if x is not p and x is not q), lands)))
+            best = max(best, with_others(self.reunited(p, q, lands), p, q))
         for p in now:
-            others = sum(self.each(tuple(x for x in chosen if x is not p), lands))
-            best = max([best, *(self.joined(p, group, place, 1.0, 1.0, lands) + others for place, group in self.staying(chosen))])
+            best = max([best, *(with_others(self.joined(p, group, place, 1.0, 1.0, lands), p) for place, group in self.staying(chosen))])
         return best
 
     def further(self, p: choose_attacks.Play) -> choose_attacks.Play:

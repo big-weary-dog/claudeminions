@@ -63,12 +63,48 @@ def test_the_dead_are_missing_in_the_next_fight(realm):
     assert tired.win > 0.7 and sum(g for _, g in tired.then) / tired.worth < 0.75 * sum(g for _, g in fresh.then) / fresh.worth
 
 
-def test_two_armies_do_not_count_on_the_same_land(realm):
-    """3 leads on to 4 and 5, and 2 to nowhere: whoever takes 2 beside it adds that land and no other."""
-    view, _ = realm
-    both = options(view, [party(1, 60), party(2, 60)])
-    three, two = (next(p for p in both if p.land == n and p.party == {i}) for n, i in ((3, 0), (2, 1)))
-    assert choose_attacks.altogether((three, two)) == pytest.approx(three.total + two.worth)
+def later(plays):
+    """The gold that these plays add up to beside their own lands."""
+    return choose_attacks.altogether(tuple(plays)) - sum(p.worth for p in plays)
+
+
+def crossroads(monkeypatch, guards, *ends):
+    """Every land beside our own leads to 9, and that to nowhere."""
+    for n in ends:
+        monkeypatch.setitem(LINKS, n, (1, 9))
+    monkeypatch.setitem(LINKS, 1, ends)
+    monkeypatch.setitem(LINKS, 9, ())
+    guards |= {n: 20 for n in (*ends, 9)}
+
+
+def alone_now(plays, land, who):
+    return next(p for p in plays if p.land == land and p.party == {who} and not p.months)
+
+
+@pytest.fixture
+def wide(realm, monkeypatch):
+    view, guards = realm
+    crossroads(monkeypatch, guards, 2, 3, 4)
+    view.reports = {n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}
+    return view
+
+
+@pytest.mark.parametrize("many", (2, 3))
+def test_armies_do_not_count_on_the_same_land(wide, many):
+    """All of them lead on to 9. It counts once, also if two meet there and a third goes by itself, or if those at home join one of them."""
+    plays = options(wide, [party(n, 90) for n in range(4)])
+    chosen = [alone_now(plays, land, who) for land, who in ((2, 0), (3, 1), (4, 2))][:many]
+    one = sum(gold for _, gold in chosen[0].then)
+    assert [n for n, _ in chosen[0].then][:1] == [9] and one > 0
+    assert later(chosen) < 1.3 * one
+
+
+@pytest.mark.parametrize("first", (True, False))
+def test_a_play_that_is_not_ours_counts_for_its_own_land_only(wide, first):
+    """`follow_up_attack.scout` adds plays of parties that the look-ahead never saw. Two others still count 9 only once beside them."""
+    plays = options(wide, [party(1, 90), party(2, 90)])
+    ours, lone = [alone_now(plays, 2, 0), alone_now(plays, 3, 1)], choose_attacks.Play(4, 1, frozenset({7}), 0, 2, 100)
+    assert later([lone, *ours] if first else [*ours, lone]) == pytest.approx(later(ours))
 
 
 def plan(view, parties):

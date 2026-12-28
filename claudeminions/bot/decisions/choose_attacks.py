@@ -173,9 +173,8 @@ def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Targ
 
 def altogether(chosen: tuple[Play, ...]) -> float:
     """What these plays bring, with what may follow all of them if the plan looks ahead: no land counts twice, not even later."""
-    if chosen and (after := chosen[0].after):
-        return sum(p.worth for p in chosen) + after(chosen)
-    return sum(p.total for p in chosen)
+    after = next((p.after for p in chosen if p.after), None)
+    return sum(p.worth for p in chosen) + (after(chosen) if after else 0)
 
 
 def best(options: list[Play]) -> list[Play]:
