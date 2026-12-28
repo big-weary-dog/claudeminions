@@ -5,6 +5,7 @@ from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
 from . import assign_leaders, hire_mages
+from .march_range import Range
 from .month import Month
 
 
@@ -34,15 +35,33 @@ def queued(m: Month, n: int) -> list[game_tables.Kind]:
 
 
 def room(m: Month, n: int) -> int:
-    """How many more soldiers the captains in this land could lead, with those about to be raised. Those who march off lead nobody here."""
-    return sum(k.leads for k in queued(m, n)) + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
+    """How many more soldiers the captains in this land could lead, with those about to be raised and a freed one on his way here. Those who
+    march off lead nobody here."""
+    return sum(k.leads for k in queued(m, n)) + sum(assign_leaders.room(c) for c in m.f.commanders if c.number in m.freed
+                                                    and c.order == order_codes.MOVE and c.target == n) + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
                if not game_tables.kind(c.unit.kind).mage and c.unit.province == n and c.order != order_codes.MOVE)
 
 
+def few(m: Month) -> bool:
+    """Whether there are fewer captains than the first half-year wants."""
+    return m.f.turn < 6 and commander_skills.ours(m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
+
+
 def crowd(m: Month, n: int, waiting: int) -> bool:
-    """Whether a fort hires a captain before its next mage: for a crowd without a leader, and until there are as many captains as the first half-year wants."""
-    return waiting >= m.dials.captain_for and room(m, n) < waiting or m.f.turn < 6 and commander_skills.ours(
-        m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
+    """Whether so many wait for a leader in a fort that a captain comes before its next mage."""
+    return waiting >= m.dials.captain_for and room(m, n) < waiting
+
+
+def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
+    """Send a captain whom merge_armies.py freed, if he is here next month and can lead all who wait. Then nobody has to be hired."""
+    go = Range(m)
+    for c in m.f.commanders:
+        if c.number in m.freed - m.moved and c.number != m.memory.get("mason") and not m.f.army(c) and c.unit.province != n:
+            months, step = go.paths(n, [c]).get(c.unit.province, (99, 0))
+            if months <= 1 and room(m, n) + assign_leaders.room(c) >= waiting and m.do({"do": "move", "who": c.number, "to": step}, quiet=True):
+                m.moved.add(c.number)
+                return True
+    return False
 
 
 def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
@@ -54,7 +73,8 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False
-    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and crowd(m, n, waiting):
+    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and (
+            few(m) or crowd(m, n, waiting) and not freed_one_comes(m, n, waiting)):
         wants.append(commander_skills.leader(v, n))              # not two months in a row: mages want the place too
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]

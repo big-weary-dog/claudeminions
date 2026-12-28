@@ -66,6 +66,17 @@ def nearest(m: Month, people: list[Commander], sites: list[int]) -> int:
     return min((walk(m, c, n) for n in sites for c in people), default=FAR)
 
 
+def nearer_builder(m: Month, others: set[int]) -> None:
+    """Let one of these *others* begin the next fort, if it can be paid now and he is nearer than the builder we have."""
+    f, v, old = m.f, m.view, mason(m)
+    sites = fort_sites(v)[:3]
+    if unfinished(v) or len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials) or not sites or f.gold < fort_price(f.nation):
+        return
+    can = [c for c in f.commanders if c.number in others | {old} and c.number != m.memory.get("prophet") and not game_tables.kind(c.unit.kind).stealthy]
+    if can:
+        m.memory["mason"] = min(can, key=lambda c: (nearest(m, [c], sites), c.number != old, c.number)).number
+
+
 def send(m: Month, people: list[Commander], site: int) -> Commander | None:
     """Whoever is nearest goes there. Returns them once they have arrived."""
     who = min((c for c in people if walk(m, c, site) < FAR and c.number not in m.moved), key=lambda c: (walk(m, c, site), c.number), default=None)
