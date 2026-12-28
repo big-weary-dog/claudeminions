@@ -77,7 +77,7 @@ def mason(m: Month) -> int:
     if not any(c.number == old and not f.army(c) and not late(c) for c in can):
         free = [c for c in can if not f.army(c)]
         heads = sum(game_tables.kind(c.unit.kind).leads >= 40 and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
-                    for c in f.commanders if c.unit.province in v.mine)                 # also those who may not build: a prophet, or a stealthy friar
+                    for c in f.commanders if c.unit.province in v.mine and c.number not in m.on_site)     # a prophet or a stealthy friar too
         free = [c for c in free if heads > 1 or game_tables.kind(c.unit.kind).leads < 40]       # the only captain leads the army
         old = m.memory["mason"] = min(free, key=lambda c: (late(c), game_tables.kind(c.unit.kind).leads)).number if free else 0
     return old
