@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import game_tables
 from .game_tables import PATHS
-from .order_file import KIND, MASK, UNIT, checksum
+from .order_file import DOMINION, KIND, MASK, UNIT, checksum
 
 NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nation's keys for the gods it may have
 CLIMATE = 705                              # a nation's key for the cold it likes, heat below zero
@@ -28,7 +28,7 @@ BLESSING_SIZE = 192                        # bytes for each effect in the game's
 AWAKE_FROM = 5                             # an effect that needs this level in a path works only while the god is awake, says the manual
 MOVES = 1
 FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {"nation god builds": [form, build]}
-DOMINION, MAGIC, SCALES, WAKES, BLESSING = 153, 154, 207, 214, 226    # counted from the end of the god's name
+MAGIC, SCALES, WAKES, BLESSING = 154, 207, 214, 226    # counted from the end of the god's name
 AWAKE, DORMANT, IMPRISONED = 0, 1, 2       # as the file says when the god wakes. To the game's 600 points: 150 more, nothing, 200 back
 POINTS = {AWAKE: 450, DORMANT: 600, IMPRISONED: 800}
 STEP, LEVEL, DOMINION_POINT = 40, 8, 7     # what a step of a scale costs, and the first level or point; the second costs twice as much, and so on

@@ -4,21 +4,23 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.questions import land_production
+from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
+from claudeminions.dominions.order_file import Given, Province
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
-CAELUM, ULM, ICE_FORT, GREAT_IRON_MINE, IRON_THRONE, MASTER_SMITH = 71, 60, 23, 603, 1363, 325
+CAELUM, ULM, IND, ICE_FORT, GREAT_IRON_MINE, IRON_THRONE, MASTER_SMITH, FRIAR = 71, 60, 67, 23, 603, 1363, 325, 148
 
 
-def land(resources=100, fort=0, sites=(), unrest=0, scales=None, throne=0):
-    return SimpleNamespace(resources=resources, fort=fort, scales=scales or {}, unrest=unrest, population=5000, sites=sites, throne=throne, strength=1)
+def land(resources=100, fort=0, sites=(), unrest=0, scales=None, throne=0, temple=False):
+    return SimpleNamespace(temple=temple, resources=resources, fort=fort, scales=scales or {}, unrest=unrest, population=5000, sites=sites, throne=throne, strength=1)
 
 
 def realm(reports, nation=CAELUM, cold=3, terrain=None, borders=None, commanders=()):
     """All these lands lie beside each other, and all are ours."""
     return SimpleNamespace(links={n: [x for x in reports if x != n] for n in reports}, reports=reports, mine=set(reports), terrain=terrain or {}, borders=borders or {},
-                           chill=lambda n: cold, orders=SimpleNamespace(nation=nation, commanders=commanders))
+                           chill=lambda n: cold, orders=SimpleNamespace(nation=nation, commanders=commanders, god_dominion=6))
 
 
 def test_a_fort_draws_from_the_land_beside_it_and_not_from_a_fort():
@@ -53,3 +55,29 @@ def test_forts_that_want_more_than_all_divide_it():
 def test_ulm_and_its_smiths_get_more_out_of_a_fort():
     smith = SimpleNamespace(unit=SimpleNamespace(kind=MASTER_SMITH, province=1))
     assert land_production.means(realm({1: land(fort=1)}, nation=ULM, commanders=[smith]), 1).arms == 125 + 10
+
+
+def test_sacred_soldiers_are_limited_by_the_god_and_not_by_the_land():
+    """In 1274 recorded queues never more came than this, and in three more than the dominion in the land."""
+    lands = {1: land(fort=1), 2: land()} | {n: land(temple=True) for n in range(3, 8)}
+    assert land_production.means(realm(lands), 1).holy == 6 + 1
+    assert land_production.means(realm(lands, nation=IND), 1).holy == 6 + 1 + 5
+
+
+def test_a_sacred_commander_takes_holy_points_in_the_month_he_is_begun():
+    queue = Province(1, "", [(FRIAR, 60)] * 2, [])
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={1: queue}))
+    assert land_production.left(view, 1, Means(100, 100, 7)).holy == 5
+    queue.begun = Given(holy=1), Given()
+    assert land_production.left(view, 1, Means(100, 100, 7)).holy == 6
+
+
+def test_month_one_counts_the_taxes_while_the_score_table_says_nothing():
+    """A recorded capital of Arcoscephale: the game put 601 into its table a month later."""
+    home = land(fort=3, scales={"turmoil": -3, "sloth": -3, "death": -3})
+    home.population = 40210
+    view = realm({1: home}, nation=50, cold=0)
+    view.scores = {50: [SimpleNamespace(income=0)]}
+    assert land_production.income(view) == pytest.approx(601, abs=3)
+    view.scores[50].append(SimpleNamespace(income=743))
+    assert land_production.income(view) == 743

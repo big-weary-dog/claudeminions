@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-from ...dominions import fort_types, game_tables
+from ...dominions import fort_types, game_tables, pretender
 from ...dominions.constants import CAVE, SEA
 from ...dominions.month_view import WALL
 
@@ -34,14 +34,17 @@ def iron(view, province: int, unknown: float = 0) -> float:
     return int(ground * 100 / (100 + (now.unrest or 0))) + sum(s.arms for s in sites if not s.throne)        # a throne gives only to its claimer
 
 
+def reach(view, province: int) -> int:
+    """How many hundredths of the resources next door the fort of a land draws. A fort of ice goes by the cold."""
+    kind = fort_types.kind(view.reports[province].fort or 0)
+    most = round(100 * kind.draws)
+    return most - int((3 - view.chill(province)) * most / 10) if kind.ice else most
+
+
 def share(view, fort: int, land: int) -> int:
     """How many hundredths of the resources of a land beside it a fort draws. None between land and sea, nor over a wall."""
-    kind = fort_types.kind(view.reports[fort].fort or 0)
     apart = (view.terrain.get(fort, 0) ^ view.terrain.get(land, 0)) & SEA or view.borders.get(frozenset((fort, land)), 0) & WALL
-    if not kind.draws or apart or land not in view.links.get(fort, []):
-        return 0
-    most = round(100 * kind.draws)
-    return most - int((3 - view.chill(fort)) * most / 10) if kind.ice else most
+    return 0 if apart or land not in view.links.get(fort, []) else reach(view, fort)
 
 
 def shares(view, land: int) -> int:
@@ -59,6 +62,12 @@ def drawn(view, fort: int, land: int, unknown: float = 0) -> float:
 def smiths(view, province: int) -> int:
     """The resources that commanders who are smiths add where a fort stands."""
     return sum(game_tables.kind(c.unit.kind).value(SMITH) for c in view.orders.commanders if c.unit.province == province)
+
+
+def holy_points(view) -> int:
+    """What sacred soldiers and commanders of one month may cost in each land. It goes by our god, not by the dominion in that land."""
+    temples = sum(bool(view.reports[n].temple) for n in view.mine)
+    return min(20, view.orders.god_dominion + temples // 5) + temples * game_tables.nation(view.orders.nation).temple_holy
 
 
 def means(view, province: int) -> Means:
@@ -80,35 +89,54 @@ def means(view, province: int) -> Means:
         arms = max(2, int(arms * (100 - max(50, shares(view, province))) / 100)) if shares(view, province) < 100 else 0
     if (now.unrest or 0) >= 100:
         arms = points = 0
-    return Means(arms, points, max(1, now.strength or 0))
+    return Means(arms, points, holy_points(view))
 
 
-def captains(view, province: int) -> int:
-    """The resources that the commanders in the queue take. They need no recruitment points."""
-    return sum(game_tables.kind(k).arms for k, _ in view.orders.provinces[province].commanders)
+def needs(view, province: int) -> tuple[list[Means], list[Means]]:
+    """What each commander and each soldier in the queue still takes. The first of each kind may have got a part of it in earlier months. The
+    points of a commander are places."""
+    here = view.orders.provinces[province]
+    kinds = [[game_tables.kind(k) for k, _ in queue] for queue in (here.commanders, here.troops)]
+    out = [Means(k.arms, k.place, k.holy) for k in kinds[0]], [Means(k.arms, k.points, k.holy) for k in kinds[1]]
+    for queue, got in zip(out, here.begun):
+        if queue:
+            queue[0] = Means(max(0, queue[0].arms - got.arms), max(0, queue[0].points - got.points), max(0, queue[0].holy - got.holy))
+    return out
+
+
+def captains(view, province: int) -> Means:
+    """What the commanders in the queue still take. They need no recruitment points."""
+    heads = needs(view, province)[0]
+    return Means(sum(k.arms for k in heads), 0, sum(k.holy for k in heads))
+
+
+def free_places(view, province: int) -> int:
+    """How many of the month's places the commanders in the queue leave. Below zero if they take more than a month has."""
+    return places(view, province) - sum(k.points for k in needs(view, province)[0])
 
 
 def beside(have: Means, commander: int) -> Means:
     """The same after a commander of this type, who is equipped before the soldiers."""
-    return Means(have.arms - game_tables.kind(commander).arms, have.points, have.holy)
+    kind = game_tables.kind(commander)
+    return Means(have.arms - kind.arms, have.points, have.holy - kind.holy)
 
 
 def left(view, province: int, have: Means) -> Means:
     """The same after everyone who already waits in the queue."""
-    queue = [game_tables.kind(k) for k, _ in view.orders.provinces[province].troops]
-    return Means(have.arms - captains(view, province) - sum(k.arms for k in queue), have.points - sum(k.points for k in queue),
-                 have.holy - sum(k.holy for k in queue))
+    queue, first = needs(view, province)[1], captains(view, province)
+    return Means(have.arms - first.arms - sum(k.arms for k in queue), have.points - sum(k.points for k in queue),
+                 have.holy - first.holy - sum(k.holy for k in queue))
 
 
 def equipped(view, province: int, have: Means) -> tuple[list[int], list[int]]:
     """The soldiers in the queue: those whom this month can equip, who stand there next month, and those who have to wait."""
-    arms, points, holy = have.arms - captains(view, province), have.points, have.holy
+    first = captains(view, province)
+    arms, points, holy = have.arms - first.arms, have.points, have.holy - first.holy
     now, later = [], []
-    for k, _ in view.orders.provinces[province].troops:
-        kind = game_tables.kind(k)
-        if kind.arms <= arms and kind.points <= points and kind.holy <= holy:
+    for (k, _), need in zip(view.orders.provinces[province].troops, needs(view, province)[1]):
+        if need.arms <= arms and need.points <= points and need.holy <= holy:
             now.append(k)
-            arms, points, holy = arms - kind.arms, points - kind.points, holy - kind.holy
+            arms, points, holy = arms - need.arms, points - need.points, holy - need.holy
         else:
             later.append(k)
     return now, later
@@ -126,18 +154,30 @@ def places(view, province: int) -> int:
     return fort_types.kind(view.reports[province].fort or 0).places
 
 
+def tax(view, province: int) -> int:
+    """The gold that a land of ours brings in a month, before upkeep. A fort adds half of the share that it draws from next door."""
+    now, away = view.reports[province], abs(view.chill(province) - pretender.climate(view.orders.nation))
+    gold = (now.population or 0) / 100
+    for more in (-3 * scale(view, province, "turmoil"), -3 * scale(view, province, "sloth"), -scale(view, province, "death"), -5 * away,
+                 reach(view, province) / 2):
+        gold = int(gold * (100 + more) / 100)
+    sites = [game_tables.site(s) for s in now.sites]
+    return int(gold * 100 / (100 + 2 * (now.unrest or 0))) + sum(s.gold for s in sites if not s.throne)
+
+
 def income(view) -> int:
+    """The gold of a month before upkeep, as in the score table. In month 1 that still says 0, so there we count the taxes of our lands."""
     rows = view.scores.get(view.orders.nation)
-    return rows[-1].income if rows else 400
+    return rows[-1].income if rows and rows[-1].income else sum(tax(view, n) for n in view.mine)
 
 
 def late(view, province: int, have: Means | None = None) -> Counter:
     """Troops in the queue who would wait for more than another month."""
     f, have = view.orders, have or means(view, province)
-    arms, points = captains(view, province), 0
+    arms, points = captains(view, province).arms, 0
     out: Counter = Counter()
-    for k, _ in f.provinces[province].troops:
-        arms, points = arms + game_tables.kind(k).arms, points + game_tables.kind(k).points
+    for (k, _), need in zip(f.provinces[province].troops, needs(view, province)[1]):
+        arms, points = arms + need.arms, points + need.points
         if arms > 2 * have.arms or points > 2 * have.points:
             out[k] += 1
     return out

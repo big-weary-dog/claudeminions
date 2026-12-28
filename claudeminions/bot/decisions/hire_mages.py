@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from ...dominions import game_tables
 from ..questions import buildings, commander_skills, mage_value, recruitable_units
-from ..questions.land_production import income
 from .month import Month
 
 
@@ -26,9 +25,7 @@ def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] |
     forts = len(buildings.forts(v))
     if v.reports[n].fort and commander_skills.ours(v, lambda k: k.priest and not k.mage) < t.priests * min(1.0, 0.3 + f.turn / 12) and m.chance(0.4):
         wants.append(commander_skills.cheapest(can, lambda k: k.priest and not k.mage))
-    # for the second fort a mage can wait a month, but not for the ones after it: mages are what forts are for
-    near = forts < 2 and m.saving and f.gold < m.saving <= f.gold + 0.9 * income(v)
-    if not near and f.turn >= m.dials.mage_month and commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts:
+    if f.turn >= m.dials.mage_month and commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts:
         goal = m.memory.get("goal") or [""]
         needs = next((s.needs for s in game_tables.spells() if s.name == goal[0]), {})
         wants.append(mage(v, n, f.gold, needs))
