@@ -266,6 +266,16 @@ def _strikers(us: list[_Squad], them: list[_Squad]) -> float:
     return min(1.0, x * max(1, many) ** y * max(1, foes) ** z)
 
 
+def _step(s: _Squad, room: float, now: int) -> float:
+    """How far it goes this round towards somebody *room* squares away. Flyers are there in the second round."""
+    return room - 1 if s.flies and now else min(room - 1, s.pace)
+
+
+def _reaches(s: _Squad, room: float, now: int) -> bool:
+    """Whether it gets to strike somebody *room* squares away this round."""
+    return room <= TOUCH or room - _step(s, room, now) <= TOUCH
+
+
 def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]]:
     """Whom it goes for this round, and with what share of its strength: some get past the line, the others meet who stands nearest."""
     there = [f for f in foes if f.men > NOBODY]
@@ -289,7 +299,7 @@ def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]
 def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What *us* does to *them* in one round. Damage goes into *hits*, by squad."""
     goals = [_aims(s, them, t) if s.men >= NOBODY else [] for s in us]
-    busy = _strikers([s for s, aims in zip(us, goals) if any(gap - s.at - f.at <= TOUCH + s.pace for f, _ in aims)], them)
+    busy = _strikers([s for s, aims in zip(us, goals) if any(_reaches(s, gap - s.at - f.at, now) for f, _ in aims)], them)
     for s, aims in zip(us, goals):
         met = any(gap - s.at - f.at <= TOUCH for f, _ in aims)
         if not aims:
@@ -333,10 +343,10 @@ def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Sq
     for f, part in aims:
         room = gap - s.at - f.at
         if s.order != "stay" and room > TOUCH:
-            step = room - 1 if s.flies and now else min(room - 1, s.pace)       # flyers are there in the second round
+            step = _step(s, room, now)
             if f.at + FRONT > max(x.at for x in them if x.men > NOBODY):
                 at = max(at, s.at + step)
-            if room - step > TOUCH:
+            if not _reaches(s, room, now):
                 continue
         met = True
         crew = min(part * men * busy * (PASSING if f.passes else 1), MOST * f.men)

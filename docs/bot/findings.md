@@ -2,7 +2,7 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
-**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day, but those staged in the cold on purpose, were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. Never go on with a half-filled book from the heat on the new stage: nothing notices the difference, so start a new one. The new gods also bring growth (0 to 3 in the logs of 12 fights) and magic (0 or 1), of which the old stage had none. Order, production and growth work on the map, not in a fight. Magic can matter where mages cast; how much, nobody has measured. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day, but those staged in the cold on purpose, were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat). Never go on with a half-filled book from the heat on the new stage: nothing notices the difference, so start a new one. The new gods also bring growth (0 to 3 in the logs of 12 fights) and magic (0 or 1), of which the old stage had none. Order, production and growth work on the map, not in a fight. Magic can matter where mages cast; how much, nobody has measured.
 
 ## Expansion
 
@@ -120,11 +120,13 @@ Log loss of the fight played through alone, with its scale fitted on the other h
 
 | Book | Before | Now |
 |---|---|---|
-| 515 fights the shares were counted in | 0.547 | 0.527 |
+| 515 fights the shares were counted in | 0.547 | 0.529 |
 | 1,536 fights in 24 lands | 0.577 | 0.525 |
-| 3,993 fights of seed 31 | 0.618 | 0.585 |
+| 3,993 fights of seed 31 | 0.618 | 0.587 |
 
-**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
+**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. `TAUGHT`, the one in use, loses 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
+
+**Flyers gain nothing:** in the 136 fights of seed 31 with flyers the played fight changes by -0.010 ± 0.019 and `KNOWN` by -0.017 ± 0.013. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
 
 ### All of a fort's places for commanders
 
