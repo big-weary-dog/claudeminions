@@ -13,7 +13,7 @@
     python scripts/measure_expansion.py losses before nerve              how many soldiers attacks cost, against what the bot expects
     python scripts/measure_expansion.py idle before --nation 60           the same as a diary; add --who 154 to follow one commander
 
-Gods have an ordinary build and stay at home. scripts/tune_bot.py searches for better numbers by itself.
+All nations have an imprisoned god, see docs/bot/trying-changes.md. scripts/tune_bot.py searches for better numbers by itself.
 `ab` plays every start twice. Half the nations have set-up --a and half --b, and in the second game they swap, so each nation is compared with
 itself in the same place. What is not named stays as it is today. The results are kept as TAG_a and TAG_b, for `show` and `idle`.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.

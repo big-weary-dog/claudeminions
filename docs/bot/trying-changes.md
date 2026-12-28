@@ -67,7 +67,7 @@ Test games start the installed Dominions. The standard runs use [MapNuke](https:
 
 What he pays for: order, production and growth 3, the climate his nation likes, magic 3, and dominion with what is left. `GODS` in `dominions/pretender.py` has the list and the reasons, and the game says which one a nation can afford. A kept first turn is named after its map and god, so other scales draw new ones.
 
-Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 of the saved god, whatever climate a nation likes. For Jotunheim that is five steps off, about a quarter of its income by the manual. Measures from before are not to be compared with later ones. `--god awake` still plays from the old first turns.
+Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 of the saved god, whatever climate a nation likes. For Jotunheim that is five steps off, about a quarter of its income by the manual. Measures from before are not to be compared with later ones, and a search of `tune_bot.py` begun before needs a new `--name`. `--god awake` still plays from the old first turns.
 
 Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
 
