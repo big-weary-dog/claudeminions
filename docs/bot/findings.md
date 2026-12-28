@@ -83,9 +83,11 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 ### Where a captain goes in battle
 
+**Holding him back does not clearly win more, and the bot is unchanged.** He falls half as often, but the second of two trials did not confirm that more fights are won.
+
 **The rule, written before the fights.** The same close fights, about 1,000 for each of three ways, only the captains' own orders changed: as usual ("stay behind troops" from x -10); held for five rounds at the back edge, then as usual; held for five rounds at his usual place, then as usual. A third with Jotunheim's Chief, the rest with other nations' captains who cast nothing. Garrisons of foot, with archers, and with riders. A new way becomes the bot's if it wins more by over 2.24 standard errors (two are tried), counted over different fights, if no more of the soldiers' gold is lost, and if no sort of garrison is worse by over 2.24 standard errors.
 
-**What came of it: a win more in 20, but one part of the rule was not met, so the bot is unchanged.** 3,000 fights, 234 different ones, ± one standard error. The gold is the soldiers' only.
+**The first trial: a win more in 20, but one part of the rule was not met.** 3,000 fights, 234 different ones, ± one standard error. The gold is the soldiers' only.
 
 | Captains | Won | A captain fell | Share of the soldiers' gold lost |
 |---|---|---|---|
@@ -101,6 +103,18 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 - 1,500 close fights each way, stated at 45 to 75%. More must be won by over 1.96 standard errors, and the gold lost, soldiers and captains together, must not be higher by over 1.96.
 - 500 fights each way that the forecast states at 75 to 95%, where the bot really attacks. There it must not win fewer by more than 3 points.
+
+**What came of the second trial: it failed.** 3,994 fights came about, ± one standard error, gold a fight for soldiers and captains together.
+
+| Fights | Won, as usual | Held back | Difference | A captain fell | Gold lost |
+|---|---|---|---|---|---|
+| Close, 1,497 pairs of 1,097 different fights | 61.5% | 62.7% | +1.2 ± 1.5 | 21.3% and 11.1% | +6.1 ± 3.6 |
+| Stated at 75 to 95%, 500 pairs of 439 | 94.4% | 94.2% | -0.2 ± 1.4 | 6.4% and 3.4% | +5.4 ± 4.6 |
+
+- The first part of the rule needed 1.96 standard errors and got 0.8. The gold (1.7, on the edge) and the likely fights passed.
+- With Jotunheim's captains +3.2 ± 2.5 close fights, with others +0.2 ± 1.9.
+- The trials differ in two things: here the bot's own code drew up the armies, and the fights were less even. Either, or luck in the first, may explain the smaller gain. That was not looked into.
+- **A captain's fall is saved half the time and seldom saves the fight.** So the fights lost with him cannot simply be counted as won if he had lived.
 
 **What the game's orders make a captain do**, from 285 fights in which a priest had everybody's square written down:
 
