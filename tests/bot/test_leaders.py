@@ -53,6 +53,17 @@ def test_health_counts_for_a_captain_and_so_does_how_many_he_can_take():
     assert commander_skills.wins(herse, ((giant, 10),)) < commander_skills.wins(wolf_lord, ((giant, 15),))
 
 
+def test_a_second_army_is_worth_more_than_filling_up_a_nearly_full_one():
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * (45 if c.number == 2 else 0)
+    assert [a["who"] for a in assign_leaders.muster(view)] == [1]
+    wins = lambda captain, many: commander_skills.wins(captain, ((giant, many),))                                               # noqa: E731
+    assert wins(herse, 45) + wins(wolf_lord, 15) > wins(herse, 50) + wins(wolf_lord, 10)
+
+
 def test_a_captain_takes_all_that_he_can_lead():
     general = 418
     assert game_tables.kind(general).leads == 100

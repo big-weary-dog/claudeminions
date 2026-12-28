@@ -27,7 +27,9 @@ def leaders(view, n: int, spare: int = 0, apart: set[int] = frozenset()) -> list
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     """Put idle troops under whoever can lead them, in each province, but not under mages: they have books to read.
-    First comes who gets as far as the soldiers he would take, then who is likeliest to win with them, and among equals the biggest army.
+    First comes who gets as far as the soldiers he would take, then who is likeliest to win with them, and if two win the same with
+    them the biggest army. Those he leads already do not count: a nearly full army gains little from five more, and the others make a second one.
+    Who leads 80 is full, but the game gives a captain with room all that he can lead.
     The god stays out of it. *spare* is a commander with other work to do, and those *apart* are not ours to fill."""
     out = []
     for n in sorted(view.mine):
