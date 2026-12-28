@@ -1072,9 +1072,11 @@ def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     assert pretender.reseat(blessed, 71, form) == plain
 
 
-def test_the_score_table_is_found_when_its_mark_turns_up_again_in_a_fight():
+@pytest.mark.parametrize("lands", [24, 96, 288])
+def test_the_score_table_is_found_on_any_map_when_its_mark_turns_up_again_in_a_fight(lands):
     """That hid the table in 31 of 2592 recorded turns."""
-    mark = struct.pack("<i", 7761)
-    table = struct.pack("<4i", 1, 4, 500, 289)
-    assert _score_table(b"abcd" + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (4, 10)
-    assert _score_table(mark + bytes(40)) == (0, 0)
+    head, mark = bytes(14) + struct.pack("<I", 4), struct.pack("<i", 7761)
+    table = struct.pack("<4i", 1, 4, 500, lands + 1)
+    assert _score_table(head + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (18, 24)
+    assert _score_table(head + mark + b"\xff\xff" + struct.pack("<4i", 1, 3, 500, lands + 1)) == (0, 0)       # of another month
+    assert _score_table(head + mark + bytes(40)) == (0, 0)
