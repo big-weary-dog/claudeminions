@@ -1,0 +1,74 @@
+import random
+import struct
+
+import pytest
+
+from claudeminions.battles import garrison_lines as lines
+from claudeminions.dominions.order_file import AFTER_NAME, END, KIND, MASK, OWNER, RIDER, SQUAD, SQUADS, UNIT
+from claudeminions.dominions.special_orders import FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
+
+COMMANDER, PRIEST, CHIEF, BARBARIAN, MILITIA, ARCHER, HEAVY = 35, 240, 141, 139, 30, 33, 40
+
+
+def test_a_squad_that_shoots_stands_back_with_its_commander_far_behind():
+    assert (lines.post(ARCHER, 20, COMMANDER).squad, lines.post(ARCHER, 20, COMMANDER).chief) == (-3, -6)
+    assert lines.post(HEAVY, 20, COMMANDER) == lines.Post(-1, 2, "attack", "box")
+    assert lines.post(HEAVY, 5, COMMANDER).order == "guard commander"
+    assert lines.post(BARBARIAN, 20, CHIEF).chief == 4
+
+
+def test_every_chief_gets_a_squad_of_his_own():
+    heads, squads = lines.shared_out([PRIEST, COMMANDER, COMMANDER, COMMANDER], [(HEAVY, 40), (ARCHER, 21)], random.Random(1))
+    assert heads == [COMMANDER, COMMANDER, COMMANDER, PRIEST]
+    assert [k for k, _ in squads] == [HEAVY, HEAVY, ARCHER, HEAVY] and squads[2:] == [(ARCHER, 21), (HEAVY, 2)]
+    assert squads[0][1] + squads[1][1] == 38
+
+
+def test_no_soldier_is_lost_or_made_up():
+    for chiefs, troops in (([COMMANDER] * 4, [(HEAVY, 2)]), ([PRIEST], [(HEAVY, 1)]), ([COMMANDER], [(HEAVY, 7), (ARCHER, 3)]), ([COMMANDER], [])):
+        _, squads = lines.shared_out(chiefs, troops, random.Random(1))
+        assert {k: sum(n for q, n in squads if q == k) for k, _ in troops} == dict(troops) and all(n for _, n in squads)
+
+
+def unit(number: int, kind: int, land: int, owner: int = 0, squad: int = -1, horse_of: int = 0xFFFFFFFF) -> bytes:
+    out = bytearray(UNIT)
+    struct.pack_into("<I", out, 0, number)
+    struct.pack_into("<i", out, SQUAD, squad)
+    struct.pack_into("<3h", out, KIND, kind, 0, land)
+    struct.pack_into("<h", out, OWNER, owner)
+    struct.pack_into("<I", out, RIDER, horse_of)
+    return bytes(out)
+
+
+def commander(place: int, number: int, *squads: int) -> bytes:
+    after = bytearray(AFTER_NAME)
+    struct.pack_into("<I", after, 0, number)
+    struct.pack_into("<5i", after, SQUADS, *squads, *[-1] * (5 - len(squads)))
+    return struct.pack("<i", place) + b"abc" + bytes([MASK]) + bytes(after)
+
+
+@pytest.fixture
+def state(tmp_path):
+    units = [unit(500, COMMANDER, 15), *(unit(501 + i, HEAVY, 15, squad=7) for i in range(6)), unit(600, COMMANDER, 16, owner=61), unit(601, HEAVY, 16, 61, 8)]
+    file = tmp_path / "state"
+    file.write_bytes(bytes(300) + b"".join(units) + END + commander(0, 500, 7) + commander(1, 600, 8) + END + bytes(400))
+    return file
+
+
+def test_only_the_independents_of_these_lands_are_moved(state):
+    before = state.read_bytes()
+    assert lines.line_up(state, {15, 16}, random.Random(1)) == 1
+    after = state.read_bytes()
+    spot = lines._lists(after)[1][0]
+    x, y = struct.unpack_from("2b", after, spot + STAND)
+    assert x == -1 and abs(y) <= 6
+    assert (after[spot + PLACE_X], struct.unpack_from("b", after, spot + PLACE_Y)[0]) == (2, y)
+    assert {i for i, (a, b) in enumerate(zip(before, after)) if a != b} <= {spot + STAND, spot + STAND + 1, *(spot + f for f in (PLACE_X, PLACE_Y, SQUAD_ORDER, FORMATION))}
+
+
+def test_a_file_without_the_lists_is_left_alone(tmp_path):
+    file = tmp_path / "state"
+    file.write_bytes(bytes(5000))
+    with pytest.raises(ValueError):
+        lines.line_up(file, {1}, random.Random(1))
+    assert file.read_bytes() == bytes(5000)

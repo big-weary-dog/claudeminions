@@ -497,7 +497,9 @@ Of the 4,797, 1,400 were drawn evenly by `TAUGHT` from the scout's report, 1,400
 - **Large armies lose more:** at the same odds the share of dead in a won fight grows with the men to the power of 0.2 (`KNOWN`) or 0.1 (`TAUGHT`). A lost fight costs less the better the odds were.
 - **Chances over 75% are not said too low for such random pairs:** `TAUGHT` said 85% and 86% were won, before anything was learned.
 
-**The check: passed on every point.** 1,396 and 1,397 new fights, 7 did not come about. ± is one standard error.
+**In whole games it failed: Caelum won 86% of its attacks instead of 95% and gained no land.** The stage was at fault, see [why staged fights were easier](#why-staged-fights-were-easier-than-the-same-fights-in-games). It has to be learned again.
+
+**The check on the old stage: passed on every point.** 1,396 and 1,397 new fights, 7 did not come about. ± is one standard error.
 
 | | Fights | Won | Said before | Said now | Log loss before | Now | Gain |
 |---|---|---|---|---|---|---|---|
@@ -545,6 +547,10 @@ These attacks were chosen by the old forecast, so they are no proof for what the
 - **The count of the garrison: right.** The reports named 61 men and 61 stood there. The bot then reckons with 28% more. The staged fights that `TAUGHT` learned from have the same surplus (32%), so its new blend allows for it. The old one did not enough: told the true garrison, main's `KNOWN` said 79%.
 - **The captains: no sign.** Nearly every Jotunheim army had a Herse, so games cannot compare. The same fights staged with the same captains leave nothing to explain.
 - **Small armies and Jotunheim are what is left.** With up to 12 men the new forecast still says 9 ± 3 too little, for Jotunheim 7 ± 3; these are mostly the same fights. The stage shows 2 ± 3 and 4 ± 2 of it. Experience was not tested: the stage gives everybody four months.
+
+### What a leader is worth
+
+`commander_skills.leader()` counts how often an army wins under him (by his armour and his leadership), how many he leads, and his price. What else he brings was added on paper and left out: morale he gives and holy magic change the choice of 1 nation in 101 (Marverni, 2 gold), more health that of 6 nations by up to 6 gold. How leadership lifts morale is already in the fit, which is made on 4,519 fights. Counting it a second time would change 15 nations, some of them against what paired fights showed.
 
 ### Attacks that the bot refused
 
@@ -623,6 +629,29 @@ The last two rows take both runs with dominion together. All steps are of the sa
 | weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
 
 The tables behind the forecast come from recorded attacks, so the usual dominion is built into their level. It is not counted twice, though the forecast now asks whose dominion a land has: over the 463 recorded attacks made, with our dominion in 82% of the lands, the edge of the fight played through is 0.02 higher than before (0.04 higher with it, 0.06 lower without).
+
+### Why staged fights were easier than the same fights in games
+
+**The garrisons stood in the wrong places.** The game lines up independents side by side and close together, each commander with a squad of his own a few squares before him. Whoever comes out of a map file stands anywhere, up to 19 squares off, and every commander stood in the middle at 0, 0. Armies of small flyers took such garrisons apart piece by piece. `garrison_lines.py` now puts them where the game would.
+
+2,178 attacks of whole games were staged again with the same men, those by main's forecast and those by the one learned anew. Each once, and the 379 that were stated under 85% or made by a small army (Caelum under 45 men, Jotunheim under 13) three times or more, except in the column with dominion. The numbers are the share won on the stage minus that in the games. ± is two standard errors.
+
+| | Attacks | Won in games | As the stage was | Garrison as in games | + our dominion only where it was | + real months of service |
+|---|---|---|---|---|---|---|
+| Caelum | 813 | 89.9% | +3.4 ± 2.0 | +0.1 ± 1.8 | -2.6 ± 2.5 | -0.2 ± 1.8 |
+| chosen by main's forecast | 404 | 95.3% | +0.6 ± 2.1 | -1.5 ± 1.9 | -4.2 ± 2.7 | -1.3 ± 2.0 |
+| by the new one | 409 | 84.6% | +6.2 ± 3.4 | +1.8 ± 3.1 | -1.0 ± 4.1 | +1.0 ± 3.1 |
+| under 45 men | 142 | 72.5% | +9.7 ± 7.4 | +1.8 ± 6.4 | -1.4 ± 8.0 | +0.9 ± 6.2 |
+| stated under 85% | 134 | 67.2% | +9.9 ± 8.1 | -3.4 ± 7.0 | -9.0 ± 9.3 | -2.2 ± 7.4 |
+| Jotunheim | 1,280 | 97.5% | -0.3 ± 0.8 | -0.6 ± 0.9 | -0.9 ± 1.1 | -0.7 ± 1.0 |
+| under 13 men | 166 | 91.0% | -3.9 ± 3.7 | -4.8 ± 3.7 | -6.9 ± 6.1 | -3.6 ± 4.1 |
+
+- **The places alone close the gap.** Between the two stages Caelum wins 3.3 ± 1.7 less, 13 ± 5 less where the odds are close, and Jotunheim 0.2 ± 0.7.
+- **Months of service and dominion cancel out.** The stage gives everybody four months and us dominion everywhere. Really a third of Caelum's lands lack it and recruits have a month or two, but veterans have many. A forecast learned on this stage needs to know neither.
+- **What is left:** Jotunheim's armies of up to 12 men still win 4 or 5 points more in games than staged. Not explained.
+- 85 attacks could not be staged alike, 54 of Caelum's and 31 of Jotunheim's, mostly because soldiers of the garrison had no leader or had too many types for one. Caelum won 96% of its own in games, Jotunheim 87%.
+- The repaired stage knows only types and numbers and shares out the men itself. On the same attacks it is off by -0.2 ± 2.1 for Caelum (small armies -0.9 ± 7.0, large ones 0.0 ± 2.0) and -0.5 ± 0.9 for Jotunheim. A first version gave every squad as many men and was too hard for Caelum by 2.2 ± 2.2; in games the squads of one type are uneven. That was changed after a look at these fights, so they are no independent check of it.
+- **Every staged fight against independents before this stood on the wrong places.** So `TAUGHT` and `KNOWN` learned from them, and the check that they passed was on the same stage. Comparisons of two armies on it are in doubt too where places matter: captains, formations, flyers.
 
 ### What the scouted garrison costs, and why more scouts would not pay
 

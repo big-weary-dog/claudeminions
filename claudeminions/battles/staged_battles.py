@@ -10,6 +10,9 @@ the first month. The game fights battles before that month's random events, so n
 it: +1 morale for us and -1 for them. A new game has no dominion anywhere, and there we win 2 to 10 attacks in 100 fewer. Whoever wants that asks for it
 by name, `Stage(world, dominion=False)`. It waits as long, so that both sides have the same experience.
 
+**Independents stand where the game puts them** (`garrison_lines.py`), since December 2026. Before, their squads were strewn over the field and their
+commanders stood in the middle, and Caelum won 3 attacks in 100 more than it did against the same garrisons in games. Books from before don't mix with newer ones.
+
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which
 it does not do otherwise; that only works on sacred troops. Stage the same fight with different rounds to see how it goes on.
 
@@ -19,6 +22,7 @@ it does not do otherwise; that only works on sacred troops. Stage the same fight
 """
 from __future__ import annotations
 
+import random
 import re
 import shutil
 import tempfile
@@ -31,7 +35,7 @@ from pathlib import Path
 from ..ai_wars.play import plane_files
 from ..dominions import game_tables, order_codes
 from ..dominions.hosted_game import Ground, Match
-from . import matchups
+from . import garrison_lines, matchups
 from .battle_log import TICK, Battle, read_battles
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight. Both like a mild climate, and that is what their gods give them
@@ -199,9 +203,9 @@ class Stage:
         """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
             out = [f"#land {province}"]
-            chiefs = chiefs or [CAPTAIN]
+            chiefs, lots = garrison_lines.shared_out(chiefs or [CAPTAIN], [(s.kind, s.count) for s in squads], random.Random())
             for i, k in enumerate(chiefs):                              # each has a squad of his own, as in games: several under one cost them morale
-                out += [f"#commander {k}", *(f"#units {s.count} {s.kind}" for s in squads[i::len(chiefs)])]
+                out += [f"#commander {k}", *(f"#units {n} {kind}" for kind, n in lots[i::len(chiefs)])]
             return out
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
@@ -263,6 +267,8 @@ class Stage:
                     if strict:
                         raise
             match.save(view)
+        if wait:
+            garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
         hosted = match.host()
         battles = {b.province: b for b in read_battles(hosted.log, {}, match.turn_file(LEFT).read_bytes(), {})}
         for b in hosted.everywhere:
