@@ -205,3 +205,18 @@ def test_flyers_who_arrive_at_once_are_a_crowd_too(monkeypatch):
     quick_battle.play([troops(2667, 60), chief(34)], [troops(40, 40), chief(34)])
     x, y, z = quick_battle.CROWDED
     assert shares[3] == pytest.approx(x * 60 ** y * 41 ** z, rel=0.1)       # ours in the second round, when they land
+
+
+def test_a_second_life_helps_soldiers_and_whoever_leads_them(monkeypatch):
+    def fight(chance):
+        monkeypatch.setattr(game_tables.Kind, "stands_up", property(lambda k: chance * (k.number in marked)))
+        for kept in (quick_battle._facts, quick_battle._outlook):
+            kept.cache_clear()
+        return quick_battle.play(army(HEAVY, 30), army(LIGHT, 40))
+    for marked in ({HEAVY}, {LEADER}):
+        (once, dead, _), (twice, fewer, _) = fight(0), fight(1)
+        assert twice > once
+        assert marked == {LEADER} or fewer < dead
+    monkeypatch.undo()
+    quick_battle._facts.cache_clear()
+    quick_battle._outlook.cache_clear()

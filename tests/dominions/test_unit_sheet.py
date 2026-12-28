@@ -34,3 +34,11 @@ def test_a_ritual_of_one_part_of_the_world_is_only_for_its_nations(ritual, takes
     """By region, by name, or for all. Moose and lions were tried in the game with Jotunheim (80), Machaka (76) and Man (57)."""
     s = next(s for s in game_tables.spells() if s.name == ritual and s.school)
     assert all(s.open_to(n) for n in takes) and not any(s.open_to(n) for n in refuses)
+
+
+def test_who_can_stand_up_again_endures_more():
+    """Nidbathed have 'extralives 50' and Nidhere 100. Nobody else has the mark."""
+    marked = {k: game_tables.kind(k).stands_up for k in (3675, 3677, 3685)}
+    assert marked == {3675: 0, 3677: 0.5, 3685: 1}
+    bathed, plain = game_tables.kind(3677), game_tables.kind(3675)
+    assert bathed.endures == 1.5 * bathed.health and plain.endures == plain.health
