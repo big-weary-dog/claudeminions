@@ -28,8 +28,9 @@ def vacant(view, memory: dict) -> bool:
     a player is not offered it. Notes in *memory* when we first missed him, so ask every month."""
     last, turn = memory.get("prophet"), view.orders.turn
     if last is None or last in {c.number for c in situation.present(view)}:
+        memory.pop("prophet_died", None)
         return last is None
-    if memory.get("prophet_died", [None])[0] != last:
+    if memory.get("prophet_died", [None])[0] != last:                   # and not the one before him
         memory["prophet_died"] = [last, turn]
     return turn >= memory["prophet_died"][1] + MOURNING
 

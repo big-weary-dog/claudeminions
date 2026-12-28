@@ -229,9 +229,10 @@ def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
         free.append(prophets_and_thrones.vacant(view, memory))
     assert free == [False] * 5 + [True] * 2
     memory["prophet"] = 2
-    assert not prophets_and_thrones.vacant(view, memory)
-    view.orders.commanders.clear()
+    second = view.orders.commanders.pop()                               # who dies in the month he is named
     assert not prophets_and_thrones.vacant(view, memory) and memory["prophet_died"] == [2, 14]
+    view.orders.commanders.append(second)                               # or has come back
+    assert not prophets_and_thrones.vacant(view, memory) and "prophet_died" not in memory
 
 
 def test_whoever_marches_off_leads_nobody_here():
