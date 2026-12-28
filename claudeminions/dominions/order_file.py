@@ -37,6 +37,7 @@ NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital 
 PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
 GOAL = 48                       # from the school levels: what is being studied
 GROUND = 24                     # from the end of a province's queue: its ground, as the bits of a map file. What the map file said follows 8 later
+COMMANDERS_QUEUED = 10          # in one province; with an eleventh the game stops when it is hosted
 QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
 LIST_ENDS = re.compile(rb"(?s)\xff\xff\xff\xff...[\x00-\x7f]")     # the end of a list, and a number that is not below zero, as a commander's is
@@ -392,8 +393,10 @@ class OrderFile(Actions):
         except game_tables.DataError as exc:
             raise OrderError(str(exc)) from None
         bill = sum(c for part in new for _, c in part)
-        self._pay(bill)
         old = self.provinces[province]
+        if commanders and len(old.commanders) + len(commanders) > COMMANDERS_QUEUED:
+            raise OrderError(f"A province can queue {COMMANDERS_QUEUED} commanders at most, and {old.name} has {len(old.commanders)}.")
+        self._pay(bill)
         self._queue(province, old.commanders + new[0], old.troops + new[1])
 
     def _queue(self, province: int, heads: list[tuple[int, int]], bodies: list[tuple[int, int]]) -> None:

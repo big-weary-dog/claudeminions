@@ -21,7 +21,7 @@ def realm(*people, idle=None, nation=52):
     why_not = lambda c, what: "" if what == order_codes.PREACH and game_tables.kind(c.unit.kind).priest else "no"             # noqa: E731
     soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18, rider=0)
                 for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
-    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
+    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {}, march=lambda c: 1000)
     mine = {1, 2, 3, 4, 5}
     reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
     return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, borders={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
@@ -98,6 +98,18 @@ def test_a_fast_captain_on_foot_does_not_keep_up_with_flyers():
     rider, iceclad = 46, 132
     assert game_tables.kind(rider).march(True) > game_tables.kind(iceclad).march()               # but no mountain or river stops them
     assert not travel.keeps_up(rider, [iceclad]) and travel.keeps_up(418, [iceclad]) and travel.keeps_up(rider, [iceclad, 30]) and travel.keeps_up(rider, [])
+
+
+def test_a_captain_slowed_by_age_does_not_get_the_soldiers_he_would_hold_up():
+    captain, warrior = 1287, 131
+    view = realm(someone(1, captain, 4), someone(2, captain, 4), idle={4: 20}, nation=71)
+    for u in view.orders.units.values():
+        u.kind = warrior
+    goes, needed = game_tables.kind(captain).march(True), game_tables.kind(warrior).march()
+    assert goes >= needed
+    for slow in (1, 2):
+        view.orders.march = lambda c: needed - 2 if c.number == slow else goes
+        assert [a["who"] for a in assign_leaders.muster(view)][0] == 3 - slow
 
 
 @pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])

@@ -37,7 +37,7 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
         left = {c.number: (c, game_tables.kind(c.unit.kind).leads - len(situation.led(view, c))) for c in leaders(view, n, spare, apart)
                 if room(c) > len(situation.led(view, c))}
         while idle and left:
-            c, many = max(left.values(), key=lambda x: (travel.keeps_up((k := x[0].unit.kind), idle[:x[1]]),
+            c, many = max(left.values(), key=lambda x: (travel.keeps_up((k := x[0].unit.kind), idle[:x[1]], view.orders.march(x[0])),
                                                         commander_skills.wins(k, tuple(sorted(Counter(idle[:x[1]]).items()))),
                                                         len(situation.led(view, x[0])))) if len(left) > 1 else next(iter(left.values()))
             out.append({"do": "gather", "who": c.number})
