@@ -94,7 +94,7 @@ Tried only on the old stage (below), 13 to 16 fights each, with small or mixed d
 
 - **With 40 men it can be used as it is** for all but the Dracolich and the Serpent, whom it states too low. With 20 it is roughly right for the three weaker gods.
 - **For a strong god alone it is useless as a chance.** The bot would never send him.
-- **Why.** Mostly it does not see what makes him hard to hurt. The penalty for few men explains part of it for the Fire Dragon (6% would be 32%), and nearly nothing for the Dracolich (6%) and the Serpent (1%).
+- **Why.** Mostly it does not see what makes him hard to hurt. Without the penalty for few men the Fire Dragon alone would be stated at 32% instead of 7, the Dracolich still at 6 and the Serpent at 1 (worked out on the fights of the old stage).
 - **Elephants with 40 men in front** come out right on average, but for the wrong god: the Dracolich wins all (33 stated), the Eagle 12 (36).
 - `soldier_battle.py`, which fights soldier by soldier, is no better: Dracolich alone about 1% stated, and it gives nearly every fight against elephants up for lost.
 
