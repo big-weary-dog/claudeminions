@@ -12,30 +12,31 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
     for b in battles:
         if me not in b.sides:
             continue
-        sighted(memory, b)
+        counted = sighted(memory, b)
         foe, theirs = (b.defender, "defender") if b.attacker == me else (b.attacker, "attacker")
-        if b.winner == me:
-            guard.pop(str(b.province), None)
+        if b.winner == me or counted:
+            guard.pop(str(b.province), None)                # we know who is left there, so nothing has to be guessed from our defeat
         else:
-            if temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
-                memory["foes"].append(foe)                  # they came to us
             beaten(memory, me, b, theirs)
+        if b.winner != me and temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
+            memory["foes"].append(foe)                      # they came to us
         if foe > 4:
             fought.append([foe, b.winner == me])
 
 
-def sighted(memory: dict, b) -> None:
-    """Whom we met in this land, less the dead, in place of what stood there before."""
+def sighted(memory: dict, b) -> bool:
+    """Whom we met in this land, less the dead, in place of what stood there before. True if the battle showed everyone who is left."""
     seen = memory.setdefault("seen", {})
     old = seen.pop(str(b.province), None)
     if left := garrisons.met(b):
         if garrisons.leaderless(old):
             left.pop("leaders", None)                       # they held without any: whatever we thought of that was wrong here
         seen[str(b.province)] = left
+    return bool(left)
 
 
 def beaten(memory: dict, me: int, b, theirs: str) -> None:
-    """How strong to think whoever holds this land is, after we did not win there. *theirs* is their side of the battle."""
+    """How strong to think whoever holds this land is, after we did not win there and could not count them. *theirs* is their side of the battle."""
     guard, land = memory["guard"], str(b.province)
     left = [r.health[theirs] for r in b.rounds if theirs in r.health]
     guard[land] = max(150, left[-1] if left else 0) * 1.15

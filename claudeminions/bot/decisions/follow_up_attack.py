@@ -40,9 +40,9 @@ def reaches(m: Month, team: list[Commander], land: int) -> bool:
     return here == land or land in Range(m).near(team)
 
 
-@choose_attacks.FOLLOW.version("scout")
-def scout(m: Month, parties: list[choose_attacks.Party], options: list[choose_attacks.Play], worth_of: Callable) -> tuple[list[choose_attacks.Party], list[choose_attacks.Play]]:
-    """Whoever is in reach may take it alone: an army, or a scout or captain without soldiers. The plan prefers whom it costs least."""
+def added(m: Month, parties: list[choose_attacks.Party], options: list[choose_attacks.Play], worth_of: Callable) -> tuple[list[choose_attacks.Party], list[choose_attacks.Play]]:
+    """The parties and the plays with these added. Whoever is in reach may take it alone: an army, or a scout or captain without soldiers. The
+    plan prefers whom it costs least."""
     if not (lands := leaderless(m)):
         return parties, options
     alone, out = [choose_attacks.Party((c,), c.unit.province) for c in spare(m)], []

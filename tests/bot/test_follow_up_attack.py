@@ -8,13 +8,12 @@ import pytest
 from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.decisions import follow_up_attack
 from claudeminions.bot.decisions.month import Month
-from claudeminions.bot.decisions.temperament import STEWARD, tuned
+from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import commander_skills
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View
 
 MONTHS = sorted((Path(__file__).parents[2] / "out" / "same_orders").glob("*.pickle"))
-USUAL, SCOUT = STEWARD, tuned(STEWARD, {"follow": "scout"})
 
 
 @pytest.fixture(scope="module")
@@ -32,7 +31,7 @@ def turns(tmp_path_factory):
     return [(lambda turn=turn: look(turn), turn["memory"], turn["seed"]) for month in game["months"][2:9:2] for turn in list(month["turns"].values())[:3]]
 
 
-def given(turn, temper, *lands):
+def given(turn, *lands):
     """The bot's month if the leaders in these lands fell."""
     look, memory, seed = turn
     view, memory = look(), json.loads(json.dumps(memory))
@@ -42,7 +41,7 @@ def given(turn, temper, *lands):
         memory.setdefault("seen", {})[str(n)] = {"holder": view.holders[n], "low": many, "high": many, "looks": 1, "mean": many, "turn": 0,
                                                  "kinds": {"40": many}, "leaders": 0}
         memory.setdefault("guard", {})[str(n)] = 10_000                 # they beat us there
-    bot = Bot(temper, seed, memory)
+    bot = Bot(STEWARD, seed, memory)
     bot.turn(view)
     return bot
 
@@ -50,33 +49,25 @@ def given(turn, temper, *lands):
 def free(turn):
     """Lands of independents that somebody without soldiers could go to, and who that is: {land: numbers of commanders}."""
     look, memory, seed = turn
-    m = Month(look(), SCOUT, json.loads(json.dumps(memory)), seed)
+    m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
     near = {n: {c.number for c in follow_up_attack.spare(m) if follow_up_attack.reaches(m, [c], n)} for n, holder in m.view.holders.items() if holder <= 4}
     return {n: who for n, who in near.items() if who}
 
 
-def reachable(turn):
-    return list(free(turn))
-
-
-def test_nothing_changes_where_no_leader_fell(turns):
+def test_no_leader_fell_nobody_goes(turns):
     for turn in turns:
-        assert given(turn, USUAL).month.given == given(turn, SCOUT).month.given
-
-
-def test_the_usual_bot_does_not_heed_it(turns):
-    for turn in turns:
-        lands = reachable(turn)[:1]
-        assert all(p.win < follow_up_attack.WIN or p.odds != follow_up_attack.ODDS for p in given(turn, USUAL, *lands).month.chosen)
+        assert not any(p.odds == follow_up_attack.ODDS and p.win == follow_up_attack.WIN for p in given(turn).month.tried)
 
 
 def test_somebody_cheap_takes_it(turns):
     alone = 0
     for turn in turns:
         for land, who in list(free(turn).items())[:2]:
-            m = given(turn, SCOUT, land).month
-            if land not in m.claimed and who <= {a["who"] for a in m.given if a["do"].startswith("build ")}:
-                continue                                                # everybody who could go is building something
+            m = given(turn, land).month
+            building = {a["who"] for a in m.given if a["do"].startswith("build ")}
+            elsewhere = {c.number for p in m.chosen if p.land != land for i in p.party for c in m.parties[i].team}
+            if land not in m.claimed and who <= building | elsewhere:
+                continue                                                # everybody who could go does something worth more
             to_it = [a for a in m.given if a["do"] in ("move", "attack here") and a.get("to", land) == land]
             assert land in m.claimed and to_it
             goers = [c for c in m.f.commanders if c.number in {a["who"] for a in to_it}]
@@ -91,14 +82,24 @@ def test_somebody_cheap_takes_it(turns):
 
 
 def test_who_hides_there_attacks_where_they_stand(turns):
-    found = 0
+    """The plan weighs whoever hides in the land as well. If it picks them, they attack where they stand; if somebody else serves better, they do not."""
+    went = 0
     for turn in turns:
         look, memory, seed = turn
-        m = Month(look(), SCOUT, json.loads(json.dumps(memory)), seed)
+        m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
         for c in follow_up_attack.spare(m):
-            if (land := c.unit.province) in m.view.holders and m.view.holders[land] <= 4 and land not in m.view.mine:
-                orders = given(turn, SCOUT, land).month.given
-                assert any(a["do"] == "attack here" and a["who"] == c.number for a in orders)
-                found += 1
-    if not found:
-        pytest.skip("nobody hides in a land of independents in these months")
+            land = c.unit.province
+            if land not in m.view.holders or m.view.holders[land] > 4 or land in m.view.mine:
+                continue
+            m = given(turn, land).month
+            alone = {q.team[0].number: p for p in m.tried if p.land == land and p.odds == follow_up_attack.ODDS
+                     for i in p.party if len((q := m.parties[i]).team) == 1 and not m.f.army(q.team[0])}
+            assert alone[c.number].worth > 0
+            orders = [a for a in m.given if a.get("who") == c.number]
+            if land in m.claimed and any(p.land == land and p.party == alone[c.number].party for p in m.chosen):
+                went += 1
+                assert any(a["do"] == "attack here" for a in orders) and not any(a["do"] == "move" for a in orders)
+            else:
+                assert not any(a["do"] == "attack here" for a in orders)
+    if not went:
+        pytest.skip("nobody who hides in a land of independents was picked in these months")
