@@ -15,7 +15,6 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from operator import mul
 from typing import NamedTuple
 
 from ..dominions import game_tables
@@ -25,7 +24,7 @@ HARD = 14                       # what courage has to beat, dice on both sides
 CHEER = 5                       # what a whole squad adds to its courage, less as it shrinks
 FURY = 4                        # what berserkers have on top: the wounded among them do not run
 SHAKEN = 0.2                    # a squad is tested once this share of it is gone
-LEAST = 0.25                    # an army with less than this of its health runs, and so does one that has probably lost its last leader
+LEAST = 0.25                    # an army with less than this of its health runs
 ROUNDS = 40
 ROUND_STEPS = 0.75              # squares in a round for each point of speed
 LAST = 0.02                     # what an army keeps in the reckoning when nothing is left
@@ -45,7 +44,7 @@ TREAD = 0.7                     # how many a trampler walks over in a round
 CROWDED = (0.68, -0.19, 0.10)   # the share of those at the enemy who strike in a round, fewer in a big army: x * ours ** y * theirs ** z
 PASSING = 0.62                  # riders and beasts are struck at less: not so in the logs, but who wins says so
 MOST = 4                        # blows that can fall on one man in a round
-AHEAD, AMONG, BEHIND = 2.9, 1.0, 0.3    # blows at a commander for each at one of his soldiers: among them in the first rounds, later, and behind them
+AMONG, BEHIND = 0.6, 0.3        # blows at a commander for each at one of his soldiers, if he fights among them and if he walks behind. Without those sent at him
 PASSED = 2                      # rounds of blows before anybody gets round the soldiers to a commander behind them
 CLOSE = 3.5                     # squares between him and the soldiers that arrows are meant for: about one in 60 strays to his square
 ABOVE = 4                       # sizes that a mount has over its rider to take all but a third of the blows itself
@@ -152,15 +151,21 @@ def _strikes(who: int, whom: int, press: float) -> Blows:
 
 
 @lru_cache(None)
-def _wounds(who: int, whom: int, press: float) -> tuple[Blows, Blows, Blows]:
-    """How often one soldier wounds a commander in a round, the health that takes, and how often it kills him at one stroke. A blow can fall on
-    his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
+def _wounds(who: int, whom: int, press: float) -> tuple[tuple[tuple[int, float], ...], ...]:
+    """What one soldier does to a commander in a round: for each sort of `Blows`, how many wounds of which size. One as large as his health kills
+    him at once. A blow can fall on his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
     k = game_tables.kind(whom)
     his = math.exp((k.size - k.rides.size) / ABOVE) if k.rides else 1.0
+    wounds, harm, deaths = ([sum(x) for x in zip(*(matchups._blows(a, whom, matchups.WEIGHTS.both, press, count) for a in _halves(who) + _crew(who)))]
+                            for count in ("wounds", "harm", "deaths"))
     out = []
-    for count in ("wounds", "harm", "deaths"):
-        melee, lance, thrown, shot, trod = map(sum, zip(*(matchups._blows(a, whom, matchups.WEIGHTS.both, press, count) for a in _halves(who) + _crew(who))))
-        out.append(Blows(melee * his, lance * his, thrown, shot, trod * his))
+    for some, taken, dead, falls in zip(wounds, harm, deaths, Blows(his, his, 1.0, 1.0, his)):
+        lesser, sizes = some - dead, [(k.health, dead * falls)]
+        if lesser > 0:
+            size = (taken - dead * k.health) / lesser                   # on average, so it lies between two whole numbers
+            low = math.floor(size)
+            sizes += [(low, lesser * falls * (low + 1 - size)), (low + 1, lesser * falls * (size - low))]
+        out.append(tuple((size, number) for size, number in sizes if number > 0))
     return tuple(out)
 
 
@@ -263,7 +268,7 @@ def _squads(side: Force, ground: Ground, defending: bool = False) -> list[_Squad
 class _Squad:
     """A group as the fight goes on."""
     __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
-                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men", "leads", "rests", "struck", "wounds", "harm", "deaths", "calmly")
+                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men", "leads", "rests", "struck", "wounds")
 
     def __init__(self, g: Group, courage: float, wild: bool = False, defending: bool = False):
         f = _facts(g.kind)
@@ -278,8 +283,7 @@ class _Squad:
         self.leads = wild and not casts                                 # a commander who fights among his soldiers, wherever most of them are
         self.rests = defending and casts                                # and one who casts from where he stood at the start
         self.struck = 0                                                 # rounds in which it struck somebody
-        self.wounds = self.harm = self.deaths = 0.0                     # wounds a commander got so far, on average, the health they took, and deadly ones
-        self.calmly = 1.0                                               # the chance that he stood every test that came without a wound
+        self.wounds: dict[int, float] = {}                              # how many wounds of each size a commander got so far, on average
         self.men = self.count * self.alive * self.stay                  # asked for much more often than it changes: see `thin`
 
     def thin(self) -> None:
@@ -374,28 +378,28 @@ def _arrows(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], pre
             _wound(c, shots * c.count * math.exp(-(f.at - c.at) ** 2 / wide) / (math.pi * wide), _wounds(s.kind, c.kind, 0), Blows(0, 0, 0, PIERCED, 0))
 
 
-def _wound(c: _Squad, number: float, each: tuple[Blows, Blows, Blows], counts: Blows) -> None:
+def _wound(c: _Squad, number: float, each: tuple[tuple[tuple[int, float], ...], ...], counts: Blows) -> None:
     """So many blows, arrows and the like at commanders of one type, shared among them. *counts* weighs the sorts."""
-    wounds, harm, deaths = (number / c.count * sum(map(mul, counts, x)) for x in each)
-    c.wounds += wounds - deaths
-    c.harm += harm - deaths * game_tables.kind(c.kind).health
-    c.deaths += deaths
+    for sizes, weight in zip(each, counts):
+        if weight:
+            for size, wounds in sizes:
+                c.wounds[size] = c.wounds.get(size, 0) + number / c.count * weight * wounds
 
 
-def _at_chiefs(s: _Squad, them: list[_Squad], t: Tuning, busy: float) -> None:
-    """Blows that fall on commanders, among those that were meant for their soldiers."""
+def _at_chiefs(s: _Squad, crew: float, them: list[_Squad], busy: float) -> None:
+    """Blows that fall on commanders, from a *crew* of so many who strike at their soldiers, and how those who trample walk over them."""
     line = [f for f in them if not f.chief and f.men > NOBODY]
     men, foremost = sum(f.men for f in line), max((f.at for f in line), default=0.0)
     for c in them:
         if c.chief and c.men > NOBODY:
-            often = (AHEAD if s.struck < PASSED else AMONG) if c.leads and c.at > foremost - FRONT else BEHIND * (s.struck >= PASSED)
-            blows = s.men * busy * often * c.count / (men + often * c.count) if often else 0.0
+            often = AMONG if c.leads and c.at > foremost - FRONT else BEHIND * (s.struck >= PASSED)
+            blows = crew * often * c.count / (men + often * c.count) if often else 0.0
             _wound(c, blows, _wounds(s.kind, c.kind, 0), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
 
 
 def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, busy: float, hits: dict[int, float]) -> None:
     """Walk up to them, and strike those within reach. *busy* is the share that gets a blow in."""
-    men, met, at = s.men, False, s.at
+    men, met, at, at_soldiers = s.men, False, s.at, 0.0
     for f, part in aims:
         room = gap - s.at - f.at
         if s.order != "stay" and room > TOUCH:
@@ -410,13 +414,14 @@ def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Sq
         if f.chief:
             _wound(f, crew, _wounds(s.kind, f.kind, round(press)), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
             continue
+        at_soldiers += part * men * busy
         blow = _strikes(s.kind, f.kind, round(press))
         once = LANCE * blow.lance + t.arrow * landing(_bow(s.kind)[0], THROWN, f.men) * blow.thrown
         hits[id(f)] = hits.get(id(f), 0) + (crew * (STRIKE * blow.melee + s.fresh * once) + part * men * TREAD * blow.trod)
     s.at = at
     if met:
-        if not s.chief and any(not f.chief for f, _ in aims):
-            _at_chiefs(s, them, t, busy)
+        if not s.chief and at_soldiers:
+            _at_chiefs(s, at_soldiers, them, busy)
         s.struck += 1
         s.fresh = 0.0
         s.tired = min(90, s.tired + t.tire * s.burden)
@@ -454,23 +459,20 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
 
 
 def _nerve(c: _Squad, half: bool) -> None:
-    """The chance that a commander still leads: every wound can be his last, and those that are not put his courage to the test. With *half* of
-    his army gone he is tested in every round."""
+    """The chance that a commander still leads. Every wound can be his last, and those that are not put his courage to the test: `alive` is the
+    chance that all of them together are less than his health and that he stood each test. With *half* of his army gone he is tested in every
+    round besides: `stay`."""
     fails = 0.0 if c.calm else matchups._chance(round(HARD - c.courage - CHEER, 1))
     if half:
-        c.calmly *= 1 - fails
-    c.alive = c.stay = 1.0
-    if c.wounds > TOUCHED:
-        bears = game_tables.kind(c.kind).health * c.wounds / max(1e-9, c.harm)      # so many of the lesser wounds kill him
-        chance, c.alive, stands = math.exp(-c.wounds), 0.0, 0.0
-        for n in range(math.ceil(bears)):
-            part = chance * min(1.0, bears - n)
-            c.alive += part
-            stands += part * (1 - fails) ** n
-            chance *= c.wounds / (n + 1)
-        c.stay = stands / max(1e-9, c.alive)
-    c.alive *= math.exp(-c.deaths)
-    c.stay *= c.calmly
+        c.stay *= 1 - fails
+    many = sum(c.wounds.values())
+    if many > TOUCHED:
+        health, stands = game_tables.kind(c.kind).health, 1 - fails
+        sizes = [(size, size * wounds * stands) for size, wounds in c.wounds.items() if 0 < size < health]
+        taken = [math.exp(c.wounds.get(0, 0) * stands - many)]          # the chance that he stands with none of his health gone, with 1 gone, and so on
+        for so_far in range(1, health):                                 # Panjer's rule for the sum of a random number of wounds
+            taken.append(sum(w * taken[so_far - size] for size, w in sizes if size <= so_far) / so_far)
+        c.alive = sum(taken)
     c.thin()
 
 

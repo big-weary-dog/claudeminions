@@ -1,4 +1,7 @@
 """Fights played through on paper. The units come from the game's own tables, so the game has to be there."""
+import math
+import random
+
 import pytest
 
 from claudeminions.battles import quick_battle
@@ -10,7 +13,7 @@ try:
 except Exception:                                                                                   # noqa: BLE001
     pytest.skip("needs Dominions 6", allow_module_level=True)
 
-ARCHER, LIGHT, HEAVY, LEADER = 17, 28, 38, 34              # LIGHT and HEAVY differ only in their mail and how fast it lets them walk
+ARCHER, LIGHT, HEAVY, LEADER, FLYER = 17, 28, 38, 34, 2667  # LIGHT and HEAVY differ only in their mail and how fast it lets them walk
 
 
 def army(kind, count, **more):
@@ -125,23 +128,62 @@ def test_a_captain_lives_by_his_body_and_his_soldiers():
         us, them = (quick_battle._squads(side, quick_battle.GROUND) for side in ([troops(HEAVY, soldiers), chief(bare)], [troops(HEAVY, 20)]))
         for now in range(12):
             quick_battle._round(now, them, us, TUNING, TUNING.gap, {})
-        return -us[1].wounds - us[1].deaths
+        quick_battle._nerve(us[1], False)
+        return us[1].men
     assert still_leads(60) > still_leads(5)                                              # fewer blows fall on one among many
 
 
+def captain(kind=LEADER):
+    return quick_battle._squads([chief(kind)], quick_battle.GROUND)[0]
+
+
+def after(wounds: dict[int, float], kind=LEADER) -> float:
+    """The chance that a commander still leads after so many wounds of each size."""
+    c = captain(kind)
+    c.wounds = wounds
+    quick_battle._nerve(c, False)
+    return c.men
+
+
 def test_what_a_wound_does_to_a_commander():
-    captain = quick_battle._squads([chief(LEADER)], quick_battle.GROUND)[0]
-    quick_battle._nerve(captain, False)
-    assert captain.men == 1
-    captain.wounds, captain.harm = 1.0, 3.0
-    quick_battle._nerve(captain, False)
-    light = captain.men
-    captain.harm = 9.0
-    quick_battle._nerve(captain, False)
-    assert 0 < captain.men < light < 1
-    captain.deaths = 2.0
-    quick_battle._nerve(captain, False)
-    assert captain.men < 0.15
+    health = game_tables.kind(LEADER).health
+    assert after({}) == 1
+    assert 0 < after({9: 1.0}) < after({3: 1.0}) < 1
+    assert after({health: 2.0}) == pytest.approx(math.exp(-2))                           # each of them is his last
+    stands = 1 - quick_battle.matchups._chance(round(quick_battle.HARD - captain().courage - quick_battle.CHEER, 1))
+    assert after({1: 0.5}) == pytest.approx(math.exp(-0.5 * (1 - stands)))               # nobody dies of so few scratches: he only may run
+    big = health - 1                                                                     # one is not enough, two of them are, or one and a scratch
+    assert after({big: 0.7, 1: 0.2}) == pytest.approx(math.exp(-0.9) * (math.exp(0.2 * stands) + 0.7 * stands))
+
+
+def test_no_further_wound_brings_a_commander_back():
+    dice = random.Random(1)
+    for _ in range(300):
+        c = captain(dice.choice((LEADER, 148, 283, 437)))
+        health, before = game_tables.kind(c.kind).health, (1.0, 1.0)
+        for _ in range(dice.randint(2, 20)):
+            sizes = tuple((dice.randint(0, health), dice.random()) for _ in range(dice.randint(0, 3)))
+            quick_battle._wound(c, dice.choice((0.01, 0.3, 2)), (sizes,) * 5, quick_battle.Blows(*(dice.random() for _ in range(5))))
+            quick_battle._nerve(c, dice.random() < 0.2)
+            assert c.alive <= before[0] + 1e-12 and c.stay <= before[1]
+            before = c.alive, c.stay
+
+
+def test_only_who_strikes_at_soldiers_strikes_at_the_commander_among_them(monkeypatch):
+    crews, real = [], quick_battle._at_chiefs
+    monkeypatch.setattr(quick_battle, "_at_chiefs", lambda s, crew, *more: crews.append((crew, s.men)) or real(s, crew, *more))
+
+    def fight(squad, soldiers_at: int):
+        crews.clear()
+        us, them = (quick_battle._squads(side, quick_battle.GROUND) for side in ([squad], [troops(HEAVY, 30, x=soldiers_at), chief(LEADER)]))
+        us[0].at, them[1].at = quick_battle.TUNING.gap - 1, 0.0
+        aims = quick_battle._aims(us[0], them, TUNING)
+        quick_battle._fight(0, us[0], aims, them, TUNING, TUNING.gap, 0.5, {})
+        return them[1].wounds, dict((f.chief, part) for f, part in aims)
+    _, parts = fight(troops(HEAVY, 20, target="commanders"), 0)
+    assert crews == [(pytest.approx(20 * 0.5 * parts[False]), 20)] and 0 < parts[False] < 1
+    wounds, _ = fight(troops(FLYER, 20, target="commanders"), -30)                       # his soldiers are far off
+    assert wounds and not crews
 
 
 def test_who_is_still_on_the_way_does_not_crowd_those_who_strike(monkeypatch):
