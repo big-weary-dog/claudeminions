@@ -16,7 +16,7 @@ from dataclasses import replace
 
 from ..questions import fight_outcome, unit_strength
 from . import choose_attacks, win_chances
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 
 BRANCH = 4                  # how many ways on are followed from each land
@@ -33,8 +33,8 @@ class Band:
         self.army = fight_outcome.Army.of(m.view, team, more)
         self.men = sum(unit_strength.men(m.view, p.team, p.recruits) for p in parties)
         self.cost = sum(choose_attacks.price(m.view, p) for p in parties)
-        self.go, self.team, self.more, self.ways = MARCHING(m), team, more, {}
-        self.known: dict[int, tuple | None] = choose_attacks.recalled(m, team, more, 0, dict)       # 0: from anywhere
+        self.go, self.team, self.more, self.ways = Range(m), team, more, {}
+        self.known: dict[int, tuple | None] = {}
 
     def against(self, land: int) -> tuple | None:
         """(gold it is worth, odds, curve, whether it is a nation's), or None if we must not or cannot go there."""

@@ -1,10 +1,10 @@
 """Where an army can be next month, and how many months lie between it and a place. Everybody who sends somebody somewhere asks here.
 
-    go = MARCHING(m)
+    go = Range(m)
     go.near(team)               # the lands this army can enter this month; near(team, start) the same if it stood in *start*
     go.paths(goal, team)        # own land -> (months to *goal*, where to go this month), like `view.paths`
 
-The answer is for the troops that the team leads in this *m*: share_out_soldiers.py asks with others. How far the enemy gets is not asked here.
+How far the enemy gets is not asked here.
 """
 from __future__ import annotations
 
@@ -14,27 +14,19 @@ from collections.abc import Callable, Iterable
 from ...dominions.order_file import Commander
 from ..questions import travel
 from .month import Month
-from .swappable_parts import Part
-
-MARCHING = Part("marching", "how far an army gets in a month", scores="Orders", usual="full")
 
 Team = Iterable[Commander]
 Paths = dict[int, tuple[int, int]]
-ORDINARY = travel.Pace(0, frozenset(), False)
 
 
-@MARCHING.version("step")
-class Step:
-    """One land a month, whoever marches, which is less than the game allows. Who swims, flies or climbs gets over more borders than others."""
+class Range:
+    """As far as the slowest of them can go, by questions/travel.py."""
 
     def __init__(self, m: Month):
         self.m, self.view = m, m.view
+        m.view.far = True
 
     def pace(self, team: Team, more: Counter = Counter()) -> travel.Pace:
-        """Without rivers and passes every army goes the same way."""
-        return self.slowest(team, more) if self.view.borders else ORDINARY
-
-    def slowest(self, team: Team, more: Counter = Counter()) -> travel.Pace:
         team = list(team)
         heads = {c.number for c in team}                    # each is in a squad of their own army as well
         return travel.pace([c.unit.kind for c in team], [*(u.kind for c in team for u in self.m.f.army(c) if u.number not in heads), *more])
@@ -47,7 +39,9 @@ class Step:
         return known[start, who, won]
 
     def ways(self, start: int, who: travel.Pace, won: bool) -> list[int]:
-        return travel.beside(travel.around(self.view), start, who) if self.view.borders else self.view.near(start)
+        """The nearest first."""
+        v = self.view
+        return list(travel.reach(travel.around(v, v.mine | {start} if won else v.mine), start, who))
 
     def near(self, team: Team, start: int = 0, more: Counter = Counter()) -> list[int]:
         """Where *team*, with *more* soldiers by type, can be next month."""
@@ -94,19 +88,3 @@ class Step:
                     first[n] = first[p] or n
                     queue.append(n)
         return 0
-
-
-@MARCHING.version("full")
-class Full(Step):
-    """As far as the slowest of them can go, by questions/travel.py."""
-
-    def __init__(self, m: Month):
-        super().__init__(m)
-        m.view.far = True
-
-    pace = Step.slowest
-
-    def ways(self, start: int, who: travel.Pace, won: bool) -> list[int]:
-        """The nearest first."""
-        v = self.view
-        return list(travel.reach(travel.around(v, v.mine | {start} if won else v.mine), start, who))

@@ -117,5 +117,5 @@ def test_a_broken_game_does_not_take_the_others_down(monkeypatch):
 @pytest.mark.game
 @pytest.mark.skipif(not WORLD.is_dir(), reason="no map")
 def test_a_real_game_played_on_twice():
-    got = replay_decision.play(WORLD, 1, [2], 1, {"dealing": "weighed"})
+    got = replay_decision.play(WORLD, 1, [2], 1, {"plan": "together"})
     assert all(len(r["with"]) == len(r["without"]) == 1 for r in got)

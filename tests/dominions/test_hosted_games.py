@@ -167,18 +167,21 @@ def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
     assert sum(n for k, n in lot.items() if game_tables.kind(k).sacred) >= 1
 
 
-def test_more_looks_and_more_soldiers_make_better_odds():
+def test_more_looks_and_more_soldiers_make_better_odds(monkeypatch):
+    from claudeminions.bot.decisions import march_range
+    from claudeminions.bot.questions import travel
+    monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     seen = SimpleNamespace(units=40, kinds=(28,))
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0, strength=None)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
-    plain = tuned(STEWARD, {"marching": "step"})
-    once = win_chances.targets(Month(view, plain), [who])[0]
+    once = win_chances.targets(Month(view, STEWARD), [who])[0]
     more = wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
-    often = win_chances.targets(Month(view, plain), [who])[0]
+    often = win_chances.targets(Month(view, STEWARD), [who])[0]
     assert often.odds > once.odds and not wanted(view, [who], often, once.odds)
 
 

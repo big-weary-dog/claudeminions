@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import assign_leaders, building
+from claudeminions.bot.decisions import assign_leaders, building, march_range
 from claudeminions.bot.decisions.month import Month
-from claudeminions.bot.decisions.temperament import STEWARD, tuned
-from claudeminions.bot.questions import buildings, situation
+from claudeminions.bot.decisions.temperament import STEWARD
+from claudeminions.bot.questions import buildings, situation, travel
 from claudeminions.dominions import game_tables, order_codes
 
 LINKS = {1: [2], 2: [1, 3], 3: [2]}
@@ -20,6 +20,8 @@ def commander(number, land, order=order_codes.DEFEND):
 def month(monkeypatch):
     """Three lands in a row, a fort in the first and another begun in the third. All the forts that are wanted."""
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=40))
+    monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     monkeypatch.setattr(building, "forts_wanted", lambda *a: 2)
     monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
     land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True)                      # noqa: E731
@@ -29,7 +31,7 @@ def month(monkeypatch):
 
     def people(*them):
         f.commanders = list(them)
-        out = Month(view, tuned(STEWARD, {"marching": "step"}))
+        out = Month(view, STEWARD)
         out.do = lambda *actions, quiet=False: not out.given.extend(actions)
         return out
     return people
@@ -56,6 +58,6 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, leads=40))
     now = month(commander(7, 3, order_codes.FORT))
     monkeypatch.setattr(building, "mason", lambda m: 0)
-    assign_leaders.LEAD(now).fill()
+    assign_leaders.fill(now)
     assert now.given == []
     assert [a["who"] for a in assign_leaders.muster(now.view)] == [7]

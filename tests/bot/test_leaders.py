@@ -125,21 +125,6 @@ def test_a_local_captain_is_hired_unless_one_is_about_to_come(monkeypatch):
     assert len(assign_leaders.hires(view, Counter())) == 1                                              # there is gold for one
 
 
-def soldiers(*kinds):
-    return [SimpleNamespace(kind=k) for k in kinds]
-
-
-def test_a_big_army_is_shared_out_among_the_captains_beside_it():
-    big, idle = someone(1, 34, 2), someone(2, 34, 2)
-    got = assign_leaders.share([(big, soldiers(*[38] * 40, *[17] * 20)), (idle, [])], band=200)
-    assert got[0] == {"do": "dismiss", "who": 1}
-    assert [a["troops"] for a in got[1:]] == [{"38": 20, "17": 10}] * 2
-
-
-def test_what_makes_only_one_party_stays_together():
-    assert not assign_leaders.share([(someone(1, 34, 2), soldiers(*[38] * 10)), (someone(2, 34, 2), [])], band=2000)
-
-
 def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
     from claudeminions.bot.decisions import prophets_and_thrones
     m = SimpleNamespace(f=SimpleNamespace(turn=9, army=lambda c: [1] if c.number == 1 else []), memory={"mason": 2})
@@ -171,36 +156,3 @@ def test_gods_mages_those_who_hide_the_builder_and_those_whom_a_person_leads_or_
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]
-
-
-def fort(monkeypatch, win=0.9, claimed=(), room=0, sent=None):
-    """Whether the capital hires a captain in month 6 for three mammoths, whom nobody could lead, with a land beside it won so often."""
-    from claudeminions.bot.decisions import choose_soldiers, hire_commanders, win_chances, land_worth
-    from claudeminions.bot.decisions.month import Month
-    from claudeminions.bot.decisions.temperament import STEWARD, tuned
-    view = realm(nation=71)
-    view.orders.turn, view.orders.provinces[1] = 6, SimpleNamespace(commanders=[], troops=[])
-    monkeypatch.setattr(commander_skills, "leader", lambda view, n: (34, 60))
-    monkeypatch.setattr(land_production, "means", lambda view, n: land_production.Means(200, 100, 1))
-    monkeypatch.setattr(choose_soldiers, "BUYER", lambda m, n, gold, elite, have: {419: 3})
-    monkeypatch.setattr(land_worth, "PRIZE", lambda m: lambda t: 500.0)
-    monkeypatch.setattr(hire_commanders, "room", lambda m, n: room)
-    monkeypatch.setattr(win_chances, "care", lambda m, t: 1)
-    monkeypatch.setattr(win_chances, "targets", lambda m, team, n, more: [
-        SimpleNamespace(land=6, odds=1.0, holder=0, curve=SimpleNamespace(chance=lambda odds, nation, men: win))] if more == {419: 3} else [])
-    hired = {}
-    for version in ("crowd", "winning"):
-        m = Month(view, tuned(STEWARD, {"officers": version}), {"sent out": dict(sent or {})})
-        m.claimed |= set(claimed)
-        hired[version] = hire_commanders.OFFICERS(m, 1, waiting=3)
-    assert not hired["crowd"]
-    return hired["winning"]
-
-
-def test_a_few_good_soldiers_get_a_captain_if_they_could_win_a_land(monkeypatch):
-    assert fort(monkeypatch)
-    assert not fort(monkeypatch, win=0.5)                       # they could not
-    assert not fort(monkeypatch, claimed=[6])                   # somebody else goes there
-    assert not fort(monkeypatch, room=40)                       # a captain at home has room for them
-    assert not fort(monkeypatch, sent={"1": 5})                 # last month's place went to a captain already, now it is a mage's turn
-    assert fort(monkeypatch, sent={"1": 4})

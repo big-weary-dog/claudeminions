@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, choose_attacks, win_chances
+from claudeminions.bot.decisions import army_moves, choose_attacks, march_range, win_chances
 from claudeminions.bot.decisions.choose_attacks import Party, Play
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, tuned
-from claudeminions.bot.questions import fight_outcome, unit_strength
+from claudeminions.bot.questions import fight_outcome, travel, unit_strength
 from claudeminions.dominions import game_tables
 
 LINKS = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3], 5: [1]}          # 1, 2 and 3 in a row are ours; 4 and 5 are free
@@ -26,6 +26,8 @@ def realm(monkeypatch):
                                                                     set.intersection(*(set(LINKS[team[0].unit.province]) for team in teams))))
     monkeypatch.setattr(unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
+    monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, near=LINKS.get, borders={}, orders=SimpleNamespace(commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
@@ -36,7 +38,7 @@ def party(number, land, men):
 
 
 def choose(view, parties, land=600, **dials):
-    return choose_attacks.best(choose_attacks.plays(Month(view, tuned(STEWARD, {"marching": "step", **dials})), parties, lambda t: land))
+    return choose_attacks.best(choose_attacks.plays(Month(view, tuned(STEWARD, dials)), parties, lambda t: land))
 
 
 def test_a_small_party_goes_alone_where_it_is_strong_enough(realm):
@@ -85,7 +87,7 @@ def test_no_wild_attacks_in_the_first_months(realm):
     """27 men have better than even chances here, which is not enough while they are all we have."""
     view, _ = realm
     options = lambda men, plan, month=1: (setattr(view.orders, "turn", month), choose_attacks.PLAN(                                       # noqa: E731
-        Month(view, tuned(STEWARD, {"marching": "step", "plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
+        Month(view, tuned(STEWARD, {"plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
     p, = options(27, "together")
     assert p.win < 0.7 and not p.months
     assert options(27, "careful") == options(27, "careful", 3) == [] and options(27, "careful", 4) == [p]
@@ -95,7 +97,7 @@ def test_no_wild_attacks_in_the_first_months(realm):
 
 def test_how_sure_the_careful_plan_must_be_is_a_number(realm):
     view, _ = realm
-    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "careful", "sure": sure})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
+    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
     p, = options(0.0)
     assert options(p.win) == [p] and options(p.win + 0.01) == []
 
@@ -105,18 +107,20 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.undo()                                                       # the real targets, with the ground around them made up
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(unit_strength, "army", lambda view, team: 1)
+    monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: None)
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
     view.holders, view.reports, view.treaties, view.near = {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):
         monkeypatch.setitem(win_chances.FORECAST.versions, name, lambda m, us, foe, odds=odds: win_chances.Guess(odds, win_chances.FORECASTS[name].curve))
-    plays = lambda name: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "careful", "forecast": name})), [party(1, 3, 27)], lambda t: 600)  # noqa: E731
+    plays = lambda name: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "forecast": name})), [party(1, 3, 27)], lambda t: 600)  # noqa: E731
     assert plays("raw") and all(p.win >= 0.8 for p in plays("raw")) and not plays("taught")
 
 
 def test_every_plan_that_was_weighed_is_noted(realm):
     view, _ = realm
-    m = Month(view, tuned(STEWARD, {"marching": "step"}))
+    m = Month(view, STEWARD)
     good = choose_attacks.plays(m, [party(1, 3, 22), party(2, 2, 15)], lambda t: 600 if t.land == 4 else 0)
     assert {p.land for p in good} == {4} and {p.land for p in m.tried} == {4, 5} and set(good) <= set(m.tried)
 
@@ -134,13 +138,6 @@ def test_better_odds_win_more_and_cost_less():
     assert fight_outcome.PLAYED.curve.chance(1.5, nation=True) < fight_outcome.PLAYED.curve.chance(1.5)
 
 
-def test_a_crowd_can_spare_one_of_its_parties():
-    from claudeminions.bot.decisions import choose_attacks
-    near = [4, 7, 1, 9]
-    assert (4, 1) not in choose_attacks.nearest(None, near) and (4, 1) in choose_attacks.choosy(None, near) and (4, 1, 9) in choose_attacks.choosy(None, near)
-    assert choose_attacks.nearest(None, near) <= choose_attacks.choosy(None, near)
-
-
 def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
     """Army 1 stands in land 1 with no mage beside it, army 2 in the capital with three. The two best at fighting go along, and four stay at home."""
     magic = {3: 9, 4: 7, 5: 8, 6: 0, 7: 0, 8: 0}
@@ -148,7 +145,7 @@ def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
     monkeypatch.setattr(game_tables, "kind", lambda kind: SimpleNamespace(mage=kind in magic))
     monkeypatch.setattr(army_moves.situation, "led", lambda view, c: [0] * 15)
     monkeypatch.setattr(army_moves.research, "battle_magic", lambda view, c: magic[c.number])
-    monkeypatch.setattr(army_moves, "MARCHING", lambda m: SimpleNamespace(near=lambda team: [4]))
+    monkeypatch.setattr(army_moves, "Range", lambda m: SimpleNamespace(near=lambda team: [4]))
     orders = SimpleNamespace(nation=5, commanders=people, army=lambda c: [1] if c.number < 3 else [])
     view = SimpleNamespace(orders=orders, mine={1, 2}, gods={}, reports={1: SimpleNamespace(lab=False), 2: SimpleNamespace(lab=True)})
     m = SimpleNamespace(f=orders, view=view, moved=set(), do=lambda *a, **k: True)

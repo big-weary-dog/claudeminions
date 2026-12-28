@@ -26,7 +26,7 @@ RECRUIT = Part("recruiting", "everything the month's gold is spent on, except bu
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
     """Scouts, commanders and soldiers where there is a fort or a laboratory, mercenaries, villagers, local guards. In this order."""
-    assign_leaders.LEAD(m).hire()
+    assign_leaders.hire(m)
     hire_commanders.scouts(m)
     mercenaries.MERCS(m).first()
     for n in offices(m):

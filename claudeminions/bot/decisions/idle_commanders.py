@@ -4,7 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, situation
 from . import assign_leaders, magic
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
@@ -62,11 +62,11 @@ def errands(m: Month) -> None:
     for c in f.commanders:
         if c.unit.province not in v.mine and game_tables.kind(c.unit.kind).assassin and not f.why_not(c, order_codes.ASSASSINATE) and m.chance(0.5):
             m.do({"do": "assassinate", "who": c.number})
-    assign_leaders.LEAD(m).walk()
+    assign_leaders.walk(m)
     lost = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and game_tables.kind(c.unit.kind).leads
             and not game_tables.kind(c.unit.kind).mage and c.unit.province in v.mine and c.unit.province != v.home
             and c.order == order_codes.DEFEND and not situation.idle_troops(v, c.unit.province)]
-    go = MARCHING(m)
+    go = Range(m)
     for c in lost if v.home in v.mine else ():          # leaders without soldiers go home to fetch some
         if c.unit.province in (way := go.paths(v.home, [c])):
             m.do({"do": "move", "who": c.number, "to": way[c.unit.province][1]}, quiet=True)

@@ -48,7 +48,7 @@ class Bot:
         prophets_and_thrones.FAITH(m)
         m.mark("faith")
         mercenaries.MERCS(m).keep()
-        assign_leaders.LEAD(m).fill()
+        assign_leaders.fill(m)
         building.BUILD(m)
         magic.MAGIC(m)
         choose_attacks.war(m)

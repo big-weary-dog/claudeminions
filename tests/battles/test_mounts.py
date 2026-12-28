@@ -9,7 +9,7 @@ from dominions.test_order_files import needs_game, order_file, unit
 from claudeminions.battles import matchups, unit_roles
 from claudeminions.bot import recruiting_plan
 from claudeminions.bot.best_party import Means
-from claudeminions.bot.decisions import assign_leaders, choose_soldiers, share_out_soldiers
+from claudeminions.bot.decisions import assign_leaders, choose_soldiers
 from claudeminions.bot.questions import commander_skills, land_production, leaderless_soldiers, options, situation, unit_strength
 from claudeminions.dominions import game_tables, order_file as o, plain_orders
 from claudeminions.dominions.install import find_install
@@ -114,18 +114,6 @@ def test_places_left_are_counted_in_riders_everywhere(monkeypatch):
     assert next(x for x in options.commander_options(view, c)["can"] if x["do"] == "gather")["room"] == 20
     assert assign_leaders.muster(view) == [{"do": "gather", "who": 4}]
     assert commander_skills.armies(view, 30) and not commander_skills.armies(view, 31)
-
-
-def test_dealing_soldiers_out_anew_keeps_riders_and_horses_together():
-    view = realm(*[(KNIGHT, HORSE)] * 40)
-    chief, = view.orders.commanders
-    men = [u for u in view.orders.units.values() if u.number >= 100]
-    other = SimpleNamespace(number=5, unit=chief.unit)
-    alone, both = share_out_soldiers.dealt(men, [chief], (1,)), share_out_soldiers.dealt(men, [chief, other], (1, 1))
-    assert len(alone[4]) == 80                                                              # 40 places, and not 80
-    for lot in both.values():
-        assert types(lot) == {KNIGHT: 20, HORSE: 20} and {u.rider for u in lot if u.rider} == {u.number for u in lot if not u.rider}
-    assert share_out_soldiers._types(both) == {4: {KNIGHT: 20}, 5: {KNIGHT: 20}}
 
 
 def test_soldiers_on_foot_are_counted_as_ever():

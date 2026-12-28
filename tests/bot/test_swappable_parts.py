@@ -59,9 +59,9 @@ def test_the_docs_list_every_part_and_version():
 
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
-        "buyer": "greedy", "credit": "none", "dealing": "stand", "faith": "free", "follow": "none", "formation": "sorted",
-        "forecast": "taught", "groups": "nearest", "leading": "fetch", "marching": "full", "mercenaries": "leftover", "officers": "crowd", "plan": "ahead", "prize": "income", "recruiting": "rules",
-        "talk": "moody", "unseen": "average", "waiting": "planned"}
+        "buyer": "greedy", "credit": "none", "formation": "sorted",
+        "forecast": "taught", "mercenaries": "leftover", "plan": "ahead", "prize": "income", "recruiting": "rules",
+        "talk": "moody"}
 
 
 @pytest.fixture(scope="module")
@@ -131,7 +131,7 @@ def test_no_behaviour_hangs_on_the_name_of_a_temper():
 
 
 def test_two_set_ups_share_a_game_and_change_sides():
-    who, a, b = [5, 6, 7], {"plan": "alone"}, {}
+    who, a, b = [5, 6, 7], {"plan": "together"}, {}
     first, second = measured_game.sides(who, a, b), measured_game.sides(who, a, b, True)
     assert first == {5: a, 6: b, 7: a} and second == {5: b, 6: a, 7: b}
 

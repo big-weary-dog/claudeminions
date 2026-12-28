@@ -5,7 +5,7 @@ from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fight_outcome, situation, unit_strength
 from . import formations, research, win_chances
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
@@ -23,7 +23,7 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
         return team
     mages = [c for c in f.commanders if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
     able = [c for c in mages if c.unit.province in here and c.number not in m.moved and not f.army(c) and c not in team]
-    able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in MARCHING(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
+    able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in Range(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
     if any(v.reports[c.unit.province].lab for c in able) and len(mages) - len(able) < 4:
         return team
     m.do(*({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12} for c in able), quiet=True)
@@ -62,7 +62,7 @@ def to_the_others(m: Month, team: list[Commander]) -> int:
     others = [a[0].unit.province for a in commander_skills.armies(v, 4) if a[0].unit.province not in (here, *([v.home] if v.home else []))]
     mine = unit_strength.army(v, team)
     for goal in [n for n in others if sum(unit_strength.army(v, a) for a in commander_skills.armies(v, 4) if a[0].unit.province == n) > mine] + [v.home]:
-        if goal in v.mine and (way := MARCHING(m).paths(goal, team).get(here)) and way[0]:
+        if goal in v.mine and (way := Range(m).paths(goal, team).get(here)) and way[0]:
             return way[1]
     return 0
 
@@ -100,7 +100,7 @@ ONWARD = Part("onward", "an army with nothing to attack: gathers, or goes where 
 @ONWARD.version("nearest")
 def onward(m: Month, team: list[Commander]) -> None:
     """Where an army goes that has nothing to attack, not even with others."""
-    v, f, here, aim, go = m.view, m.f, team[0].unit.province, m.memory.get("aim", 0), MARCHING(m)
+    v, f, here, aim, go = m.view, m.f, team[0].unit.province, m.memory.get("aim", 0), Range(m)
     if here in v.mine:
         mass(m, team)
     if aim and aim not in go.near(team) and (step := go.seek(team, lambda p: aim in go.near(team, p))):
@@ -146,7 +146,7 @@ def watch(m: Month) -> None:
                 m.moved.add(c.number)
             teams.remove(here)
         if have < 0.8 * threat and teams:
-            ways = [(way[0], i, way[1]) for i, t in enumerate(teams) if (way := MARCHING(m).paths(fort, t).get(t[0].unit.province, (9, 0)))[0] <= 3]
+            ways = [(way[0], i, way[1]) for i, t in enumerate(teams) if (way := Range(m).paths(fort, t).get(t[0].unit.province, (9, 0)))[0] <= 3]
             if ways:
                 _, i, step = min(ways)
                 back = teams[i]
@@ -171,6 +171,6 @@ def errand(m: Month) -> None:
             arrange(m, c, aim)
         m.claimed.add(aim)
         m.all(party, "move", to=aim)
-    elif aim not in (go := MARCHING(m)).near(teams[0]) and (step := go.seek(teams[0], lambda p: aim in go.near(teams[0], p))):
+    elif aim not in (go := Range(m)).near(teams[0]) and (step := go.seek(teams[0], lambda p: aim in go.near(teams[0], p))):
         m.all(teams[0], "move", to=step)            # the strongest army goes there
         m.memory["road"] = m.f.turn

@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.battles.battle_forecast import Curve
-from claudeminions.bot.decisions import choose_attacks, win_chances
+from claudeminions.bot.decisions import choose_attacks, march_range, win_chances
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, tuned
-from claudeminions.bot.questions import fight_outcome
+from claudeminions.bot.questions import fight_outcome, travel
 from claudeminions.dominions import game_tables
 
 # 1 is ours. 2 is a dead end; 3 leads to 4 and that to 5
@@ -22,6 +22,8 @@ def realm(monkeypatch):
     monkeypatch.setattr(fight_outcome.Army, "of", lambda view, team, more=Counter(): sum(c.men for c in team) + sum(more.values()))
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=guards[n]))
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: sum(c.men for c in team))
+    monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     monkeypatch.setitem(win_chances.FORECAST.versions, "taught", lambda m, us, foe: win_chances.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
     view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, borders={}, holders={}, treaties={},
                            reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)},
@@ -35,7 +37,7 @@ def party(number, men):
 
 
 def options(view, parties, gold=lambda t: 600, **settings):
-    return choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "ahead", **settings})), parties, gold)
+    return choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "ahead", **settings})), parties, gold)
 
 
 def test_the_land_that_leads_on_comes_first(realm):
@@ -88,4 +90,4 @@ def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
 
 def test_others_plan_as_before(realm):
     view, _ = realm
-    assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "careful"})), [party(1, 60)], lambda t: 600))
+    assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful"})), [party(1, 60)], lambda t: 600))
