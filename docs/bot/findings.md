@@ -85,8 +85,31 @@ in none of them more than half a land fewer, and mages, research and gold in liv
 - In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
 - **It is not what mainly makes the start slow.** No set showed a gain in month 4 or 7 beyond its margin. A gain of half a land in month 7 would not have been seen.
 - **A lead: the plan leans against small armies.** What a won fight costs is counted, but for 9 men the plan foretells that 21% of their gold dies, and 14% did in staged fights. For 17 men it foretells 14%,
-  and 12% did. So splitting looks dearer than it is. Whether that holds the bot back has not been tested.
+  and 12% did. So splitting looks dearer than it is. The chance to win matters too: see [dealing the men out anew](#dealing-the-men-out-anew-no-more-land).
 - The code is on the branch `fix/armies-meet-again`.
+
+### Dealing the men out anew: no more land
+
+An army larger than its fight could be two armies that take two lands. The part `dealing` lets soldiers change hands for that. `stand`, the usual version, does not. `stand` does not hold a big army together either: every captain may already attack alone.
+
+**On paper:** 294 recorded turns of months 3 to 10, planned again (Jotunheim 246, Caelum 48).
+
+- Attacks a turn went from 1.33 to 1.35 for Jotunheim and from 1.15 to 1.17 for Caelum with `weighed`. `tested` gave no more.
+- Most deals join armies instead of dividing them: 74 of the 106 of `weighed`, 93 of the 97 of `tested`.
+- **Captains are not what is missing.** More of them would allow another attack at 80% or better in only 9 turns.
+- **The chance of the parts is.** In months 3 to 6 Jotunheim's largest army finds about 2.7 lands at 80% or better as a whole, and 0.7 with half its men. The plan then prefers one sure land now and the next one a month later.
+
+**In games:** `weighed` against `stand`, each nation alone on 30 starts on six MapNuke maps, imprisoned god, 12 months. The rule, fixed before: more lands on average over months 5 to 10, beyond the margin. Margins are 95%.
+
+| | Lands, months 5 to 10 | Lands in month 13 | Mages, months 5 to 10 | Attacks a game |
+|---|---|---|---|---|
+| Jotunheim | 7.8 → 7.7 (-0.2 ± 0.5) | 21.2 → 21.0 | 4.7 → 4.5 | 20.6 → 20.7 |
+| Caelum | 5.7 → 5.6 (0.0 ± 0.3) | 14.2 → 13.7 | 8.5 → 8.3 | 13.9 → 13.3 |
+| Both | **-0.1 ± 0.3** | -0.3 ± 0.8 | **-0.2 ± 0.1** | 17.3 → 17.0 |
+
+- **`stand` stays.** Land did not rise, and mages fell by more than their margin. A gain above about 0.2 lands is unlikely.
+- **The stated chances are too low, more for Jotunheim than for Caelum.** Of the attacks given less than 85%, Jotunheim was given 73% and won 85% (115 attacks), Caelum was given 72% and won 79% (107). These are attacks the bot chose, not those it refused.
+- **Higher chances bring more attacks, dealing hardly any.** With 80% read as 92%, the same recorded turns of months 3 to 6 give Jotunheim 1.4 attacks instead of 1.1, armies as they stand. Whether those would be won as often has not been played.
 
 ### Two attacks in month 2, and what stopped them there
 
