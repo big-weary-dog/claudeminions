@@ -64,10 +64,39 @@ def test_the_dead_are_missing_in_the_next_fight(realm):
 
 
 def test_two_armies_do_not_count_on_the_same_land(realm):
-    then = lambda *lands: tuple((n, 50.0) for n in lands)                                                      # noqa: E731
-    play = lambda land, who, after: choose_attacks.Play(land, 1, frozenset({who}), 0, 2, 100, then=after)                 # noqa: E731
-    assert choose_attacks.altogether((play(2, 0, then(4)), play(3, 1, then(4)))) == 250
-    assert choose_attacks.altogether((play(2, 0, then(3)), play(3, 1, ()))) == 200
+    """3 leads on to 4 and 5, and 2 to nowhere: whoever takes 2 beside it adds that land and no other."""
+    view, _ = realm
+    both = options(view, [party(1, 60), party(2, 60)])
+    three, two = (next(p for p in both if p.land == n and p.party == {i}) for n, i in ((3, 0), (2, 1)))
+    assert choose_attacks.altogether((three, two)) == pytest.approx(three.total + two.worth)
+
+
+def plan(view, parties):
+    return {(p.land, p.party, p.months) for p in choose_attacks.best(options(view, parties))}
+
+
+def test_two_armies_take_two_lands_and_meet_again(realm, monkeypatch):
+    """Each wins its own land now, and only both together the strong one behind. One army of both would leave a land for that."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 2, (1, 4))
+    monkeypatch.setitem(LINKS, 4, (2, 3, 5))
+    guards |= {4: 60}
+    armies = [party(1, 40), party(2, 40)]
+    two = {p.land: p for p in options(view, armies) if len(p.party) == 1 and not p.months and (p.land, *p.party) in {(2, 0), (3, 1)}}
+    assert choose_attacks.altogether(tuple(two.values())) > sum(p.total for p in two.values()) + 50
+    assert {land for land, _, _ in plan(view, armies)} == {2, 3}
+
+
+def test_an_army_that_attacks_now_is_met_by_those_who_stay(realm, monkeypatch):
+    """The captain at home has nobody to lead but next month's recruits, and the first army cannot take the land behind without them."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 1, (2, 3, 4))
+    guards |= {2: 200, 3: 25, 4: 50, 5: 200}
+    home = [party(2, 0), choose_attacks.Party((), 1, Counter({7: 40}))]
+    now = next(p for p in options(view, [party(1, 40), *home]) if p.land == 3 and p.party == {0} and not p.months)
+    assert choose_attacks.altogether((now,)) > now.total + 50
+    nobody = next(p for p in options(view, [party(1, 40), home[1]]) if p.land == 3 and p.party == {0} and not p.months)
+    assert choose_attacks.altogether((nobody,)) == pytest.approx(nobody.total)                # recruits without a captain meet nobody
 
 
 def test_those_who_met_for_a_hard_fight_part_afterwards(realm, monkeypatch):

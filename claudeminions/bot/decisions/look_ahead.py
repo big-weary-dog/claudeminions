@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
+from itertools import combinations
 
 from ..questions import fight_outcome, unit_strength
 from . import choose_attacks, win_chances
@@ -54,13 +55,17 @@ class Band:
         return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.blood, nation), curve.chance(odds, nation, men),
                 share * (1 - curve.toll(odds)))
 
+    def near(self, land: int) -> list[int]:
+        """Where they could attack from there."""
+        if land not in self.ways:
+            self.ways[land] = self.go.near(self.team, land, self.more)
+        return self.ways[land]
+
     def onward(self, land: int, share: float, sure: float, months: int, been: frozenset[int]) -> tuple[float, Steps]:
         """The best way on from *land*: what it adds, and its steps. *sure* is how much a gold piece won there counts for now."""
         if months <= 0 or sure < 0.05:
             return 0.0, ()
-        if land not in self.ways:
-            self.ways[land] = self.go.near(self.team, land, self.more)
-        ways = [(n, *f) for n in self.ways[land] if n not in been and (f := self.fight(n, share)) and f[0] > 0]
+        ways = [(n, *f) for n in self.near(land) if n not in been and (f := self.fight(n, share)) and f[0] > 0]
         best: tuple[float, Steps] = 0.0, ()
         for n, gain, win, left in sorted(ways, key=lambda w: -w[1])[:BRANCH]:
             after, steps = self.onward(n, left, sure * win * self.road.m.dials.patience, months - 1, been | {n})
@@ -76,6 +81,9 @@ class Road:
         self.m, self.parties, self.worth_of = m, parties, worth_of
         self.foes: dict[int, win_chances.Foe | None] = {}
         self.bands: dict[frozenset[int], Band] = {}
+        self.ways: dict[tuple, tuple[float, Steps]] = {}
+        self.idle: dict[frozenset[int], list[tuple[int, frozenset[int]]]] = {}
+        self.go = MARCHING(m)
 
     def foe(self, land: int) -> win_chances.Foe | None:
         if land not in self.foes:
@@ -87,21 +95,75 @@ class Road:
             self.bands[who] = Band(self, [self.parties[i] for i in sorted(who)])
         return self.bands[who]
 
+    def start(self, p: choose_attacks.Play) -> tuple[float, float, int]:
+        """What is left of its armies once they won there, how much a gold piece won after that counts for now, and the months that remain."""
+        d, (_, win, left) = self.m.dials, self.band(p.party).fight(p.land, 1.0) or (0, 0, 0)
+        return left, win * d.patience / (p.months + 1), d.ahead - p.months - 1
+
+    def alone(self, p: choose_attacks.Play, taken: frozenset[int]) -> tuple[float, Steps]:
+        """The best way on for the armies of this play, if it leaves these lands to others."""
+        if (key := (p.land, p.party, p.months, taken)) not in self.ways:
+            start = self.start(p)
+            together, apart, been = self.band(p.party).onward(p.land, *start, taken), (0.0, ()), taken
+            if len(p.party) > 1 and all(self.parties[i].team for i in p.party):
+                for i in sorted(p.party, key=lambda i: -self.band(frozenset({i})).cost):
+                    more, steps = self.band(frozenset({i})).onward(p.land, *start, been)
+                    apart, been = (apart[0] + more, apart[1] + steps), been | {n for n, _ in steps}
+            self.ways[key] = max(together, apart, key=lambda x: x[0])
+        return self.ways[key]
+
+    def each(self, chosen: tuple[choose_attacks.Play, ...], taken: frozenset[int]) -> list[float]:
+        """What every play adds later if all go their own ways. Who has most to come chooses first."""
+        gold = {}
+        for p in sorted(chosen, key=lambda p: p.worth - p.total):
+            gold[p.land], steps = self.alone(p, taken)
+            taken |= {n for n, _ in steps}
+        return [gold[p.land] for p in chosen]
+
+    def joined(self, p: choose_attacks.Play, others: frozenset[int], place: int, sure: float, alive: float, taken: frozenset[int]) -> float:
+        """What the armies of *p* add if, after winning, they attack together with *others* who are at *place* by then: one land that both can reach,
+        each from where it stands, as `choose_attacks.crossing` lets them. *sure* is how likely the others are there, *alive* their share left."""
+        if (key := (p.land, p.party, others, place, sure, alive, taken)) not in self.ways:
+            band, mine, theirs, (left, counts, months) = self.band(p.party | others), self.band(p.party), self.band(others), self.start(p)
+            share, counts = (left * mine.cost + alive * theirs.cost) / max(1, band.cost), counts * sure
+            lands = set(mine.near(p.land)) & set(theirs.near(place)) - taken if months > 0 else ()
+            fights = [(n, *f) for n in sorted(lands) if (f := band.fight(n, share)) and f[0] > 0]
+            self.ways[key] = max((counts * gain + band.onward(n, rest, counts * win * self.m.dials.patience, months - 1, taken | {n})[0]
+                                  for n, gain, win, rest in fights), default=0.0), ()
+        return self.ways[key][0]
+
+    def reunited(self, p: choose_attacks.Play, q: choose_attacks.Play, taken: frozenset[int]) -> float:
+        """What two armies add that attack two lands now and then one land from both. If one is beaten, the other goes on by itself."""
+        return self.joined(p, q.party, q.land, q.win, self.start(q)[0], taken) \
+            + (1 - q.win) * self.alone(p, taken)[0] + (1 - p.win) * self.alone(q, taken)[0]
+
+    def staying(self, chosen: tuple[choose_attacks.Play, ...]) -> list[tuple[int, frozenset[int]]]:
+        """(place, parties): who has nothing to do in these plays and can be in one place next month, recruits only where somebody leads them."""
+        busy = frozenset(i for p in chosen for i in p.party)
+        if busy not in self.idle:
+            free, out = [i for i in range(len(self.parties)) if i not in busy], set()
+            for place in {self.parties[i].land for i in free}:
+                led = [i for i in free if (p := self.parties[i]).team and self.go.paths(place, p.team, p.recruits).get(p.land, (0 if p.land == place else 99,))[0] <= 1]
+                if led:
+                    out.add((place, frozenset(led + [i for i in free if self.parties[i].late and self.parties[i].land == place])))
+            self.idle[busy] = sorted(out, key=lambda x: (x[0], sorted(x[1])))
+        return self.idle[busy]
+
+    def after(self, chosen: tuple[choose_attacks.Play, ...]) -> float:
+        """What may follow all these plays: each goes its own way, or it meets another army or those who stayed behind, if that is worth more.
+        Without that, waiting for everybody looked better than an attack now, since only those who set out as one were thought to go on as one."""
+        lands = frozenset(p.land for p in chosen)
+        now, best = [p for p in chosen if not p.months], sum(self.each(chosen, lands))
+        for p, q in combinations(now, 2):
+            best = max(best, self.reunited(p, q, lands) + sum(self.each(tuple(x for x in chosen if x is not p and x is not q), lands)))
+        for p in now:
+            others = sum(self.each(tuple(x for x in chosen if x is not p), lands))
+            best = max([best, *(self.joined(p, group, place, 1.0, 1.0, lands) + others for place, group in self.staying(chosen))])
+        return best
+
     def further(self, p: choose_attacks.Play) -> choose_attacks.Play:
         """The same play with what may follow it."""
-        d, band = self.m.dials, self.band(p.party)
-        if not (fight := band.fight(p.land, 1.0)):
-            return p
-        _, win, left = fight
-        start = left, win * d.patience / (p.months + 1), d.ahead - p.months - 1
-        together = band.onward(p.land, *start, frozenset({p.land}))
-        apart: tuple[float, Steps] = 0.0, ()
-        if len(p.party) > 1 and all(self.parties[i].team for i in p.party):
-            been = frozenset({p.land})
-            for i in sorted(p.party, key=lambda i: -self.band(frozenset({i})).cost):
-                more, steps = self.band(frozenset({i})).onward(p.land, *start, been)
-                apart, been = (apart[0] + more, apart[1] + steps), been | {n for n, _ in steps}
-        return replace(p, then=max(together, apart, key=lambda x: x[0])[1])
+        return replace(p, then=self.alone(p, frozenset({p.land}))[1], after=self.after)
 
 
 @choose_attacks.PLAN.version("ahead")
