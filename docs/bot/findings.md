@@ -363,7 +363,7 @@ The buyer likes them for how they fight and gives nothing for flight. 391 armies
 | | Months 2 to 6 | Months 7 to 10 |
 |---|---|---|
 | As it is | 4.2 | 5.7 |
-| The walkers' gold in Warriors | 4.1 (0.0 ± 0.1) | 5.7 (0.0 ± 0.2) |
+| Each walker turned into one Warrior | 4.1 (0.0 ± 0.1) | 5.7 (0.0 ± 0.2) |
 | As far as the slowest can go (`marching=full`) | 4.6 (+0.4 ± 0.3) | 6.7 (+1.0 ± 0.4) |
 | Both | 4.4 (+0.3 ± 0.3) | 6.8 (+1.1 ± 0.4) |
 
