@@ -33,9 +33,9 @@ INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 29
 
 
 SLOT_MASK = 182
-COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 12 were both refused in a mild climate
+COLD_ONLY = 491                             # 10 and the cold it takes where it is hired, season included (`View.chill`)
 PEOPLE = 168                                 # the size of a row in the table of local peoples
-LIMIT = 381                                 # how many can be recruited in a month
+LIMIT = 381                                 # how many can be recruited in a month; below 0: only where a magic site offers it
 ARMOR_BURDEN = 64                           # how much each piece of armour slows whoever wears it
 UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
 MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says

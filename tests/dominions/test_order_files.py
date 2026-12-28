@@ -165,14 +165,19 @@ def test_the_god_of_our_test_games_sleeps_and_likes_the_climate_his_nation_likes
 @needs_game
 def test_only_those_who_need_the_cold_ask_for_it():
 
-    def can(nation, cold):
-        here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1, scales={"cold": cold})
-        out = recruitable_units.hiring(SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=3, mine={3}, capital=3), 3)
+    def can(nation, cold, turn=1, home=3):
+        here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1)
+        view = SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=home, mine={3, home}, chill=lambda n: month_view.chill(cold, 0, turn))
+        out = recruitable_units.hiring(view, 3)
         return out["commanders"].keys() | out["troops"].keys()
 
     assert can(63, -4) == can(63, 0) == can(63, 3) and {81, 119} <= can(63, -4)         # Abysia, whose own land is hot
     picky = {k for k in can(80, 3) if game_tables.kind(k).value(game_tables.COLD_ONLY)}
-    assert can(80, 3) - can(80, -4) == picky
+    assert can(80, 3) - can(80, -4) == picky == {3399, 3400}
+    assert [3400 in can(80, cold, turn) for cold, turn in ((1, 1), (1, 4), (2, 4), (0, 1), (0, 10))] == [True, False, True, False, True]        # spring and autumn count
+    giant = 845                                     # on the fort list of both nations, but the game takes it only where Niefelheim's own site offers it
+    assert giant not in can(80, 3) and giant in can(33, 2) and giant not in can(33, 3, home=4)
+    assert [giant in can(33, cold, turn) for cold, turn in ((2, 4), (3, 4), (1, 10), (1, 1))] == [False, True, True, False]
 
 
 @needs_game
