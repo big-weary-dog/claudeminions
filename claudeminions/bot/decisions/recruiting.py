@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from ..questions.land_production import equipped, means
-from . import assign_leaders, fort_soldiers, hire_commanders, local_guards, local_recruits, mercenaries
+from . import assign_leaders, hire_commanders, local_guards, mercenaries, raise_soldiers
 from .month import Month
 from .swappable_parts import Part
 
@@ -15,29 +15,24 @@ def offices(m: Month) -> list[int]:
     return [n for n in sorted(v.mine, key=lambda n: (n != v.home, n)) if (v.reports[n].fort or v.reports[n].lab) and v.reports[n].fort_holder == m.f.nation]
 
 
-def recruit(m: Month, n: int) -> None:
-    """The commander of the month, then soldiers where there is a fort."""
-    hire_commanders.commander(m, n)
-    if m.view.reports[n].fort:
-        fort_soldiers.garrison(m, n)
-
-
 RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
                scores="Recruiting", keeps=("led", "queued", "no mercs"))
 
 
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
-    """Scouts, commanders and soldiers where there is a fort or a laboratory, mercenaries, villagers, local guards. In this order."""
+    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards. In this order."""
     assign_leaders.hire(m)
     hire_commanders.scouts(m)
     mercenaries.MERCS(m).first()
     for n in offices(m):
-        recruit(m, n)
+        hire_commanders.commander(m, n)
+    if m.f.gold < m.saving:
+        m.saving = 0                                    # the mages took so much that the building cannot be paid next month
+    local_guards.beside_rivals(m)
+    raise_soldiers.soldiers(m)
     mercenaries.MERCS(m).last()
-    local_recruits.villagers(m)
     local_guards.guards(m)
-    fort_soldiers.leftovers(m)
     local_guards.walls(m)
 
 
