@@ -14,7 +14,7 @@ from ...battles.battle_forecast import Curve, Forecast
 from ...battles.quick_battle import Ground
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from . import garrisons, scouting, unit_strength
+from . import scouting, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
@@ -92,11 +92,9 @@ class Foe:
         return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
 
 
-def by_types(view, us: Army, foe: Foe, play: float) -> float:
+def by_types(us: Army, foe: Foe, play: float) -> float:
     """The odds with each type against each other, and as far as *play* says so, with the fight played through in short. We must know who they are."""
-    there = garrisons.garrison(view, foe.land, foe.crowd)
-    if not there:                                           # nobody has looked: the caller says who they are
-        there = matchups.riders({k: foe.crowd * x * matchups.KNOWN.get(k, 1) for k, x in foe.share.items()})
+    there = matchups.riders({k: foe.crowd * x * matchups.KNOWN.get(k, 1) for k, x in foe.share.items()})
     odds = matchups.margin(us.bodies, there)
     if play:
         odds = quick_battle.blended(odds, quick_battle.outlook(us.line, foe.line(), ground=foe.ground).edge, play, PLAYED.blend)

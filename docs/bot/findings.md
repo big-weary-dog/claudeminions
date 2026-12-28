@@ -403,7 +403,7 @@ So the bot now takes the usual make-up of the garrisons met with these types (`s
 | the rules alone | +0.0070 ± 0.0033 |
 | in use, but garrisons matched by name only (three sorts of militia share one) | +0.0017 ± 0.0026 |
 
-On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. What the bot thinks it will meet when it recruits (`garrisons.prey`) still uses equal parts.
+On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw`, `taught`, `played` and `summed` of the forecast all use the new make-up; `parted` averages over whole garrisons anyway. Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
 
 ## The game's own rules
 
