@@ -21,13 +21,13 @@ def bought(purse, have, *kinds, foes=FOES):
 def test_two_iceclads_come_before_a_mammoth():
     two = Means(2 * game_tables.kind(ICECLAD).arms, 2 * game_tables.kind(ICECLAD).points, 0)
     assert bought(1000, two, ICECLAD, MAMMOTH) == {ICECLAD: 2}                      # although gold for the mammoth is there
-    assert bought(150, Means(900, 500, 0), ICECLAD, MAMMOTH).get(MAMMOTH) is None
+    assert bought(150, Means(900, 500, 0), ICECLAD, MAMMOTH) == {ICECLAD: 10}
 
 
-def test_resources_are_used_when_they_are_there_and_gold_is_kept_when_it_adds_little():
-    lot = bought(1500, Means(922, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
+def test_resources_are_used_when_they_are_there():
+    lot = bought(420, Means(922, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
     assert MAMMOTH not in lot and lot[ICECLAD] >= 20
-    few = bought(1500, Means(200, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
+    few = bought(300, Means(200, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
     assert few[WARRIOR] > 20                                                        # resources run out first, so those who need little of them
 
 

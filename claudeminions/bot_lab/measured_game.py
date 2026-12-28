@@ -212,6 +212,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
                 armies = [len(f.army(c)) for c in f.commanders if f.army(c)]
                 rows.append({"nation": n, "month": f.turn, "lands": len(view.mine), "army": sum(armies), "parties": sum(a >= 12 for a in armies),
                              "attacks": len(sent), **spent(bot.month.given, bot.month.built), "gold": gold, "left": f.gold,
+                             "kept": min(f.gold, bot.month.saving), "unspent": bot.month.unspent,
                              "forts": sum(bool(view.reports[x].fort or view.reports[x].building) for x in view.mine),
                              "silent forts": len(recruitable_units.silent_forts(view)),
                              "forts done": sum(bool(view.reports[x].fort) for x in view.mine),

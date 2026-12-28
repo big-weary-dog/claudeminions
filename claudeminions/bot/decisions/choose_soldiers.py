@@ -1,6 +1,8 @@
 """Which soldiers to buy with what a land can raise."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from ...battles import matchups, unit_roles
 from ...dominions import game_tables
 from ..questions import garrisons, good_parties, land_production, recruitable_units, unit_strength
@@ -8,8 +10,6 @@ from ..questions.land_production import Means
 from .month import Month
 
 MOST_A_MONTH = 120          # soldiers from one province
-GOLD_KEPT = 0.25            # what gold is worth that we keep, for captains, mages, buildings or next month: this share of what it adds with the best
-                            # soldiers on offer. A guess: Warriors where Iceclads use up the resources add 0.3, a mammoth less than 0.1
 BATTLES, BATTLES_ONCE = 3.4, 1.2        # battles that a soldier fights by month 13, counted on 17,772 and 2,162 soldiers bought in months 2 to 6 of 216
                                         # recorded games: most, and those who go home after one (`good_parties.single_use`)
 
@@ -33,30 +33,60 @@ def liked(prices: dict[int, int], foes: matchups.Army | None = None, tailor: flo
     return [x for x in can if good[x[0].number] > 0.06 * best], good         # who only gets in the way is left out
 
 
+@dataclass
+class Offer:
+    """Whom a land can raise this month: the types, what each costs and is worth to us, and the means they share."""
+    kinds: list[game_tables.Kind]
+    prices: list[int]
+    likes: list[float]
+    have: Means
+
+    def lot(self, purse: float, gold_worth: float = 0.0, most: int = MOST_A_MONTH) -> dict[int, int]:
+        """The lot that adds most, {type: number}, where each gold piece could bring *gold_worth* elsewhere. At most so many soldiers."""
+        now = {"gold": purse, "resources": self.have.arms, "points": self.have.points, "holy": self.have.holy}
+        needs = [{"gold": price, "resources": k.arms, "points": k.points, "holy": k.holy} for k, price in zip(self.kinds, self.prices)]
+        use = [i for i, need in enumerate(needs) if self.likes[i] > gold_worth * self.prices[i] and all(x <= max(0, now[what]) for what, x in need.items())]
+        if not use or most < 1:
+            return {}
+        kinds = [self.kinds[i] for i in use]
+        rows = [([needs[i][what] for i in use], max(0, has)) for what, has in now.items()] + [([1] * len(use), most)]
+        rows += [([int(k is one) for k in kinds], limit) for one in kinds if (limit := one.value(game_tables.LIMIT)) > 0]
+        if not all(matchups.shoots(k.number) for k in kinds):
+            rows.append(([1 if matchups.shoots(k.number) else -1 for k in kinds], 0))
+        return {k.number: n for k, n in zip(kinds, whole([self.likes[i] - gold_worth * self.prices[i] for i in use], rows)) if n}
+
+    def gold(self, lot: dict[int, int]) -> int:
+        return sum(price * lot.get(k.number, 0) for k, price in zip(self.kinds, self.prices))
+
+    def worth(self, lot: dict[int, int]) -> float:
+        return sum(like * lot.get(k.number, 0) for k, like in zip(self.kinds, self.likes))
+
+    def best(self) -> float:
+        """The most worth that a gold piece can buy here."""
+        return max((like / max(1, price) for like, price in zip(self.likes, self.prices)), default=0.0)
+
+
+def offer(prices: dict[int, int], have: Means, taste: float = 0.0, foes: matchups.Army | None = None, tailor: float = 1.0) -> Offer:
+    """What *prices*, {type: gold}, and these means offer.
+
+    *taste*, from 0 to 1, shifts it towards few and good. *foes* and *tailor* are as for `liked`.
+    Whoever goes home after one battle is worth that one battle, against the several that the others fight for the same gold.
+    """
+    can, good = liked(prices, foes, tailor)
+    # the rule of one battle was lost once when this line was rewritten: see "one-battle" in docs/bot/findings.md
+    likes = [good[k.number] ** (1 + 0.4 * taste) * (BATTLES_ONCE / BATTLES if good_parties.single_use(k.number) else 1) for k, _ in can]
+    return Offer([k for k, _ in can], [price for _, price in can], likes, have)
+
+
 def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0, foes: matchups.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
-    """The lot worth most for its gold that these means can raise, from *prices*: {type: gold}.
+    """The lot worth most that this gold and these means can raise, from *prices*: {type: gold}.
 
     Gold is the only price. Resources, recruitment points and holy points lapse with the month, so they are limits and cost nothing:
     whoever needs much of them is only passed over where they raise something better for others.
-    Gold can be kept. So more of it is spent only where it adds enough: see `GOLD_KEPT`.
-    Whoever goes home after one battle is worth that one battle, against the several that the others fight for the same gold.
-    *taste*, from 0 to 1, shifts it towards few and good. *foes* and *tailor* are as for `liked`.
     No more than half of them shoot, because somebody has to stand in front, wherever somebody who does can be raised.
+    What gold could buy in another land instead is weighed in raise_soldiers.py.
     """
-    can, good = liked(prices, foes, tailor)
-    likes = {k: good[k.number] ** (1 + 0.4 * taste) * (BATTLES_ONCE / BATTLES if good_parties.single_use(k.number) else 1) for k, _ in can}
-    kept = GOLD_KEPT * max((likes[k] / max(1, price) for k, price in can), default=0)
-    now = {"gold": purse, "resources": have.arms, "points": have.points, "holy": have.holy}
-    needs = {k: {"gold": price, "resources": k.arms, "points": k.points, "holy": k.holy} for k, price in can}
-    kinds = [k for k, price in can if likes[k] > kept * price and all(need <= max(0, now[what]) for what, need in needs[k].items())]
-    if not kinds:
-        return {}
-    rows = [([needs[k][what] for k in kinds], max(0, has)) for what, has in now.items()] + [([1] * len(kinds), MOST_A_MONTH)]
-    rows += [([int(k is one) for k in kinds], most) for one in kinds if (most := one.value(game_tables.LIMIT)) > 0]
-    if not all(matchups.shoots(k.number) for k in kinds):
-        rows.append(([1 if matchups.shoots(k.number) else -1 for k in kinds], 0))
-    gains = [likes[k] - kept * needs[k]["gold"] for k in kinds]
-    return {k.number: n for k, n in zip(kinds, whole(gains, rows)) if n}
+    return offer(prices, have, taste, foes, tailor).lot(purse)
 
 
 Rows = list[tuple[list[float], float]]          # limits: what one of each type takes, and how much there is
@@ -108,8 +138,3 @@ def whole(gains: list[float], rows: Rows) -> list[int]:
 def prey(m: Month, n: int) -> dict[int, float]:
     """Who soldiers from here are likely to meet: those whom the plan that waits for them attacks, or else those we gather for elsewhere."""
     return garrisons.prey(m.view, n, m.awaited.get(n) or (m.memory.get("massing") or [0])[0])
-
-
-def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
-    """Which soldiers to buy in a land for so much gold: {type: number}."""
-    return greedy(m.view, province, purse, taste, have, prey(m, province), m.dials.tailor)

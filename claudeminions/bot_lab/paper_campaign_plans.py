@@ -35,6 +35,9 @@ class Rules:
     fetch: int = 9                      # how far from home a leader still goes back for recruits
     mages: float = 0.5
     forts: int = 9                      # how many may be built in the year, the capital aside
+    locals_lands: int = 2               # conquered lands that raise troops each month
+    locals_spare: int = 150             # gold that has to be left for that
+    locals_iron: int = 40               # and resources that such a land needs
     levy: dict[int, float] = field(default_factory=dict, init=False)        # this month's recruits, by land
 
     @classmethod
@@ -124,9 +127,9 @@ class Rules:
         heads, cost, good = w.facts.levy
         cost /= heads                                                       # of one of them, who is worth *good* soldiers from home
         good *= cost / w.price
-        for n in sorted((n for n in s.mine if n != w.home and w.iron[n] >= d.locals_iron), key=lambda n: -w.iron[n])[:d.locals_lands]:
-            men = min(heads * w.iron[n] / w.facts.iron[0], (s.gold - saving - d.locals_spare / 2) / cost)
-            if s.gold < d.locals_spare + saving or men + s.waiting.get(n, 0) / good < d.locals_lot:
+        for n in sorted((n for n in s.mine if n != w.home and w.iron[n] >= self.locals_iron), key=lambda n: -w.iron[n])[:self.locals_lands]:
+            men = min(heads * w.iron[n] / w.facts.iron[0], (s.gold - saving - self.locals_spare / 2) / cost)
+            if s.gold < self.locals_spare + saving or men + s.waiting.get(n, 0) / good < d.locals_lot:
                 continue
             if not any(p.land == n for p in s.parties):
                 s.gold -= LOCAL
