@@ -165,7 +165,8 @@ class Road:
             best = max(best, choose_attacks.Later(with_others(self.reunited(p, q, lands), p, q)), key=lambda x: x.gold)
         for p in now:
             for place, group in self.staying(chosen):
-                best = max(best, choose_attacks.Later(with_others(self.joined(p, group, place, 1.0, 1.0, lands), p), place, group), key=lambda x: x.gold)
+                if (way := self.joined(p, group, place, 1.0, 1.0, lands))[1]:
+                    best = max(best, choose_attacks.Later(with_others(way, p), way[1][0][0], place, group), key=lambda x: x.gold)
         return best
 
     def further(self, p: choose_attacks.Play) -> choose_attacks.Play:

@@ -166,6 +166,7 @@ def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkey
     parties = [party(1, 40), party(2, 0), choose_attacks.Party((), 1, Counter({7: 40}))]
     now = next(p for p in options(view, parties) if p.land == 3 and p.party == {0} and not p.months)
     then, m = choose_attacks.later((now,)), Month(view, STEWARD)
-    assert (then.place, then.party) == (1, {1, 2})
-    choose_attacks.gather(m, then.place, [parties[i] for i in sorted(then.party)])
+    assert (then.land, then.place, then.party) == (4, 1, {1, 2})
+    choose_attacks.gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])
     assert m.moved == {2} and not m.given
+    assert m.awaited == {1: 4} and m.memory["massing"][:3] == [4, 1, 40]              # so the recruits are picked for that land

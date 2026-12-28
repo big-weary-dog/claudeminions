@@ -75,16 +75,21 @@ That is a fault against the rules, for armies may meet again, so it is put right
 
 | On 720 recorded turns, 360 each | Caelum | Jotunheim |
 |---|---|---|
-| Turns with other orders | 219 | 131 |
-| Turns in which armies are held or sent to join | 207 | 73 |
-| Such armies | 250 | 87 |
+| Turns with other orders | 226 | 132 |
+| Turns in which armies are held or sent to join | 205 | 75 |
+| Such armies | 251 | 92 |
 | of them already there, so they wait a month | 71 | 55 |
-| Seconds a turn, before | 0.204 | 0.214 |
-| now | 0.390 | 0.273 |
+| Attacks at once, months 2 to 6, before → now | 124 → 131 | 174 → 181 |
+| the same, months 7 to 12 | 296 → 329 | 483 → 494 |
+| Seconds a turn, before → now | 0.287 → 0.461 | 0.278 → 0.340 |
+
+- **It does not attack less at once, but with fewer men each time.** Of the 343 armies told to join, 74 stood idle or merely walked before, 36 waited or gathered for something else, and 233 attacked, mostly beside others who now manage without them.
+- **Hardly anybody waits twice.** In four whole games of six bots, 88 times somebody was told to join. Of the 85 who could be followed a month later 53 attacked the land they were held for and 10 another; 3 were held again for the same land.
+- What recruits are waited for is told to whoever picks them, so they suit the land they are to attack.
 
 - **No held army gives up an attack of its own worth more.** Every attack such armies could have made was put into the plan, also in place of what it was in the way of: the whole never became worth more.
-- The search keeps 100 half-made plans, not 40. Against a search that keeps 400, 40 missed a better plan in 33 of 780 turns and 100 in 11, which is 0.07% of the gold.
-- Leaders may lack room: 159 of the 7,133 recruits counted on to join are more than those who wait for them can lead. A fort hires a captain for such soldiers.
+- The search keeps 100 half-made plans, not 40. Against a search that keeps 400, 40 missed a better plan in 39 of 780 turns and 100 in 12, which is 0.07% of the gold.
+- Leaders may lack room: 82 of the 6,996 recruits counted on to join are more than those who wait for them can lead. A fort hires a captain for such soldiers.
 
 What the trials of land said, before the armies were told:
 

@@ -38,8 +38,9 @@ class Party:
 
 
 class Later(NamedTuple):
-    """What may follow some plays, and who of the others has to be where next month for that."""
+    """What may follow some plays, and who of the others has to be where next month for that, to attack which land."""
     gold: float = 0
+    land: int = 0
     place: int = 0
     party: frozenset[int] = frozenset()
 
@@ -194,14 +195,15 @@ def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     team = [c for x in parties for c in x.team]
     if not p.months:
         return (army_moves.attack if any(m.f.army(c) for c in team) else army_moves.slip)(m, team, p.land)
-    if any(x.late for x in parties):                # the plans come with the best first, and that is the one to note
-        m.memory.setdefault("massing", [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
-    gather(m, p.meet, parties)
+    gather(m, p.land, p.meet, parties)
 
 
-def gather(m: Month, meet: int, parties: list[Party]) -> None:
-    """Go to where the others will be. Who is there already waits for them."""
+def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
+    """Go to where the others will be, to attack *land* later. Who is there already waits for them."""
     go, fetch = Range(m), {x.land for x in parties if x.late}
+    if fetch:                                       # the plans come with the best first, and that is the one to note
+        m.memory.setdefault("massing", [land, meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
+        m.awaited |= dict.fromkeys(fetch, land)
     for x in parties:
         way = go.paths(meet, x.team, x.recruits)
         for c in x.team:
@@ -232,7 +234,7 @@ def war(m: Month) -> None:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")
     then = later(tuple(m.chosen))
-    gather(m, then.place, [parties[i] for i in sorted(then.party)])          # who is to join an army next month has to be there
+    gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])          # who is to join an army next month has to be there
     m.mark("join")
     for team in teams:
         if unit_strength.men(m.view, team) >= 4 and (team := [c for c in team if c.number not in m.moved]):

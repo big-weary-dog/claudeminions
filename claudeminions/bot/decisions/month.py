@@ -32,6 +32,7 @@ class Month:
         self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
+        self.awaited: dict[int, int] = {}                               # where next month's recruits are waited for -> the land they are to attack
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
