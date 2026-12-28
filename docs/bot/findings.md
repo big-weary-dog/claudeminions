@@ -221,6 +221,34 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 
 Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
 
+### The forecast is no better buyer than the liking
+
+`greedy` picks soldiers one by one by how much each is liked. Tried in its place: the forecast (`taught`) chooses the whole lot, together with those who
+stay at home, against the garrisons that scouts have seen in reach, with the same gold, resources and points. Both lots were bought on the same
+recorded turns of months 2 to 4, three starts for each nation, and fought against 24 garrisons in the climate each nation likes. The rule was fixed before: more fights won over
+all nations by more than the margin, no nation worse by more than its own, and no more gold dead a fight. Six whole games with limits on lands, mages, research and
+thinking time were to follow. They were not played, since the staged part had failed.
+
+| | Turns | `greedy` won | Forecast won | Difference (95%) | Foretold (`greedy`, forecast) | Gold that dies a fight (the same) |
+|---|---|---|---|---|---|---|
+| Jotunheim | 9 | 62% | 58% | -3.7 ± 6.8 | 47%, 57% | 126, 131 |
+| Arcoscephale | 9 | 56% | 59% | +2.3 ± 6.5 | 52%, 56% | 193, 218 |
+| Caelum (the same lot on 6 turns) | 9 | 71% | 71% | 0.0 ± 2.6 | 45%, 47% | 156, 156 |
+| Shinuyama | 8 | 47% | 66% | +18.8 ± 7.6 | 39%, 58% | 214, 165 |
+| T'ien Ch'i | 9 | 36% | 28% | -7.9 ± 5.6 | 27%, 29% | 149, 131 |
+| All | 44 | 55% | 56% | +1.5 ± 2.7 | 42%, 49% | 167, 160 |
+
+- **It failed the rule, so `greedy` stays.** The forecast promised 7 points more and 1.5 came. Whoever picks the best of many lots by a forecast also picks what it is wrong about.
+- **It ranks lots well, and that is not enough.** Over 32 lots of Jotunheim, each fought alone, what it said goes with the staged results by 0.89. But those lots won from 0 to 83%. On the 38 turns
+  here where the two buyers differed, the gain it promised goes with the gain that came by only 0.51.
+- **T'ien Ch'i:** it bought plain Imperial Footmen, `greedy` Imperial and Red Guards. The guards won more than foretold.
+- **Shinuyama is a lead:** the forecast's lots won more on 7 of 8 turns. Two of its soldiers are called Dai Bakemono, at the same price:
+  type 1397 has a Long Bow, type 1396 has none, but 1 more health, strength, defence and morale. `greedy` bought 5 to 8 of 1397 on all nine turns and hardly any 1396. The forecast never bought 1397.
+  Whether the bow explains the gain has not been tested: `greedy` may like bows too much.
+  Kappa alone do not explain it: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
+  One of its nine turns could not be staged.
+- An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
+
 ### How much of a fight is luck
 
 9,779 recorded attacks and 3,773 staged fights. The best forecast has skill 0.24 with scouted armies and 0.37 with true ones. Knowing everything but luck would give about 0.48 (0.4 to 0.55). So about 70% of what is left is luck. A very steep win curve is impossible: luck allows at most about 3.5 to 4.
