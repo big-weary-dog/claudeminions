@@ -5,7 +5,7 @@
 A `Play` is a land, the parties that take it together, the place next to it where they meet, and how many months that takes. Parties in different
 lands that all reach it this month need no such place: they meet in the land itself, for the game fights all of them there as one army. Its worth is
 in gold: the land if we win, less the soldiers we expect to lose, for each month it keeps them busy. There is no smallest army. A party too
-weak for anything alone is worth most beside another, and next month's recruits count as a party that has not left yet.
+weak for anything alone is worth most beside another, and next month's recruits of each land count as a party that has not left yet.
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from typing import Callable
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, land_production, unit_strength
-from . import army_moves, choose_soldiers, follow_up_attack, land_worth, win_chances
+from ..questions import commander_skills, unit_strength
+from . import army_moves, follow_up_attack, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -76,6 +76,12 @@ def led(go, team: list[Commander], more: Counter, meet: int, fetch: int) -> int:
     return go.paths(meet, heads, more).get(fetch, (99,))[0] + 1
 
 
+def with_leaders(parties: list[Party], group: tuple[int, ...], meet: int) -> tuple[int, ...]:
+    """The same group without the recruits of lands where nobody of it stands who could lead them to *meet*."""
+    there = {meet} | {c.unit.province for i in group for c in parties[i].team}
+    return tuple(i for i in group if parties[i].team or parties[i].land in there)
+
+
 def crossing(m: Month, parties: list[Party], might: list[float]) -> set[tuple[int, ...]]:
     """Which parties from different lands may attack one land this month, each from where it stands."""
     beside: dict[int, list[int]] = {}
@@ -116,15 +122,13 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
     for meet in sorted(meets):
         steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))
-        groups = nearest(near)
-        for group in sorted(groups):
+        for group in sorted({with_leaders(parties, group, meet) for group in nearest(near)}):
             team = [c for i in group for c in parties[i].team]
-            fetch = next((parties[i].land for i in group if parties[i].late), 0)
-            if not team or fetch and meet != fetch and all(c.unit.province != fetch for c in team):
-                continue                                        # nobody would lead the recruits there
+            if not team:
+                continue
             more = sum((parties[i].recruits for i in group), Counter())
-            months = max(steps[i] for i in group)
-            if fetch and (months := max(months, led(go, team, more, meet, fetch))) > dials.gather:
+            months = max([steps[i] for i in group] + [led(go, team, parties[i].recruits, meet, parties[i].land) for i in group if parties[i].late])
+            if months > dials.gather:
                 continue
             weigh(group, meet, months, win_chances.targets(m, team, meet, more))
     return sorted(out.values(), key=lambda p: (-p.worth, p.land, sorted(p.party)))
@@ -169,18 +173,10 @@ def besiege(m: Month, team: list[Commander]) -> bool:
     return storm
 
 
-def next_levy(m: Month) -> Counter:
-    """The soldiers that the capital is likely to have ready next month."""
-    v = m.view
-    if v.home not in v.mine:
-        return Counter()
-    return Counter(choose_soldiers.levy(m, v.home, int(m.dials.levy * land_production.income(v)), m.elite))
-
-
-def gathered(m: Month, teams: list[list[Commander]], levy: Counter) -> list[Party]:
-    """The parties that these teams make, and next month's recruits."""
+def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
+    """The parties that these teams make, and next month's recruits of each land."""
     out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
-    return out + [Party((), m.view.home, levy)] if levy else out
+    return out + [Party((), n, lot) for n, lot in levies.items()]
 
 
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
@@ -189,16 +185,16 @@ def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     team = [c for x in parties for c in x.team]
     if not p.months:
         return (army_moves.attack if any(m.f.army(c) for c in team) else army_moves.slip)(m, team, p.land)
-    go, fetch = Range(m), any(x.late for x in parties)
+    go, fetch = Range(m), {x.land for x in parties if x.late}
     for x in parties:
         way = go.paths(p.meet, x.team, x.recruits)
         for c in x.team:
-            if c.unit.province == p.meet or fetch and c.unit.province == m.view.home:        # home waits for the recruits
+            if c.unit.province == p.meet or c.unit.province in fetch:        # whoever is with the recruits waits for them
                 m.moved.add(c.number)
             else:
                 m.all([c], "move", to=way[c.unit.province][1])
-    if fetch:
-        m.memory["massing"] = [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn]
+    if fetch:                                       # the plans come with the best first, and that is the one to note
+        m.memory.setdefault("massing", [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
 
 
 def war(m: Month) -> None:
@@ -214,7 +210,7 @@ def war(m: Month) -> None:
     m.mark("guard")
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
-    parties, worth_of = gathered(m, teams, next_levy(m)), land_worth.worth(m)
+    parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
     parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
     m.parties = parties
     m.chosen = best(options)

@@ -32,8 +32,8 @@ DOING = {
     "guard": "guards a fort against a rival next door",
     "meet": "marches to meet others",
     "wait": "waits for others to come",
-    "fetch": "marches home for next month's recruits",
-    "levy": "waits at home for next month's recruits",
+    "fetch": "marches to where next month's recruits are",
+    "levy": "waits for next month's recruits",
     "walk": "marches to where there is something to attack",
     "shuffle": "marches to the front or to a stronger army, with nothing in mind",
     "patrol": "patrols",
@@ -89,9 +89,9 @@ def reasons(m: Month) -> dict[int, tuple]:
     people = {c.number: c for c in m.f.commanders}
     for p in m.chosen:
         parties = [m.parties[i] for i in p.party]
-        late = any(x.late for x in parties)
+        late = {x.land for x in parties if x.late}
         for c in (c for x in parties for c in x.team if m.why.get(c.number) == "plan"):
-            stays = c.unit.province == p.meet or late and c.unit.province == m.view.home
+            stays = c.unit.province == p.meet or c.unit.province in late
             what = "attack" if not p.months else ("levy" if late else "wait") if stays else "fetch" if late else "meet"
             out[c.number] = (what, p.land, p.months, p.meet)
     onward = defaultdict(list)

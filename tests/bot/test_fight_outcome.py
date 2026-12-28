@@ -26,8 +26,10 @@ def test_whose_dominion_a_land_has(holder, faith, strength, there):
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 def test_a_counted_garrison_needs_no_new_report():
     view = N(reports={7: N(faith=None, strength=None, scouted=None, throne=False)}, holders={7: 0}, orders=N(nation=US), averages={7: 10}, unsure={7: 0.0},
-             counted={7: {40: 10}})
+             counted={7: {40: 10}}, leaders={7: 4})
     foe = fight_outcome.Foe.of(view, 7, 58, 0.5, 1.1)
     assert foe.units == 10 and foe.share == {40: 1}
-    view.counted = {}
-    assert fight_outcome.Foe.of(view, 7, 58, 0.5, 1.1).units == 58
+    assert foe.line()[-1].count == 4
+    view.counted, view.leaders = {}, {}
+    foe = fight_outcome.Foe.of(view, 7, 58, 0.5, 1.1)
+    assert foe.units == 58 and foe.line()[-1].count == fight_outcome.LEADERS
