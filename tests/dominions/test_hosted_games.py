@@ -15,7 +15,7 @@ from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.bot_player import Bot, cast
 from claudeminions.bot.decisions import assign_leaders, building, choose_soldiers, remembered_garrisons, research, win_chances
 from claudeminions.bot.decisions.month import Month
-from claudeminions.bot.decisions.temperament import TEMPERS
+from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, tuned
 from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
 from claudeminions.bot.questions.fight_outcome import wanted
 from claudeminions.dominions import game_tables, hosted_game, order_codes, plain_orders
@@ -173,11 +173,12 @@ def test_more_looks_and_more_soldiers_make_better_odds():
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0, strength=None)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
-    once = win_chances.targets(Month(view), [who])[0]
+    plain = tuned(STEWARD, {"marching": "step"})
+    once = win_chances.targets(Month(view, plain), [who])[0]
     more = wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
-    often = win_chances.targets(Month(view), [who])[0]
+    often = win_chances.targets(Month(view, plain), [who])[0]
     assert often.odds > once.odds and not wanted(view, [who], often, once.odds)
 
 

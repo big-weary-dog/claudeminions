@@ -22,7 +22,8 @@ from claudeminions.battles.walked_battle import Act, cost, walk
 from claudeminions.bot.questions import recruitable_units
 from claudeminions.bot.simple_player import Captain
 from claudeminions.bot_lab import film_checker
-from claudeminions.dominions import fort_types, game_tables, order_codes, order_file as o, special_orders, unit_pictures
+from claudeminions.dominions import fort_types, game_tables, month_view, order_codes, order_file as o, special_orders, unit_pictures
+from claudeminions.dominions.constants import FOREST, GOOD_START, HIGHLAND, UNDERGROUND
 from claudeminions.dominions.install import find_install
 from claudeminions.dominions.month_view import View
 from claudeminions.dominions.monthly_news import HEAD, read_news
@@ -37,14 +38,14 @@ def masked(text):
     return bytes(c ^ MASK for c in text.encode("latin-1")) + bytes([MASK])
 
 
-def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0):
+def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0, ground=0):
     both = [*commanders, *troops]
     head = struct.pack("<I", number) + masked(name) * 2 + bytes(24)
     head += bytes(2) + struct.pack("<2H", len(commanders), len(troops)) + bytes(2) + struct.pack("<H", 96)
     head += struct.pack("<3h", owner, owner, faith) + bytes([0, lab, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
     head += b"\x50\0" + bytes([strength])
     lists = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
-    rest = bytes(12) + struct.pack("<H", people) + bytes(30) + o.MARK + bytes(20)
+    rest = bytes(12) + struct.pack("<H", people) + bytes(10) + struct.pack("<I", ground) + bytes(16) + o.MARK + bytes(20)
     return head + b"\x63\1\xff\xff" + lists + rest + b"\x1a\x02"
 
 
@@ -241,6 +242,20 @@ def test_forts_are_paid_for_once_and_grow_a_step_at_a_time():
     assert f.build(f.commanders[0], order_codes.FORT) == 600 and f.facts(3)["building"] == 2
     with pytest.raises(o.OrderError, match="bigger"):
         o.OrderFile(order_file(gold=1000, fort=3)).build(f.commanders[0], order_codes.FORT)
+
+
+@needs_game
+def test_the_ground_is_the_one_the_game_has_and_not_the_one_in_the_map_file(tmp_path, monkeypatch):
+    """A capital gets the ground its nation comes from: that of Caelum is a highland, whatever the map file says."""
+    record = province(1, "Orm", [(20, 40)], [(18, 10), (18, 10)], ground=GOOD_START | HIGHLAND)
+    assert o.facts(record)["ground"] == GOOD_START | HIGHLAND
+    file = tmp_path / "early_test.trn"
+    file.write_bytes(turn_file())
+    monkeypatch.setattr(o, "from_turn", lambda data: data)                  # only the reports matter here
+    monkeypatch.setattr(o, "OrderFile", lambda data: SimpleNamespace(provinces={1: None}, turn=7))
+    monkeypatch.setattr(month_view, "_shown", lambda data: ([],) * 6)
+    view = View(file, {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]}, set(), {}, terrain={1: GOOD_START | UNDERGROUND, 4: FOREST})
+    assert view.terrain == {1: UNDERGROUND, 2: 0, 3: 0, 4: FOREST}          # land 4 we cannot see: only the map tells of it
 
 
 def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypatch):

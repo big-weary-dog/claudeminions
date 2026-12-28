@@ -340,6 +340,7 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 | An army that the bot believes strong enough goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
+- **`marching=full` is the usual version now, because the game lets armies go that far.** That it wins more land is not proven. See [Armies go as far as the game lets them](#armies-go-as-far-as-the-game-lets-them).
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
 - **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Over all nations staged fights [agree with such chances](#attacks-that-the-bot-refused), on a stage that failed its own check. For Caelum alone too few were tried. What holds it back when it plays alone is [below](#caelums-first-months-what-holds-it-back).
 
@@ -374,6 +375,17 @@ The buyer likes them for how they fight and gives nothing for flight. 391 armies
 - **Less gold in soldiers:** 1,990 by month 6 against Jotunheim's 2,672. About half of the gap goes to mages, half is income from fewer lands. In month 1 resources run out on about five dear men, and 196 of 600 gold waits a month.
 - **Turns without an attack:** 1.2 a game in months 2 to 6, Jotunheim 0.2. Of these 35 turns 17 are in month 2 and 9 in month 3. In 18 the best chance was under 80%; in 17 a land stood at 80% or more, and the plan waited for a dearer one or a better chance.
 - **Other men for the same gold have little to give.** In month 2 none of 11 other purchases did better than what it buys (the best +1 ± 5 points). In month 1 21 Warriors for 210 gold, instead of 135 gold spent, gave +4 ± 6.
+
+### Armies go as far as the game lets them
+
+An army of the bot used to go one land a month (`marching=step`), although the game counts points: a flier of Caelum often gets over two or three lands. That was an error against the rules, so `full` became the usual version without waiting for more land to be proven.
+30 games of Caelum with `full` were read against the next month's turn: 1,393 marches of commanders, 529 of them beyond next door.
+
+- **This found a fault.** 34 far marches never started, 16 of them attacks, and 3 of these armies were missed in a joint attack that was lost without them. 33 had mammoths, which walk, and one was a lone rider. All went out of the capital, through it or into it.
+  The bot took the ground from the map file, where that capital is a plain. In the game it is a highland, 3 points dearer to leave and to enter for whoever has no wings.
+- **With the ground from the turn file** all 34 are known to be out of reach, and every march that did happen still counts as in reach. 12 other armies stood at home afterwards because they had arrived, lost their battle and fled.
+- **Still open:** 30 games of Caelum and 30 of Jotunheim, each played with `full` and with `step`, as a check that nobody loses land or battles by it.
+- **Followers and home:** nobody was left behind at the start of a far march. Whether home lies open longer cannot be told from these games, where Caelum had no rival. 416 of 420 far attacks met their enemy, and 396 of those were won.
 
 ## Battle orders
 
@@ -671,6 +683,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - A fort's places for commanders carry over: what one month leaves unused counts towards the next. In one hosted game a fort was given a Herse and a Gygja in the first month and a Herse in the second, and all three stood there in the third.
 - The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
 - Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway. Rivers and mountain passes go by how cold the lands on both sides are, not by the month alone: a river needs snow on both sides, a pass a warm month (3 to 5) or warm scales on both, so that between two neutral lands it is shut in a mild month. The game shows the cold of the neighbours too. Checked with 3,330 more marches: of 17 armies sent over a river in winter with a mild side, 13 stood still and 4 had a way round.
+- A capital has the ground that its nation comes from, whatever the map file says: Caelum's is a highland, those of Shinuyama and Pangaea are forests, Jotunheim's is a plain. The turn file has the true ground of every land, and the bot takes it from there wherever it sees the land.
 
 ## Battle replays
 

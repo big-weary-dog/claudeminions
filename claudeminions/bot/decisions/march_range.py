@@ -16,7 +16,7 @@ from ..questions import travel
 from .month import Month
 from .swappable_parts import Part
 
-MARCHING = Part("marching", "how far an army gets in a month", scores="Orders")
+MARCHING = Part("marching", "how far an army gets in a month", scores="Orders", usual="full")
 
 Team = Iterable[Commander]
 Paths = dict[int, tuple[int, int]]
@@ -25,7 +25,7 @@ ORDINARY = travel.Pace(0, frozenset(), False)
 
 @MARCHING.version("step")
 class Step:
-    """One land a month, whoever marches. Who swims, flies or climbs gets over more borders than others."""
+    """One land a month, whoever marches, which is less than the game allows. Who swims, flies or climbs gets over more borders than others."""
 
     def __init__(self, m: Month):
         self.m, self.view = m, m.view

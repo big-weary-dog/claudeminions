@@ -36,6 +36,7 @@ MARK = b"\x4f\x4f" + b"\xff" * 18
 NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
 PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
 GOAL = 48                       # from the school levels: what is being studied
+GROUND = 24                     # from the end of a province's queue: its ground, as the bits of a map file. What the map file said follows 8 later
 QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
 LIST_ENDS = re.compile(rb"(?s)\xff\xff\xff\xff...[\x00-\x7f]")     # the end of a list, and a number that is not below zero, as a commander's is
@@ -291,6 +292,7 @@ def facts(record: bytes) -> dict:
         "faith": faith, "strength": record[n + 53], "people": record[n + 51],
         "scales": dict(zip(SCALES, struct.unpack_from("<6b", record, n + 45))),
         "population": 10 * struct.unpack_from("<H", record, after + 12)[0],
+        "ground": struct.unpack_from("<I", record, after + GROUND)[0],
         "building": record[after + BUILDING], "months": record[mark + 26] if mark >= 0 else 0,
     }
 

@@ -5,6 +5,7 @@ import pytest
 
 from claudeminions.bot.decisions import assign_leaders, building
 from claudeminions.bot.decisions.month import Month
+from claudeminions.bot.decisions.temperament import STEWARD, tuned
 from claudeminions.bot.questions import buildings, situation
 from claudeminions.dominions import game_tables, order_codes
 
@@ -28,7 +29,7 @@ def month(monkeypatch):
 
     def people(*them):
         f.commanders = list(them)
-        out = Month(view)
+        out = Month(view, tuned(STEWARD, {"marching": "step"}))
         out.do = lambda *actions, quiet=False: not out.given.extend(actions)
         return out
     return people

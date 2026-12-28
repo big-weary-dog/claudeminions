@@ -49,6 +49,7 @@ class Report:
     strength: int | None = None
     scales: dict[str, int] | None = None
     cold: int | None = None         # the same as in scales, but seen from farther away; the season comes on top of it
+    ground: int | None = None       # the bits of a map file as the game has them now: it gives a capital the ground its nation comes from
     building: int | None = None     # the fort going up, 0 for none
     months: int | None = None       # already spent on it
     sites: tuple[int, ...] = ()     # magic sites known to this player; the game leaves the others out of the file
@@ -103,7 +104,7 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
         shown = {key for why in seen for key in GRANTS[why]}
         sites = tuple(v for v in struct.unpack_from("<12h", records[n], o._names_end(records[n])) if v > 0)
         cold = f["scales"]["cold"] if n in felt or "dominion" in seen else None
-        out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites, cold=cold,
+        out[n] = Report(n, seen, **{key: f[key] for key in shown}, sites=sites, cold=cold, ground=f["ground"] if seen else None,
                         throne=sum(map(_points, sites)), scouted=scouted.get(n))
     return out
 
