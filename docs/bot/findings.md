@@ -81,6 +81,10 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
 - **Still open:** the stated chance to win does not know who leads.
 
+### Where a captain goes in battle
+
+**The rule, written before the fights.** The same close fights, about 1,000 for each of three ways, only the captains' own orders changed: as usual ("stay behind troops" from x -10); held for five rounds at the back edge, then as usual; held for five rounds at his usual place, then as usual. A third with Jotunheim's Chief, the rest with other nations' captains who cast nothing. Garrisons of foot, with archers, and with riders. A new way becomes the bot's if it wins more by over 2.24 standard errors (two are tried), counted over different fights, if no more of the soldiers' gold is lost, and if no sort of garrison is worse by over 2.24 standard errors.
+
 ### What the bot gets wrong about morale
 
 The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. Its figure was the type's morale -0.8, or -2.0 for the undisciplined, and it knew neither the leader nor the mounts. The forecast has the rules since then: see the next section.
