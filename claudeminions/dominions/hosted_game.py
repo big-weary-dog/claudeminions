@@ -109,10 +109,10 @@ class Match:
     @classmethod
     def create(cls, folder: str | Path, map_dir: str | Path, seats: list[int] | None = None, level: str = "normal",
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
-               bots: list[str | None] | None = None, seed: int = 0, own_god: bool = True, diplomacy: bool = True) -> "Match":
+               bots: list[str | None] | None = None, seed: int = 0, god: str | None = None, diplomacy: bool = True) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
         computer players take the other starts, except where *bots* names a temperament from decisions/temperament.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
-        The nation whose god you saved keeps that god, unless *own_god* is off. All others get one with a build that suits most nations.
+        The nation whose god you saved keeps that god, and the others get an awake one. With *god*, a name from `pretender.GODS`, all seats get that one.
         Without *diplomacy* there is no peace to end first: whoever meets fights."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
@@ -136,7 +136,7 @@ class Match:
         starts = Ground.read(source).starts
         if len(seats) > starts:
             raise MatchError(f"The map has room for {starts} players.")
-        mine, offers = file.read_bytes(), {n: pretender.Offer(n, own_god and n == own) for n in seats}
+        mine, offers = file.read_bytes(), {n: pretender.Offer(n, not god and n == own, god or "awake") for n in seats}
         foes = [n for n, row in sorted(land_value.nations().items())
                 if row.get("era") == era and row.get("home", "land") == "land" and n not in seats][:starts - len(seats)]
         minds = {}

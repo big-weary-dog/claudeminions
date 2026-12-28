@@ -102,7 +102,7 @@ def play(args) -> None:
         rng, cases = random.Random(seed), []
         with tempfile.TemporaryDirectory(prefix="travel_", ignore_cleanup_errors=True) as place:
             drawn = world(Path(args.map), Path(place), seed, args.crossing)
-            match = Match.create(Path(place) / "game", drawn, [*SIDES, *OTHERS], "easy", seed=seed, own_god=False)
+            match = Match.create(Path(place) / "game", drawn, [*SIDES, *OTHERS], "easy", seed=seed, god="imprisoned")
             for month in range(args.months):
                 views, sent = {n: match.view(n) for n in SIDES}, []
                 for n, view in views.items():

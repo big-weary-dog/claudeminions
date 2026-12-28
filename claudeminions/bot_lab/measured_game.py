@@ -29,6 +29,10 @@ NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 
 LEADERS = (70, 80, 60, 81, 52, 57, 64, 69, 62)
 HARD = (61, 56, 76, 50, 71, 63)
 IDLE = ("no army", "no free land beside us", "army too weak", "strong enough, but stayed")
+GOD = "imprisoned"      # whom all nations get in a test game: he sleeps through the first year, so nobody expands with his help
+# Runs up to 27 December began with awake gods in the climate of the god that was saved, Heat 3 for all. Their kept first turns: {map: name}
+AWAKE_STARTS = {"95669b2a": "27e73783", "35e6312d": "5dc422e0", "11f9d8a9": "3a45b485", "74a8916d": "318b51ea", "e2f60ba4": "7222f0dc",
+                "37bed3f5": "e616c057", "8e1d0f8e": "4cc51a80", "f6a71d2b": "3b4fb6db", "6cb307a2": "9cf83949"}
 ARMY = 4                # soldiers that make an army, as `commander_skills.armies(view, 4)` counts one: fewer dying is no lost army
 LOSSES = ("soldiers lost", "commanders lost", "armies lost")
 
@@ -148,21 +152,24 @@ def sorted_out(first: dict, swapped: dict) -> tuple[dict, dict]:
     return one(sides(who, first, swapped)), one(sides(who, first, swapped, True))
 
 
-def kept_start(world: Path, seed: int) -> Path:
-    """Where the first turn on this map with this seed is kept. A changed map or another way to build gods gives a new one."""
-    made_of = hashlib.sha256((world / f"{world.name}.map").read_bytes() + Path(pretender.__file__).read_bytes()).hexdigest()[:8]
+def kept_start(world: Path, seed: int, god: str = GOD) -> Path:
+    """Where the first turn on this map with this seed and this god is kept. A changed map or other scales give a new one."""
+    ground = (world / f"{world.name}.map").read_bytes()
+    made_of = f"{god}_{hashlib.sha256(ground + repr(pretender.GODS[god]).encode()).hexdigest()[:8]}"
+    if god == "awake":
+        made_of = AWAKE_STARTS.get(hashlib.sha256(ground).hexdigest()[:8], made_of)
     return world.parent.with_name("starts") / f"{world.name}_{seed}_{made_of}.zip"
 
 
-def begin(world: Path, seed: int, folder: Path) -> Match:
+def begin(world: Path, seed: int, folder: Path, god: str = GOD) -> Match:
     """The first turn on this map with this seed, laid out in *folder*. The game draws homes, independents and sites anew for every
     game it makes, so two versions of the bot can only be compared from one and the same first turn. It is made once and kept, packed
     and without the map, in "starts" beside the folder of maps. Another folder or computer that makes its own gets other homes."""
-    kept = kept_start(world, seed)
+    kept = kept_start(world, seed, god)
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="new_", ignore_cleanup_errors=True) as place:
-            made = Match.create(Path(place) / "game", world, nations(world, seed), seed=seed, own_god=False)
+            made = Match.create(Path(place) / "game", world, nations(world, seed), seed=seed, god=god)
             whole = kept.with_name(f"{kept.stem}.{os.getpid()}")
             with zipfile.ZipFile(whole, "w", zipfile.ZIP_DEFLATED) as pack:
                 for file in [made.folder / "match.json", *(f for f in (made.folder / "savedgames").rglob("*") if f.is_file())]:
@@ -178,14 +185,14 @@ def begin(world: Path, seed: int, folder: Path) -> Match:
     return Match.open(folder)
 
 
-def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False) -> dict:
+def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder: Path | None = None, traced: bool = False, god: str = GOD) -> dict:
     """*settings* gives the knobs and parts of each nation that differ from the usual ones. With *traced*, "trace" says what every party did and why.
     A turn that cannot be read ends the game and is noted in "gaps": such a game must not be counted."""
     began, rows, fights, stopped, tracks, gaps, month = time.time(), [], [], "", [], [], 0
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
-        match = begin(world, seed, Path(place) / "game")
-        start = hashlib.sha256(kept_start(world, seed).read_bytes()).hexdigest()[:12]
+        match = begin(world, seed, Path(place) / "game", god)
+        start = hashlib.sha256(kept_start(world, seed, god).read_bytes()).hexdigest()[:12]
         bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
         watches = {n: soldier_trace.Watch() for n in who if traced}
         for _ in range(months):

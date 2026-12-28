@@ -13,7 +13,7 @@
     python scripts/measure_expansion.py losses before nerve              how many soldiers attacks cost, against what the bot expects
     python scripts/measure_expansion.py idle before --nation 60           the same as a diary; add --who 154 to follow one commander
 
-Gods have an ordinary build and stay at home. scripts/tune_bot.py searches for better numbers by itself.
+All nations have an imprisoned god, see docs/bot/trying-changes.md. scripts/tune_bot.py searches for better numbers by itself.
 `ab` plays every start twice. Half the nations have set-up --a and half --b, and in the second game they swap, so each nation is compared with
 itself in the same place. What is not named stays as it is today. The results are kept as TAG_a and TAG_b, for `show` and `idle`.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.
@@ -48,7 +48,7 @@ from claudeminions.bot.decisions.swappable_parts import PARTS  # noqa: E402
 from claudeminions.bot.decisions.temperament import STEWARD, setting, tuned  # noqa: E402
 from claudeminions.bot_lab import measured_game, soldier_trace  # noqa: E402
 from claudeminions.bot_lab.part_scores import table  # noqa: E402
-from claudeminions.dominions import game_limit, game_tables  # noqa: E402
+from claudeminions.dominions import game_limit, game_tables, pretender  # noqa: E402
 from claudeminions.dominions.hosted_game import write_whole  # noqa: E402
 
 OUT = Path("out/expansion")
@@ -68,10 +68,10 @@ def play(job: tuple) -> dict | None:
     """One game, or None if it was not begun because enough were played."""
     if ENOUGH and ENOUGH.is_set():
         return None
-    world, seed, months, a, b, swapped, traced = job
+    world, seed, months, a, b, swapped, traced, god = job
     try:
         sides = measured_game.sides(measured_game.nations(Path(world), seed), a, b, swapped)
-        return measured_game.play(Path(world), seed, months, sides, traced=traced) | {"swapped": swapped}
+        return measured_game.play(Path(world), seed, months, sides, traced=traced, god=god) | {"swapped": swapped}
     except Exception as exc:            # one broken game must not take the others down with it: it is noted as lost
         return {"map": Path(world).name, "seed": seed, "swapped": swapped, "failed": f"{type(exc).__name__}: {exc}"}
 
@@ -103,7 +103,7 @@ def starts(args) -> list[tuple[str, int]]:
 
 def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,), enough=None):
     """Plays every start, once for each of *swaps*, and hands over the games as they end. Once *enough* is set, only the running games are played on."""
-    jobs = [(m, s, args.months, a, b, swapped, args.trace) for m, s in starts(args) for swapped in swaps]
+    jobs = [(m, s, args.months, a, b, swapped, args.trace, args.god) for m, s in starts(args) for swapped in swaps]
     if not jobs:
         sys.exit("There are no such maps.")
     with Pool(min(args.workers, len(jobs)), listen, (enough,)) as pool:
@@ -362,6 +362,7 @@ def main() -> None:
         p.add_argument("--months", type=int, default=12)
         p.add_argument("--tag", required=True, help="the name to keep the result under")
         p.add_argument("--workers", type=int, default=max(6, game_limit.SLOTS), help="games side by side; hosting also waits for one of the slots of game_limit.py")
+        p.add_argument("--god", default=measured_game.GOD, choices=pretender.GODS, help="whom all nations get; awake ones only to play from old starts")
         p.add_argument("--trace", action="store_true", help="note what every party did and why, for `idle`")
         p.set_defaults(run=does)
         if does is run:
