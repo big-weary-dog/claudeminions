@@ -7,6 +7,10 @@
 
 Every run is kept in out/scores. docs/bot/measures.md says what each measure means.
 
+For whom the stated chance is wrong, by type of soldier, size of army, garrison and nation:
+
+    python scripts/score_parts.py --said taught                      or another forecaster; --garrison true gives it those who really stood there
+
 The scoreboard of how well the bot plays, from recorded games with a trace:
 
     python scripts/score_parts.py --board --bot dealing_a --before dealing_b          ten topics; --deep adds the tables under each
@@ -20,13 +24,14 @@ import os
 import subprocess
 import sys
 import time
+from multiprocessing import Pool
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside a gigabyte for each process otherwise
 
-from claudeminions.bot_lab.part_scores import table  # noqa: E402
+from claudeminions.bot_lab.part_scores import said_against_won, table  # noqa: E402
 from claudeminions.bot_lab.scoreboard import board, page, text  # noqa: E402
 
 OUT = ROOT / "out" / "scores"
@@ -57,6 +62,18 @@ def show_board(found: table.Records, args) -> None:
         print(f"Page written to {args.page.resolve()}")
 
 
+def show_said(found: table.Records, args) -> None:
+    fights = said_against_won.recorded((g for g in found.games if not args.bot or g["tag"] == args.bot), args.garrison == "true")
+    if not fights:
+        sys.exit("No attack on independents is recorded with both armies.")
+    if 0 < args.fights < len(fights):
+        fights = [fights[i * len(fights) // args.fights] for i in range(args.fights)]
+    with Pool(args.workers) as pool:
+        said = said_against_won.chances(args.said, fights, pool)
+    print(f"{len(fights)} attacks on independents, what \"{args.said}\" said of them ({args.garrison} garrisons) against what was won\n")
+    print(said_against_won.page(said_against_won.lines(fights, said), args.most))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, default=ROOT / "out", help="the folder with drills and expansion in it")
@@ -67,6 +84,11 @@ def main() -> None:
     ap.add_argument("--deep", action="store_true", help="with --board: also the tables under each line")
     ap.add_argument("--page", type=Path, help="write the scoreboard, both depths, to this file as one page of HTML")
     ap.add_argument("--maps", type=Path, help="the folder of maps, for records that do not hold the capital's circle (default: mapnuke in --data)")
+    ap.add_argument("--said", choices=said_against_won.FORECASTERS, help="for whom this forecaster's chance is wrong, instead of the table of parts")
+    ap.add_argument("--garrison", choices=("scouted", "true"), default="scouted", help="with --said: what the forecaster is told")
+    ap.add_argument("--fights", type=int, default=0, help="with --said: only so many, evenly drawn, for a slow forecaster")
+    ap.add_argument("--most", type=int, default=10, help="with --said: lines for each way of sorting")
+    ap.add_argument("--workers", type=int, default=3, help="with --said: processes")
     args = ap.parse_args()
     began, found = time.time(), table.read(args.data)
     if not found.drills and not found.games:
@@ -74,6 +96,8 @@ def main() -> None:
     tags = {g["tag"] for g in found.games}
     if wrong := [t for t in (args.bot, args.before) if t and t not in tags]:
         sys.exit(f"There is no run called {', '.join(wrong)}. There are: {', '.join(sorted(tags))}.")
+    if args.said:
+        return show_said(found, args)
     if args.board or args.page:
         return show_board(found, args)
     earlier = sorted(OUT.glob("*.json"))

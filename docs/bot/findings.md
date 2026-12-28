@@ -66,10 +66,32 @@ Jotunheim, Caelum, Ulm, T'ien Ch'i, Shinuyama and Pangaea, six MapNuke maps once
 - **Caelum is slow by itself.** It made no attack in month 3 in any of the six games. In the game read turn by turn nearly all its men follow one captain: 165 against 78, 160 against 30 barbarians, while four free lands stood at 99% or more.
 - **Borders are open.** In month 12 half of the rivals' lands beside a nation had no soldier in them, province defence not counted.
 
-### Armies that part and meet again: no gain shown
+### Armies that part and meet again
 
-Looking ahead lets only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counts for less than one big army or a month of waiting.
-Tried: two armies that attack two lands may take a third one together afterwards, and those who stay at home with the recruits may join an army that attacked.
+Looking ahead let only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counted for less than one big army or a month of waiting.
+That is a fault against the rules, for armies may meet again, so it is put right without a trial of land: two armies that attack two lands may take a third one together afterwards, and those who take no part may join an army that attacked, with the recruits raised where they wait. No land and no army counts twice.
+
+**The trials below lacked half of it.** The plan counted on armies to join next month, but nobody told them. On 720 recorded turns, of the 326 commanders it counted on, 221 were marched elsewhere the same month. Now the plan holds them or sends them there (`choose_attacks.gather`), and all are where they are counted.
+
+| On 720 recorded turns, 360 each | Caelum | Jotunheim |
+|---|---|---|
+| Turns with other orders | 226 | 132 |
+| Turns in which armies are held or sent to join | 205 | 75 |
+| Such armies | 251 | 92 |
+| of them already there, so they wait a month | 71 | 55 |
+| Attacks at once, months 2 to 6, before → now | 124 → 131 | 174 → 181 |
+| the same, months 7 to 12 | 296 → 329 | 483 → 494 |
+| Seconds a turn, before → now | 0.287 → 0.461 | 0.278 → 0.340 |
+
+- **It does not attack less at once, but with fewer men each time.** Of the 343 armies told to join, 74 stood idle or merely walked before, 36 waited or gathered for something else, and 233 attacked, mostly beside others who now manage without them.
+- **Hardly anybody waits twice.** In four whole games of six bots, 88 times somebody was told to join. Of the 85 who could be followed a month later 53 attacked the land they were held for and 10 another; 3 were held again for the same land.
+- What recruits are waited for is told to whoever picks them, so they suit the land they are to attack.
+
+- **No held army gives up an attack of its own worth more.** Every attack such armies could have made was put into the plan, also in place of what it was in the way of: the whole never became worth more.
+- The search keeps 100 half-made plans, not 40. Against a search that keeps 400, 40 missed a better plan in 39 of 780 turns and 100 in 12, which is 0.07% of the gold.
+- Leaders may lack room: 82 of the 6,996 recruits counted on to join are more than those who wait for them can lead. A fort hires a captain for such soldiers.
+
+What the trials of land said, before the armies were told:
 
 Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, both ways from the same first turns. The rule, fixed before: half a land more on average over months 4, 7 and 13,
 in none of them more than half a land fewer, and mages, research and gold in living soldiers no worse than set limits. Margins are 95%.
@@ -80,13 +102,12 @@ in none of them more than half a land fewer, and mages, research and gold in liv
 | With them | 0.0 ± 0.7 | +2.5 ± 2.3 | +0.8 | met |
 | With #39 too, and a fault in the trial repaired | -0.2 ± 0.8 | -1.2 ± 2.1 | -0.4 | **failed** |
 
-- **It did not go in.** In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
-- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth. It stayed out because nothing speaks for it, not because it was shown to do harm.
+- In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
+- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth.
 - In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
 - **It is not what mainly makes the start slow.** No set showed a gain in month 4 or 7 beyond its margin. A gain of half a land in month 7 would not have been seen.
 - **A lead: the plan leans against small armies.** What a won fight costs is counted, but for 9 men the plan foretells that 21% of their gold dies, and 14% did in staged fights. For 17 men it foretells 14%,
   and 12% did. So splitting looks dearer than it is. The chance to win matters too: see [dealing the men out anew](#dealing-the-men-out-anew-no-more-land).
-- The code is on the branch `fix/armies-meet-again`.
 
 ### Dealing the men out anew: no more land
 
@@ -177,16 +198,12 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 | Pyrène | Castellan, 70 | 72% | Marquess, 140 | 81% | +9 ± 10 |
 | Nidavangr | Nidajarl, 95 | 78% | Nidherse, 60 | 70% | -9 ± 5 |
 
-- **Armour first.** 4,519 fights with 26 captains: what predicts who wins is his armour, up to about 20 resources' worth, and whether he leads 100 men or 50, which steadies them. That also held for nations left out of the fit. Health helped a little in the fit (0.42 ± 0.30 on the log) and nothing for a nation left out, so the rule fitted then left it out. That rule is gone, see the next points.
+- **Armour first.** 4,519 fights with 26 captains: what predicts who wins is his armour, up to about 20 resources' worth, and whether he leads 100 men or 50, which steadies them. That also held for nations left out of the fit. Health helped a little in the fit (0.42 ± 0.30 on the log) and nothing for a nation left out, so it is not used.
 - **His place does not matter.** The Chief at x -10, at the back or in the far corner: he died in 19%, 22% and 20% of the fights, and 68%, 71% and 68% were won. Three soldiers told to guard him made it worse (-13 ± 12): they are missing in the line.
 - **Speed is no reason for the Chief.** On his wolf he marches 22 and the Herse 14, but the giants march 12 to 16.
-- **What it changed first:** who is hired as captain. It had been the lowest price for each man he can lead. A rule fitted on these fights, by armour and places, replaced it. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
-- **One measure of a captain, [the forecast's own](#a-commander-can-fall-in-the-forecast).** The fitted rule put a Wolf Lord (12 health) before a Herse (36), because it counted that he leads 100 and not his health. Now hiring and handing out soldiers ask the forecast that also chooses the attacks.
-  - *Hired* is the captain under whom an army comes cheapest: the soldiers it takes to win an unscouted land four times in five, and as many of him as they and the crowd in that land need. The soldiers are those the nation has most of, so one straggler in the fort decides nothing.
-  - *Soldiers go* to those who keep up with them, of these to whoever wins most with the men he would take, and among equals to the one with the most men.
-  - *Wolf Lord and Herse*, won with 5, 10 and 15 giants: 36, 67 and 85% against 41, 70 and 86%. The Herse comes first.
-  - *In 720 recorded turns* no attack of the month changes, and planning takes about 0.04 seconds longer. Jotunheim hires others in 8 of 360. Caelum does in 198, nearly always an Airya Noble (70 gold, leads 50) for a Storm General (95, leads 100), who still comes when more than 50 wait. Both win alike there. It gets as many captains and mages as before in these turns; what follows over months was not tried.
-  - *Where it goes against the fights above:* for soldiers of a single type it hires the Taskmaster for 8 of 9 in C'tis, the Eunuch for 5 of 15 in T'ien Ch'i and the Machaka Chief for 3 of 8. In C'tis it is often a matter of 5 gold in 500. The forecast still sees captains fall [too seldom](#a-commander-can-fall-in-the-forecast), so the cheap ones look better than they are. The repair belongs there and not in a second rule.
+- **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
+- **Who gets the soldiers:** in a land with several captains they go first to those who keep up with them (as fast, and flying if they all fly), of these to whoever wins most with the men he would take, by the forecast that [knows who leads](#a-commander-can-fall-in-the-forecast), and among equals to the one with the most men. Before, the rule for hiring decided here too, and put a Wolf Lord (12 health) before a Herse (36) because he leads 100. With 5, 10 and 15 giants they win 36, 67 and 85% against 41, 70 and 86%. Of 720 recorded turns 8 change. In 7 of them a Herse takes the giants from somebody else, mostly the captain of a hired company, once a Wolf Lord.
+- **Hiring by the forecast is not in yet**, only on the branch `fix/hire-captain-by-forecast`. It would hire the Taskmaster in C'tis and often the Eunuch in T'ien Ch'i, who lost far more of the fights above. The forecast has captains gone [half as often](#a-commander-can-fall-in-the-forecast) as they really are, so cheap ones look too good. Among captains who are already there that does less harm: the better one still comes first.
 - **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
 - **Partly mended:** the stated chance to win [now knows who leads](#a-commander-can-fall-in-the-forecast), but makes too little of it.
 
@@ -643,6 +660,39 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 | MapNuke, 24 games | 2,128 | 90.1% | 91.1% | 0.142 | 1.5% |
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
+
+### For whom the stated chance is wrong
+
+5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The worst of each kind with 60 attacks or more:
+
+**What was asked:** the forecast of today, in which a captain can fall, about the garrison as the bot reckoned it that month, with the doubt that it then still added to scouts' numbers (typically 7% more men, [since taken out](#the-doubt-was-counted-twice)). Before a captain could fall it said 92.6% of the Thrymshirdings below, not 93.6%. The attacks came from saved turns, given to the module directly. The command reads only recorded games and rebuilds garrisons without that doubt, so it does not give these numbers.
+
+| Attacks | Fights | Said | Won | Gap in points |
+|---|---|---|---|---|
+| Jotunheim's armies of mainly Thrymshirdings | 1,827 | 93.6% | 98.0% | +4.4 ± 1.1 |
+| armies under 12 men, nearly all Jotunheim's | 382 | 80.7% | 91.4% | +10.6 ± 3.8 |
+| armies of 200 to 400 health | 460 | 80.0% | 88.0% | +8.1 ± 3.4 |
+| garrisons of mainly Light Cavalry (#25) | 172 | 90.6% | 99.4% | +8.8 ± 4.1 |
+| Jotunheim, when it said 80 to 90% | 380 | 86.3% | 95.0% | +8.7 ± 3.5 |
+| Caelum against Deer Tribe Warriors, **the worst of those that said too much** | 69 | 88.6% | 78.3% | -10.3 ± 6.8 |
+
+- **These are leads.** They are the largest of about 100 lines looked at. The sizes in heads and in health say the same thing twice.
+- **Jotunheim's main soldier is nearly unknown to the forecast.** Thrymshirdings were the main type in 1,827 of its 3,141 attacks, but the learned table has 6 fights of theirs, and calls them slightly worse than the rules say. Its other giants have 682 to 1,554 fights each and are called better. That is part of Jotunheim's gap and not all: 399 armies without any were still 3.5 ± 2.7 points too low (before a captain could fall in the forecast).
+- **Not the cause: counting an army by its heads.** The same odds count for less if fewer than 30 soldiers bring them, and eight giants are not eight men, so size by health looked better on these attacks. On 49,104 older attacks by the 16 other nations it did not hold (these numbers and the next are from before a captain could fall). The gap did not grow with the size of the soldiers, and Ashdod, with giants as big, was said 91.2% and won 92.2%. With the curve fitted anew and each nation held out, the log loss was worse by 0.0024 ± 0.0016 with health and by 0.0019 ± 0.0008 with size points.
+- In those older games Jotunheim itself was said 89.0% and won 89.4%, armies under 12 men 69% and 69%. The forecast had learned from most of them, so part of that fit is built in. Why its small armies do so much better in the newer games is not known.
+
+### The doubt was counted twice
+
+The bot used to tell the forecast of more men than it expected, by a share of its doubt about their number (`glance`). That was older than the forecast. The forecast's odds and curve are fitted to recorded attacks **as they were scouted** (only the numbers of the soldier types come half from the true garrisons), so what scouts miss was in its chance already. Now it hears the number expected. Checked on the 5,181 attacks above, 28 December:
+
+| | Attacks | Said before | Says now | Won | Gap now, in points | Log loss better by |
+|---|---|---|---|---|---|---|
+| Caelum | 2,040 | 91.9% | 92.9% | 94.0% | +1.1 ± 1.1 | 0.0039 ± 0.0024 |
+| Jotunheim | 3,141 | 93.5% | 94.2% | 97.4% | +3.1 ± 0.8 | 0.0060 ± 0.0011 |
+
+- From 80% up, neither says more than it wins: Caelum 85.8% and won 88.2% (said 80 to 90%), 97.0% and 97.6% (90% and more).
+- **In 720 recorded turns planned both ways, 175 came out differently, 120 with other targets.** The bot starts 1,103 attacks instead of 1,065 (+4%), at the same mean chance. Most changes swap one land for another worth about as much. Whether that brings land, no whole games have tried.
+- The setting still counts where scouts saw somebody but named no soldiers, so that strength is added up instead: 2 of the 720 turns.
 
 ### Attacks that the bot refused
 

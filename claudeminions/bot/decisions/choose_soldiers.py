@@ -60,8 +60,7 @@ def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0
 
 def prey(m: Month, n: int) -> dict[int, float]:
     """Who soldiers from here are likely to meet: those whom the plan that waits for them attacks, or else those we gather for elsewhere."""
-    waits = (p.land for p in m.chosen if any(m.parties[i].late and m.parties[i].land == n for i in p.party))
-    return garrisons.prey(m.view, n, next(waits, (m.memory.get("massing") or [0])[0]))
+    return garrisons.prey(m.view, n, m.awaited.get(n) or (m.memory.get("massing") or [0])[0])
 
 
 def levy(m: Month, province: int, purse: int, taste: float = 0.0, have: Means | None = None) -> dict[int, int]:
