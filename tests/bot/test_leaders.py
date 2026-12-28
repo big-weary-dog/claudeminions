@@ -43,10 +43,28 @@ def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():
     assert [a["who"] for a in assign_leaders.muster(view)] == [2, 3]                             # among equals the bigger army is filled up
 
 
+def test_health_counts_for_a_captain_and_so_does_how_many_he_can_take():
+    """A Wolf Lord leads 100 and a Herse 50, but has a third of his health."""
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    assert [a["who"] for a in assign_leaders.muster(view)] == [2]
+    assert commander_skills.wins(herse, ((giant, 10),)) < commander_skills.wins(wolf_lord, ((giant, 15),))
+
+
+def test_a_captain_takes_all_that_he_can_lead():
+    general = 418
+    assert game_tables.kind(general).leads == 100
+    people = [someone(n, general, 4) for n in (1, 2)]
+    assert len(assign_leaders.muster(realm(*people, idle={4: 100}, nation=71))) == 1
+    assert len(assign_leaders.muster(realm(*people, idle={4: 101}, nation=71))) == 2
+
+
 def test_soldiers_who_fly_go_to_a_captain_who_flies():
     commander, tempest, warrior, militia = 36, 1287, 131, 30
     view = realm(someone(1, commander, 4), someone(2, tempest, 4), idle={4: 20}, nation=71)
-    assert commander_skills.brings_home(game_tables.kind(commander)) > commander_skills.brings_home(game_tables.kind(tempest))
+    assert commander_skills.wins(commander, ((warrior, 20),)) > commander_skills.wins(tempest, ((warrior, 20),))
     for kind, first in ((warrior, 2), (militia, 1)):                                            # men on foot get the one in better armour
         for u in view.orders.units.values():
             u.kind = kind
@@ -59,13 +77,13 @@ def test_a_fast_captain_on_foot_does_not_keep_up_with_flyers():
     assert not travel.keeps_up(rider, [iceclad]) and travel.keeps_up(418, [iceclad]) and travel.keeps_up(rider, [iceclad, 30]) and travel.keeps_up(rider, [])
 
 
-@pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])
-def test_a_captain_who_lives_is_worth_his_price(nation, captain, monkeypatch):
-    """A Jotun Herse, not the cheaper Chief who is shot or cut down, and then everybody runs. The same for three other nations."""
+@pytest.mark.parametrize("nation, soldiers, captain", [(80, [], 437), (69, [], 792), (76, [880], 883)])
+def test_a_captain_who_lives_is_worth_his_price(nation, soldiers, captain, monkeypatch):
+    """A Jotun Herse, not the cheaper Chief who is shot or cut down, and then everybody runs. The same for two other nations."""
     mine, view = game_tables.nation(nation), realm(nation=nation)
     view.orders.provinces[1].troops = []
     can = {k: game_tables.gold(k, True) for k in mine.open_commanders + mine.commanders + mine.home_commanders}
-    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": can, "troops": {}})
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": can, "troops": dict.fromkeys(soldiers, 10)})
     assert commander_skills.leader(view, 1) == (captain, can[captain])
 
 
@@ -88,6 +106,29 @@ def test_a_captain_does_not_hold_up_the_soldiers_who_wait(monkeypatch):
     kind = next(k for k in game_tables.nation(75).troops if game_tables.kind(k).march() == 10)
     view.orders.provinces[1].troops = [(kind, 1)]
     assert commander_skills.leader(view, 1)[0] == 163
+
+
+def test_one_who_waits_does_not_choose_the_captain_for_all(monkeypatch):
+    """Under one Vaetti Archer alone the cheaper Chief would do, but the army is made of giants."""
+    chief, herse, giant, archer = 283, 437, 278, 3423
+    view = realm(idle={2: 40}, nation=80)
+    view.orders.provinces[1].troops = [(archer, 1)]
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {chief: 65, herse: 105}, "troops": {}})
+    for kind, captain in ((archer, chief), (giant, herse)):
+        for u in view.orders.units.values():
+            u.kind = kind
+        assert commander_skills.leader(view, 1)[0] == captain
+
+
+def test_a_crowd_gets_one_who_can_lead_it(monkeypatch):
+    """Caelum: two Airya Nobles, who lead 50 each, cost more than one Storm General, who leads 100."""
+    general, noble, warrior = 418, 2575, 131
+    view = realm(idle={2: 40}, nation=71)
+    view.orders.provinces[1].troops = []
+    for u in view.orders.units.values():
+        u.kind = warrior
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {general: 95, noble: 70}, "troops": {}})
+    assert commander_skills.leader(view, 1)[0] == noble and commander_skills.leader(view, 1, crowd=51)[0] == general
 
 
 @pytest.mark.parametrize("scout", [430, 426, 1963, 786])

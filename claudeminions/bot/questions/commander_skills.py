@@ -2,16 +2,22 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
+from functools import lru_cache
 from typing import Callable
 
+from ...battles import quick_battle
+from ...battles.battle_forecast import TAUGHT
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from . import recruitable_units, situation, travel, unit_strength
+from . import attack_odds, recruitable_units, situation, travel, unit_strength
+from .scouting import makeups
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
-WON = 500                   # gold that a won attack counts for when captains are compared. The war plan values a land at more than twice that
-PLACE = 0.4                 # gold for each man that a captain can lead. It costs 1.2 to hire, but parties have 20 men and most places stay empty
+LIKELY = 0.8                # the chance to win that captains are compared at: the bot calls it likely, see `sure` in bot_settings.py
+STEEP = 2.5                 # how the odds rise with the men, as a power. Only a step on the way to the right number, which does not depend on it
+STEPS = 5
 
 
 def armies(view, least: int = 5) -> list[list[Commander]]:
@@ -29,22 +35,50 @@ def scouting(kind: game_tables.Kind) -> bool:
     return kind.stealthy and not kind.mage and not kind.assassin and kind.leads < CAPTAIN
 
 
-def brings_home(kind: game_tables.Kind) -> float:
-    """The chance that a party wins with this captain, all else equal. If he dies they run, and armour is what keeps him alive, though more than
-    20 did no better. Who can lead 100 gives them heart. From 4,519 staged fights with 26 captains: docs/bot/findings.md."""
-    return 1 / (1 + math.exp(0.27 - 0.044 * min(kind.arms, 20) - 0.0126 * min(kind.leads, 100)))
+@lru_cache(10_000)
+def wins(captain: int, men: tuple[tuple[int, float], ...], heads: int = 1) -> float:
+    """The chance that soldiers, as ((type, how many), ...), take a land nobody has scouted, under so many captains of a type. It is the forecast
+    that chooses the attacks: he may fall, by his health, armour and courage, and then they run, and who leads more gives them heart."""
+    army = quick_battle.drawn(dict(men), {captain: heads})
+    return attack_odds.chance(army, makeups(()), sum(n for _, n in men) + 1, TAUGHT).win
 
 
-def leader(view, province: int, purse: float | None = None) -> tuple[int, int] | None:
-    """The captain to hire here, as (type, gold): who wins most for his price, among those who do not hold up the soldiers that wait here.
-    Of those who cost no more than the *purse*, all our gold unless told otherwise, if there are any. A mage only if there is nobody else."""
+@lru_cache(10_000)
+def enough(captain: int, mix: tuple[tuple[int, float], ...]) -> float:
+    """How many soldiers, in shares as *mix* says, take a usual land four times in five under captains of this type, as many as they need."""
+    leads, many = game_tables.kind(captain).leads, 30.0
+    for _ in range(STEPS):
+        won = min(0.999, max(0.001, wins(captain, tuple((k, many * share) for k, share in mix), math.ceil(many / leads))))
+        before, many = many, min(400.0, max(2.0, many * (LIKELY / (1 - LIKELY) * (1 - won) / won) ** (1 / STEEP)))
+        if abs(many - before) < 0.01 * before:
+            break
+    return many
+
+
+def leader(view, province: int, purse: float | None = None, crowd: int = 0) -> tuple[int, int] | None:
+    """The captain to hire here, as (type, gold): under whom an army of the soldiers we have most of comes cheapest, among those who do not
+    hold up the soldiers that wait here. Of those who cost no more than the *purse*, all our gold unless told otherwise, if there are any.
+    A mage only if there is nobody else. The *crowd* is how many soldiers there will be here to lead, if that is more than are here now."""
     can = {k: price for k, price in recruitable_units.hiring(view, province)["commanders"].items() if game_tables.kind(k).leads >= CAPTAIN}
     can = {k: price for k, price in can.items() if not game_tables.kind(k).mage} or can
     purse = view.orders.gold if purse is None else purse
     can = {k: price for k, price in can.items() if price <= purse} or can
-    men = {u.kind for u in situation.idle_troops(view, province)} | {k for k, _ in view.orders.provinces[province].troops}
-    quick = {k: price for k, price in can.items() if travel.keeps_up(k, men)}
-    return max((quick or can).items(), key=lambda x: (WON * brings_home(k := game_tables.kind(x[0])) + PLACE * min(k.leads, FULL_SQUAD) - x[1], -x[0]), default=None)
+    queue, heads = [k for k, _ in view.orders.provinces[province].troops], {c.unit.number for c in view.orders.commanders}
+    waiting = [u.kind for u in situation.idle_troops(view, province)] + queue
+    can = {k: price for k, price in can.items() if travel.keeps_up(k, waiting)} or can
+    if len(can) < 2:
+        return next(iter(can.items()), None)
+    soldiers = [u.kind for u in situation.counted(view.orders.units.values()) if u.owner == view.orders.nation and u.number not in heads]
+    men = Counter(k for k in soldiers + queue if not (game_tables.kind(k).undead or game_tables.kind(k).magical))      # he gets more like these in time
+    men = men or Counter(recruitable_units.hiring(view, province)["troops"].keys() or game_tables.nation(view.orders.nation).troops)
+    many = {k: quarters for k, n in sorted(men.items()) if (quarters := round(4 * n / men.total()))} or dict.fromkeys(sorted(men), 1)
+    mix = tuple((k, n / sum(many.values())) for k, n in many.items())
+    each = sum(game_tables.gold(k) * share for k, share in mix)
+
+    def army(kind: int) -> float:                                       # what it costs with its captains, who also have to lead all who wait
+        need = enough(kind, mix)
+        return need * each + can[kind] * math.ceil(max(need, len(waiting), crowd) / game_tables.kind(kind).leads)
+    return min(can.items(), key=lambda x: (army(x[0]), x[0]))
 
 
 def ours(view, test: Callable[[game_tables.Kind], bool]) -> int:
