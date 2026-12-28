@@ -36,6 +36,8 @@ WET, NO_WAY = 4, 512 | 4096             # bits of the terrain: sea; caves and th
 SHAKEN = "the army was not whole when it set out"
 LEADERLESS = "nobody is left to lead them"
 REACHED = re.compile(r"eff_ben .* on (.+) \(unr (\d+), hp (-?\d+)")
+OURS = re.compile(r"castspell: cnr\d+ spl(?:200|220) .* x(\d+) y")       # a blessing, and how far across the field its caster stands
+MIDDLE = 50                             # of the field; whoever attacks stands before it
 HEALTH = re.compile(r"\s*leftplayer teamhp (-?\d+)(?:-\d+)? max (\d+)")
 
 
@@ -279,8 +281,8 @@ def _land(battle, view, nation: int, party: Party, step: int, land: int, ours: b
     reached, spells = {}, 0
     first: set[str] = set()
     for line in battle.lines:
-        if "castspell: cnr" in line and ("(Blessing)" in line or "(Divine Blessing)" in line):
-            spells += 1
+        if cast := OURS.search(line):
+            spells += int(cast[1]) < MIDDLE                                 # garrisons can have a priest as well
         elif spells and (hit := REACHED.search(line)) and hit[1] in names:
             reached[hit[2]] = int(hit[3])
             if spells == 1:
