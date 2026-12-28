@@ -147,7 +147,7 @@ def test_what_a_wound_does_to_a_commander():
 def test_who_is_still_on_the_way_does_not_crowd_those_who_strike(monkeypatch):
     crowds, real = [], quick_battle._strikers
     monkeypatch.setattr(quick_battle, "_strikers", lambda us, them: crowds.append(sum(s.kind == 30 for s in us)) or real(us, them))
-    quick_battle.play([troops(22, 5, x=30), troops(30, 60), chief(34)], [troops(30, 40), chief(34)])
+    quick_battle.play([troops(22, 5, x=30), troops(30, 60), chief(34)], [troops(40, 60), chief(34)])
     assert crowds[1] == 0 and max(crowds[1::2]) == 1            # ours is every second one: the militia joins the crowd only once it is near
 
 
@@ -163,3 +163,13 @@ def test_flyers_who_arrive_at_once_are_a_crowd_too(monkeypatch):
     quick_battle.play([troops(2667, 60), chief(34)], [troops(40, 40), chief(34)])
     x, y, z = quick_battle.CROWDED
     assert shares[3] == pytest.approx(x * 60 ** y * 41 ** z, rel=0.1)       # ours in the second round, when they land
+
+
+def test_some_squads_run_before_the_average_has_lost_enough():
+    def stays(courage: float, lost: float) -> float:
+        squad = quick_battle._Squad(troops(HEAVY, 30), courage)
+        quick_battle._spirits([squad], False, {id(squad): lost * squad.whole}, TUNING)
+        return squad.stay
+    assert quick_battle._bears(10) == 0.25 and quick_battle._bears(6) == 0.1 and quick_battle._bears(16) == 0.4
+    assert stays(10, 0.02) > 0.99 > stays(10, 0.15) > stays(10, 0.3)
+    assert stays(8, 0.15) < stays(10, 0.15) < stays(12, 0.15)

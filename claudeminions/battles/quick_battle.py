@@ -24,7 +24,7 @@ from . import matchups, squad_morale, unit_roles
 HARD = 14                       # what courage has to beat, dice on both sides
 CHEER = 5                       # what a whole squad adds to its courage, less as it shrinks
 FURY = 4                        # what berserkers have on top: the wounded among them do not run
-SHAKEN = 0.2                    # a squad is tested once this share of it is gone
+SMALL = 4                       # men in a squad that is tested whenever one falls, however few it has lost
 LEAST = 0.25                    # an army with less than this of its health runs, and so does one that has probably lost its last leader
 ROUNDS = 40
 ROUND_STEPS = 0.75              # squares in a round for each point of speed
@@ -58,7 +58,6 @@ class Tuning:
     gap: float = 46.35          # squares between the two lines
     crowd: float = 0.03         # how much harder it is to parry for each attacker more
     tire: float = 0.04          # how fast armour tires
-    test: float = 0.33          # how often a squad that lost men this round is tested
     around: float = 0.36        # how many of those on foot or horseback get past the line to whoever they were sent for
     over: float = 0.05          # the same for flyers
     arrow: float = 0.95         # damage of an arrow that comes down on somebody, against what is on paper
@@ -257,13 +256,18 @@ def _morale(men: tuple, chiefs: tuple, ground: Ground, defending: bool) -> dict[
 
 def _squads(side: Force, ground: Ground, defending: bool = False) -> list[_Squad]:
     brave = morale(side, ground, defending)
-    return [_Squad(g, brave[g.kind, g.chief], defending and not ground.nation, defending) for g in side if g.count > 0]
+    wild = defending and not ground.nation
+    out = [_Squad(g, brave[g.kind, g.chief], wild, defending) for g in side if g.count > 0]
+    heads = 1 if wild else sum(g.count for g in side if g.chief)
+    for s in out:
+        s.squads = max(1.0, min(heads, s.count / SMALL))
+    return out
 
 
 class _Squad:
     """A group as the fight goes on."""
     __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
-                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men", "leads", "rests", "struck", "wounds", "harm", "deaths", "calmly")
+                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men", "leads", "rests", "struck", "wounds", "harm", "deaths", "calmly", "squads")
 
     def __init__(self, g: Group, courage: float, wild: bool = False, defending: bool = False):
         f = _facts(g.kind)
@@ -279,6 +283,7 @@ class _Squad:
         self.rests = defending and casts                                # and one who casts from where he stood at the start
         self.struck = 0                                                 # rounds in which it struck somebody
         self.wounds = self.harm = self.deaths = 0.0                     # wounds a commander got so far, on average, the health they took, and deadly ones
+        self.squads = 1.0                                               # so many squads of the type: each captain of ours has his share of every type
         self.calmly = 1.0                                               # the chance that he stood every test that came without a wound
         self.men = self.count * self.alive * self.stay                  # asked for much more often than it changes: see `thin`
 
@@ -422,6 +427,11 @@ def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Sq
         s.tired = min(90, s.tired + t.tire * s.burden)
 
 
+def _bears(courage: float) -> float:
+    """The share of its men that a squad loses before the game tests it."""
+    return min(0.4, max(0.1, 0.05 * (courage - 5)))
+
+
 def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) -> None:
     """Take the losses of the round, and see who runs. With *half* of the army gone, everybody is tested in every round."""
     line = [s for s in side if not s.chief and s.men > NOBODY]
@@ -443,13 +453,13 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
         s.thin()
         if s.calm or s.alive <= 0:
             continue
-        tested = min(1.0, died * s.count)                               # how likely it is that somebody fell
-        if s.count * s.alive > 1.5:                                     # one man alone is tested whenever he is hit
-            gone = 1 - s.alive                                          # each squad counts its own dead, not the squads that ran
-            tested = tested * max(0.0, min(1.0, (gone - SHAKEN + 0.05) / 0.1)) * t.test
-        tested = 1.0 if half else tested
+        each = s.count / s.squads
+        need = _bears(s.courage) if each * s.alive > SMALL else 0.0
+        fell = 1 - math.exp(-died * each)                               # how likely it is that somebody of a squad fell
+        gone = 1 - s.alive                                              # each squad counts its own dead, not the squads that ran
+        tested = 1.0 if half else fell * math.exp(-need / gone) if gone > 0 else 0.0            # the dead are spread unevenly over the squads
         if tested > 0:
-            s.stay *= 1 - tested * matchups._chance(round(HARD - s.courage - CHEER * s.alive, 1))
+            s.stay *= 1 - tested * matchups._chance(round(HARD - s.courage - CHEER * min(s.alive, 1 - need), 1))
             s.thin()
 
 

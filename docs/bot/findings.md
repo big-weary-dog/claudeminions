@@ -140,8 +140,43 @@ What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ±
 - **Can his place matter?** It could: he is hit while there is still a line to stand behind. [Another place at the start and three guards](#the-captain-decides-the-fight) did not help, but there he always had the order to stay behind the troops, and with it he walks up to where the lines fight. An order that keeps him away from the fighting was never tried.
 - **Armour and health keep him alive.** Of 40 each fell: Machaka Chief 7 (armour 0), Taskmaster 7 (5), Chief 6 (9), Machaka Commander 3, Commander of C'tis 1 (17), Jotun Herse 0 (19, with 36 health). So do men: with fewer than 20 he fell in 15 of 118 fights, with 40 or more in 2 of 22.
 - **He still falls too seldom**, 8.4% said and 10.0% seen, and in the 515 fights 5.6% and 8.3%. It is mostly those in armour who are said too safe.
-- Played alone, our dominion is worth 2.4 points and 1.5 after the blend. Really it is 6 ± 3. Counted before "who strikes in a round".
+- What our dominion is worth in the forecast has grown with it: see [What a point of morale is worth](#what-a-point-of-morale-is-worth).
 - One fight takes 0.6 ms instead of 0.4.
+
+### What a point of morale is worth
+
+459 close fights of 16 nations, without mages, each fought three times with the same soldiers, leaders and garrison. A game mod made our side 2 points less brave or 2 points braver, and changed nothing else.
+
+| Our morale | -2 | as it is | +2 |
+|---|---|---|---|
+| Won | 42.5% | 47.3% | 59.0% |
+
+**So a point is worth about 4 (4.2 ± 0.7, one standard error) in a hundred close fights.** The forecast gave it much too little. As the logarithm of the odds, for all 4 points:
+
+| | Really | Forecast without commanders who fall | With them | And with uneven losses |
+|---|---|---|---|---|
+| The fight played alone | 0.67 ± 0.11 | 0.31 | 0.55 | 0.63 |
+| `KNOWN` | 0.67 ± 0.11 | 0.22 | 0.40 | 0.41 |
+
+- **The cause was the commander who could not fall**, and so could not lose heart either. With him the played fight gives morale its real weight within the margin. Nothing was scaled to get there.
+- **What is still lost is lost in the blend** with adding up, which was learned when the played fight knew less.
+
+**Uneven losses.** The game tests a squad only once it has lost enough of its men: 5% for each point of morale above 5, from 10 to 40%. The forecast tested at a fixed 20%, counted on the average of all squads, and then only one time in three. But the dead do not fall evenly. In 530 fights with logs the share a squad has lost varies nearly as much as the average itself. So some are tested long before the average is there:
+
+| The army has lost | Squads that have lost enough, seen | Said now | Said if all lost the same |
+|---|---|---|---|
+| 5 to 10% | 15% | 6% | 1% |
+| 10 to 15% | 26% | 16% | 8% |
+| 15 to 20% | 29% | 23% | 15% |
+| 20 to 30% | 38% | 33% | 34% |
+| 30 to 50% | 43% | 45% | 67% |
+
+The rule now is exp(-needed / average lost), with nothing fitted, and the "one in three" is gone. Gain on top of commanders who fall, on books seen before, so again no check: `KNOWN` 0.043 ± 0.017 in the 24 lands, where said and won go together at 0.70 instead of 0.65, 0.006 ± 0.003 on seed 31, -0.006 ± 0.008 in the 515 fights. `TAUGHT`, the one in use, gains 0.004 ± 0.001 on the recorded attacks.
+
+- **It says too often that we win such close fights**: 64% with `KNOWN` as it is, 58% before, and 47% were won. These fights were picked by the forecast from before, which flatters that one. Left to the new blend.
+- **Our own soldiers still run too seldom in it**: by round 8 about 20% of them really have, and 6% are said to. Of the garrison it is 32% and 27%.
+- **On the stage each type stands in a squad of its own** unless the bot's own code draws the army up. That costs our side 0.7 points of morale, so about 3 fights in 100. New books must be drawn up by the bot.
+- More than a quarter of the dead in a log (27%) were cut down after their squad ran. They decide nothing.
 
 ### Who strikes in a round
 
