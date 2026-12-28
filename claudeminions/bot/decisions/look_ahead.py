@@ -2,11 +2,12 @@
 
 A land is worth more when it opens the way to others, and an army is worth what it can still take after its dead are buried. So each `choose_attacks.Play`
 gets a `then`: the lands that its armies could take from there in the months after, each with what it adds in gold. That counts only as far as
-they are likely to have won until then, with the soldiers they would have left. Armies that met for a hard fight may part again afterwards.
+they are likely to have won until then, with the soldiers they would have left. Armies that met for a hard fight may part again afterwards, and
+those that attacked two lands may meet again, or be met by whoever stayed at home with the recruits (`Road.after`).
 
 Everybody has the same `ahead` months to fill, and a campaign that starts later is worth less: all of it is divided by the months until its
-first fight, as `careful` does with a single one. Without that a bot waits for more recruits month after month, since an army that leaves
-now is never joined by them in this reckoning. The plan is made anew each month: only its first step is ever carried out.
+first fight, as `careful` does with a single one. Without that a bot waits for more recruits month after month. The plan is made anew each
+month: only its first step is ever carried out.
 """
 from __future__ import annotations
 
