@@ -428,25 +428,28 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 
 ### The first new fort has a date
 
-The first new fort stands by month 12 with its laboratory (`first_fort`): it is ordered by month 7, for it takes five months. The gold is kept in time, a builder looked for eight months ahead and a mage sent so that he builds the laboratory in the last month of the work. Against the bot without a date on the same starts, 18 nations, six maps, seed 204, 36 games of one nation each. Margins are 95%.
+The first new fort stands by month 12 with its laboratory (`first_fort`): it is ordered by month 7, for it takes five months. The gold is kept in time, a builder looked for eight months ahead and a mage sent so that he builds the laboratory in the last month of the work. Against the bot without a date on the same starts, 18 nations, six maps, seeds 204 and 205, 72 games of one nation each. Margins are 95%.
 
 | | Before | After | Difference |
 |---|---|---|---|
-| First new fort stands by month 12 | 7 of 36 | 31 of 36 | |
-| Laboratory in the same month | 5 of 36 | 27 of 34 | |
-| Mages trained there by month 15 | 0.2 | 1.2 | +1.0 ± 0.3 |
-| Mages, month 15 | 11.4 | 12.4 | +1.0 ± 0.4 |
-| Lands, month 7 | 6.2 | 6.1 | 0.0 ± 0.3 |
-| Lands, month 13 | 15.1 | 14.8 | -0.2 ± 1.1 |
-| Levels of research, month 13 | 6.0 | 5.7 | -0.3 ± 0.2 |
-| Levels of research, month 15 | 6.7 | 6.7 | 0.0 ± 0.3 |
-| Attacks lost by month 12 | 1.3 | 1.4 | +0.1 ± 0.5 |
+| First new fort stands by month 12 | 13 of 72 | 64 of 72 | |
+| Laboratory in the same month | 7 of 69 | 55 of 68 | |
+| Mages trained there by month 15 | 0.2 | 1.2 | +0.9 ± 0.2 |
+| Mages, month 15 | 11.6 | 12.3 | +0.8 ± 0.3 |
+| Lands, month 7 | 6.2 | 6.1 | -0.1 ± 0.3 |
+| Lands, month 13 | 15.5 | 14.6 | **-0.9 ± 0.8** |
+| Lands, month 15 | 18.1 | 17.4 | -0.8 ± 1.0 |
+| Levels of research, month 13 | 6.0 | 5.8 | -0.3 ± 0.2 |
+| Levels of research, month 15 | 6.8 | 6.7 | -0.1 ± 0.2 |
+| Attacks lost by month 12 | 1.3 | 1.4 | +0.1 ± 0.4 |
 
-- **The five late ones:** two were taken by an enemy while they went up (Jotunheim, Gath). Marignon had too little gold twice. Pythium had the gold in month 7, but its builder was not at the place; another one began elsewhere in month 8.
-- **The seven late laboratories** belong to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia.
-- **Marignon pays with land:** 6 lands instead of 11 in month 13, in two games. In one it bought no soldiers in months 5 to 8 and stood at 3 lands from month 5 to 10.
+- **It costs about a land and brings about a mage.** Most land went to Bandar Log (16 to 11), Marignon (11 to 8), Shinuyama (17 to 14) and Nidavangr (18 to 15), four games each; Caelum has more (11 to 14).
+- **The eight late ones:** three were taken by an enemy while they went up (Jotunheim, Gath, Abysia). Marignon had too little gold three times. Pythium had the gold in month 7, but its builder was not at the place; another one began elsewhere in month 8. Bandar Log never got out of its capital.
+- **That Bandar Log kept up to 820 gold for a fort that had no place**, which its soldiers needed; without the date it had 9 lands by month 13. Mended after these games: with no place for a fort nothing is kept. It was the only nation of the 72 that kept gold without a place, so the other numbers stand.
+- **The thirteen late laboratories** belong to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia.
+- **Marignon** bought no soldiers in months 5 to 8 of one game and stood at 3 lands from month 5 to 10.
 - Snow and passes can make a mage's way of one month take two. No month is added for that: it would cost a month of study at every fort.
-- **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 380, 439, 161; Marignon 119, 158, 188, 44; T'ien Ch'i 285, 483, 304, 148; Ulm 200, 222, 157, 80. Two games each.
+- **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 347, 335, 163; Marignon 165, 246, 195, 57; T'ien Ch'i 285, 490, 342, 206; Ulm 195, 287, 160, 83. Four games each.
 - **Some of it buys a better mage** for the same places (`hire_mages.better`): places are lost with the month, gold is not. On the recorded months 1 to 12 of 36 nations that changed 5 of 432, all of them Man in months 1 to 3: a Mother of Avalon, who studies 13, instead of a Daughter with 9, and no soldier less. The others buy their best already, or have nobody better.
 - **A mage's price falls in steps with a full purse**, and that has to stay: with one price for all purses the study bought per month fell in all twelve months, from 10.7 to 9.4 on average.
 
