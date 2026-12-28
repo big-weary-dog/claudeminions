@@ -3,11 +3,11 @@
 //   #month=7&land=40&card=59&show=gold&truth=1&plane=1
 // A card is "59" for a commander, "59.0.131" for the Spire Horns in the commander's first squad, "at40.131" for those without a leader in land 40,
 // "kind.131" for the type alone and "kind.418c" for the type as a commander.
-const files = {}, waiting = {};
+const files = {}, waiting = {}, asked = {};
 function keep(name, data) { files[name] = data; waiting[name]?.(); if (name === "game") begin(); }
 
 const el = (id) => document.getElementById(id), game = () => files.game;
-let at = {}, now = null, opened = false;
+let at = {}, now = null, opened = false, painted = 0;
 
 function h(tag, more, ...inside) {                                  // an element: h("b", { class: "x", onclick }, "text", another)
   const e = document.createElement(tag);
@@ -19,12 +19,12 @@ function h(tag, more, ...inside) {                                  // an elemen
   return e;
 }
 const month = (n) => files[`month_${n}`];
-const need = (n) => month(n) ? Promise.resolve() : new Promise((done, fail) => {
+const need = (n) => asked[n] ||= new Promise((done, fail) => {      // each month is loaded once, whoever asks
   waiting[`month_${n}`] = done;
-  document.head.append(h("script", { src: `data/month_${n}.js`, onerror: () => fail(Error(`data/month_${n}.js is missing`)) }));
+  document.head.append(h("script", { src: `data/month_${n}.js`, onerror: () => { delete asked[n]; fail(Error(`data/month_${n}.js is missing`)); } }));
 });
 const go = (change) => {
-  const next = Object.fromEntries(Object.entries({ ...at, ...change }).filter(([, v]) => v));
+  const next = Object.fromEntries(Object.entries({ ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))), ...change }).filter(([, v]) => v));
   location.hash = Object.entries(next).map(([k, v]) => `${k}=${v}`).join("&");
 };
 const number = (n) => n < 0 ? `−${(-n).toLocaleString("en")}` : n.toLocaleString("en");
@@ -211,7 +211,7 @@ const PAGES = {
     const points = (title, key, about) => ({ title, number: 1, value: (x) => Math.min(...x.r[key]), show: (x) => `${about && x.r[key][0] ? "~" : ""}${of(x.r[key])}` });
     return ["Gold", `Month ${now.month}`, h("div", { class: "columns" }, h("table", { class: "ledger" }, h("tbody", {},
       g.before !== undefined ? [row(`Left over from month ${now.month - 1}`, number(g.before)), g.income ? row("Income", signed(g.income)) : "", g.events.map((e) => row([e.text, " ", e.land ? place(e.land) : ""], signed(e.gold))),
-        g.upkeep !== undefined ? row("Upkeep", number(-g.upkeep), "", ["Worked out: what is missing from the sum.", g.unpaid.length ? [" Taxes that were not paid are in it: ", g.unpaid.map((e) => [e.text, " ", place(e.land)])] : ""]) : ""] : "",
+        g.upkeep !== undefined ? row("Upkeep", number(-g.upkeep), "", ["Worked out: what is missing from the sum.", g.taxes.length ? [" What events did to the taxes is in it: ", g.taxes.map((e) => [e.text, " ", place(e.land)])] : ""]) : ""] : "",
       row("Gold at the start of the month", number(g.start), "sum"),
       [...places].map(([n, list]) => [h("tr", { class: "where" }, h("td", { colspan: 2 }, n ? place(n) : "The realm")), list.sort((a, b) => b.gold - a.gold).map((s) => row(s.kind ? [troop(s.kind, null, "", s.what === "commanders", "tiny"), `${s.count} ${card(s.kind, s.what === "commanders").name}`] : s.text.replace(/, (for )?\d+ gold( paid)?\.$/, ""), number(-s.gold)))]),
       now.over ? "" : row("Left", number(g.left), "sum"))),
@@ -263,14 +263,14 @@ function fill(id, inside) {
 const room = () => wide() ? [0, 90, innerWidth - 460, innerHeight] : [0, 90, innerWidth, innerHeight * .42];      // what the panes leave free of the map
 
 async function show() {
-  const before = at.month;
-  at = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-  const months = game().months, wanted = months.includes(Number(at.month)) ? Number(at.month) : months[0];
+  const asks = location.hash, wants = Object.fromEntries(new URLSearchParams(asks.slice(1))), months = game().months;
+  const wanted = months.includes(Number(wants.month)) ? Number(wants.month) : months[0];
   try { await need(months.indexOf(wanted) + 1); } catch (e) { fault(e); return; }
-  if ((Number(new URLSearchParams(location.hash.slice(1)).get("month")) || months[0]) !== wanted && months.includes(Number(new URLSearchParams(location.hash.slice(1)).get("month")))) return;       // another month was asked for meanwhile
+  if (location.hash !== asks) return;                               // something else was asked for meanwhile, and shows itself
+  at = { ...wants, month: String(wanted) };
   now = month(months.indexOf(wanted) + 1);
-  at.month = String(wanted);
-  if (before !== at.month || !opened) paint();
+  if (painted !== wanted) paint();
+  painted = wanted;
   const land = game().lands[at.land] ? Number(at.land) : 0, page = PAGES[at.show]?.(), who = at.card && shown(at.card);
   fill("land", land ? province(land) : null);
   fill("window", page ? [heading(page[0], page[1], "show"), page.slice(2)] : null);
@@ -281,7 +281,8 @@ async function show() {
   opened = true;
   bar();
   document.title = `${nation(game().nation)}, month ${now.month}`;
-  for (const n of [months.indexOf(wanted) + 2]) if (months[n - 1]) need(n).catch(() => {});       // the next month, so that turning the page is quick
+  const next = months.indexOf(wanted) + 2;
+  if (months[next - 1]) need(next).catch(() => {});                 // the next month, so that turning the page is quick
 }
 function fault(e) { el("fault").hidden = false; el("fault").textContent = `The page could not be shown: ${e.message}`; }
 

@@ -114,7 +114,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 
 ## After-action pages
 
-`python scripts/make_after_action.py <recording>.z` turns a recorded game into pages to click through like the game itself.
+`python scripts/make_after_action.py <recording>.z` turns a recorded game into pages to click through like the game itself. What a recording holds is told in `after_action/recording.py`. Nothing in this repository writes one yet: the recorder is the next step, and until then the pages are made from recordings that an experiment left behind. The tests on real numbers need one in `out/recordings`.
 
 | Module | Answers |
 |---|---|

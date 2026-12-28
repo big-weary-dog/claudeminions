@@ -19,8 +19,8 @@ from .recording import Recording
 GROUND = ((constants.SEA, "sea"), (constants.DEEP, "deep"), (constants.CAVE, "cave"), (constants.MOUNTAINS, "mountains"), (constants.HIGHLAND, "highland"),
           (constants.SWAMP, "swamp"), (constants.WASTE, "waste"), (constants.FOREST, "forest"), (constants.FARM, "farmland"), (constants.FRESH_WATER, "fresh water"))
 ON_THE_WAY = {order_codes.MOVE, order_codes.HIDE, order_codes.MOVE_AND_PATROL, order_codes.SNEAK_AND_ATTACK, order_codes.RAID}
-EFFECT, GOLD = "##EFF", re.compile(r"Gold \+?(-?\d+)")            # the game writes a loss as "+-63"
-UNPAID = re.compile(r"Tax \+?-")
+EFFECT, GOLD = "##EFF", re.compile(r"^Gold \+?(-?\d+)", re.M)
+TAX = re.compile(r"Tax [+-]")
 
 
 def terrain(bits: int) -> str:
@@ -57,10 +57,11 @@ def gold(game: Recording, i: int) -> dict:
     rows = begins.scores.get(nation)
     out: dict = {"start": start, "spent": bills(view, done), "left": start - sum(d["paid"] for d in done if d["ok"])}
     if i:
-        events = [{"gold": int(m[1]), "land": place(n), "text": head(n)[1] or head(n)[0]} for n in begins.news for m in [GOLD.search(n.text)] if m]
+        told = [(n, "\n".join(effects(n))) for n in begins.news]
+        events = [{"gold": int(m[1]), "land": place(n), "text": head(n)[1] or head(n)[0]} for n, did in told for m in [GOLD.search(did)] if m]
+        taxes = [{"land": place(n), "text": head(n)[1] or head(n)[0]} for n, did in told if TAX.search(did)]
         before = game.months[i - 1].get("left", 0)
-        unpaid = [{"land": place(n), "text": head(n)[1] or head(n)[0]} for n in begins.news if UNPAID.search(n.text)]
-        out |= {"before": before, "income": rows[-1].income if rows else None, "events": events, "unpaid": unpaid}
+        out |= {"before": before, "income": rows[-1].income if rows else None, "events": events, "taxes": taxes}
         if rows:
             out["upkeep"] = before + rows[-1].income + sum(e["gold"] for e in events) - start
     return out
@@ -198,12 +199,17 @@ def head(n) -> tuple[str, str]:
     return first.strip(), rest.strip()
 
 
+def effects(n) -> list[str]:
+    """What an event did, as the game notes it below the text: "Gold +97". A loss is written "+-63" there."""
+    return [e.strip().replace("+-", "-") for part in n.text.split(EFFECT)[1:] for e in part.split("\n") if e.strip()]
+
+
 def messages(view) -> list[dict]:
     out = []
     for n in view.news:
         title, text = head(n)
-        effects = [e.strip().replace("+-", "-") for part in n.text.split(EFFECT)[1:] for e in part.split("\n") if e.strip()]
-        out.append({"sort": situation.SORTS.get(n.sort, ""), "title": title, "text": text, "land": place(n), **({"effects": effects} if effects else {}),
+        did = effects(n)
+        out.append({"sort": situation.SORTS.get(n.sort, ""), "title": title, "text": text, "land": place(n), **({"effects": did} if did else {}),
                     **({"from": n.sender} if n.sender > 0 else {})})
     return out
 

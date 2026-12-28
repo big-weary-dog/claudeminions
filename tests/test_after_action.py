@@ -29,10 +29,10 @@ def month_of_gold(start, left_before, income, *told):
 
 
 def test_the_upkeep_is_what_income_and_events_do_not_explain():
-    g = month_of_gold(1000, 50, 1200, news("Pirates!\nTheir cargo is ours.##EFFGold +648"), news("Thieves.##EFFGold +-63"), news("Bad harvest.##EFFTax -100%"))
+    g = month_of_gold(1000, 50, 1200, news("Pirates!\nTheir cargo is ours.##EFFGold +648"), news("Thieves.##EFFGold +-63"), news("Bad harvest.##EFFTax +-100%"), news("A letter.\nGold 500 or war!"))
     assert [e["gold"] for e in g["events"]] == [648, -63]
     assert g["before"] + g["income"] + sum(e["gold"] for e in g["events"]) - g["upkeep"] == g["start"] == 1000
-    assert [u["text"] for u in g["unpaid"]] == ["Bad harvest."]
+    assert [t["text"] for t in g["taxes"]] == ["Bad harvest."]
 
 
 def test_only_what_was_really_done_costs_gold():
