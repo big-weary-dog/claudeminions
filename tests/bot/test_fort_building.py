@@ -148,6 +148,22 @@ def test_of_two_builders_the_one_who_is_there_in_time_goes(dated):
     assert [(a["who"], a["to"]) for a in m.given] == [(8, 3)]
 
 
+@pytest.mark.parametrize("friar, builder", [(True, 7), (False, 0)])
+def test_a_captain_may_build_if_a_stealthy_one_leads_the_army(dated, monkeypatch, friar, builder):
+    """Marignon's captains are stealthy friars, who do not build. A commander at the place counted as its only captain, so it had no builder for two months."""
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=k == 2, leads=50))
+    m = dated(7, 1000, commander(7, 3), *[commander(8, 1)] * friar)
+    if friar:
+        m.f.commanders[1].unit.kind = 2
+    assert building.mason(m) == builder
+
+
+def test_a_captain_at_work_on_a_fort_does_not_lead_the_army(month, monkeypatch):
+    monkeypatch.setattr(building, "forts_wanted", lambda *a: 3)
+    now = month(commander(7, 3, order_codes.FORT), commander(8, 1))
+    assert now.on_site == {7} and building.mason(now) == 0
+
+
 def test_the_builder_does_not_leave_a_place_he_can_begin_at_for_one_that_is_too_far(dated, monkeypatch):
     monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3, 2] if crowded else [3])
     building.BUILD(m := dated(7, 1000, commander(7, 2)))
