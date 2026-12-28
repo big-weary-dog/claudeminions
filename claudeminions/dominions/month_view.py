@@ -68,6 +68,7 @@ class View:
         self.averages: dict[int, float] = {}                # enemy units that all reports together make likely; from decisions/remembered_garrisons.py
         self.unsure: dict[int, float] = {}                  # how far off that may be, as a share of it
         self.counted: dict[int, dict[int, int]] = {}        # who stands there, by type, where a battle showed them all
+        self.leaders: dict[int, int] = {}                   # how many lead them, where a battle showed that
         self.home = 0                                       # where we began; `Match` fills it in
 
     def near(self, province: int) -> list[int]:

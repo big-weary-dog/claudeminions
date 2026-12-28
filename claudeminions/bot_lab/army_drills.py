@@ -128,7 +128,7 @@ class _Told:
     """What a player knows, but of one land only what a scout said."""
 
     def __init__(self, view, land: int, scouted: tuple[int, ...]):
-        self._view, self.averages, self.counted = view, {}, {}
+        self._view, self.averages, self.counted, self.leaders = view, {}, {}, {}
         self.reports = {**view.reports, land: SimpleNamespace(scouted=SimpleNamespace(kinds=scouted, units=len(scouted)))}
 
     def __getattr__(self, name: str):

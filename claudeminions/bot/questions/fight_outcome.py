@@ -18,6 +18,7 @@ from . import scouting, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
+LEADERS = 2                 # who leads them, where no battle has shown it. They have 2.9 on average; see docs/bot/findings.md for why it stays
 INDEPENDENTS = 4            # a holder with a higher number is a nation
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 # What "played" makes of a fight: 8,829 attacks on independents, and for nations only 61, so that is a rough guess
@@ -61,6 +62,7 @@ class Foe:
     crowd: float                # as many of them as that strength amounts to
     share: dict[int, float]     # the types among them, mages left out. Empty if nobody has looked
     ground: Ground = quick_battle.GROUND
+    leaders: int = LEADERS
 
     @classmethod
     def of(cls, view, land: int, unknown: float, glance: float, mage_fear: float, beaten: float | None = None) -> Foe:
@@ -86,11 +88,11 @@ class Foe:
             foes *= THRONE_GUARD
         if casts:
             foes *= mage_fear
-        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share, ground(view, land))
+        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share, ground(view, land), view.leaders.get(land, LEADERS))
 
     def line(self) -> list[quick_battle.Group]:
-        """They as `clash` wants them, with two leaders."""
-        return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
+        """They as `clash` wants them, with their leaders."""
+        return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, self.leaders)]
 
 
 def by_strength(us: Army, foe: Foe, crowding: float) -> float:
