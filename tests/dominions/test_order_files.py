@@ -121,6 +121,21 @@ def test_the_dominion_of_our_god_is_read_from_his_record():
     assert f.god_dominion == 9
 
 
+@pytest.mark.parametrize("god_first", [True, False])
+def test_the_capital_is_not_where_a_sleeping_god_is(god_first):
+    """He is in land -7. The game lists commanders by their numbers, and his is sometimes lower than the captains'. The numbers are
+    those of two first turns of Nidavangr."""
+    god, captain = unit(40, 1561, -7), unit(50, 114, 3)
+    heads = [commander(256 if god_first else 274, "Bari", 40), commander(259 if god_first else 173, "Götvid", 50)]
+    plain = order_file()[:-2].replace(unit(50, 114, 3), god + captain)
+    plain = plain.replace(commander(4, "Götvid", 50) + commander(5, "Fallen", 0), b"".join(heads if god_first else heads[::-1]))
+    f = o.OrderFile(plain + struct.pack("<H", o.checksum(plain)))
+    assert [c.unit.province for c in f.commanders] == ([-7, 3] if god_first else [3, -7])
+    assert f.leaders_land == 3
+    f.commanders = [c for c in f.commanders if c.unit.province < 0]
+    assert f.leaders_land == 0
+
+
 def test_moving_an_army():
     f = o.OrderFile(order_file())
     assert (f.turn, f.nation, f.gold) == (7, 60, 300)
