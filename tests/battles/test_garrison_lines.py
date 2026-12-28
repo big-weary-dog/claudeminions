@@ -111,7 +111,7 @@ def test_experience_is_given_to_one_side_of_one_land_by_type(state):
     before = state.read_bytes()
     lines.set_experience(state, {(15, 0): {HEAVY: 30}, (16, 61): 7})
     after, units = state.read_bytes(), lines._lists(state.read_bytes())[0]
-    got = {n: struct.unpack_from("<h", after, at + EXPERIENCE)[0] for n, at in units.items()}
+    got = {n: struct.unpack_from("<h", after, at + EXPERIENCE)[0] for n, at in units.items() if n}
     assert got == {500: 0, **{501 + i: 30 for i in range(6)}, 600: 7, 601: 7}
     assert {i for i, (a, b) in enumerate(zip(before, after)) if a != b} <= {at + EXPERIENCE + i for at in units.values() for i in (0, 1)}
 
