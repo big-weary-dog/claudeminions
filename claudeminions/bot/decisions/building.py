@@ -8,6 +8,7 @@ from ...dominions.order_file import Commander
 from ..bot_settings import Dials
 from ..questions import buildings, land_production, recruitable_units
 from ..questions.buildings import fort_sites, forts, unfinished
+from .budget import to_keep
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -55,16 +56,25 @@ def mason(m: Month) -> int:
     return old
 
 
-def to_save(m: Month, cost: int, hands: list[Commander], sites: list[int]) -> int:
-    """What to keep back for the next fort. Nobody can start before the builder is there, and until then more gold comes in."""
-    months = min((walk(m, c, n) for n in sites for c in hands), default=FAR)
-    months = months if months < FAR else 2                      # somebody has to be hired first, or land to be taken
-    return max(0, int(cost - m.dials.fort_trust * months * land_production.income(m.view)))
-
-
 def walk(m: Month, c: Commander, site: int) -> int:
     """Months until this commander gets there."""
     return Range(m).paths(site, [c]).get(c.unit.province, (FAR,))[0]
+
+
+def nearest(m: Month, people: list[Commander], sites: list[int]) -> int:
+    """Months until the first of them gets to one of these places."""
+    return min((walk(m, c, n) for n in sites for c in people), default=FAR)
+
+
+def nearer_builder(m: Month, others: set[int]) -> None:
+    """Let one of these *others* begin the next fort, if it can be paid now and he is nearer than the builder we have."""
+    f, v, old = m.f, m.view, mason(m)
+    sites = fort_sites(v)[:3]
+    if unfinished(v) or len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials) or not sites or f.gold < fort_price(f.nation):
+        return
+    can = [c for c in f.commanders if c.number in others | {old} and c.number != m.memory.get("prophet") and not game_tables.kind(c.unit.kind).stealthy]
+    if can:
+        m.memory["mason"] = min(can, key=lambda c: (nearest(m, [c], sites), c.number != old, c.number)).number
 
 
 def send(m: Month, people: list[Commander], site: int) -> Commander | None:
@@ -104,10 +114,10 @@ def laboratory(m: Month, free: list[Commander]) -> None:
         return
     here = send(m, mages, site)
     cost = f.bill(site, LAB)
-    if fort and f.gold < cost:
-        m.saving = cost
     if here and f.gold >= cost:
         m.do({"do": "build lab", "who": here.number})
+    elif fort:
+        m.saving = to_keep(m, cost, nearest(m, mages, [site]))
 
 
 def finish(m: Month, begun: list[int], hands: list[Commander]) -> bool:
@@ -140,13 +150,14 @@ def next_fort(m: Month, hands: list[Commander]) -> None:
         return
     cost = fort_price(f.nation)
     sites = fort_sites(v)[:3]
-    m.saving = max(m.saving, to_save(m, cost if sites else cost // 2, hands, sites))
     m.builder = not hands and not local_builder(m, sites)       # nobody free: hire someone
     if hands and sites:
         site = m.memory["site"] = chosen_site(m, hands, sites)
         here = send(m, hands, site)
         if here and f.gold >= cost and m.do({"do": "build fort", "who": here.number}):
             m.saving = 0
+        else:
+            m.saving = max(m.saving, to_keep(m, cost, nearest(m, hands, [site])))
 
 
 BUILD = Part("build", "forts, laboratories, who builds them and what to save for them", keeps=("mason", "site"))

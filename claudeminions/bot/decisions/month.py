@@ -28,6 +28,8 @@ class Month:
         # as it goes
         self.coming: Counter = Counter()                                # room for soldiers that comes marching: {land: how many}
         self.moved = set(taken) | self.on_site                                    # commanders who have their orders
+        self.freed: set[int] = set()                                    # captains whose soldiers went to another: see merge_armies.py
+        self.called: Counter = Counter()                                # room that they bring to a fort instead of a hired captain: {land: how many}
         self.given: list[dict] = []                                     # the orders, as they were given
         self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
@@ -36,6 +38,7 @@ class Month:
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
+        self.unspent = ""                                               # why there is gold left, from raise_soldiers.py
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
         # for whoever wants to know why: see soldier_trace.py

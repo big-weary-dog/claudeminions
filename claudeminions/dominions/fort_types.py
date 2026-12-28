@@ -25,6 +25,7 @@ class Fort:
     recruits: float         # what it makes of the recruitment points of its land
     draws: float            # the share of the resources next door that it draws in
     grows: int = 0          # the kind that it can be raised to, 0 if none
+    ice: bool = False       # it draws a tenth more or less of its share for each degree above or below a cold of 3
 
 
 OPEN = Fort(0, 0, 1, 1.0, 0.0)
@@ -46,7 +47,8 @@ def kind(number: int) -> Fort:
         raise game_tables.DataError(f"There is no fort {number}, or the game's table of forts was not found.")
     months, gold, places, more, share = struct.unpack_from("<5h", d, start + (number - 1) * ROW)
     grows, = struct.unpack_from("<h", d, start + (number - 1) * ROW + 16)
-    return Fort(months, gold, places, 1 + more / 100, share / 100, grows)
+    ice = d[start + (number - 1) * ROW + 22] & 8 > 0
+    return Fort(months, gold, places, 1 + more / 100, share / 100, grows, ice)
 
 
 @lru_cache(None)

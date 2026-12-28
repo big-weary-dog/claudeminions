@@ -224,6 +224,16 @@ class Kind:
         return _named(self.values)
 
     @property
+    def stands_up(self) -> bool:
+        """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
+        return self.abilities.get("extralives", 0) > 0
+
+    @property
+    def endures(self) -> float:
+        """The health that has to be taken from it before it stays down."""
+        return self.health * (1 + self.stands_up)
+
+    @property
     def weapons(self) -> list[str]:
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
         ids = _read("10h", _units() + self.number * UNIT + WEAPONS_AT)
@@ -781,6 +791,7 @@ class Site:
     home_troops: tuple[int, ...]    # only the nation whose capital it is
     home_commanders: tuple[int, ...]
     throne: int = 0                 # ascension points for whoever claims it; 0 if it is no throne
+    arms: int = 0                   # resources a month
 
 
 @lru_cache(None)
@@ -796,7 +807,7 @@ def site(number: int) -> Site:
     return Site(number, name, PATHS[path] if path < 10 else "", level,
                 {p: sum(has[i + 1]) for i, p in enumerate(PATHS[:9]) if has[i + 1]}, sum(has[659]),
                 tuple(has[11]), tuple(has[12]), tuple(has[29]), tuple(has[30]),
-                sum(has[277]) if has[276] else 0)
+                sum(has[277]) if has[276] else 0, sum(has[14] + has[384]))        # 384 is a mine's
 
 
 @dataclass(frozen=True)
@@ -820,6 +831,21 @@ class Nation:
     def surcharge(self) -> int:
         """How much more mercenaries ask of it than of others, in percent."""
         return sum(v for k, v in self.values if k == 271)
+
+    @property
+    def fort_arms(self) -> int:
+        """By how many hundredths its forts raise the resources of their own land: Ulm's."""
+        return sum(v for k, v in self.values if k == 136)
+
+    @property
+    def cave_arms(self) -> int:
+        """And how much more on top of that in a cave."""
+        return sum(v for k, v in self.values if k == 312)
+
+    @property
+    def temple_holy(self) -> int:
+        """How many holy points each of its temples adds: one in Ind and Piconye."""
+        return sum(v for k, v in self.values if k == 427)
 
     @property
     def lives_on_sacrifice(self) -> bool:

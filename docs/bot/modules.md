@@ -59,16 +59,16 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/swappable_parts.py` | (the registry of parts and versions) |
 | `decisions/temperament.py` | What a player is like |
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
-| `decisions/budget.py` | How much each kind of buying may have |
+| `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
-| `decisions/fort_soldiers.py` | Soldiers in forts, and gold left over |
+| `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |
 | `decisions/choose_soldiers.py` | Which soldiers a land raises |
-| `decisions/local_recruits.py` | Soldiers raised among conquered people |
 | `decisions/local_guards.py` | Province defence |
 | `decisions/mercenaries.py` | Which mercenaries to hire |
 | `decisions/building.py` | Forts and laboratories: where, when, who |
 | `decisions/assign_leaders.py` | Who leads whom, and when to hire a captain |
+| `decisions/merge_armies.py` | Which small armies go over to the captain beside them, and so free their own |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
 | `decisions/win_chances.py` | Which forecast to go by |

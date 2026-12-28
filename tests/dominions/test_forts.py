@@ -7,6 +7,7 @@ from claudeminions.bot.decisions import hire_commanders
 from claudeminions.bot.questions import land_production
 from claudeminions.dominions import fort_types, game_tables
 from claudeminions.dominions.install import find_install
+from claudeminions.dominions.order_file import Given, Province
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 
@@ -52,11 +53,12 @@ FRIAR, SMITH = 148, 325             # one place, and two
 
 
 def fort_month(monkeypatch, fort):
-    """A function that lets a fort hire whoever is wanted, month after month, once somebody else has hired *before*. It gives who was ordered, and the game raises them as we saw it."""
-    queue, memory = [], {}
+    """A function that lets a fort hire whoever is wanted, month after month, once somebody else has hired *before*. It gives who was ordered, and the land."""
+    here = Province(1, "", [], [])
+    queue = here.commanders
 
     def month(*picks, gold=5000, before=()):
-        f = SimpleNamespace(gold=gold, turn=3, provinces={1: SimpleNamespace(commanders=queue)})
+        f = SimpleNamespace(gold=gold, turn=3, provinces={1: here})
         ordered = []
         queue.extend((k, 1) for k in before)
 
@@ -66,56 +68,60 @@ def fort_month(monkeypatch, fort):
             ordered.extend(new)
             f.gold -= 100
             return True
-        m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory=memory, do=do)
+        m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory={}, do=do)
         monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
         monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks[len(ordered):]])
         hire_commanders.commander(m, 1)
         return ordered
-    return month, queue, memory
+    return month, here
 
 
 @pytest.mark.parametrize("fort, picks, hired", [
     (3, [FRIAR] * 3, 2), (4, [FRIAR] * 3, 3), (1, [FRIAR] * 3, 1), (3, [SMITH] * 3, 1), (1, [SMITH] * 3, 1), (4, [SMITH] * 3, 2), (3, [FRIAR, SMITH], 2)])
 def test_a_fort_hires_until_its_places_are_used(monkeypatch, fort, picks, hired):
-    month, _, memory = fort_month(monkeypatch, fort)
+    month, _ = fort_month(monkeypatch, fort)
     assert month(*picks) == picks[:hired]
-    assert memory["begun"]["1"] == max(0, sum(game_tables.kind(k).place for k in picks[:hired]) - fort_types.kind(fort).places)
 
 
 def test_who_was_begun_takes_only_what_is_missing(monkeypatch):
     """Seen in a hosted game: a captain and a mage ordered together, another captain the month after, and in the third month all three were there."""
-    month, queue, memory = fort_month(monkeypatch, 3)
+    month, here = fort_month(monkeypatch, 3)
     assert month(FRIAR, SMITH) == [FRIAR, SMITH]
-    del queue[0]                                                            # the captain has come
-    assert month(FRIAR, FRIAR) == [FRIAR] and not memory["begun"]["1"]
-    queue.clear()
+    del here.commanders[0]                                                  # the captain has come
+    here.begun = Given(points=1), Given()
+    assert month(FRIAR, FRIAR) == [FRIAR]
+    here.commanders.clear()
     assert month(SMITH, FRIAR) == [SMITH]
 
 
 def test_a_palisade_raises_a_mage_in_two_months(monkeypatch):
-    month, _, _ = fort_month(monkeypatch, 1)
-    assert month(SMITH, SMITH) == [SMITH] and month(SMITH) == []
+    month, here = fort_month(monkeypatch, 1)
+    assert month(SMITH, SMITH) == [SMITH]
+    here.begun = Given(points=1), Given()
+    assert month(SMITH) == []
 
 
 @pytest.mark.parametrize("fort, hired", [(0, 0), (1, 0), (3, 1), (4, 2)])
 def test_whom_somebody_else_has_ordered_takes_a_place(monkeypatch, fort, hired):
     """Also in a land without a fort, where a laboratory hires mages: scouts and builders are hired before them, and in a court game whoever holds the land hires too."""
-    month, queue, _ = fort_month(monkeypatch, fort)
+    month, here = fort_month(monkeypatch, fort)
     for _ in range(2):
         assert month(*[FRIAR] * 3, before=[FRIAR]) == [FRIAR] * hired
-        queue.clear()
+        here.commanders.clear()
     assert month(FRIAR) == [FRIAR]
 
 
-@pytest.mark.parametrize("queue, begun, taken", [([], 0, 0), ([], 1, 0), ([2], 1, 1), ([2, 1], 1, 2), ([2, 1], 0, 3), ([1, 1], 2, 2)])
-def test_a_queue_takes_what_is_still_missing(queue, begun, taken):
-    """The last: three were ordered where one a month is raised, and two are left."""
-    assert hire_commanders.taken(queue, begun) == taken
+@pytest.mark.parametrize("queue, got, free", [([], 0, 2), ([SMITH], 1, 1), ([SMITH, FRIAR], 1, 0), ([SMITH, FRIAR], 0, -1), ([FRIAR, FRIAR], 0, 0), ([FRIAR], 1, 2)])
+def test_a_queue_leaves_the_places_that_nobody_still_needs(queue, got, free):
+    """The last has his place already and waits for resources."""
+    here = Province(1, "", [(k, 100) for k in queue], [], (Given(points=got), Given()))
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={1: here}), reports={1: SimpleNamespace(fort=3)})
+    assert land_production.free_places(view, 1) == free
 
 
 def test_nobody_is_hired_without_gold(monkeypatch):
-    month, _, memory = fort_month(monkeypatch, 4)
-    assert month(FRIAR, FRIAR, FRIAR, gold=110) == [FRIAR] and not memory["begun"]["1"]
+    month, _ = fort_month(monkeypatch, 4)
+    assert month(FRIAR, FRIAR, FRIAR, gold=110) == [FRIAR]
 
 
 # what the game charged in staged months: a laboratory, a temple, a temple in a forest, a new fort and raising a palisade

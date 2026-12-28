@@ -118,7 +118,7 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
     month, home = land_production.means(view, view.home), view.home
-    lot = choose_soldiers.greedy(view, home, view.orders.gold, have=month)
+    lot = choose_soldiers.best_lot(view, home, view.orders.gold, have=month)
     view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
     spare = land_production.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
@@ -181,7 +181,7 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
 @hosted
 def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
     view = Match.create(tmp_path / "game", world, seats=[61], seed=2).view()
-    lot = choose_soldiers.greedy(view, view.home, view.orders.gold)
+    lot = choose_soldiers.best_lot(view, view.home, view.orders.gold)
     assert sum(n for k, n in lot.items() if game_tables.kind(k).sacred) >= 1
 
 
