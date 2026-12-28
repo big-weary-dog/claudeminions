@@ -15,7 +15,8 @@
 
 All nations have an imprisoned god, see docs/bot/trying-changes.md. scripts/tune_bot.py searches for better numbers by itself.
 `ab` plays every start twice. Half the nations have set-up --a and half --b, and in the second game they swap, so each nation is compared with
-itself in the same place. What is not named stays as it is today. The results are kept as TAG_a and TAG_b, for `show` and `idle`.
+itself in the same place. What is not named stays as it is in every test game: today's bot, without mercenaries.
+The results are kept as TAG_a and TAG_b, for `show` and `idle`.
 Always compare the same maps and seeds: one lucky nation moves an average more than most ideas do.
 
 The win rule is given before playing and is kept with the run. `--win top=1.0`: the second set-up wins if the top half ends with at least
@@ -117,7 +118,7 @@ def games(args, a: dict, b: dict, swaps: tuple[bool, ...] = (False,), enough=Non
 def keep(tag: str, dials: dict, done: list[dict], lost: list[dict], **more) -> None:
     """*lost* are the starts that gave no game. More is kept as it is: "rule", "mixed", "stopped"."""
     OUT.mkdir(parents=True, exist_ok=True)
-    write_whole(OUT / f"{tag}.json", json.dumps({"dials": dials, **more, "games": done, "lost": lost}))
+    write_whole(OUT / f"{tag}.json", json.dumps({"dials": measured_game.STANDARD | dials, **more, "games": done, "lost": lost}))
 
 
 def run(args) -> None:
@@ -143,14 +144,13 @@ def rule_of(args) -> dict:
 
 def differ(a: dict, b: dict) -> set[str]:
     """What two set-ups do not have in common."""
-    a, b = ({**measured_game.STANDARD, **x} for x in (a, b))
     return {k for k in a | b if setting(tuned(STEWARD, a), k) != setting(tuned(STEWARD, b), k)}
 
 
 def ab(args) -> None:
     a, b, one, two, waiting, lost, rule = dict(args.a), dict(args.b), [], [], {}, [], rule_of(args)
     plan, settled, enough, stopped = [(Path(m).name, s) for m, s in starts(args)], {}, Event(), None
-    if not differ(a, b):
+    if not differ(measured_game.STANDARD | a, measured_game.STANDARD | b):
         sys.exit("Both set-ups are the same.")
     tags = [f"{args.tag}_a", f"{args.tag}_b"]
 
@@ -369,7 +369,7 @@ def main() -> None:
         if does is run:
             p.add_argument("--set", **some, help="another version of a part, or a number from claudeminions/bot/bot_settings.py")
         else:
-            p.add_argument("--a", **some, help="the first set-up, today's bot if left out")
+            p.add_argument("--a", **some, help="the first set-up, today's bot without mercenaries if left out")
             p.add_argument("--b", **some, help="the second one")
             p.add_argument("--win", type=amount, metavar="NAME=GAIN", help="the measure that decides, and the gain that counts, like top=1.0")
             p.add_argument("--keep", nargs="*", type=amount, default=[], metavar="NAME=MOST", help="what must not get worse, and by how much at most")
