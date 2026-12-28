@@ -81,6 +81,7 @@ class Ground(NamedTuple):
     """Where the fight is. Terrain is not in here, because nobody has measured yet what it does."""
     nation: bool = False        # the land of another nation, and not of independents
     dominion: int = 1           # 1 our god's, as usual where a bot attacks, 0 nobody's, -1 another god's
+    holders: bool = False       # that other god is the one of the nation that holds the land, and not a third
 
 
 GROUND = Ground()
@@ -205,8 +206,9 @@ def morale(side: Force, ground: Ground = GROUND, defending: bool = False) -> dic
     drawn up as decisions/formations.py does it. Independents stand one squad to a type, shared out among their chiefs."""
     men, chiefs = {}, {}
     for g in side:
-        lot = chiefs if g.chief else men
-        lot[g.kind] = lot.get(g.kind, 0) + g.count
+        if g.count > 0:
+            lot = chiefs if g.chief else men
+            lot[g.kind] = lot.get(g.kind, 0) + g.count
     return _morale(tuple(men.items()), tuple(chiefs.items()), ground, defending)
 
 
@@ -214,8 +216,8 @@ def morale(side: Force, ground: Ground = GROUND, defending: bool = False) -> dic
 def _morale(men: tuple, chiefs: tuple, ground: Ground, defending: bool) -> dict[tuple[int, bool], float]:
     here = ground.dominion
     if defending:                                                           # what another god's dominion does to independents nobody has measured
-        here = 1 - (ground.dominion if ground.nation else max(0, ground.dominion))
-    leaders = [(k, n) for k, n in chiefs if n > 0] or [(LEADER, 1)]
+        here = 1 + (1 if ground.holders else -abs(ground.dominion) if ground.nation else -max(0, ground.dominion))
+    leaders = chiefs or ((LEADER, 1),)
     heads = sum(n for _, n in leaders)
     out = {(k, True): squad_morale.alone(k, here) for k, _ in chiefs}
     if defending and not ground.nation:

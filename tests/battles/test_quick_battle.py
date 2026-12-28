@@ -84,6 +84,20 @@ def test_our_dominion_makes_us_braver_and_independents_less_so(kind):
     assert there == here + 1 and them == us - 1
 
 
+def test_a_nation_is_braver_in_its_own_dominion_than_in_that_of_a_third():
+    own, third, nobodys, ours = (quick_battle.morale(army(HEAVY, 20), quick_battle.Ground(True, *god), True)[HEAVY, False]
+                                 for god in ((-1, True), (-1, False), (0,), (1,)))
+    assert own == nobodys + 1 and third == ours == nobodys - 1
+
+
+def test_a_type_with_nobody_left_changes_nothing():
+    side = army(HEAVY, 20)
+    for more in ([troops(ARCHER, 0)], [chief(162, 0)]):
+        for defending in (False, True):
+            assert quick_battle.morale([*side, *more], defending=defending) == quick_battle.morale(side, defending=defending)
+    assert quick_battle.morale([troops(HEAVY, 0)], defending=True) == {}
+
+
 def test_a_leader_of_a_hundred_gives_more_than_one_of_fifty():
     fifty, hundred = (quick_battle.morale([troops(HEAVY, 20), chief(k)]) for k in (LEADER, 162))
     assert hundred[HEAVY, False] == fifty[HEAVY, False] + 1

@@ -44,9 +44,12 @@ class Army:
 def ground(view, land: int) -> Ground:
     """Whose dominion a land has. Our own always shows; another god's only to our priests, so elsewhere it counts as nobody's."""
     now, holder = view.reports.get(land), view.holders.get(land) or 0
+    nation = holder > INDEPENDENTS
     if not now:
-        return Ground(holder > INDEPENDENTS)
-    return Ground(holder > INDEPENDENTS, 0 if not now.strength else 1 if now.faith == view.orders.nation else -1)
+        return Ground(nation)
+    if not now.strength:
+        return Ground(nation, 0)
+    return Ground(nation, 1 if now.faith == view.orders.nation else -1, nation and now.faith == holder)
 
 
 @dataclass
