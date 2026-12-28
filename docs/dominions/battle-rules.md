@@ -106,8 +106,9 @@ How far this is checked:
 | Repel | yes, with the point of damage and the wear on who repels* |
 | Encumbrance of its own and of armour* | yes; before, 1 for everybody and the armour. Mounts share the fatigue of the rider: different |
 | Lances | yes, measured |
+| Fliers sent at the commanders go for the closest enemy once they have landed* | yes, see [Fliers](#fliers) |
 | Attacks of one soldier at several foes | no: all at one |
-| Missiles | yes, spread by the manual*. About 1.7 times too many die of them: not settled |
+| Missiles | yes, landing at once and straying too far*, see [Arrows](#arrows). Before contact they do 0.62 times (0.54 to 0.74) the logged harm. With the time in the air and the limit found in the log it is 1.25 times, but 3.8 times for giants of size 6 where it was 1.26; the cause was not found, so that is left out (pull request 69) |
 | Trampling, displacing of the small by the large | yes; no |
 | Squads tested, the check itself, army below half and a quarter | yes*; before, only those alone and commanders were tested below half |
 | Morale by leader, squads, standard, mounts, ground* | yes, from `squad_morale.py`. Fear, rage, blessings, experience: no |
@@ -127,6 +128,10 @@ How far this is checked:
   Then they wait 250 to 500 ticks. (From 12 recorded fights.)
 - Only about half to two thirds strike in the round they land, the rest in the next. Why is not settled; probably those in the outer ring,
   or whose target is already dead, have used up the round.
+- Once they have landed and strike, the order is gone, and with it the commanders: the log says "Removing flyatt order", and from then on they go for the
+  closest enemy. In 163 of 168 logged fights with fliers the order was dropped, in 134 of them within 2,000 ticks of their first blow. Of 640 searches
+  for a new foe after that, 25 ended at a commander. So they do not fly on to the next one, and a garrison with a chief left fights on.
+  Seen only for fliers sent at the commanders. The simulator takes the same for other targets, and for a whole mixed squad once one flier has landed: not checked.
 - Garrison soldiers turn on fliers that have landed.
 
 ## Independent commanders
@@ -220,6 +225,12 @@ From 14,595 logged shots, at about 25 foes.
   there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
 - Everybody who shoots takes the enemy nearest to him, not one of the squad that his own squad goes for (C'tis: 186 shots a fight at the
   Runners in front; 175 when reckoned so, 81 when the whole squad aims at one squad).
+- A missile strays at most 1.25 squares times distance / precision (above 10 precision counts double), each way. Mostly it is less: at targets of
+  one single unit the usual deviation is 0.46 of that limit (31 volleys), about what two dice give (0.41). The simulator takes the limit for the
+  usual deviation.
+- It is in the air for a while: 5% of a round from weapons that reach up to 10 squares, 10% from those that reach 11 to 15, 25% from 21 squares
+  on (nothing seen in between). It comes down where the target stood when it was shot, not where it has gone since (449 logged groups of shots).
+- In the log the horse of a mounted archer repeats each shot of its rider as "fired 0". That is no missile.
 - An arrow that lands does about the damage that weapon and protection say on paper.
 - Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
 

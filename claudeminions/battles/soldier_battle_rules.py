@@ -136,6 +136,8 @@ class Field:
                 self._land(man, foe)        # all of them round the one they set out for, though he be dead by now
                 if not self._beside(man):
                     return BLOW             # who comes down out of reach has spent the round
+                if self.rules.landed and squad.target != "closest":
+                    squad.target, squad.aim = "closest", None
         x, theirs = man.x, self.columns[1 - man.side]
         if (theirs[x] or theirs[x + 1] or theirs[x - 1]) and (near := self._beside(man)):
             foe = near if near.up else None

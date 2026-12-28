@@ -67,6 +67,21 @@ def test_fliers_come_down_around_the_one_they_set_out_for():
         assert max(abs(man.x - foe.x), abs(man.y - foe.y)) == 1
 
 
+@pytest.mark.parametrize("rules, target", [(GAME, "closest"), (RULES, "commanders")])
+def test_fliers_forget_the_commanders_once_they_strike(rules, target):
+    flier = next(k for k in range(1, 4000) if game_tables.kind(k).flies and game_tables.kind(k).leads and not game_tables.kind(k).rides)
+    plan = [((body(flier), 0, "fly and attack", "commanders", False, 0, True), [(10 + i, 10) for i in range(8)]),
+            ((body(HEAVY), 1, "attack", "closest", False, 0, False), [(80, 10 + i) for i in range(5)]),
+            ((body(LEADER), 1, "stay behind troops", "closest", True, 0, False), [(90, 40)])]
+    field = Field(plan, Dice(1), rules)
+    company, scout = field.squads[0], field.squads[0].men[0]
+    assert company.target == "commanders"
+    field._act(scout)
+    field.now = BLOW
+    field._act(scout)
+    assert company.target == target
+
+
 def test_a_few_lose_heart_as_soon_as_one_is_hurt_and_many_do_not():
     squad = Company(body(HEAVY), 0, "attack", "closest", False, 0, False)
     squad.many, squad.hurt = 20, 1

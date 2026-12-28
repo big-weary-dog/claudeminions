@@ -33,11 +33,12 @@ class Rules:
     places: bool = False            # a blow meets a place of the body within reach, armour can fail, shields break, own encumbrance tires
     herd: bool = False              # a squad keeps going for the enemy closest to its first soldier; otherwise whoever is close picks their own
     wild: bool = False              # the undisciplined take no orders and no formation, unless their leader has them on a tight rein
+    landed: bool = False            # fliers who came down beside the enemy forget whom they were sent at and go for the closest
     hearts: bool = False            # the morale of squad_morale.py, and the whole army is tested every round once half of it is gone
 
 
 RULES = Rules()
-GAME = Rules(hold=2 * BLOW, mixed=True, ordered=True, places=True, herd=True, wild=True, hearts=True)
+GAME = Rules(hold=2 * BLOW, mixed=True, ordered=True, places=True, herd=True, wild=True, landed=True, hearts=True)
 
 
 class Half(NamedTuple):
