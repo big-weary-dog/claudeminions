@@ -1,10 +1,11 @@
 """What recorded fights have taught about types of soldiers, on top of the rules.
 
-    lessons = Lessons.read()                # lessons.json, made by scripts/learn_unit_lessons.py. Nobody writes into it by hand
+    lessons = Lessons.read()                # learned/unit_lessons.json. Nobody writes into it by hand
     lessons(ours, theirs)                   # a logarithm to add to the odds, 0 where we have learned nothing
 
 Each type has a number: how much better, or worse, an army of nothing else does than the rules say. In a mixed army it counts by its share of
-the gold. A type with few fights has a number close to 0. How the numbers are learned and judged is in learn_unit_lessons.py.
+the gold. A type with few fights has a number close to 0. How the numbers are learned and judged is in
+bot_lab/learn_unit_lessons.py, from recorded attacks, and then bot_lab/learn_staged_fights.py, from staged fights on top of that.
 """
 from __future__ import annotations
 

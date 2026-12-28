@@ -49,7 +49,7 @@ import random
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -94,6 +94,7 @@ class Attack:
     month: int
     land: int
     won_then: bool | None       # how it ended in the game, if it was made
+    told: Sequence = field(default=(), compare=False)       # whom the bot reckoned with, as (type, number, whether a leader)
 
 
 def laid_out(men: dict[int, int], leaders: Sequence[int], types: int = HEAD) -> Army | None:
@@ -274,7 +275,7 @@ def _of(game: dict, name: str, roads: dict[int, set[int]], left_out: Counter) ->
                     noted, bot = False, TAUGHT(ours, known[land]).win
                     why = _why(force, land, bot, month, land in aims)
                 yield Attack(army.key, foe.key, round(bot, 3), round(KNOWN(ours, truth).win, 3), MADE if made else REFUSED, why, noted, helpers,
-                             name, nation, month, land, bool(f["won"]) if made else None)
+                             name, nation, month, land, bool(f["won"]) if made else None, [(g.kind, g.count, g.chief) for g in known[land]])
 
 
 def pool(files: Iterable[Path], maps: Path) -> tuple[list[Attack], Counter]:

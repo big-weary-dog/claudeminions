@@ -1,8 +1,10 @@
 """Makes the two tables behind the odds calculator from recorded fights, and says what each half is worth. Plays nothing.
 
     python scripts/learn_odds.py ../*/out               judges only
-    python scripts/learn_odds.py ../*/out --write       and writes claudeminions/battles/learned/scouting.json (who stands there) and known.json (who wins)
+    python scripts/learn_odds.py ../*/out --write       and writes claudeminions/battles/learned/scouting.json (who stands there) and unit_lessons_for_odds.json
+                                                        (who wins)
 
+That starts both tables anew. Run scripts/learn_staged_fights.py after it, or what staged fights had taught about who wins is lost.
 Folders as in scripts/score_parts.py. Every fight is judged by tables made without all games from the same start. claudeminions/bot_lab/learn_odds.py does the work.
 """
 from __future__ import annotations
@@ -22,7 +24,7 @@ import numpy as np  # noqa: E402
 
 from claudeminions.battles.battle_forecast import taught  # noqa: E402
 from claudeminions.bot.questions import scouting  # noqa: E402
-from claudeminions.bot_lab import learn_odds, learn_unit_lessons  # noqa: E402
+from claudeminions.bot_lab import learn_odds, learn_staged_fights, learn_unit_lessons  # noqa: E402
 from claudeminions.bot_lab.part_scores import table  # noqa: E402
 
 LOOKS = (1, 1), (2, 2), (3, 3), (4, 6), (7, 99)
@@ -72,7 +74,10 @@ def write(cases: list, x: learn_unit_lessons.Sums, told: list[learn_odds.Told], 
         true = [c._replace(guess=c.truth) for c in rivals]
         lessons.about["curve"]["nations"] = learn_unit_lessons.against_nations(taught(lessons), true, learn_unit_lessons.Sums(others.truth, others.truth))
     lessons.about["made from"] = f"the true garrisons of {len(cases)} attacks on independents and {len(rivals)} on nations, by scripts/learn_odds.py"
-    lessons.write(ROOT / "claudeminions/battles/learned/unit_lessons_for_odds.json")
+    path = ROOT / "claudeminions/battles/learned/unit_lessons_for_odds.json"
+    warning = learn_staged_fights.left_out(path)
+    lessons.write(path)
+    print(warning)
     rows = learn_odds.garrisons_met(t.fight for t in told)
     about = f"garrisons in {len(told)} recorded attacks, by the two names a scout gives, by scripts/learn_odds.py"
     lines = ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows)

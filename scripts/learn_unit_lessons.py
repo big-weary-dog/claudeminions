@@ -3,6 +3,7 @@
     python scripts/learn_unit_lessons.py ../*/out                  judges only
     python scripts/learn_unit_lessons.py ../*/out --write          and writes claudeminions/battles/learned/unit_lessons.json
 
+That starts the table anew. Run scripts/learn_staged_fights.py after it, or what staged fights had taught is lost.
 Folders as in scripts/score_parts.py. Every fight is judged by a table made without it, once without all games from the same start and once without
 all games of the same nation. How the table is learned is in claudeminions/bot_lab/learn_unit_lessons.py.
 """
@@ -21,7 +22,8 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 import numpy as np  # noqa: E402
 
 from claudeminions.battles.battle_forecast import taught  # noqa: E402
-from claudeminions.bot_lab import learn_unit_lessons  # noqa: E402
+from claudeminions.battles.unit_lessons import TABLE  # noqa: E402
+from claudeminions.bot_lab import learn_staged_fights, learn_unit_lessons  # noqa: E402
 from claudeminions.bot_lab.part_scores import table  # noqa: E402
 
 BANDS = (0, 0.1, 0.3, 0.4, 0.6, 0.72, 0.9, 1)
@@ -62,7 +64,9 @@ def main() -> None:
     print("with lessons:   ", lessons.about, len(lessons.table), "types")
     if args.write:
         lessons.about["made from"] = f"{len(lot)} attacks on independents and {len(rivals)} on nations, by scripts/learn_unit_lessons.py"
+        warning = learn_staged_fights.left_out(TABLE)
         lessons.write()
+        print(warning)
 
 
 if __name__ == "__main__":

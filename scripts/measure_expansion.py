@@ -43,11 +43,11 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # numpy sets aside
 
 import numpy as np  # noqa: E402
 
-from claudeminions.battles import battle_forecast  # noqa: E402
+from claudeminions.battles import battle_forecast, quick_battle  # noqa: E402
 from claudeminions.bot.decisions.swappable_parts import PARTS  # noqa: E402
 from claudeminions.bot.decisions.temperament import STEWARD, setting, tuned  # noqa: E402
 from claudeminions.bot_lab import measured_game, soldier_trace  # noqa: E402
-from claudeminions.bot_lab.part_scores import table  # noqa: E402
+from claudeminions.bot_lab.part_scores import fights as part_fights, table  # noqa: E402
 from claudeminions.dominions import game_limit, game_tables, pretender  # noqa: E402
 from claudeminions.dominions.hosted_game import write_whole  # noqa: E402
 
@@ -328,15 +328,21 @@ def losses(tags: list[str]) -> None:
     share = lambda x: sum(x["fell"].values()) / max(1, sum(x["ours"].values()))                                     # noqa: E731
     won, lost = (sorted((x for x in fights if bool(x["won"]) is w), key=lambda x: x["odds"]) for w in (True, False))
     print(f"{len(won)} attacks won, {len(lost)} lost; a lost one costs {mean(map(share, lost)) if lost else 0:.0%} of the army")
-    odds, dead = np.array([x["odds"] for x in won]), np.array([share(x) for x in won])
-    fits = {(d, e): ((np.minimum(battle_forecast.MOST, d / odds ** e) - dead) ** 2).sum() for d in np.arange(.08, .30, .01) for e in np.arange(0, 1.55, .05)}
-    d, e = min(fits, key=fits.get)
-    now, fit = battle_forecast.TAUGHT.curve, replace(battle_forecast.TAUGHT.curve, dead=float(d), ease=float(e))
-    print(f"best numbers: dead={d:.2f} ease={e:.2f}\n  odds  fights  died  expected  best")
-    for part in np.array_split(np.arange(len(won)), 8):
-        if len(part):
-            says = lambda c: mean(c.toll(o) for o in odds[part])                                                     # noqa: E731
-            print(f"  {odds[part].mean():4.2f}  {len(part):6}  {dead[part].mean():4.0%}  {says(now):8.0%}  {says(fit):4.0%}")
+    if not won:
+        return
+    odds, dead, men = (np.array(x) for x in zip(*((x["odds"], share(x), quick_battle.men(part_fights.met(x).ours)) for x in won)))
+    now, size = battle_forecast.TAUGHT.curve, men / battle_forecast.MEN
+    fits = {(d, e, s): ((np.minimum(now.most, d / odds ** e * size ** s) - dead) ** 2).sum()
+            for d in np.arange(.08, .41, .02) for e in np.arange(0, 1.65, .1) for s in np.arange(0, .41, .05)}
+    d, e, s = map(float, min(fits, key=fits.get))
+    fit = replace(now, dead=d, ease=e, size=s)
+    print(f"best numbers: dead={d:.2f} ease={e:.2f} size={s:.2f}")
+    for name, by in (("odds", odds), ("men", men)):
+        print(f"  {name:>5}  fights  died  expected  best")
+        for part in np.array_split(np.argsort(by, kind="stable"), 8):
+            if len(part):
+                says = lambda c: mean(c.toll(*x) for x in zip(odds[part], men[part]))                                # noqa: E731
+                print(f"  {by[part].mean():5.2f}  {len(part):6}  {dead[part].mean():4.0%}  {says(now):8.0%}  {says(fit):4.0%}")
 
 
 def amount(text: str) -> tuple[str, float]:

@@ -1,6 +1,6 @@
 {
   "blend": {"added": 0.72, "edge": 0.061, "shift": -0.2},
-  "curve": {"even": 0.751, "steep": 3.576, "few": 0.179, "nations": 0.38, "dead": 0.24, "ease": 0.8, "size": 0.1, "beaten": 0.6, "spared": 0.4},
+  "curve": {"even": 0.751, "steep": 3.576, "few": 0.179, "nations": 0.38, "dead": 0.24, "ease": 0.8, "most": 0.5, "size": 0.1, "beaten": 0.6, "spared": 0.4},
   "made from": "30796 attacks on independents and 89 on nations, by scripts/lessons.py; then 1400 staged fights, by scripts/learn_staged_fights.py",
   "lessons": [
     {"side": "garrison", "what": "6 leaders or more", "name": "6 leaders or more", "worth": -0.449, "fights": 245},

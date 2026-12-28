@@ -1,6 +1,6 @@
 {
   "blend": {"added": 0.72, "edge": 0.082, "shift": -0.313},
-  "curve": {"even": 0.789, "steep": 4.323, "few": 0.13, "nations": 0.543, "dead": 0.26, "ease": 1.1, "size": 0.2, "beaten": 0.58, "spared": 0.5},
+  "curve": {"even": 0.789, "steep": 4.323, "few": 0.13, "nations": 0.543, "dead": 0.26, "ease": 1.1, "most": 0.5, "size": 0.2, "beaten": 0.58, "spared": 0.5},
   "made from": "the true garrisons of 30796 attacks on independents and 89 on nations, by scripts/odds_learn.py; then 4797 staged fights, by scripts/learn_staged_fights.py",
   "lessons": [
     {"side": "garrison", "what": "6 leaders or more", "name": "6 leaders or more", "worth": -0.225, "fights": 272},

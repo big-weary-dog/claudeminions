@@ -72,4 +72,4 @@ def test_blend_and_curve_say_what_the_weights_say():
 
 def test_a_won_fight_costs_less_the_better_the_odds_and_never_too_much():
     c = Curve(dead=0.2, ease=0.5)
-    assert [round(c.toll(o), 3) for o in (0.1, 1, 4)] == [battle_forecast.MOST, 0.2, 0.1]
+    assert [round(c.toll(o), 3) for o in (0.1, 1, 4)] == [c.most, 0.2, 0.1]

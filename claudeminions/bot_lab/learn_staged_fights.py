@@ -9,7 +9,8 @@ The new numbers are pulled to 0, so a type with few fights keeps nearly its old 
 learns from the scouts' reports, and only from fights drawn evenly by what it says itself: fights drawn by the true garrison hide how well a report tells
 strong from weak. What an attack costs is learned after that, by the new odds and the size of the army.
 
-It starts from the tables that are there, so running it twice on the same fights counts them twice.
+It starts from the tables that are there, so running it twice on the same fights counts them twice. scripts/learn_unit_lessons.py and scripts/learn_odds.py start
+them anew from recorded attacks, without staged fights: run this after them.
 """
 from __future__ import annotations
 
@@ -24,13 +25,14 @@ from typing import NamedTuple
 import numpy as np
 
 from ..battles import quick_battle
-from ..battles.battle_forecast import MEN, MOST, RAW, Curve, Forecast
+from ..battles.battle_forecast import MEN, RAW, Curve, Forecast
 from ..battles.unit_lessons import Lesson, Lessons, traits
 from .army_drills import Army, Garrison
 from .learn_unit_lessons import BASE, FEW, _ridge, shape
 
 PULL = 5.0                      # how hard the new numbers are pulled to 0. From 2 to 12 the forecast of unseen fights is nearly the same
 FOLDS = 10
+MOST = 0.5                      # no fight that we win is taken to cost a greater share
 
 
 class Fight(NamedTuple):
@@ -53,6 +55,13 @@ def read(path: Path, told: bool = False) -> list[Fight]:
         theirs = [(quick_battle.chief if chief else quick_battle.wild)(k, n) for k, n, chief in there]
         out.append(Fight(ours, theirs, bool(r["won"]), min(1.0, r["lost"]), f"{r['army']} against {r['foe']}"))
     return out
+
+
+def left_out(path: Path) -> str:
+    """What somebody must know who is about to put a table from recorded attacks alone in the place of this one."""
+    if "staged fights" not in Lessons.read(path).about["made from"]:
+        return ""
+    return f"WARNING: {Path(path).name} had learned from staged fights as well, and this one has not. Now run scripts/learn_staged_fights.py FIGHTS --write."
 
 
 def learn(lot: list[Fight], old: Forecast) -> Lessons:
@@ -108,4 +117,4 @@ def _costs(curve: Curve, odds: np.ndarray, size: np.ndarray, lost: np.ndarray, w
     steps = np.arange(0, 1.65, 0.1)
     dead, ease, big = min(product(np.arange(0.1, 0.41, 0.02), steps, np.arange(0, 0.41, 0.05)), key=lambda x: miss(*x))
     beaten, spared = min(product(np.arange(0.4, 0.81, 0.02), steps), key=lambda x: miss_beaten(*x))
-    return replace(curve, **{k: round(float(v), 2) for k, v in dict(dead=dead, ease=ease, size=big, beaten=beaten, spared=spared).items()})
+    return replace(curve, **{k: round(float(v), 2) for k, v in dict(dead=dead, ease=ease, most=MOST, size=big, beaten=beaten, spared=spared).items()})

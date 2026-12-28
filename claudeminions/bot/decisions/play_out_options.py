@@ -18,7 +18,6 @@ from functools import lru_cache
 from math import sqrt
 from statistics import mean, stdev
 
-from ...battles.battle_forecast import BEATEN
 from . import choose_attacks
 from .look_ahead import Road
 from .month import Month
@@ -71,13 +70,16 @@ class Course:
         whole = sum(self.costs[i] for i in who) or 1
         return who, whole, sum(many * self.costs[i] for i, many in h.men.items()) / whole
 
-    def fight(self, h: Host, land: int) -> tuple[float, float, float] | None:
-        """(gold the attack is worth, chance to win, share of them left after winning), asked once for each tenth of an army."""
+    def fight(self, h: Host, land: int) -> tuple[float, float, float, float] | None:
+        """(gold the attack is worth, chance to win, share of them left after winning, and after losing), asked once for each tenth of an army."""
         who, _, share = self.strength(h)
         key = who, land, max(round(share, 1), 0.1)
         if key not in self.fights:
-            found = self.road.band(who).fight(land, key[2])
-            self.fights[key] = found and (found[0], found[1], found[2] / key[2])
+            band = self.road.band(who)
+            if found := band.fight(land, key[2]):
+                _, odds, curve, _ = band.against(land)
+                found = found[0], found[1], found[2] / key[2], 1 - curve.wreck(odds * key[2])
+            self.fights[key] = found
         return self.fights[key]
 
     def value(self, h: Host, land: int) -> float:
@@ -238,14 +240,14 @@ class Paper:
         c, d = self.course, self.course.m.dials
         if land in self.ours or not (f := c.fight(h, land)):
             return
-        _, win, left = f
+        _, win, left, fled = f
         if fate(self.luck, land) < win:
             self.gold += c.value(h, land) * d.patience ** month
             self.won += 1
             self.ours.add(land)
             h.land = land
         else:
-            self.failed[land], left = max(win, self.failed.get(land, 0)), 1 - BEATEN
+            self.failed[land], left = max(win, self.failed.get(land, 0)), fled
         _, whole, share = c.strength(h)
         self.gold -= share * (1 - left) * whole * d.blood * d.patience ** month
         h.men = {i: many * left for i, many in h.men.items()}

@@ -168,6 +168,10 @@ def test_a_lost_battle_costs_men_and_brings_nothing(paper, monkeypatch):
     monkeypatch.setattr(play_out_options, "fate", lambda luck, land: 0.999)
     gold, won = c.play(0.0)
     assert won == 0 and gold < 0
+    host = play_out_options.Host(1, {0: 1.0})
+    fled = c.fight(host, 2)[3]
+    odds, curve = c.road.band(frozenset({0})).against(2)[1:3]
+    assert 0 < fled < 1 and fled == 1 - curve.wreck(odds)
 
 
 def test_who_attacks_from_two_lands_and_loses_is_back_in_ours(paper, monkeypatch):

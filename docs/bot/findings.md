@@ -264,9 +264,9 @@ Log loss of the fight played through alone, with its scale fitted on the other h
 | 1,536 fights in 24 lands | 0.577 | 0.525 |
 | 3,993 fights of seed 31 | 0.618 | 0.587 |
 
-**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. `TAUGHT`, the one in use, loses 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
+**At first little of it reached the finished forecast**, because its table and its blend had been learned with the old play. Both have been [learned anew since](#the-forecast-learned-anew-from-staged-fights), which gained far more than what follows. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still won far more often than said. `TAUGHT`, the one in use, lost 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
 
-**Flyers gain nothing:** in the 136 fights of seed 31 with flyers the played fight changes by -0.010 ± 0.019 and `KNOWN` by -0.017 ± 0.013. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
+**Flyers gained nothing from this:** in the 136 fights of seed 31 with flyers the played fight changed by -0.010 ± 0.019 and `KNOWN` by -0.017 ± 0.013. They were won 62% of the time; `KNOWN` said 47% before and 45% after. Since the new learning it says 58% for the flyers of the check, and 59% were won.
 
 ### All of a fort's places for commanders
 
@@ -482,6 +482,8 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 
 `TAUGHT` and `KNOWN` start from their old tables and learn the blend, the curve, a correction for each type and the cost of a fight from 4,797 staged fights (`scripts/learn_staged_fights.py`). Armies and garrisons come from 24 recorded games but never met there, the men are scaled, and the bot's own code draws them up. The old games were in Heat 3: only their armies, garrisons and scout reports are used, and all fights are on the mild stage.
 
+Of the 4,797, 1,400 were drawn evenly by `TAUGHT` from the scout's report, 1,400 evenly by `KNOWN` from the true garrison, and 1,997 are the usual arm of the [captain's second trial](#where-a-captain-goes-in-battle). `scripts/stage_fights_to_learn_from.py` draws and fights the first two kinds anew. They will not be the very same fights: those went by the middle of the old forecast and a first new one, the script goes by today's alone.
+
 **On the building fights, each foretold by a table that had not seen it.** This is not the check.
 
 | | Fights | Log loss before | Now | A new nation, left out whole |
@@ -500,10 +502,13 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 | | Fights | Won | Said before | Said now | Log loss before | Now | Gain |
 |---|---|---|---|---|---|---|---|
 | `TAUGHT`, from the scout's report | 1,397 | 57% | 53% | 54% | 0.578 | 0.539 | 0.039 ± 0.007 |
-| its flyers | 221 | 63% | 47% | 56% | 0.622 | 0.526 | 0.096 ± 0.021 |
+| its flyers, a third of our army or more | 221 | 63% | 47% | 56% | 0.622 | 0.526 | 0.096 ± 0.021 |
 | its riders, on either side | 330 | 58% | 48% | 57% | 0.574 | 0.522 | 0.052 ± 0.018 |
 | its Jotunheim | 160 | 59% | 52% | 55% | 0.538 | 0.504 | 0.033 ± 0.015 |
 | `KNOWN`, from the true garrison | 1,396 | 54% | 52% | 54% | 0.591 | 0.553 | 0.038 ± 0.007 |
+| its flyers | 247 | 59% | 44% | 58% | 0.671 | 0.597 | 0.074 ± 0.026 |
+| its riders | 318 | 58% | 50% | 56% | 0.612 | 0.528 | 0.085 ± 0.018 |
+| its Jotunheim | 165 | 53% | 52% | 52% | 0.581 | 0.550 | 0.031 ± 0.012 |
 
 - Of what it states at 75% and more, `TAUGHT` says 85% and 89% are won, `KNOWN` 86% and 85%. The share of gold lost is missed by 0.276 instead of 0.287, and 0.246 instead of 0.261.
 - **It tells nations apart now.** Over 18 nations said and won go together at 0.63, before at 0.21; with `KNOWN` 0.41, before -0.04.

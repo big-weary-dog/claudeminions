@@ -38,3 +38,10 @@ def test_a_large_army_loses_a_larger_share_and_a_close_defeat_a_smaller_one():
     assert c.toll(1, 10) < c.toll(1, 30) < c.toll(1, 90)
     assert c.wreck(1) < c.wreck(0.5) <= 1
     assert Curve().wreck(2) == Curve().beaten
+
+
+def test_a_table_from_recorded_attacks_alone_says_what_it_drops(tmp_path):
+    learned, plain = tmp_path / "learned.json", tmp_path / "plain.json"
+    learned.write_text('{"made from": "9 attacks; then 5 staged fights", "lessons": []}')
+    plain.write_text('{"made from": "9 attacks", "lessons": []}')
+    assert "learn_staged_fights.py" in learn_staged_fights.left_out(learned) and not learn_staged_fights.left_out(plain)

@@ -23,7 +23,6 @@ from .quick_battle import GROUND, Ground
 from .unit_lessons import Lessons
 
 MEN = 30                        # the odds hold for this many soldiers
-MOST = 0.5                      # no fight that we win costs a greater share
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle, whatever the odds: 636 staged fights
 
 
@@ -39,13 +38,15 @@ class Forecaster(Protocol):
 
 @dataclass(frozen=True)
 class Curve:
-    """From odds to the chance of winning. Fitted to recorded attacks: scripts/learn_unit_lessons.py prints the numbers for `RAW`, and writes those for `TAUGHT`."""
+    """From odds to the chance of winning. The numbers here are those for `RAW`, fitted to recorded attacks: scripts/learn_unit_lessons.py prints them.
+    `TAUGHT` and `KNOWN` have their own, written with their tables: see the end of this file."""
     even: float = 0.62          # odds at which half of our attacks are won
     steep: float = 2.15         # how fast that changes
     few: float = 0.26           # the same odds are worth less to fewer than `MEN` soldiers
     nations: float = 0.33        # and this much less against a nation
-    dead: float = 0.24          # the share of the army that dies in a fight won at even odds, never more than MOST
-    ease: float = 1.2           # how fast that falls as the odds rise. `scripts/measure_expansion.py losses` measures both
+    dead: float = 0.24          # the share of the army that dies in a fight won at even odds
+    ease: float = 1.2           # how fast that falls as the odds rise. `scripts/measure_expansion.py losses` measures both, and `size`
+    most: float = 0.25          # and no fight that we win costs a greater share
     size: float = 0.0           # how fast it grows with the army: a handful that wins loses a smaller share than a host at the same odds
     beaten: float = BEATEN      # the share that dies in a fight lost at even odds
     spared: float = 0.0         # how fast that falls as the odds rise
@@ -61,7 +62,7 @@ class Curve:
 
     def toll(self, odds: float, men: float = MEN) -> float:
         """The share of the army that dies in a fight we win."""
-        return min(MOST, self.dead / max(odds, 0.01) ** self.ease * (max(men, 1) / MEN) ** self.size)
+        return min(self.most, self.dead / max(odds, 0.01) ** self.ease * (max(men, 1) / MEN) ** self.size)
 
     def wreck(self, odds: float) -> float:
         """The share of the army that dies in a fight we lose."""
@@ -117,8 +118,10 @@ def _bodies(side: quick_battle.Force, times: Callable[[int], float]) -> dict[int
 
 RAW = Forecast()
 TAUGHT = taught(Lessons.read())
-# For armies known to a man: lessons and curve from true garrisons only, by scripts/learn_odds.py and then learn_staged_fights.py. `TAUGHT` learned from what scouts had said, so
-# its curve is flatter by the doubt about who stands there. Not among `FORECASTS`, because it would be too sure of itself about a scout's guess:
+# Both tables are made in two steps, in this order: from recorded attacks (scripts/learn_unit_lessons.py for `TAUGHT`, scripts/learn_odds.py for `KNOWN`), which
+# starts a table anew, and then from staged fights on top of that (scripts/learn_staged_fights.py, once for both).
+# `KNOWN` is for armies known to a man: lessons and curve from true garrisons only. `TAUGHT` learned from what scouts had said, so its curve is
+# flatter by the doubt about who stands there. `KNOWN` is not among `FORECASTS`, because it would be too sure of itself about a scout's guess:
 # questions/attack_odds.py asks it about every garrison that could be there, and averages.
 KNOWN = taught(Lessons.read(Path(__file__).parent / "learned" / "unit_lessons_for_odds.json"))
 FORECASTS: dict[str, Forecaster] = {"raw": RAW, "taught": TAUGHT}
