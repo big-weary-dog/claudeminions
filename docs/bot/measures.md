@@ -22,6 +22,21 @@ The headings below are the table's parts. Each [swappable part](trying-changes.m
 
 The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#attacks-that-the-bot-refused).
 
+### For whom the chance is wrong
+
+```
+python scripts/score_parts.py --said taught                                what the bot's forecast said of recorded attacks, against what was won
+python scripts/score_parts.py --said known --garrison true --fights 2000   another forecaster, told who really stood there, on so many attacks
+```
+
+An average that fits can hide a type that is always marked down. So this sorts the same attacks by our main type of soldier (the one with most of the gold), the size of our army in heads and in health (beasts and crews included, leaders not), the garrison's main type, nation, nation against garrison, and nation with the chance said.
+
+- Within each, those come first whose gap is greatest **beyond its margin**. The margin is two standard errors by start, and never less than dice would give. `!`: beyond it.
+- Under 30 attacks or 5 starts it judges nothing, and only names who is missing. **Read that line too**: a type nobody has fought with is one the forecast knows nothing about.
+- Many lines are looked at, so some are beyond their margin by luck. The table says about how many. One that stands out is a lead, to be tested on other attacks.
+- `taught` learned from the older games. There its gaps are flattered, above all by type and by nation. Attacks played since are the honest test.
+- `FORECASTERS` in `part_scores/said_against_won.py` lists who can be judged; a new forecaster gets a line there.
+
 ## Odds, against nations
 
 Skill, and wins foretold for each one won. There are few such fights.

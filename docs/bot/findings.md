@@ -639,6 +639,24 @@ An earlier count of attacks that the bot chose, 27 December, was as close on ave
 
 Small parties, chosen by the bot in the same way: under 10 men, said 68% and won 67% (238 attacks); 10 to 15, 81% and 82% (498). In months 1 to 4, parties under 10 men won 51% where 62% was said, but that is 55 attacks (± 11 points).
 
+### For whom the stated chance is wrong
+
+5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The garrisons are those the bot reckoned with. The worst of each kind with 60 attacks or more:
+
+| Attacks | Fights | Said | Won | Gap in points |
+|---|---|---|---|---|
+| Jotunheim's armies of mainly Thrymshirdings | 1,827 | 93.6% | 98.0% | +4.4 ± 1.1 |
+| armies under 12 men, nearly all Jotunheim's | 382 | 80.7% | 91.4% | +10.6 ± 3.8 |
+| armies of 200 to 400 health | 460 | 80.0% | 88.0% | +8.1 ± 3.4 |
+| garrisons of mainly Light Cavalry (#25) | 172 | 90.6% | 99.4% | +8.8 ± 4.1 |
+| Jotunheim, when it said 80 to 90% | 380 | 86.3% | 95.0% | +8.7 ± 3.5 |
+| Caelum against Deer Tribe Warriors, **the worst of those that said too much** | 69 | 88.6% | 78.3% | -10.3 ± 6.8 |
+
+- **These are leads.** They are the largest of about 100 lines looked at. The sizes in heads and in health say the same thing twice.
+- **Jotunheim's main soldier is nearly unknown to the forecast.** Thrymshirdings were the main type in 1,827 of its 3,141 attacks, but the learned table has 6 fights of theirs, and calls them slightly worse than the rules say. Its other giants have 682 to 1,554 fights each and are called better. That is part of Jotunheim's gap and not all: 399 armies without any were still 3.5 ± 2.7 points too low (before a captain could fall in the forecast).
+- **Not the cause: counting an army by its heads.** The same odds count for less if fewer than 30 soldiers bring them, and eight giants are not eight men, so size by health looked better on these attacks. On 49,104 older attacks by the 16 other nations it did not hold (these numbers and the next are from before a captain could fall). The gap did not grow with the size of the soldiers, and Ashdod, with giants as big, was said 91.2% and won 92.2%. With the curve fitted anew and each nation held out, the log loss was worse by 0.0024 ± 0.0016 with health and by 0.0019 ± 0.0008 with size points.
+- In those older games Jotunheim itself was said 89.0% and won 89.4%, armies under 12 men 69% and 69%. The forecast had learned from most of them, so part of that fit is built in. Why its small armies do so much better in the newer games is not known.
+
 ### Attacks that the bot refused
 
 **On the stage they were won about as often as the bot said: 52% against 51% (+1 ± 3 points). But the stage failed the check set beforehand, so this is no proof that the chance is right.** The attacks made should have been won 82% of the time, as in the records, and came out 4.1 ± 2.8 points lower. If refused attacks suffer as much, the bot says some points too little for them.
