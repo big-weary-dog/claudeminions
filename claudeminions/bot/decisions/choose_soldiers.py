@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from ...battles import matchups, unit_roles
 from ...dominions import game_tables
-from ..questions import garrisons, land_production, recruitable_units, unit_strength
+from ..questions import garrisons, good_parties, land_production, recruitable_units, unit_strength
 from ..questions.land_production import Means
 from .month import Month
 
 MOST_A_MONTH = 120          # soldiers from one province
 GOLD_KEPT = 0.25            # what gold is worth that we keep, for captains, mages, buildings or next month: this share of what it adds with the best
                             # soldiers on offer. A guess: Warriors where Iceclads use up the resources add 0.3, a mammoth less than 0.1
+BATTLES, BATTLES_ONCE = 3.4, 1.2        # battles that a soldier fights by month 13, counted on 17,772 and 2,162 soldiers bought in months 2 to 6 of 216
+                                        # recorded games: most, and those who go home after one (`good_parties.single_use`)
 
 
 def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
@@ -37,11 +39,12 @@ def raised(prices: dict[int, int], purse: float, have: Means, taste: float = 0.0
     Gold is the only price. Resources, recruitment points and holy points lapse with the month, so they are limits and cost nothing:
     whoever needs much of them is only passed over where they raise something better for others.
     Gold can be kept. So more of it is spent only where it adds enough: see `GOLD_KEPT`.
+    Whoever goes home after one battle is worth that one battle, against the several that the others fight for the same gold.
     *taste*, from 0 to 1, shifts it towards few and good. *foes* and *tailor* are as for `liked`.
     No more than half of them shoot, because somebody has to stand in front, wherever somebody who does can be raised.
     """
     can, good = liked(prices, foes, tailor)
-    likes = {k: good[k.number] ** (1 + 0.4 * taste) for k, _ in can}
+    likes = {k: good[k.number] ** (1 + 0.4 * taste) * (BATTLES_ONCE / BATTLES if good_parties.single_use(k.number) else 1) for k, _ in can}
     kept = GOLD_KEPT * max((likes[k] / max(1, price) for k, price in can), default=0)
     now = {"gold": purse, "resources": have.arms, "points": have.points, "holy": have.holy}
     needs = {k: {"gold": price, "resources": k.arms, "points": k.points, "holy": k.holy} for k, price in can}

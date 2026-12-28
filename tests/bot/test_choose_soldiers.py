@@ -10,6 +10,7 @@ from claudeminions.dominions.install import find_install
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 
 ARCHER, WARRIOR, ICECLAD, MAMMOTH = 128, 131, 132, 419          # of Caelum
+GLADIATOR, TRIARIUS = 12, 666                                   # of Pythium
 FOES = {28: 10}
 
 
@@ -41,3 +42,11 @@ def test_no_more_than_the_month_can_raise_and_half_of_them_shoot(monkeypatch):
         assert sum(lot.values()) <= choose_soldiers.MOST_A_MONTH
         assert 2 * sum(n for k, n in lot.items() if matchups.shoots(k)) <= sum(lot.values())
         assert (lot.get(ARCHER, 0) >= 4) == (purse > 0)
+
+
+def test_who_goes_home_after_one_battle_is_worth_one_battle(monkeypatch):
+    monkeypatch.setattr(choose_soldiers, "liked", lambda prices, foes, tailor: (
+        [(game_tables.kind(k), price) for k, price in prices.items()], {k: 60.0 for k in prices}))
+    have = Means(1000, 1000, 0)
+    assert choose_soldiers.raised({GLADIATOR: 10, TRIARIUS: 15}, 150, have) == {TRIARIUS: 10}       # dearer, but he fights about three times as often
+    assert choose_soldiers.raised({GLADIATOR: 10}, 150, have) == {GLADIATOR: 15}                    # with nobody else on offer they still come
