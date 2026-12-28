@@ -1,0 +1,43 @@
+"""Which soldiers are bought: gold is the only price, and what lapses with the month costs nothing."""
+import pytest
+
+from claudeminions.battles import matchups
+from claudeminions.bot.decisions import choose_soldiers
+from claudeminions.bot.questions.land_production import Means
+from claudeminions.dominions import game_tables
+from claudeminions.dominions.install import find_install
+
+pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+
+ARCHER, WARRIOR, ICECLAD, MAMMOTH = 128, 131, 132, 419          # of Caelum
+FOES = {28: 10}
+
+
+def bought(purse, have, *kinds, foes=FOES):
+    return choose_soldiers.raised({k: game_tables.gold(k) for k in kinds}, purse, have, foes=foes)
+
+
+def test_two_iceclads_come_before_a_mammoth():
+    two = Means(2 * game_tables.kind(ICECLAD).arms, 2 * game_tables.kind(ICECLAD).points, 0)
+    assert bought(1000, two, ICECLAD, MAMMOTH) == {ICECLAD: 2}                      # although gold for the mammoth is there
+    assert bought(150, Means(900, 500, 0), ICECLAD, MAMMOTH).get(MAMMOTH) is None
+
+
+def test_resources_are_used_when_they_are_there_and_gold_is_kept_when_it_adds_little():
+    lot = bought(1500, Means(922, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
+    assert MAMMOTH not in lot and lot[ICECLAD] >= 20
+    few = bought(1500, Means(200, 487, 0), WARRIOR, ICECLAD, MAMMOTH)
+    assert few[WARRIOR] > 20                                                        # resources run out first, so those who need little of them
+
+
+def test_no_more_than_the_month_can_raise_and_half_of_them_shoot(monkeypatch):
+    monkeypatch.setattr(choose_soldiers, "liked", lambda prices, foes, tailor: (
+        [(game_tables.kind(k), price) for k, price in prices.items()], {k: 100 if k == ARCHER else 40 for k in prices}))
+    for purse, have in ((300, Means(200, 300, 0)), (95, Means(1000, 1000, 0)), (3000, Means(5000, 5000, 0)), (-20, Means(-5, 3, -1))):
+        lot = bought(purse, have, ARCHER, WARRIOR)
+        kinds = {game_tables.kind(k): n for k, n in lot.items()}
+        assert sum(game_tables.gold(k) * n for k, n in lot.items()) <= max(0, purse)
+        assert sum(k.arms * n for k, n in kinds.items()) <= max(0, have.arms) and sum(k.points * n for k, n in kinds.items()) <= have.points
+        assert sum(lot.values()) <= choose_soldiers.MOST_A_MONTH
+        assert 2 * sum(n for k, n in lot.items() if matchups.shoots(k)) <= sum(lot.values())
+        assert (lot.get(ARCHER, 0) >= 4) == (purse > 0)
