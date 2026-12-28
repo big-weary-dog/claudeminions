@@ -15,7 +15,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `prize` | what a land is worth | **`income`**: taxes, plus gold for resources beside a fort. `levy`: the soldiers those resources would buy |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `alone`: no meeting up. `careful`: only safe attacks early |
 | `groups` | which parties are considered together | **`nearest`**: each alone, or the nearest few. `choosy`: more combinations |
-| `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first |
+| `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first. `weighed` [took no more land](findings.md#dealing-the-men-out-anew-no-more-land) |
 | `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
 | `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much |
 | `marching` | how far an army gets in a month | **`step`**: one land. `full`: as far as the slowest can go |
