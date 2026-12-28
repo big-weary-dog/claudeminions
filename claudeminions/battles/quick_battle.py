@@ -152,8 +152,8 @@ def _strikes(who: int, whom: int, press: float) -> Blows:
 
 @lru_cache(None)
 def _wounds(who: int, whom: int, press: float) -> tuple[tuple[tuple[int, float], ...], ...]:
-    """What one soldier does to a commander in a round: for each sort of `Blows`, how many wounds of which size. One as large as his health kills
-    him at once. A blow can fall on his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
+    """What one soldier does to a commander in a round: for each sort of `Blows`, how many wounds of which size. One as large as his health costs
+    him a life at once (`_nerve` knows whether he has one to spare). A blow can fall on his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
     k = game_tables.kind(whom)
     his = math.exp((k.size - k.rides.size) / ABOVE) if k.rides else 1.0
     wounds, harm, deaths = ([sum(x) for x in zip(*(matchups._blows(a, whom, matchups.WEIGHTS.both, press, count) for a in _halves(who) + _crew(who)))]
