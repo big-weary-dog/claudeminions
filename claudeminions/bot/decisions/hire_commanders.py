@@ -35,10 +35,9 @@ def queued(m: Month, n: int) -> list[game_tables.Kind]:
 
 
 def room(m: Month, n: int) -> int:
-    """How many more soldiers the captains in this land could lead, with those about to be raised and a freed one on his way here. Those who
-    march off lead nobody here."""
-    return sum(k.leads for k in queued(m, n)) + sum(assign_leaders.room(c) for c in m.f.commanders if c.number in m.freed
-                                                    and c.order == order_codes.MOVE and c.target == n) + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
+    """How many more soldiers the captains in this land could lead, with those about to be raised and a freed one called here. Those who march
+    off lead nobody here."""
+    return sum(k.leads for k in queued(m, n)) + m.called[n] + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
                if not game_tables.kind(c.unit.kind).mage and c.unit.province == n and c.order != order_codes.MOVE)
 
 
@@ -60,6 +59,7 @@ def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
             months, step = go.paths(n, [c]).get(c.unit.province, (99, 0))
             if months <= 1 and room(m, n) + assign_leaders.room(c) >= waiting and m.do({"do": "move", "who": c.number, "to": step}, quiet=True):
                 m.moved.add(c.number)
+                m.called[n] += assign_leaders.room(c)
                 return True
     return False
 
