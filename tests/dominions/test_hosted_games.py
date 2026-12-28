@@ -167,7 +167,7 @@ def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
     assert sum(n for k, n in lot.items() if game_tables.kind(k).sacred) >= 1
 
 
-def test_more_looks_and_more_soldiers_make_better_odds(monkeypatch):
+def test_more_soldiers_make_better_odds_and_doubt_about_a_report_does_not_change_them(monkeypatch):
     from claudeminions.bot.decisions import march_range
     from claudeminions.bot.questions import travel
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
@@ -182,7 +182,7 @@ def test_more_looks_and_more_soldiers_make_better_odds(monkeypatch):
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
     often = win_chances.targets(Month(view, STEWARD), [who])[0]
-    assert often.odds > once.odds and not wanted(view, [who], often, once.odds)
+    assert often.odds == once.odds                                              # the forecast learned from what scouts said, doubt and all
 
 
 def _told(*news):

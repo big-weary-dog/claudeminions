@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields
 class Dials:
     unseen_care: float = 1.25       # how much better the odds must be where no scout has looked
     crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
-    glance: float = 0.35            # how much of our doubt about a garrison is added to it: see questions/fight_outcome.py
+    glance: float = 0.35            # how much of our doubt about a garrison is added to its strength, where scouts named no soldiers and no forecast can be asked
     unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
     mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
     tailor: float = 1.0             # how far recruiting follows the enemies around: 0 buys what is good against anybody
