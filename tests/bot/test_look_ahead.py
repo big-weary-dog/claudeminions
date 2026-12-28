@@ -35,7 +35,7 @@ def party(number, men):
 
 
 def options(view, parties, gold=lambda t: 600, **settings):
-    return choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "ahead", **settings})), parties, gold)
+    return choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "ahead", **settings})), parties, gold)
 
 
 def test_the_land_that_leads_on_comes_first(realm):
@@ -88,4 +88,4 @@ def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
 
 def test_others_plan_as_before(realm):
     view, _ = realm
-    assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful"})), [party(1, 60)], lambda t: 600))
+    assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"marching": "step", "plan": "careful"})), [party(1, 60)], lambda t: 600))

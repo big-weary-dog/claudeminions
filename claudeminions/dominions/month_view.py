@@ -54,11 +54,12 @@ class View:
         self.orders = o.OrderFile(o.from_turn(data))
         self.links, self.blocked, self.names = links, blocked, names
         self.borders = borders or {}                        # pairs of provinces with a river, a pass or a wall between them
-        self.terrain = terrain or {}                        # the kind of ground, as the bits of a map file
-        self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
         self.far = False                                    # whether orders may name a land more than one step away: see decisions/march_range.py
         self.news = read_news(data)                         # events, scouting, letters, as the game wrote them
         self.reports = look(data, links, self.news)
+        # the kind of ground, as the bits of a map file, but as the game has it where we see it. A turn file holds the lowest 32 of them
+        self.terrain = (terrain or {}) | {n: (terrain or {}).get(n, 0) >> 32 << 32 | r.ground for n, r in self.reports.items() if r.ground is not None}
+        self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
         # the scores are month by month, and the rivals' only if the game shows them
         self.companies, self.enchantments, self.treaties, self.gods, self.fame, self.scores = deepcopy(_shown(data))
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}

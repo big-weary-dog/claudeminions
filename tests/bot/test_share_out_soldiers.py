@@ -46,7 +46,7 @@ def realm(monkeypatch):
         orders = SimpleNamespace(turn=6, nation=5, commanders=heads, army=lambda c: men[c.number])
         view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, borders={}, holders={}, treaties={}, companies=[], orders=orders, gods={},
                                reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)})
-        return Month(view, tuned(STEWARD, {"dealing": "weighed", **settings}), {"guard": {}})
+        return Month(view, tuned(STEWARD, {"marching": "step", "dealing": "weighed", **settings}), {"guard": {}})
     return month
 
 
