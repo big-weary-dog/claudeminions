@@ -98,3 +98,12 @@ def test_a_garrison_is_leaderless_when_all_its_leaders_fell_or_ran():
     learn_from_battles.sighted(memory, fight)
     fight.leaders = []
     assert garrisons.leaders(fight) is None
+
+
+def test_where_no_scout_has_been_soldiers_are_raised_against_the_usual_garrisons():
+    infantry = 40
+    view = SimpleNamespace(mine={1}, near=lambda n: {1: [2], 2: [1]}[n], holders={}, averages={}, counted={}, reports={})
+    unknown = garrisons.prey(view, 1)
+    assert len(unknown) > 5 and sum(unknown.values()) == pytest.approx(1)
+    view.reports = {2: SimpleNamespace(scouted=SimpleNamespace(kinds=[infantry], units=30))}
+    assert garrisons.prey(view, 1) == {infantry: 1}                            # one report, and nobody is guessed at any more

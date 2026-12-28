@@ -14,6 +14,7 @@ from functools import lru_cache
 
 from ...battles import matchups
 from ...dominions import game_tables
+from . import unscouted_lands
 
 USUAL, SPREAD = 58, 0.5         # independent garrisons: the middle one, and how far (as a logarithm) they stray from it
 ROUNDED = 5                     # reports come in tens
@@ -112,11 +113,19 @@ def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
     return matchups.riders({k: units / len(kinds) * matchups.KNOWN.get(k, 1) for k in kinds})
 
 
+@lru_cache(None)
+def usual() -> list[dict[int, float]]:
+    """The garrisons that may stand in a land nobody has looked at, by type, counted as `garrison` counts those that scouts have seen."""
+    return [matchups.riders({k: n * matchups.KNOWN.get(k, 1) for k, n in troops if not game_tables.kind(k).mage}) for _, troops in unscouted_lands.garrisons()]
+
+
 def prey(view, start: int, aim: int = 0) -> dict[int, float]:
-    """The sort of enemy that soldiers raised in *start* will meet: those around it, and as many again of those we gather for."""
+    """The sort of enemy that soldiers raised in *start* will meet: those around it, and as many again of those we gather for.
+    While no scout has told of any, as in month 1, the usual ones."""
     near = {n for m in (start, *view.near(start)) for n in view.near(m)} - set(view.mine)
     lands = [g for n in near if (view.holders.get(n) or 0) <= 4 and (g := garrison(view, n))] \
-        or [g for m in view.mine for n in view.near(m) if n not in view.mine and (g := garrison(view, n))]
+        or [g for m in view.mine for n in view.near(m) if n not in view.mine and (g := garrison(view, n))] \
+        or usual()
     out: Counter = Counter()
     for g, weight in [(g, 1 / len(lands)) for g in lands] + ([(g, 1)] if aim and (g := garrison(view, aim)) else []):
         whole = sum(g.values())
