@@ -58,7 +58,7 @@ from ..battles import quick_battle, unit_roles
 from ..battles.battle_forecast import KNOWN, TAUGHT
 from ..battles.staged_battles import CAPTAIN, HEAD, Squad, _riders, same_stage
 from ..bot.bot_settings import Dials
-from ..bot.questions import garrisons, unit_strength
+from ..bot.questions import garrisons, scouting, unit_strength
 from ..bot.questions.fight_outcome import THRONE_GUARD, UNSEEN
 from ..dominions import game_tables
 from ..dominions.hosted_game import Ground
@@ -179,7 +179,7 @@ def _reported(sight: dict, men: float, unsure: float) -> list[quick_battle.Group
     if None in kinds or not plain:
         return []
     crowd = men * UNSEEN * (1 + dials.glance * unsure) * (THRONE_GUARD if sight["throne"] else 1) * (dials.mage_fear if len(plain) < len(kinds) else 1)
-    return [quick_battle.wild(k, round(crowd / len(plain), 1)) for k in plain] + [quick_battle.chief(unit_strength.LEADER, 2)]
+    return [quick_battle.wild(k, round(crowd * part, 1)) for k, part in scouting.shares(tuple(kinds)).items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
 
 
 def roads(world: Path) -> dict[int, set[int]]:
