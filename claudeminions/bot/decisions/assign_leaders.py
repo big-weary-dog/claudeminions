@@ -9,7 +9,7 @@ from typing import Callable
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import situation
+from ..questions import commander_skills, situation
 from ..questions.leaderless_soldiers import affordable, crowds, free, room
 from . import building
 from .march_range import Range
@@ -20,10 +20,10 @@ CROWD = 12                      # so many take the builder of our forts along, i
 
 
 def leaders(view, n: int, spare: int = 0, apart: set[int] = frozenset()) -> list[Commander]:
-    """Who could take soldiers in this land, the biggest armies first."""
+    """Who could take soldiers in this land: whoever is likeliest to bring them home first, and among equals the biggest army."""
     heads = [c for c in view.orders.commanders if c.unit.province == n and game_tables.kind(c.unit.kind).leads and not game_tables.kind(c.unit.kind).mage
              and c.number != spare and c.number not in apart and c.name != view.gods.get(view.orders.nation)]
-    return sorted(heads, key=lambda c: (-len(situation.led(view, c)), -game_tables.kind(c.unit.kind).leads))
+    return sorted(heads, key=lambda c: (-commander_skills.brings_home(game_tables.kind(c.unit.kind)), -len(situation.led(view, c))))
 
 
 def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:

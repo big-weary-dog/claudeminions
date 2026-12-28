@@ -36,6 +36,13 @@ def test_a_captain_who_can_hide_is_no_scout(nation, captain):
     assert idle_commanders.household(view, {}) == []                    # and so _errands sends them for soldiers
 
 
+def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():
+    commander, herse, men = 35, 437, {1: 6, 2: 0, 3: 9, 4: 0}
+    view = realm(someone(1, commander, 4), someone(2, herse, 4), someone(3, herse, 5), someone(4, herse, 5), idle={4: 10, 5: 10}, nation=80)
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * men[c.number]
+    assert [a["who"] for a in assign_leaders.muster(view)] == [2, 3]                             # among equals the bigger army is filled up
+
+
 @pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])
 def test_a_captain_who_lives_is_worth_his_price(nation, captain, monkeypatch):
     """A Jotun Herse, not the cheaper Chief who is shot or cut down, and then everybody runs. The same for three other nations."""
