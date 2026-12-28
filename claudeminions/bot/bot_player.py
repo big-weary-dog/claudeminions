@@ -16,7 +16,7 @@ from dataclasses import asdict
 
 from ..dominions import order_codes
 from .decisions import (
-    assign_leaders, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, magic, mercenaries,
+    assign_leaders, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, magic, mercenaries, merge_armies,
     prophets_and_thrones, recruiting, remembered_garrisons, research)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
@@ -49,6 +49,7 @@ class Bot:
         m.mark("faith")
         mercenaries.MERCS(m).keep()
         assign_leaders.fill(m)
+        merge_armies.merge(m)
         building.BUILD(m)
         magic.MAGIC(m)
         choose_attacks.war(m)
