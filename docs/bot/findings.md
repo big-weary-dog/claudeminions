@@ -138,7 +138,7 @@ An army larger than its fight could be two armies that take two lands. The part 
 - **Higher chances bring more attacks, dealing hardly any.** With 80% read as 92%, the same recorded turns of months 3 to 6 give Jotunheim 1.4 attacks instead of 1.1, armies as they stand. Dealing adds at most 0.05 to that for either nation. With the
   [forecast learned from staged fights](#a-forecast-learned-from-staged-fights-land-for-jotunheim-none-for-caelum) in place of that guess it adds 0.04 in months 3 to 10 (margins 0.06 and 0.04).
 
-**Joining armies only to free a captain is usual now** (`merge_armies.py`), as it saves captains and costs no land: in 60 games of Caelum with the older way of buying soldiers, +0.05 ± 0.58 lands in month 13, +0.34 ± 0.36 mages, 7.8 captains hired a game against 8.7, and a second fort in 29 games against 22. A fuller version, which also moved soldiers to refill armies, was tried and dropped: -0.23 ± 0.25 lands in month 7, -0.25 ± 0.57 in month 13, and slow.
+**Joining armies only to free a captain is usual now** (`merge_armies.py`), as it saves captains and costs no land: in 60 games of Caelum with the older way of buying soldiers, +0.05 ± 0.58 lands in month 13, +0.34 ± 0.36 mages, 7.8 captains hired a game against 8.7, and a second fort in 29 games against 22. Those games came before a fix: a fort with places for two commanders could still hire a captain although a freed one was on his way. A fuller version, which also moved soldiers to refill armies, was tried and dropped: -0.23 ± 0.25 lands in month 7, -0.25 ± 0.57 in month 13, and slow.
 
 ### A forecast learned from staged fights: land for Jotunheim, none for Caelum
 

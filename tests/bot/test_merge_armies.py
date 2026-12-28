@@ -59,6 +59,12 @@ def test_who_has_other_work_or_a_real_army_keeps_the_soldiers(month, monkeypatch
     assert merge_armies.pairs(month({1: (2, 20), 2: (2, 5), 3: (2, 4)})) == [(1, 3)]
 
 
+def test_the_prophet_keeps_his_army(month):
+    m = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
+    m.memory["prophet"] = 3
+    assert merge_armies.pairs(m) == [(1, 2)]
+
+
 @pytest.mark.parametrize("worth, merged", [
     ({(): 100, (2,): 100, (2, 3): 100}, {2, 3}),
     ({(): 100, (3,): 90, (2,): 100, (2, 3): 90}, {2}),

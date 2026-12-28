@@ -20,9 +20,9 @@ def worth_of(m: Month, c: Commander) -> int:
 
 
 def may_merge(m: Month, c: Commander) -> bool:
-    """A captain with soldiers whom anybody can lead, and no other work."""
+    """A captain with soldiers whom anybody can lead, and no other work: not the god, the prophet or the builder."""
     kind = game_tables.kind(c.unit.kind)
-    if kind.leads < commander_skills.CAPTAIN or kind.mage or c.name == m.view.gods.get(m.f.nation) or c.number == m.memory.get("mason"):
+    if kind.leads < commander_skills.CAPTAIN or kind.mage or c.name == m.view.gods.get(m.f.nation) or c.number in (m.memory.get("mason"), m.memory.get("prophet")):
         return False
     men = [game_tables.kind(u.kind) for u in m.f.army(c)]
     return bool(men) and c.number not in m.moved | m.on_site | set(m.apart) and all(k.map_move and not k.undead and not k.magical for k in men)
