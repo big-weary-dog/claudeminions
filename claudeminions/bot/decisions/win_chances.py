@@ -96,7 +96,7 @@ def open_to_us(m: Month, land: int) -> bool:
 def against(m: Month, us: Army, foe: Foe) -> Target:
     """How this army would fare against those."""
     n, now = foe.land, m.view.reports.get(foe.land)
-    looked = bool(now and now.scouted)
+    looked = bool(now and now.scouted) or n in m.view.counted
     guess = FORECAST(m, us, foe)
     guess = guess._replace(odds=guess.odds * CREDIT(m, us, foe, guess.curve))
     units = round(getattr(guess.curve, "units", foe.units))

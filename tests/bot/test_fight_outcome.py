@@ -4,6 +4,7 @@ import pytest
 
 from claudeminions.battles.quick_battle import Ground
 from claudeminions.bot.questions import fight_outcome
+from claudeminions.dominions.install import find_install
 
 US, THEM, THIRD = 57, 61, 80
 
@@ -20,3 +21,13 @@ US, THEM, THIRD = 57, 61, 80
 def test_whose_dominion_a_land_has(holder, faith, strength, there):
     view = N(reports={7: N(faith=faith, strength=strength)}, holders={7: holder}, orders=N(nation=US))
     assert fight_outcome.ground(view, 7) == there
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_a_counted_garrison_needs_no_new_report():
+    view = N(reports={7: N(faith=None, strength=None, scouted=None, throne=False)}, holders={7: 0}, orders=N(nation=US), averages={7: 10}, unsure={7: 0.0},
+             counted={7: {40: 10}})
+    foe = fight_outcome.Foe.of(view, 7, 58, 0.5, 1.1)
+    assert foe.units == 10 and foe.share == {40: 1}
+    view.counted = {}
+    assert fight_outcome.Foe.of(view, 7, 58, 0.5, 1.1).units == 58

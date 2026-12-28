@@ -30,4 +30,5 @@ def remember(m: Month) -> None:
     known = {int(n): row for n, row in seen.items() if isinstance(row, dict)}
     guess = {n: estimate(row) for n, row in known.items()}
     view.averages, view.unsure = {n: men for n, (men, _) in guess.items()}, {n: off for n, (_, off) in guess.items()}
-    view.counted = {n: {int(k): many for k, many in row["kinds"].items()} for n, row in known.items() if "kinds" in row}
+    view.counted = {n: {int(k): many for k, many in row["kinds"].items()} for n, row in known.items()
+                    if "kinds" in row and row["holder"] == view.holders.get(n, row["holder"])}
