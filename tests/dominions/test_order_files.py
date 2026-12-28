@@ -121,6 +121,21 @@ def test_the_dominion_of_our_god_is_read_from_his_record():
     assert f.god_dominion == 9
 
 
+@pytest.mark.parametrize("god_first", [True, False])
+def test_the_capital_is_not_where_a_sleeping_god_is(god_first):
+    """He is in land -7. The game lists commanders by their numbers, and his is sometimes lower than the captains'. The numbers are
+    those of two first turns of Nidavangr."""
+    god, captain = unit(40, 1561, -7), unit(50, 114, 3)
+    heads = [commander(256 if god_first else 274, "Bari", 40), commander(259 if god_first else 173, "Götvid", 50)]
+    plain = order_file()[:-2].replace(unit(50, 114, 3), god + captain)
+    plain = plain.replace(commander(4, "Götvid", 50) + commander(5, "Fallen", 0), b"".join(heads if god_first else heads[::-1]))
+    f = o.OrderFile(plain + struct.pack("<H", o.checksum(plain)))
+    assert [c.unit.province for c in f.commanders] == ([-7, 3] if god_first else [3, -7])
+    assert f.leaders_land == 3
+    f.commanders = [c for c in f.commanders if c.unit.province < 0]
+    assert f.leaders_land == 0
+
+
 def test_moving_an_army():
     f = o.OrderFile(order_file())
     assert (f.turn, f.nation, f.gold) == (7, 60, 300)
@@ -1072,9 +1087,11 @@ def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     assert pretender.reseat(blessed, 71, form) == plain
 
 
-def test_the_score_table_is_found_when_its_mark_turns_up_again_in_a_fight():
+@pytest.mark.parametrize("lands", [24, 96, 288])
+def test_the_score_table_is_found_on_any_map_when_its_mark_turns_up_again_in_a_fight(lands):
     """That hid the table in 31 of 2592 recorded turns."""
-    mark = struct.pack("<i", 7761)
-    table = struct.pack("<4i", 1, 4, 500, 289)
-    assert _score_table(b"abcd" + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (4, 10)
-    assert _score_table(mark + bytes(40)) == (0, 0)
+    head, mark = bytes(14) + struct.pack("<I", 4), struct.pack("<i", 7761)
+    table = struct.pack("<4i", 1, 4, 500, lands + 1)
+    assert _score_table(head + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (18, 24)
+    assert _score_table(head + mark + b"\xff\xff" + struct.pack("<4i", 1, 3, 500, lands + 1)) == (0, 0)       # of another month
+    assert _score_table(head + mark + bytes(40)) == (0, 0)

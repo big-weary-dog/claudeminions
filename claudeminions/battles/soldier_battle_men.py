@@ -71,6 +71,7 @@ class Body(NamedTuple):
     crew: tuple                     # what those behind the rider shoot, on the move
     gold: int
     casts: bool
+    stands_up: bool                 # when he falls, once
 
 
 @lru_cache(None)
@@ -91,7 +92,7 @@ def body(number: int) -> Body:
                 "undisciplined" in k.abilities,
                 any(h.flies for h in halves), any(h.tramples for h in halves), k.precision, tuple(a for a in k.arsenal if a.far),
                 tuple((h.precision, a) for h in k.crew for a in h.arsenal if a.far),
-                game_tables.gold(number), bool(k.magic or k.holy))
+                game_tables.gold(number), bool(k.magic or k.holy), k.stands_up)
 
 
 class Spot(NamedTuple):
@@ -155,7 +156,7 @@ class Squad:
 
 class Man:
     __slots__ = ("squad", "body", "soars", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
-                 "threw", "fresh", "up", "foe", "aloft", "shield", "warded", "warding")
+                 "threw", "fresh", "up", "foe", "aloft", "rose", "shield", "warded", "warding")
 
     def __init__(self, squad: Squad, at: tuple[int, int], own: Squad | None = None):
         """*own* are those of his type, if he stands in a mixed squad."""
@@ -168,7 +169,7 @@ class Man:
         self.warded, self.warding = 0.0, 0                      # how much warding others off tells on him, and since when
         self.shots, self.darts = [a.shots for a in self.body.bows], [a.shots for _, a in self.body.crew]
         self.struck = self.threw = -BLOW
-        self.fresh, self.up, self.foe, self.aloft = True, True, None, False
+        self.fresh, self.up, self.foe, self.aloft, self.rose = True, True, None, False, False
 
     def first(self) -> int:
         """Which of them is still alive, the mount aside; -1 if nobody is."""

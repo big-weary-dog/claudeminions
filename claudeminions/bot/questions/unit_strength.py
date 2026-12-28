@@ -35,7 +35,7 @@ def worth(kind: int) -> float:
     k = game_tables.kind(kind)
     (armour, shield), (strikes, shot) = k.cover, k.blows
     hit = lambda edge: 1 / (1 + math.exp(-edge / 5.2))                                              # noqa: E731
-    lasts = k.health / max(0.3, soft(14 - armour)) / max(0.05, hit(10 - k.defence - shield))
+    lasts = k.endures / max(0.3, soft(14 - armour)) / max(0.05, hit(10 - k.defence - shield))
     deals = max(0.2, soft(strikes - 12.5)) * hit(k.attack - 10) + 0.6 * soft(shot - 12.5) * (shot > 0)
     has = k.abilities
     extra = sum(more for name, more in SPECIAL.items() if has.get(name, 0) > 0) + sum(more for bit, more in NATURE.items() if bit in k.flags)
