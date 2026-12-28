@@ -29,7 +29,7 @@ NOT_MEASURED = (
     ("Losses in real attacks", "only who won is noted. Note the gold of the attacker's dead in trial.play, from battle.fallen()"),
     ("Soldiers' gold lost per land taken", "needs the same"),
     ("Moves not made", "the plays that were passed over are not noted. Note the best few of `PLAN` each month, with their odds"),
-    ("Recruits chosen", "what was on offer is not noted. Note the purse, the means and the offers of `choose_soldiers.levy` with what it picked"),
+    ("Recruits chosen", "what was on offer is not noted. Note the purse, the means and the offers of `raise_soldiers.able` with what `share_out` picked"),
     ("Formations by themselves", "each was only tried together with its own orders. Stage the same orders in several formations"),
 )
 
