@@ -17,7 +17,7 @@ def offices(m: Month) -> list[int]:
 
 
 RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
-               scores="Recruiting", keeps=("led", "queued", "no mercs", "heads", "idle"))
+               scores="Recruiting", keeps=("led", "queued", "no mercs", "heads", "idle", "homeward"))
 
 
 @RECRUIT.version("rules")
@@ -34,7 +34,13 @@ def purse(m: Month) -> None:
     if m.f.gold < m.saving:
         m.saving = min(m.f.gold, m.due)                 # the mages took so much that a building without a date cannot be paid next month
     local_guards.beside_rivals(m)
+    waits = assign_leaders.captain_at_home(m)
+    m.saving += waits[2] if waits else 0
     raise_soldiers.soldiers(m)
+    if waits:                                       # ordered after the soldiers, or some would be raised where he is hired, for him to lead
+        m.saving -= waits[2]
+        if m.do({"do": "hire", "at": waits[0], "commanders": {str(waits[1]): 1}}):
+            m.memory["homeward"] = [waits[0], m.f.turn]
     mercenaries.MERCS(m).last()
     local_guards.guards(m)
     local_guards.walls(m)

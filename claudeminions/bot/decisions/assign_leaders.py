@@ -7,11 +7,12 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
-from ...dominions import game_tables
+from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, situation, travel
-from ..questions.leaderless_soldiers import affordable, crowds, free, room
+from ..questions.leaderless_soldiers import affordable, crowds, free, idle_captains, room
 from . import building
+from .budget import allowance
 from .march_range import Range
 from .month import Month
 
@@ -48,6 +49,7 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
 
 def fill(m: Month) -> None:
     """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd."""
+    send_home(m)
     mason = building.mason(m)
     m.do(*muster(m.view, mason, {*m.apart, *m.on_site}), quiet=True)
     crowd = lambda c: len(situation.idle_troops(m.view, c.unit.province)) >= CROWD                   # noqa: E731
@@ -64,6 +66,36 @@ def walk(m: Month) -> None:
 def hire(m: Month) -> None:
     """Before any other gold is spent."""
     m.do(*hires(m.view, m.coming))
+
+
+def captain_at_home(m: Month) -> tuple[int, int, int] | None:
+    """Who is hired so that one captain always waits at home for the recruits: (land, type, gold). Hired when they are there, he would come
+    too late. He is hired among conquered people a month away, for the places at home belong to mages. Nobody if one is at home or on his way there,
+    or if two of ours idle in one land: then one of those can go."""
+    f, v = m.f, m.view
+    if v.home not in v.mine or m.memory.get("homeward", [0, 0])[1] >= f.turn - 1:
+        return None
+    busy = {building.mason(m), m.memory.get("prophet")}
+    leads = lambda kind: game_tables.kind(kind).leads >= commander_skills.CAPTAIN and not game_tables.kind(kind).mage                # noqa: E731
+    if (any(c.number not in busy and c.order != order_codes.MOVE and leads(c.unit.kind) for c in leaders(v, v.home))
+            or any(leads(k) for k, _ in f.provinces[v.home].commanders)):
+        return None
+    if max(Counter(c.unit.province for c in idle_captains(v, m.moved, building.mason(m))).values(), default=0) > 1:
+        return None
+    go = Range(m)
+    near = [(pick[1], n, pick[0]) for n in sorted(v.mine) if n != v.home and not v.reports[n].fort and (pick := affordable(v, n)) and pick[1] <= allowance(m)
+            and go.walk(v.home, travel.pace([pick[0]])).get(n, (99,))[0] <= 1]
+    return (lambda gold, n, who: (n, who, gold))(*min(near)) if near else None
+
+
+def send_home(m: Month) -> None:
+    """The captain hired last month to wait at home sets out before anybody finds him other work."""
+    n, turn = m.memory.get("homeward", [0, 0])
+    if turn != m.f.turn - 1:
+        return
+    c = next((c for c in idle_captains(m.view, m.moved, building.mason(m)) if c.unit.province == n), None)
+    if c and (way := Range(m).paths(m.view.home, [c]).get(n)) and m.do({"do": "move", "who": c.number, "to": way[1]}, quiet=True):
+        m.moved.add(c.number)
 
 
 def waiting(m: Month, n: int) -> int:

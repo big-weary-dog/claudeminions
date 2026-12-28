@@ -37,7 +37,7 @@ def test_ten_guards_beside_a_rival_if_the_soldiers_hardly_miss_the_gold(gold, sa
 def test_the_soldiers_do_not_take_the_gold_first(monkeypatch):
     m = month(2000)
     for part in (recruiting.assign_leaders, recruiting.hire_commanders):
-        for name in ("hire", "scouts"):
+        for name in ("hire", "scouts", "captain_at_home"):
             monkeypatch.setattr(part, name, lambda m: None, raising=False)
     monkeypatch.setattr(recruiting, "offices", lambda m: [])
     monkeypatch.setattr(recruiting.mercenaries, "MERCS", lambda m: SimpleNamespace(first=lambda: None, last=lambda: None))

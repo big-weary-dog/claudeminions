@@ -278,3 +278,46 @@ def test_who_is_wanted_elsewhere_waits_for_no_recruits(monkeypatch):
     party, = choose_attacks.gathered(m, [], {1: Counter({18: 5})})
     assert [c.number for c in party.team] == [6]
     assert choose_attacks.gathered(m, [], {}) == []
+
+
+@pytest.fixture
+def household(monkeypatch):
+    """A month in which land 2, next to the capital, and land 4 offer a captain for 45 and 30 gold."""
+    monkeypatch.setattr(assign_leaders.building, "mason", lambda m: 3)
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: {2: (35, 45), 4: (35, 30)}.get(n))
+    monkeypatch.setattr(assign_leaders, "Range", lambda m: SimpleNamespace(walk=lambda to, pace: m.view.paths(to), paths=lambda to, people: m.view.paths(to)))
+
+    def month(*people, **memory):
+        view = realm(*people, nation=80)
+        m = SimpleNamespace(view=view, f=view.orders, moved=set(), apart={}, on_site=set(), saving=0, memory=memory, given=[])
+        m.do = lambda *orders, quiet=False: m.given.extend(orders) or True
+        return m
+    return month
+
+
+def test_one_captain_always_waits_at_home(household):
+    """He is hired where he is home next month, and nobody is hired if one is there, on his way, in training or to spare elsewhere."""
+    captain, move = 35, order_codes.MOVE
+    hired = (2, 35, 45)
+    assert assign_leaders.captain_at_home(household()) == hired
+    assert assign_leaders.captain_at_home(household(someone(1, captain, 1))) is None
+    assert assign_leaders.captain_at_home(household(someone(1, captain, 1, move))) == hired         # he leaves with his army
+    assert assign_leaders.captain_at_home(household(someone(3, captain, 1))) == hired               # he builds forts
+    assert assign_leaders.captain_at_home(household(someone(1, captain, 1), prophet=1)) == hired
+    assert assign_leaders.captain_at_home(household(homeward=[2, 4])) is None
+    assert assign_leaders.captain_at_home(household(homeward=[2, 3])) == hired
+    assert assign_leaders.captain_at_home(household(someone(1, captain, 4), someone(2, captain, 4))) is None
+    training = household()
+    training.f.provinces[1].commanders.append((captain, 0))
+    assert assign_leaders.captain_at_home(training) is None
+    poor = household()
+    poor.saving = 170
+    assert assign_leaders.captain_at_home(poor) is None
+
+
+def test_he_walks_home_before_he_is_given_other_work(household):
+    m = household(someone(1, 35, 2), someone(2, 35, 4), homeward=[2, 4])
+    assign_leaders.send_home(m)
+    assert [(o["do"], o["who"], o["to"]) for o in m.given] == [("move", 1, 1)] and m.moved == {1}
+    assign_leaders.send_home(late := household(someone(1, 35, 2), homeward=[2, 3]))
+    assert late.given == []
