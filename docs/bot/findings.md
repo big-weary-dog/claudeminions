@@ -661,7 +661,7 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 
 ### The doubt was counted twice
 
-The bot used to tell the forecast of more men than it expected, by a share of its doubt about their number (`glance`). That was older than the forecast. The forecast learned from recorded attacks **as they were scouted**, so what scouts miss was in its odds already. Now it hears the number expected. Checked on the 5,181 attacks above, 28 December:
+The bot used to tell the forecast of more men than it expected, by a share of its doubt about their number (`glance`). That was older than the forecast. The forecast's odds and curve are fitted to recorded attacks **as they were scouted** (only the numbers of the soldier types come half from the true garrisons), so what scouts miss was in its chance already. Now it hears the number expected. Checked on the 5,181 attacks above, 28 December:
 
 | | Attacks | Said before | Says now | Won | Gap now, in points | Log loss better by |
 |---|---|---|---|---|---|---|
