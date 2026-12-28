@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
-from ..questions import commander_skills, land_production, recruitable_units, situation
+from ..questions import commander_skills, land_production, recruitable_units, situation, travel
 from ..questions.borders import front
 from . import assign_leaders, hire_mages
 from .march_range import Range
@@ -73,8 +73,10 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     waiting = assign_leaders.waiting(m, n)
     wants = []
     if fort and m.priest:
-        wants.append(commander_skills.cheapest(can, lambda k: k.sacred and k.mage) or commander_skills.cheapest(can, lambda k: k.sacred and not k.stealthy))
-        m.priest = False
+        there = lambda k: k.sacred and n in Range(m).walk(m.priest, travel.pace([k.number]))          # noqa: E731
+        if holy := commander_skills.cheapest(can, lambda k: k.mage and there(k)) or commander_skills.cheapest(can, lambda k: not k.stealthy and there(k)):
+            wants.append(holy)
+            m.priest = 0                    # else another fort may have somebody
     if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False

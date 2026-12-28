@@ -1,4 +1,5 @@
 """Who raises a fort stays until it stands, and a fort that nobody works on gets somebody."""
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
@@ -222,4 +223,38 @@ def test_where_only_holy_mages_can_be_had_a_priest_builds_the_temple_with_the_la
         assert not now.priest
     now.f.commanders, now.f.provinces = [commander(8, 1)], {n: SimpleNamespace(commanders=[]) for n in LINKS}
     building.laboratory(now, now.f.commanders)
-    assert now.priest                               # nobody holy: one has to be trained
+    assert now.priest == 3                          # nobody holy: one has to be trained for that fort
+    now.priest, now.f.commanders = 0, [commander(8, 1), commander(9, 1)]
+    monkeypatch.setattr(building, "nearest", lambda m, who, sites: building.FAR)
+    building.with_the_fort(now, now.f.commanders)
+    assert not now.priest                           # one is idle, though he cannot get there: no second one
+
+
+@pytest.mark.parametrize("others, builds", [([], []), ([commander(8, 1)], [9])])
+def test_the_only_captain_does_not_leave_to_build_a_temple(dated, monkeypatch, others, builds):
+    monkeypatch.setattr(buildings, "lacking", lambda view, n: [order_codes.TEMPLE] * (n == 3))
+    monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=50, sacred=True))
+    now = dated(11, 700, commander(9, 3), *others)
+    now.f.provinces, now.f.bill = {n: SimpleNamespace(commanders=[]) for n in LINKS}, lambda land, what: 600
+    now.view.reports[3].building, now.view.reports[3].months = 1, 4
+    monkeypatch.setattr(building, "mason", lambda m: 0)
+    building.with_the_fort(now, [c for c in now.f.commanders if c.number == 9])
+    assert [a["who"] for a in now.given] == builds
+
+
+@pytest.mark.parametrize("bare, with_temple, lab, expected", [
+    ([1], [1], False, [order_codes.LAB]),
+    ([], [1], False, [order_codes.LAB, order_codes.TEMPLE]),
+    ([], [1], True, [order_codes.TEMPLE]),
+    ([], [], False, [])])                           # a temple would not help either
+def test_what_a_fort_lacks_to_train_mages(monkeypatch, bare, with_temple, lab, expected):
+    @dataclass
+    class Land:
+        fort: int = 0
+        building: int = 1
+        lab: bool = False
+        temple: bool = False
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=k == 1))
+    monkeypatch.setattr(buildings.recruitable_units, "hiring", lambda view, n: {"commanders": dict.fromkeys(with_temple if view.reports[n].temple else bare, 100)})
+    assert buildings.lacking(SimpleNamespace(reports={3: Land(lab=lab)}), 3) == expected
