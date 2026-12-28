@@ -35,16 +35,15 @@ FRONT = 2.5                     # whoever is no further behind the foremost than
 NOBODY = 0.02                   # fewer men than this are none: averages never quite reach zero
 TOUCHED = 1e-6                  # fewer wounds than this are none
 
-# Measured on the logs of 314 staged fights, blow by blow
-STRIKE = 0.85                   # damage of a blow, against what the dice and armour say on paper
+# Measured on the logs of staged fights, blow by blow
+STRIKE = 0.70                   # damage of a blow, against what the dice and armour say on paper
 LANCE = 1.43                    # the same for a lance
 SPREAD = (0.9, 0.08, 0.05)      # squares an arrow strays: at no distance, more for each square of it, less for each point of precision over 10
 THICK = 3                       # soldiers to a square where arrows come down
 THROWN = 3                      # squares a javelin flies in the charge
 TREAD = 0.7                     # how many a trampler walks over in a round
-STRIKERS = 0.55                 # of those who stand at the enemy, how many land a blow in a round
-CROWDED = (0.63, -0.45, 0.25)   # and fewer in a big army, more against a big one: x * ours ** y * theirs ** z
-PASSING = 0.62                  # riders and beasts come past and are struck at less
+CROWDED = (0.68, -0.19, 0.10)   # the share of those at the enemy who strike in a round, fewer in a big army: x * ours ** y * theirs ** z
+PASSING = 0.62                  # riders and beasts are struck at less: not so in the logs, but who wins says so
 MOST = 4                        # blows that can fall on one man in a round
 AHEAD, AMONG, BEHIND = 2.9, 1.0, 0.3    # blows at a commander for each at one of his soldiers: among them in the first rounds, later, and behind them
 PASSED = 2                      # rounds of blows before anybody gets round the soldiers to a commander behind them
@@ -214,7 +213,7 @@ def _facts(kind: int) -> Facts:
     halves = [game_tables.kind(n) for n in _halves(kind)]
     many = len(halves)
     aboard = max((a.shots for n in _crew(kind) for a in game_tables.kind(n).arsenal if a.far and a.shots > 3), default=0)
-    return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
+    return Facts(health=sum(h.health for h in halves), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
                  fury=FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
                  volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
@@ -292,7 +291,17 @@ def _strikers(us: list[_Squad], them: list[_Squad]) -> float:
     """What share of those at the enemy get a blow in."""
     many, foes = sum(s.men for s in us if s.volleys <= 0 and not s.chief), sum(f.men for f in them)
     x, y, z = CROWDED
-    return min(STRIKERS, x * max(1, many) ** y * max(1, foes) ** z)
+    return min(1.0, x * max(1, many) ** y * max(1, foes) ** z)
+
+
+def _step(s: _Squad, room: float, now: int) -> float:
+    """How far it goes this round towards somebody *room* squares away. Flyers are there in the second round."""
+    return room - 1 if s.flies and now else min(room - 1, s.pace)
+
+
+def _reaches(s: _Squad, room: float, now: int) -> bool:
+    """Whether it gets to strike somebody *room* squares away this round."""
+    return room <= TOUCH or room - _step(s, room, now) <= TOUCH
 
 
 def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]]:
@@ -318,9 +327,9 @@ def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]
 
 def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What *us* does to *them* in one round. Damage goes into *hits*, by squad."""
-    busy = _strikers(us, them)
-    for s in us:
-        aims = _aims(s, them, t) if s.men >= NOBODY else []
+    goals = [_aims(s, them, t) if s.men >= NOBODY else [] for s in us]
+    busy = _strikers([s for s, aims in zip(us, goals) if any(_reaches(s, gap - s.at - f.at, now) for f, _ in aims)], them)
+    for s, aims in zip(us, goals):
         met = any(gap - s.at - f.at <= TOUCH for f, _ in aims)
         if not aims:
             continue
@@ -390,10 +399,10 @@ def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Sq
     for f, part in aims:
         room = gap - s.at - f.at
         if s.order != "stay" and room > TOUCH:
-            step = room - 1 if s.flies and now else min(room - 1, s.pace)       # flyers are there in the second round
+            step = _step(s, room, now)
             if f.at + FRONT > max(x.at for x in them if x.men > NOBODY):
                 at = max(at, s.at + step)
-            if room - step > TOUCH:
+            if not _reaches(s, room, now):
                 continue
         met = True
         crew = min(part * men * busy * (PASSING if f.passes else 1), MOST * f.men)

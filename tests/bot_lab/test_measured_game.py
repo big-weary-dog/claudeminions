@@ -1,9 +1,11 @@
 """Two versions of the bot are compared from one and the same first turn."""
+import hashlib
 from pathlib import Path
 
 import pytest
 
 from claudeminions.bot_lab import measured_game
+from claudeminions.dominions import pretender
 from claudeminions.dominions.hosted_game import Match
 
 
@@ -47,6 +49,16 @@ def test_a_changed_map_gives_a_new_first_turn(world, tmp_path):
     (here / "isle.map").write_text("#start 2\n#start 1\n")
     measured_game.begin(here, 1, tmp_path / "b")
     assert drawn(tmp_path / "b") == "draw 2"
+
+
+def test_a_first_turn_is_named_after_its_god_and_old_ones_keep_their_names(world, monkeypatch):
+    here, _ = world
+    ours, awake = measured_game.kept_start(here, 1).name, measured_game.kept_start(here, 1, "awake").name
+    assert ours.startswith("isle_1_imprisoned_") and awake.startswith("isle_1_awake_")
+    monkeypatch.setattr(measured_game, "AWAKE_STARTS", {hashlib.sha256((here / "isle.map").read_bytes()).hexdigest()[:8]: "318b51ea"})
+    assert measured_game.kept_start(here, 1, "awake").name == "isle_1_318b51ea.zip" and measured_game.kept_start(here, 1).name == ours
+    monkeypatch.setitem(pretender.GODS, "imprisoned", pretender.GODS["imprisoned"][1:])
+    assert measured_game.kept_start(here, 1).name != ours
 
 
 def test_a_map_can_say_who_plays_on_it(world):

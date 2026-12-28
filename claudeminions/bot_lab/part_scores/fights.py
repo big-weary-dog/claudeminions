@@ -8,8 +8,8 @@ from typing import NamedTuple
 from ...battles import matchups, quick_battle
 from ...battles.battle_forecast import RAW
 from ...bot.bot_settings import Dials
-from ...bot.questions import unit_strength
-from ...bot.questions.fight_outcome import UNSEEN
+from ...bot.questions import scouting, unit_strength
+from ...bot.questions.fight_outcome import INDEPENDENTS, UNSEEN
 from ...dominions import game_tables
 from .. import army_drills
 
@@ -84,7 +84,8 @@ def met(f: dict) -> Met:
     plain = [k for k in kinds if not game_tables.kind(k).mage]
     guess, fear = [], Dials().mage_fear if len(plain) < len(kinds) else 1.0
     if plain and f["seen"]:                                                 # as in questions/fight_outcome.py
-        guess = [quick_battle.wild(k, round(_likely(f) * fear / len(plain), 1)) for k in plain] + [quick_battle.chief(unit_strength.LEADER, 2)]
+        share = scouting.shares(tuple(kinds)) if f["foe"] <= INDEPENDENTS else dict.fromkeys(plain, 1 / len(plain))
+        guess = [quick_battle.wild(k, round(_likely(f) * fear * part, 1)) for k, part in share.items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
     return Met(ours, truth, guess, sum(n for k, n in there.items() if game_tables.kind(k).name in f.get("kinds", [])))
 
 

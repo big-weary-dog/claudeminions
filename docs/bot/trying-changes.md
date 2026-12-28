@@ -61,9 +61,13 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - **A hopeless comparison stops by itself.** With `--win`, `ab` asks after each start from the 6th on, in the order planned: if the version truly gained what is wanted, could the average over all starts still get there? When the chance is under 5%, no new games begin and the verdict is NOT MET, "stopped after 8 of 24 starts, by the rule". It never ends in MET. This costs a version that truly gains one land 1 to 2 of its about 50 chances in 100 to be MET. With 12 games side by side, a version that gains nothing plays about 11 of 12 starts, 14 of 24, or 17 of 48. `--play-all` plays every start.
 - **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
 - A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
-- The first turn of each map and seed is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
+- The first turn of each map, seed and god is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
-Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Gods stay at home, since an awake fighter makes expansion too easy to tell anything.
+Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help.
+
+What he pays for: order, production and growth 3, the climate his nation likes, magic 3, and dominion with what is left. `GODS` in `dominions/pretender.py` has the list and the reasons, and the game says which one a nation can afford. A kept first turn is named after its map and god, so other scales draw new ones.
+
+Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 of the saved god, whatever climate a nation likes. For Jotunheim that is five steps off, about a quarter of its income by the manual. Measures from before are not to be compared with later ones, and a search of `tune_bot.py` begun before needs a new `--name`. `--god awake` still plays from the old first turns.
 
 Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
 

@@ -50,7 +50,7 @@ def played(m: Month, us: Army, foe: Foe) -> Guess:
     """Each type against each other, and the fight played through in short, as far as we know who they are."""
     if not foe.share or not foe.units:
         return summed(m, us, foe)
-    return Guess(fight_outcome.by_types(m.view, us, foe, m.dials.play), PLAYED.curve)
+    return Guess(fight_outcome.by_types(us, foe, m.dials.play), PLAYED.curve)
 
 
 @FORECAST.version("summed")

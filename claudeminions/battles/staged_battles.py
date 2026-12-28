@@ -34,7 +34,7 @@ from ..dominions.hosted_game import Ground, Match
 from . import matchups
 from .battle_log import TICK, Battle, read_battles
 
-LEFT, RIGHT = 61, 57                    # the two nations that fight; any two would do
+LEFT, RIGHT = 61, 57                    # the two nations that fight. Both like a mild climate, and that is what their gods give them
 CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
 TRIAL = 30                              # militia, to try a province out
@@ -222,7 +222,7 @@ class Stage:
         text = (new / "Staged.map").read_text("utf-8")
         homes = [f"#specstart {n} {p}" for n, p in zip((LEFT, RIGHT), self.starts)]
         (new / "Staged.map").write_text("\n".join([text, *homes, "", *lines, ""]), "utf-8")
-        return Match.create(root / "game", new, seats=[LEFT, RIGHT], seed=3, diplomacy=False)
+        return Match.create(root / "game", new, seats=[LEFT, RIGHT], seed=3, god="imprisoned", diplomacy=False)
 
     # the fights
 

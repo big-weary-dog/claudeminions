@@ -2,6 +2,8 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day, but those staged in the cold on purpose, were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat). Never go on with a half-filled book from the heat on the new stage: nothing notices the difference, so start a new one. The new gods also bring growth (0 to 3 in the logs of 12 fights) and magic (0 or 1), of which the old stage had none. Order, production and growth work on the map, not in a fight. Magic can matter where mages cast; how much, nobody has measured.
+
 ## Expansion
 
 The guides ask for [12 provinces by turn 12 and call 15 to 20 good](https://illwiki.com/dom5/expansion). Beating the game's own AI says little.
@@ -113,32 +115,59 @@ The rule, written before anybody looked:
 
 **A rule that was missing with it:** under half its health, an army tests every squad in every round. The forecast tested a third of them. Alone that changes nothing (-0.0002 ± 0.0006), as before; without it the new rule makes the forecast worse (-0.0044 ± 0.0020), for soldiers held on until their leaders were gone.
 
-| Both rules together | Before | After |
-|---|---|---|
-| Squared error on the 3,993 fights of seed 31 | 0.1820 | 0.1788, a gain of 0.0032 ± 0.0016 |
-| Typical error by type; by who meets whom (points, 5 allowed) | 13.2; 11.3 | 12.6; 8.9 |
-| Types and pairs that are off | 23 | 15 |
-| Log loss on the 515 attacks | 0.4865 | 0.4848 |
-| Log loss on 1,536 fights of Jotunheim in 24 lands | 0.5676 | 0.5823, worse by 0.015 ± 0.024 over lands |
+What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ± one standard error. **None of this is a check:** all these fights were looked at while building. The learned tables and blends were not fitted again.
 
-± is one standard error here. **None of this is a check:** I looked at these fights while building, and picked where commanders stand by them. The check needs a new book. The learned tables and blends were not fitted again.
-
-| Captains, same soldiers and foes, margins 95% | Really | Forecast before | After |
+| Book | Log loss of the played fight alone, before | After | Gain of `KNOWN` |
 |---|---|---|---|
-| Jotunheim, Chief to Herse | +17 ± 6 | +4.3 | +6.7 |
-| Machaka, Chief to Commander | +29 ± 9 | +1.8 | +8.6 |
-| C'tis, Taskmaster to Commander of C'tis; to Lizard Lord | +28 ± 9; +28 ± 9 | +2.2; +2.6 | +9.3; +10.0 |
-| T'ien Ch'i, Eunuch to General | +19 ± 8 | +3.0 | +14.2 |
-| Marignon, Friar to Paladin | +17 ± 8 | +3.7 | +13.5 |
-| Shinuyama, Bakemono Chief to Kappa Chief; to General | +4 ± 7; +15 ± 9 | +1.3; +2.7 | +4.9; +7.2 |
-| Bandar Log, Atavi Chieftain to Vanara Captain; to Bandar Commander | +4 ± 10; +22 ± 9 | +0.7; +1.6 | +5.0; +6.7 |
+| 515 fights | 0.529 | 0.501, better by 0.028 ± 0.013 | 0.006 ± 0.010 |
+| 3,993 fights of seed 31 | 0.587 | 0.577 | 0.002 ± 0.004 |
+| 1,536 fights in 24 lands | 0.525 | 0.554, worse by 0.029 ± 0.015 over lands | -0.016 ± 0.023 |
 
-- **The order is right, the size is a third to three quarters of the real one.** The edge moves by 0.5 to 1.7, and the blend with adding up lets little of it through.
-- **Too few die, above all those in armour.** Until the army runs, the forecast has the Chief fall in 5% (really 6 of 40, and 19% with the dead after the rout) and the Herse in 0.1% (0 of 40; 5% with those after).
-- **Too few armies run for want of a leader:** of the 515 fights they really lost 30% that way and we 11%. The forecast says 11% and 6%, and lets more armies die off instead.
-- **Jotunheim's lands are told apart less well than before.** Those with horsemen are now called easier (56% said, 29% won), and tribes are still called too hard (60% said, 89% won). That has another cause, not yet found.
-- Played alone, our dominion is now worth 2.4 points instead of 1.7, and 1.5 after the blend. Really it is 6 ± 3.
+| Captains, same soldiers and foes, margins 95% | Really | `KNOWN` before | After |
+|---|---|---|---|
+| Jotunheim, Chief to Herse | +17 ± 6 | +4.4 | +8.5 |
+| Machaka, Chief to Commander | +29 ± 9 | +1.9 | +10.9 |
+| C'tis, Taskmaster to Commander of C'tis; to Lizard Lord | +28 ± 9; +28 ± 9 | +2.2; +2.7 | +10.1; +11.0 |
+| T'ien Ch'i, Eunuch to General | +19 ± 8 | +3.4 | +15.2 |
+| Marignon, Friar to Paladin | +17 ± 8 | +3.9 | +15.0 |
+| Shinuyama, Bakemono Chief to Kappa Chief; to General | +4 ± 7; +15 ± 9 | +1.6; +3.3 | +6.9; +10.4 |
+| Bandar Log, Atavi Chieftain to Vanara Captain; to Bandar Commander | +4 ± 10; +22 ± 9 | +0.8; +2.0 | +5.8; +8.0 |
+
+- **What it is for: the forecast now tells captains apart.** Where the difference was clear, it sees a third to nearly all of it, before a tenth to a quarter.
+- **For the finished forecast nothing measurable is gained or lost.** Over the lands, said and won go together at 0.65, before at 0.68.
+- **His fall is the cause, not a sign, of the defeat.** In the 240 fights he fell 25 times, 24 times before anybody ran, and all were lost: the army ran in that round or the next. By the health both armies had left at that moment, about 17 of the 24 would have been won.
+- **Foot soldiers kill him**, 14 times of 24; one leader or his mount did it once, and 9 times no blow was seen, so probably arrows. No rider did. Mostly over three quarters of our men still stood. He walks up behind them to where the lines fight, and [placing or guarding him otherwise](#the-captain-decides-the-fight) did not help.
+- **Armour and health keep him alive.** Of 40 each fell: Machaka Chief 7 (armour 0), Taskmaster 7 (5), Chief 6 (9), Machaka Commander 3, Commander of C'tis 1 (17), Jotun Herse 0 (19, with 36 health). So do men: with fewer than 20 he fell in 15 of 118 fights, with 40 or more in 2 of 22.
+- **He still falls too seldom**, 8.4% said and 10.0% seen, and in the 515 fights 5.6% and 8.3%. It is mostly those in armour who are said too safe.
+- Played alone, our dominion is worth 2.4 points and 1.5 after the blend. Really it is 6 ± 3. Counted before "who strikes in a round".
 - One fight takes 0.6 ms instead of 0.4.
+
+### Who strikes in a round
+
+The forecast let far too few strike. In 515 staged fights with logs we counted the blows in the second to fourth round of contact, for each man still alive:
+
+| | Really strike | Forecast before | Now |
+|---|---|---|---|
+| 1 to 3 on foot against 30 to 60 | 57% | 44% | 61% |
+| 16 to 29 on foot against 30 to 60 | 49% | 31% | 49% |
+| 30 to 59 on foot against 10 to 30 | 39% | 23% | 43% |
+
+- **The cause:** the old share was counted over whole armies, so it took in those who had not arrived. A small troop of riders that is there first struck like a crowd. Now the share is of those at the enemy, and only those near enough make the crowd.
+- **With it goes the harm of a blow:** 0.70 of what the table says, as measured, not 0.85. The two errors had partly made up for each other.
+- **Rider and mount are two lives.** When one falls the other fights on, so a rider bears the health of both; the forecast gave him three quarters of it.
+- **Kept against the logs:** riders are struck at less often (0.62). The logs show no such thing, but without it all three books are foretold worse. Something else about riders is still missing.
+
+Log loss of the fight played through alone, with its scale fitted on the other half of each book. All three had been looked at before, so this is not the check:
+
+| Book | Before | Now |
+|---|---|---|
+| 515 fights the shares were counted in | 0.547 | 0.529 |
+| 1,536 fights in 24 lands | 0.577 | 0.525 |
+| 3,993 fights of seed 31 | 0.618 | 0.587 |
+
+**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. `TAUGHT`, the one in use, loses 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
+
+**Flyers are still said too low, and `KNOWN` a little worse than before:** in the 136 fights of seed 31 with flyers its gain is -0.017 ± 0.013, and that of the played fight -0.010 ± 0.019. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
 
 ### All of a fort's places for commanders
 
@@ -259,6 +288,34 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 | `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
 
 Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
+
+### The forecast is no better buyer than the liking
+
+`greedy` picks soldiers one by one by how much each is liked. Tried in its place: the forecast (`taught`) chooses the whole lot, together with those who
+stay at home, against the garrisons that scouts have seen in reach, with the same gold, resources and points. Both lots were bought on the same
+recorded turns of months 2 to 4, three starts for each nation, and fought against 24 garrisons in the climate each nation likes. The rule was fixed before: more fights won over
+all nations by more than the margin, no nation worse by more than its own, and no more gold dead a fight. Six whole games with limits on lands, mages, research and
+thinking time were to follow. They were not played, since the staged part had failed.
+
+| | Turns | `greedy` won | Forecast won | Difference (95%) | Foretold (`greedy`, forecast) | Gold that dies a fight (the same) |
+|---|---|---|---|---|---|---|
+| Jotunheim | 9 | 62% | 58% | -3.7 ± 6.8 | 47%, 57% | 126, 131 |
+| Arcoscephale | 9 | 56% | 59% | +2.3 ± 6.5 | 52%, 56% | 193, 218 |
+| Caelum (the same lot on 6 turns) | 9 | 71% | 71% | 0.0 ± 2.6 | 45%, 47% | 156, 156 |
+| Shinuyama | 8 | 47% | 66% | +18.8 ± 7.6 | 39%, 58% | 214, 165 |
+| T'ien Ch'i | 9 | 36% | 28% | -7.9 ± 5.6 | 27%, 29% | 149, 131 |
+| All | 44 | 55% | 56% | +1.5 ± 2.7 | 42%, 49% | 167, 160 |
+
+- **It failed the rule, so `greedy` stays.** The forecast promised 7 points more and 1.5 came. Whoever picks the best of many lots by a forecast also picks what it is wrong about.
+- **It ranks lots well, and that is not enough.** Over 32 lots of Jotunheim, each fought alone, what it said goes with the staged results by 0.89. But those lots won from 0 to 83%. On the 38 turns
+  here where the two buyers differed, the gain it promised goes with the gain that came by only 0.51.
+- **T'ien Ch'i:** it bought plain Imperial Footmen, `greedy` Imperial and Red Guards. The guards won more than foretold.
+- **Shinuyama is a lead:** the forecast's lots won more on 7 of 8 turns. Two of its soldiers are called Dai Bakemono, at the same price:
+  type 1397 has a Long Bow, type 1396 has none, but 1 more health, strength, defence and morale. `greedy` bought 5 to 8 of 1397 on all nine turns and hardly any 1396. The forecast never bought 1397.
+  Whether the bow explains the gain has not been tested: `greedy` may like bows too much.
+  Kappa alone do not explain it: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
+  One of its nine turns could not be staged.
+- An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
 
 ### How much of a fight is luck
 
@@ -424,6 +481,25 @@ Checked in two games against the host's own file, on all 1,281 inexact reports.
 - A battle shows everyone: after 28 attacks beaten off, 25 counts were exact and three too high by one to three.
 - A lone commander retreating from the rear learns the same (98 of 98 exact, 33 of 35 lived). It rarely pays, so the bot does not.
 - Remembering reports cut the miss before an attack from 18.1 to 7.8 soldiers in six pairs of games. It won no land: -0.1, give or take 1.5.
+
+### What a report leaves out
+
+10,705 reports on 2,703 lands, against who really stood there. All came from next door; the bot had no scout inside in these games:
+
+- The number is right for every sort of garrison: 1.05 of the truth, barbarians 1.00, wolf tribe 0.99, foot 1.06, horsemen 1.12.
+- The make-up is not. A third type is never named: the two named make up all of the tribes, 91% of the lands with horsemen and 80% of those with foot.
+- Types that share a name are named once. Barbarians with great swords and with mauls stood together in all 149 lands, but the report names only mauls. The forecast gives 17 giants 57% against 58 swords and 94% against 58 mauls.
+- With only one name in the land, the second one is that of the two or three chiefs (34 of 149 barbarian lands). The bot took half the land for chiefs.
+
+So the bot now takes the usual make-up of the garrisons met with these types (`scouting.shares`), not equal parts of what was named. On 2,740 recorded attacks that were not used for that table, log-likelihood against equal parts, where the whole truth would bring about 0.027:
+
+| | Change |
+|---|---|
+| the forecast in use | +0.0048 ± 0.0023 |
+| the rules alone | +0.0070 ± 0.0033 |
+| in use, but garrisons matched by name only (three sorts of militia share one) | +0.0017 ± 0.0026 |
+
+On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw`, `taught`, `played` and `summed` of the forecast all use the new make-up; `parted` averages over whole garrisons anyway. Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
 
 ## The game's own rules
 

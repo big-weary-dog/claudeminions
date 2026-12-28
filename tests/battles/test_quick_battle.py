@@ -142,3 +142,24 @@ def test_what_a_wound_does_to_a_commander():
     captain.deaths = 2.0
     quick_battle._nerve(captain, False)
     assert captain.men < 0.15
+
+
+def test_who_is_still_on_the_way_does_not_crowd_those_who_strike(monkeypatch):
+    crowds, real = [], quick_battle._strikers
+    monkeypatch.setattr(quick_battle, "_strikers", lambda us, them: crowds.append(sum(s.kind == 30 for s in us)) or real(us, them))
+    quick_battle.play([troops(22, 5, x=30), troops(30, 60), chief(34)], [troops(30, 40), chief(34)])
+    assert crowds[1] == 0 and max(crowds[1::2]) == 1            # ours is every second one: the militia joins the crowd only once it is near
+
+
+def test_rider_and_mount_are_two_lives():
+    rider = game_tables.kind(22)
+    assert rider.rides and quick_battle._facts(22).health == rider.health + rider.rides.health
+
+
+def test_flyers_who_arrive_at_once_are_a_crowd_too(monkeypatch):
+    shares, real = [], quick_battle._strikers
+    monkeypatch.setattr(quick_battle, "_strikers", lambda us, them: shares.append(real(us, them)) or shares[-1])
+    assert game_tables.kind(2667).flies
+    quick_battle.play([troops(2667, 60), chief(34)], [troops(40, 40), chief(34)])
+    x, y, z = quick_battle.CROWDED
+    assert shares[3] == pytest.approx(x * 60 ** y * 41 ** z, rel=0.1)       # ours in the second round, when they land
