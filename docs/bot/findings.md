@@ -59,12 +59,45 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 ### What the bot gets wrong about morale
 
-The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure is the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knows neither the leader nor the mounts, and nothing reads the new rules yet.
+The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. Its figure was the type's morale -0.8, or -2.0 for the undisciplined, and it knew neither the leader nor the mounts. The forecast has the rules since then: see the next section.
 
-- **Real squads are braver than it thinks, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also make up for other faults. What misleads it is that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
+- **Real squads were braver than it thought, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also made up for other faults. What misled it was that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
 - **The leader is one cause, mounts are another.** Under a Friar Marignon's Crossbowmen (11) fight with 10; under a Commander of Ulm Infantry of Ulm (10) fight with 12.
 - **Brave and timid do share a squad.** In the line of 50 to 90% of the attacks of Abysia, Arcoscephale, C'tis, Jotunheim, Ashdod, Ulm, Shinuyama, Marignon, Bandar Log and Pangaea somebody stands beside another type at least 3 points braver. Pythium does it in 30%, Pyrène in 6%.
 - **Being undisciplined costs a squad no morale**, so mixing them with others costs only what their own lower morale does. It is common for Nidavangr, Shinuyama, Arcoscephale, Abysia (66 to 71%), Pangaea (46%) and Pyrène (33%), and rare for Machaka, Bandar Log and Pythium (0 to 3%).
+
+### Every squad's own morale in the forecast
+
+The forecast takes each squad's morale from `squad_morale.py`: leader, number of squads, neighbours in the squad, mounts, home and dominion. Before, it took the type's morale -0.8, or -2.0 for the undisciplined. Nothing is fitted to a result. Nor does any number have to make up for it: over 463 attacks of the 12 recorded games on bench maps the edge of a fight played through moves by +0.02 on average (sd 0.21), so the curve and the blends stay as they are.
+
+The rule, written before anybody looked:
+
+- Judged on the 998 attacks of "Attacks that the bot refused", from games on MapNuke maps, each fought once with our dominion and once without. No number of the forecast was fitted to them.
+- The chance is what `TAUGHT` says to the bot's scout report. The new forecast is told whose dominion the land has, as the bot would see it.
+- **BETTER** if the log loss of all these fights falls by more than its margin, and the spread over nations is no larger. The margin is two standard errors of the difference in the same fights, drawn by recorded game. The spread is the root mean square of won minus said over nations with 20 attacks or more.
+- **WORSE** if the log loss rises by more than its margin. Otherwise it **CANNOT BE TOLD**.
+- Told besides, but without a vote: `KNOWN` against the true garrison, each nation, and the fights under a Chief against those under a Herse.
+
+**Result: it CANNOT BE TOLD whether the forecast got better.** 1,998 fights of 1,000 attacks from 24 games; two of the attacks were each fought one way only.
+
+| | Log loss before | After | Gain | Spread over 16 nations, before | After |
+|---|---|---|---|---|---|
+| `TAUGHT`, the scout report: this decides | 0.5004 | 0.4990 | +0.0013 ± 0.0017 | 8.1 points | 8.2 |
+| `KNOWN`, the true garrison | 0.4257 | 0.4249 | +0.0008 ± 0.0021 | 7.1 | 7.2 |
+
+- **The chance hardly moves, by 1 point on average.** True morale goes in, but too little of it comes out. Our dominion was worth 6 ± 3 points in these fights, and the forecast gives it 1. The learned tables are not why: without them (`RAW`) it is 0.9 too. The fight played through alone gives it 1.7, and the blend with adding up takes in only part of that. So nations keep their errors: Caelum is won 17 points more often than said, Pyrène 14 and Mictlan 13 less often.
+- **On 3,993 new fights it is a little better, and it still fails the check.** `check_forecast.py` with seed 31, armies of one type of all nations, chances spread evenly. The log loss falls from 0.5444 to 0.5369, a gain of 0.0074 ± 0.0027 (each fight counted for itself; the pairs were drawn by the new forecast's chances). Both fail: the typical error is 13.5 points by type before and 13.2 after, where 5 is allowed. The big ones are the same in both: riders win 15 to 28 points more often than said, archers against riders 17 less often. The rule above still decides on the result. Held by [#32](https://github.com/big-weary-dog/claudeminions/issues/32).
+- **It does not know who leads.** Same soldiers, same garrison, another captain, fights of "The captain decides the fight" that could be found again:
+
+| Captains | Fights each | Really | Forecast before | After |
+|---|---|---|---|---|
+| Jotunheim, Chief to Herse | 220 | +17 ± 6 | +4.3 | +4.4 |
+| Machaka, Chief to Commander | 130 | +29 ± 9 | +1.8 | +1.9 |
+| C'tis, Taskmaster to Commander of C'tis | 130 | +28 ± 9 | +2.2 | +2.2 |
+| T'ien Ch'i, Eunuch to General | 130 | +19 ± 8 | +3.0 | +3.2 |
+
+- **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
+- **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
 
 ### All of a fort's places for commanders
 
@@ -268,7 +301,7 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 | All | 499 | -1 ± 3 | 499 | +1 ± 3 | 216 | +4 ± 6 |
 
 - No tenth is off by the rule (10 points beyond its margin). The rows for months 1-4 have too few fights to be judged. The attacks made in those months: 73, +1 ± 8.
-- **Dominion matters, and the bot does not ask for it.** The same refused attacks were won 54% with it and 44% without (+10 ± 5), the made ones 80% and 77% (+2 ± 3). Lands next door to home had it in 341 of 389 cases, lands three or more away in 9 of 73 that were refused.
+- **Dominion matters, and the bot of those games did not ask for it.** (The forecast does now, but gives it too little: see "Every squad's own morale in the forecast".) The same refused attacks were won 54% with it and 44% without (+10 ± 5), the made ones 80% and 77% (+2 ± 3). Lands next door to home had it in 341 of 389 cases, lands three or more away in 9 of 73 that were refused.
 
 **The 80% bar of months 1 to 3** stopped 136 attacks in the records, most of them called 50 to 80%. Each was fought three times each way.
 
@@ -323,7 +356,7 @@ The last two rows take both runs with dominion together. All steps are of the sa
 | rounds on javelins, holding or attacking, near or forward; the 960 on orders; fliers in several squads | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
 | weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
 
-The tables behind the forecast come from recorded attacks, so the usual dominion is built into them.
+The tables behind the forecast come from recorded attacks, so the usual dominion is built into their level. It is not counted twice, though the forecast now asks whose dominion a land has: over the 463 recorded attacks made, with our dominion in 82% of the lands, the edge of the fight played through is 0.02 higher than before (0.04 higher with it, 0.06 lower without).
 
 ### What the scouted garrison costs, and why more scouts would not pay
 

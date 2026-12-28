@@ -19,16 +19,12 @@ from pathlib import Path
 from typing import NamedTuple, Protocol
 
 from . import matchups, quick_battle, unit_roles
+from .quick_battle import GROUND, Ground
 from .unit_lessons import Lessons
 
 MEN = 30                        # the odds hold for this many soldiers
 MOST = 0.25                  # no fight that we win costs a greater share
 BEATEN = 0.62                   # share of an army's gold lost with a lost battle: 636 staged fights
-
-
-class Ground(NamedTuple):
-    """Where the fight is. Terrain is not in here, because nobody has measured yet what it does."""
-    nation: bool = False        # the land of another nation, and not of independents
 
 
 class Outcome(NamedTuple):
@@ -38,7 +34,7 @@ class Outcome(NamedTuple):
 
 
 class Forecaster(Protocol):
-    def __call__(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = Ground()) -> Outcome: ...
+    def __call__(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = GROUND) -> Outcome: ...
 
 
 @dataclass(frozen=True)
@@ -82,20 +78,20 @@ class Forecast:
     weights: matchups.Weights = matchups.WEIGHTS
     tuning: quick_battle.Tuning = field(default=quick_battle.TUNING)
 
-    def parts(self, ours: quick_battle.Force, theirs: quick_battle.Force) -> tuple[float, float]:
+    def parts(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = GROUND) -> tuple[float, float]:
         """The two numbers our odds are made of: the logarithm of both sides added up, and how the fight plays out."""
         odds = matchups.margin(_bodies(ours, unit_roles.counts), _bodies(theirs, lambda kind: 1), self.weights)
-        return math.log(max(0.01, odds)), quick_battle.outlook(ours, theirs, self.tuning).edge
+        return math.log(max(0.01, odds)), quick_battle.outlook(ours, theirs, self.tuning, ground).edge
 
-    def odds(self, ours: quick_battle.Force, theirs: quick_battle.Force) -> float:
-        return self.weigh(*self.parts(ours, theirs), ours, theirs)
+    def odds(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = GROUND) -> float:
+        return self.weigh(*self.parts(ours, theirs, ground), ours, theirs)
 
     def weigh(self, added: float, edge: float, ours: quick_battle.Force, theirs: quick_battle.Force) -> float:
         """One number from the two parts and from what was learned about these soldiers."""
         return quick_battle.blended(math.exp(added), edge, self.play, self.blend) * math.exp(self.lessons(ours, theirs) if self.lessons else 0)
 
-    def __call__(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = Ground()) -> Outcome:
-        odds, men = self.odds(ours, theirs), quick_battle.men(ours)
+    def __call__(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: Ground = GROUND) -> Outcome:
+        odds, men = self.odds(ours, theirs, ground), quick_battle.men(ours)
         return Outcome(self.curve.chance(odds, ground.nation, men), self.curve.losses(odds, ground.nation, men), odds)
 
 
