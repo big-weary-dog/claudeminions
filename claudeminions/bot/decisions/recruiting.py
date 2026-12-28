@@ -21,7 +21,7 @@ RECRUIT = Part("recruiting", "everything the month's gold is spent on, except bu
 
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
-    """Scouts, commanders where there is a fort or a laboratory, soldiers in all lands from one purse, mercenaries, local guards. In this order."""
+    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards. In this order."""
     assign_leaders.hire(m)
     hire_commanders.scouts(m)
     mercenaries.MERCS(m).first()
@@ -29,6 +29,7 @@ def purse(m: Month) -> None:
         hire_commanders.commander(m, n)
     if m.f.gold < m.saving:
         m.saving = 0                                    # the mages took so much that the building cannot be paid next month
+    local_guards.beside_rivals(m)
     raise_soldiers.soldiers(m)
     mercenaries.MERCS(m).last()
     local_guards.guards(m)

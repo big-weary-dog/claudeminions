@@ -882,7 +882,9 @@ Resources, recruitment points and holy points lapse with the month. The bot used
 
 In whole games, together with the mines of #82, on 60 Caelum starts with each buyer: month 4 +0.20 ± 0.13 lands, months 5 to 10 +0.13 ± 0.25, month 13 +0.55 ± 0.62, mages +0.41 ± 0.37, a second fort in 35 of 60 games against 22. The year's end proves nothing: the same bot played twice differed by 0.80 ± 0.76. Staged fights and other nations were not tried.
 
-**Open: local guards.** They are paid from what the soldiers leave, and that is little now. On 56 recorded turns (28 games, months 4 to 12) with a rival's land beside ours, the lands beside him got 2 gold of new guards a turn, where the old buyer gave 21: less on 21 turns, more on none. Whether that loses lands to rivals is not known.
+**Local guards beside a rival are paid before the soldiers** (`local_guards.py`): ten in each land, if they cost no more than a thirtieth of the soldiers' gold. Paid from what the soldiers left, they had almost vanished. On 56 recorded turns (28 games, months 4 to 12) with a rival's land beside ours, a turn: 21 gold of them with the buyer before, 2 after the soldiers, 21 now; 41, 60 and 40 of 72 such lands stayed below ten; soldiers bought 1,021, 1,087 and 1,075 gold. Whether they save lands is not known.
+
+**The other guards and mercenaries still get what the soldiers leave**, which is little. On those turns the forts' guards fell from 4 gold a turn to none and the rest from 38 to 10. Mercenaries are rarely bid for now; the test games hire none.
 
 ### Giants that the game refuses
 
