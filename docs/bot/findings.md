@@ -312,6 +312,32 @@ What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ±
 - Played alone, our dominion is worth 2.4 points and 1.5 after the blend. Really it is 6 ± 3. Counted before "who strikes in a round".
 - One fight takes 0.6 ms instead of 0.4.
 
+**On recorded attacks**, 5,182 on independents from 120 starts, nothing fitted again. Main's own forecast chose all of them, and nearly all had the same three good captains, so they cannot say whether the rule is right. It is in because the game has it: a commander can fall, and then his men may leave.
+
+| Said | Caelum before: said / won (attacks) | After | Jotunheim before | After |
+|---|---|---|---|---|
+| 50 to 70% | 62 / 68 (88) | 62 / 67 (84) | 62 / 78 (88) | 63 / 75 (59) |
+| 70 to 80% | 75 / 79 (90) | 76 / 80 (92) | 75 / 86 (132) | 76 / 82 (103) |
+| 80 to 90% | 86 / 90 (288) | 86 / 88 (219) | 86 / 96 (485) | 86 / 94 (359) |
+| 90% and more | 97 / 98 (1,536) | 97 / 98 (1,608) | 96 / 99 (2,416) | 97 / 99 (2,603) |
+
+**The same army under another captain**, mean chance over many sizes and three garrisons:
+
+| Captain | Before | After | He is gone at the end |
+|---|---|---|---|
+| Caelum: High Seraph | 76.4 | 76.3 | 31% |
+| Spire Horn Seraph | 75.9 | 77.0 | 25% |
+| Storm General | 78.3 | 80.8 | 12% |
+| Airya Noble | 78.0 | 81.0 | 12% |
+| Jotunheim: Chief | 82.4 | 77.6 | 26% |
+| Gygja | 86.1 | 83.9 | 19% |
+| Gode | 91.0 | 92.5 | 4% |
+| Herse | 92.8 | 94.4 | 2% |
+
+The order follows from health and armour, with one exception: a Wolf Lord (85.4, 12 health) stands above a Gygja (30 health), because he has more morale and leads 100. For one army size the chance can jump by about 4 points, for the fight goes in whole rounds.
+
+**In 720 recorded turns** 200 give other orders, and 1,080 attacks start in the same month instead of 1,048, said at 94.6% on average instead of 94.2%. The lands that are new in turns with more attacks are said at 85%. Jotunheim sends 19 independent Commanders instead of 29, for they no longer add to an army that a Herse leads. Planning takes as long as before, about a quarter of a second per turn.
+
 ### Who strikes in a round
 
 The forecast let far too few strike. In 515 staged fights with logs we counted the blows in the second to fourth round of contact, for each man still alive:
@@ -720,7 +746,22 @@ Two faults against the rules, put right without a trial of land. Shown on 720 re
 - **A counted garrison was still guessed from our defeat.** A land that beat us off was reckoned at least 1.5 times as strong as our lost army, also where the battle had shown every survivor. In 54 of 64 cases that was more than the count with its usual margin, by 2.6 times in the middle and 17 at most. Now the guess is kept only where the battle does not show who is left. Orders change in 8 turns of Caelum and 18 of Jotunheim. The count holds: 14 such lands were fought over again later. 11 had exactly the men counted, 2 one man fewer, and for one the record names nobody.
 - **A garrison without leaders was treated like any other.** It gives way to whoever attacks, so going there is no longer a version (`follow`) but how the bot plays. In the real game (`check_follow_up_attack.py`, 24 lands) 14 garrisons were left without a leader: the bot sent somebody to all 14 and took all 14, 9 of them with a scout alone. No scout went alone to the 7 that kept a leader. It is rare in play: 3 of the 720 turns change.
 - **Everybody was reckoned with two leaders**, also where a battle had shown how many are left. Now the forecast takes the number that it showed, which was right in 102 of 103 lands. In 5,189 recorded attacks on independents the log loss stays the same overall (Caelum 0.1725 -> 0.1717, change -0.0008 ± 0.0006; Jotunheim -0.0000 ± 0.0001). On the counted lands alone it falls by 0.021 ± 0.015 (Caelum, 76 attacks) and 0.004 ± 0.013 (Jotunheim, 27). Of the 720 recorded turns, 57 know the number and 5 give other orders.
-- **Where nobody has counted them, two stays**, although it is too few. Unlike garrisons (2,880 known from reports) have 2.9 on average: two is right for 31%, one for each reported type and at least two for 56%. But the forecast gets worse with that rule: log loss +0.0077 ± 0.0024 for Caelum, +0.0069 ± 0.0031 for Jotunheim. The true number is no better than two either (+0.002 ± 0.006, +0.003 ± 0.003). Probably the curve, which was fitted with two, has the usual leaders in its level already. So the rule can only come in together with a new fit.
+- **Where nobody has counted them, two stays**, although it is too few. Unlike garrisons (2,880 known from reports) have 2.9 on average: two is right for 31%, one for each reported type and at least two for 56%. But the forecast gets worse with that rule: log loss +0.0077 ± 0.0024 for Caelum, +0.0069 ± 0.0031 for Jotunheim. The true number is no better than two either (+0.002 ± 0.006, +0.003 ± 0.003). Probably the curve, which was fitted with two, has the usual leaders in its level already. With a new fit it is no better: see [below](#the-forecasts-level-is-not-fitted-anew).
+
+### The forecast's level is not fitted anew
+
+Level and slope of the chance were fitted again on the same 5,182 attacks, one curve for both nations, each start judged by the fit on the others. Changes of the log loss, ± two standard errors, below 0 is better:
+
+| | Caelum | Jotunheim |
+|---|---|---|
+| New fit alone, against main | +0.0001 ± 0.0102 | -0.0242 ± 0.0052 |
+| A captain can fall, both fitted anew | -0.0017 ± 0.0030 | -0.0004 ± 0.0014 |
+| Leaders by type in uncounted garrisons, both fitted anew | +0.0032 ± 0.0021 | -0.0006 ± 0.0031 |
+| Both rules, fitted anew | +0.0014 ± 0.0034 | -0.0011 ± 0.0034 |
+
+- **No new fit.** What Jotunheim gains makes Caelum too sure: it wins 79% of 107 attacks where 86% is said. A curve for each nation would only hide what the forecast does not know about them.
+- **Two leaders stay for garrisons nobody has counted.** The rule by type makes Caelum worse even after the fit.
+- **A captain who can fall gains nothing measurable here either.** Why it is in all the same: [above](#a-commander-can-fall-in-the-forecast).
 
 ### Next month's recruits, where they are really raised
 
