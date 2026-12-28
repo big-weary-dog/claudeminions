@@ -88,6 +88,7 @@ def test_who_lost_a_battle_and_came_back_has_marched():
 
 
 def test_who_swims_crosses_a_river_all_year_also_a_land_a_month(month):
+    month.temper.parts["marching"] = "step"
     swimmer = next(k for k in range(1, 4000) if known(k) and travel.pace([k], [k]).wades)
     month.view.borders = {frozenset((1, 2)): 2}
     go = MARCHING(month)
@@ -170,13 +171,13 @@ def jotuns(land=1, leader=JOTUN):
 
 
 def test_a_step_is_one_land_for_everybody(month):
+    month.temper.parts["marching"] = "step"
     go = MARCHING(month)
     assert (go.near(jotuns()), go.paths(5, jotuns())[1], go.seek(jotuns(), lambda p: p == 5)) == ([2], (4, 2), 2)
     assert not month.view.far
 
 
-def test_full_goes_straight_to_the_far_land(month):
-    month.temper.parts["marching"] = "full"
+def test_an_army_goes_straight_to_the_far_land_unless_told_otherwise(month):
     go = MARCHING(month)
     assert game_tables.kind(JOTUN).march() >= 12
     assert go.near(jotuns()) == [2, 3]
