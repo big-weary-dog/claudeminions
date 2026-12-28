@@ -117,13 +117,13 @@ def calibration(runs: Runs) -> list[dict]:
             _said(runs, where, lambda i: f"{BANDS[i]:.0%}-{BANDS[i + 1]:.0%}", "Said against won, by what was said", "said")]
 
 
-def causes(runs: Runs, what, whole: str, title: str, note: str) -> dict:
-    """The share of all army-months (or soldier-months) by what was done with them, each with the module that answers for it."""
-    now, then = runs.count(what)
+def causes(runs: Runs) -> dict:
+    """The share of the soldiers' gold by what was done with it, each with the module that answers for it."""
+    title = "Soldiers' gold by what was done with it"
+    now, then = runs.count(obs.army_gold)
     if not now:
-        return table(title, "decisions/choose_attacks.py", ["what was done", "share"], [], note="not recorded: play with a trace")
-    men = whole == "soldiers"
-    share = lambda lot, why: [o._replace(top=(o.top if men else 1.0) * (o.foe == why), bottom=o.top if men else 1) for o in lot]   # noqa: E731
+        return table(title, "decisions/choose_attacks.py", ["what was done", "share"], [], note="no soldiers' gold on record: play again with a trace")
+    share = lambda lot, why: [o._replace(top=o.bottom * (o.foe == why)) for o in lot]           # noqa: E731
     every = sorted({o.foe for o in now}, key=lambda why: -sum(o.top for o in share(now, why)))
     rows, bars = [], []
     for why in every:
@@ -131,7 +131,8 @@ def causes(runs: Runs, what, whole: str, title: str, note: str) -> dict:
         rows.append([soldier_trace.about(why), shown(got.value, "{:.1%}"), plus_minus(got.margin, "{:.1%}"), signed(gap, "{:.1%}"),
                      plus_minus(unsure, "{:.1%}") if gap is not None else "", ANSWERS.get(why, "decisions/month.py")])
         bars.append(got.value)
-    return table(title, "by cause, in the last column", ["what was done", "share", "± 2 s.e.", "change", "± 2 s.e.", "module"], rows, bars, note)
+    return table(title, "by cause, in the last column", ["what was done", "share", "± 2 s.e.", "change", "± 2 s.e.", "module"], rows, bars,
+                 "attacks and sieges count as use; all else as idle")
 
 
 def spending(runs: Runs) -> dict:
@@ -194,12 +195,12 @@ def price_tables(runs: Runs) -> list[dict]:
 
 
 def idle_tables(runs: Runs) -> list[dict]:
-    share = "decisions/choose_attacks.py, decisions/army_moves.py"
-    return [causes(runs, obs.army_months, "armies", "Army-months by what the army did", "attacks, sieges and guards count as use; all else as idle"),
-            causes(runs, obs.soldier_months, "soldiers", "Soldier-months, with and without a leader", "soldiers without a leader never get an order"),
-            runs.size("Idle army-months, by size of the army", share, obs.army_months),
-            runs.month("Idle army-months, by month", share, obs.army_months, "{:.0%}"),
-            runs.nation("Idle army-months, by nation", share, obs.army_months, "{:.0%}", up=False)]
+    share, lead = "decisions/choose_attacks.py, decisions/army_moves.py", "decisions/hire_commanders.py, decisions/assign_leaders.py"
+    return [causes(runs),
+            runs.month("Soldiers' gold in no attack, by month", share, obs.army_gold, "{:.0%}"),
+            runs.nation("Soldiers' gold in no attack, by nation", share, obs.army_gold, "{:.0%}", up=False),
+            runs.month("Soldiers' gold without a commander, by month", lead, obs.leaderless_gold, "{:.0%}"),
+            runs.nation("Soldiers' gold without a commander, by nation", lead, obs.leaderless_gold, "{:.0%}", up=False)]
 
 
 def rest_tables(runs: Runs) -> dict[str, list[dict]]:

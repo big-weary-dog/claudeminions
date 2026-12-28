@@ -63,6 +63,11 @@ LOOSE = {
 USEFUL = ("attack", "siege", "guard")
 
 
+def cost_of(units: list) -> int:
+    """The gold these soldiers cost. A horse, or the crew of a mammoth, was paid for with its rider."""
+    return sum(game_tables.gold(u.kind) for u in units if not u.rider)
+
+
 class But:
     """The real thing, except for these attributes."""
 
@@ -131,7 +136,7 @@ class Watch:
             options = near.get(i, [])
             why, goal, months, meet = whys.get(c.number) or (_still(options, i), 0, 0, 0)
             health = sum(max(1, game_tables.kind(u.kind).health) for u in army)
-            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
+            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "gold": cost_of(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
                    "worth": round(sum(unit_strength.worth(u.kind) for u in army)), "why": why, "to": c.target if c.order == order_codes.MOVE else 0, "goal": goal, "months": months, "meet": meet,
                    "free": sum(n not in view.mine and (view.holders.get(n) or 0) <= 4 for n in view.near(here)),
                    "now": _likeliest([p for p in options if not p.months]), "best": _likeliest(options), "passed": _passed(m, options, i, used)}
@@ -149,7 +154,7 @@ class Watch:
                     continue
                 for u in units:
                     waits[u.number] = self.waits.get(u.number, f.turn)
-                loose.append({"at": n, "men": len(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
+                loose.append({"at": n, "men": len(units), "gold": cost_of(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
                               "lost": sum(u.number in self.were_led for u in units), "nearest": min((go.paths(n, [c]).get(c.unit.province, (99,))[0] for c in idle), default=99),
                               "mage": any(c.unit.province == n and situation.leads(view, c) >= 10 and game_tables.kind(c.unit.kind).mage for c in f.commanders),
                               "fresh": sum(waits[u.number] == f.turn for u in units), "since": min(waits[u.number] for u in units),

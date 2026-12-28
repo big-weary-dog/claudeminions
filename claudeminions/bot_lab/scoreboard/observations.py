@@ -8,14 +8,14 @@ from pathlib import Path
 
 from ...dominions import game_tables
 from ...dominions.hosted_game import Ground
-from .. import measured_game, soldier_trace
+from .. import measured_game
 from ..part_scores.fights import _by_name, _dismounted, _heads, attack
 from ..part_scores.games import YEAR
 from ..part_scores.odds import start
 from .certainty import Ob
 
 NEVER = YEAR + 1            # the month a nation is given that never made its first or second attack
-SOLDIERS = measured_game.ARMY       # men that make an army
+FIGHTS = ("attack", "siege")        # what an army does, in words of `soldier_trace.DOING`, that takes land
 FREE_FOE = 4                # holders up to this number are independents and the like, not a nation
 
 
@@ -107,19 +107,19 @@ def lost_commanders(g: dict) -> list[Ob]:
     return [Ob(start(g), sum(r["commanders lost"] for r in rows if r["nation"] == n), nation=n) for n in nations(g)] if rows else []
 
 
-def army_months(g: dict) -> list[Ob]:
-    """One for each army in each month: 1 if it neither attacked, besieged nor guarded. *foe* holds the cause."""
-    return [Ob(start(g), float(p["why"] not in soldier_trace.USEFUL), 1, t["nation"], t["month"], p["men"], p["why"])
-            for t in g.get("trace", []) if t["month"] <= YEAR for p in t["parties"] if p["men"] >= SOLDIERS]
-
-
-def soldier_months(g: dict) -> list[Ob]:
-    """Every soldier and month by what they did, with or without a leader. *foe* holds the cause, as `soldier_trace.about` takes it."""
+def army_gold(g: dict) -> list[Ob]:
+    """The gold of all soldiers in each month, once their orders are given: *top* is what attacks nobody, whether led or not, *bottom* all of
+    it. *foe* holds the cause, as `soldier_trace.about` takes it. A guard attacks nobody."""
     out = []
     for t in (t for t in g.get("trace", []) if t["month"] <= YEAR):
-        some = [(p["why"], p["men"]) for p in t["parties"]] + [("loose " + x["why"], x["men"]) for x in t["loose"]]
-        out += [Ob(start(g), men, 0, t["nation"], t["month"], foe=why) for why, men in some]
+        some = [(p["why"], p) for p in t["parties"]] + [("loose " + x["why"], x) for x in t["loose"]]
+        out += [Ob(start(g), x["gold"] * (why not in FIGHTS), x["gold"], t["nation"], t["month"], foe=why) for why, x in some if "gold" in x]
     return out
+
+
+def leaderless_gold(g: dict) -> list[Ob]:
+    """The same, but *top* is only what has no commander."""
+    return [o._replace(top=o.bottom * o.foe.startswith("loose ")) for o in army_gold(g)]
 
 
 def at_end(g: dict, key: str) -> list[Ob]:
