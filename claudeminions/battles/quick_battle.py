@@ -460,8 +460,8 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
 
 def _nerve(c: _Squad, half: bool) -> None:
     """The chance that a commander still leads. Every wound can be his last, and those that are not put his courage to the test: `alive` is the
-    chance that all of them together are less than his health, or that he fell once and stood up, and that he stood each test. With *half* of his army gone he is tested in every
-    round besides: `stay`."""
+    chance that all of them together are less than his health, twice over if he stands up again, and that he stood each test. With *half* of his
+    army gone he is tested in every round besides: `stay`."""
     fails = 0.0 if c.calm else matchups._chance(round(HARD - c.courage - CHEER, 1))
     if half:
         c.stay *= 1 - fails
@@ -471,9 +471,9 @@ def _nerve(c: _Squad, half: bool) -> None:
         health = k.health
         sizes = [(size, size * wounds * stands) for size, wounds in c.wounds.items() if 0 < size <= health]
         taken = [math.exp(c.wounds.get(0, 0) * stands - many)]          # the chance that he stands with none of his health gone, with 1 gone, and so on
-        for so_far in range(1, 2 * health if k.stands_up else health):                                 # Panjer's rule for the sum of a random number of wounds
+        for so_far in range(1, 2 * health if k.stands_up else health):  # Panjer's rule for the sum of a random number of wounds
             taken.append(sum(w * taken[so_far - size] for size, w in sizes if size <= so_far) / so_far)
-        c.alive = sum(taken[:health]) + k.stands_up * sum(taken[health:])
+        c.alive = sum(taken)
     c.thin()
 
 

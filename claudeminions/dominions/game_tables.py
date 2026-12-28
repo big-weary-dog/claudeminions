@@ -224,13 +224,13 @@ class Kind:
         return _named(self.values)
 
     @property
-    def stands_up(self) -> float:
-        """The chance that it stands up again with all its health when it falls for the first time. See "A second life" in docs/bot/findings.md."""
-        return min(100, self.abilities.get("extralives", 0)) / 100
+    def stands_up(self) -> bool:
+        """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
+        return self.abilities.get("extralives", 0) > 0
 
     @property
     def endures(self) -> float:
-        """The health that has to be taken from it, on average, before it stays down."""
+        """The health that has to be taken from it before it stays down."""
         return self.health * (1 + self.stands_up)
 
     @property

@@ -37,8 +37,8 @@ def test_a_ritual_of_one_part_of_the_world_is_only_for_its_nations(ritual, takes
 
 
 def test_who_can_stand_up_again_endures_more():
-    """Nidbathed have 'extralives 50' and Nidhere 100. Nobody else has the mark."""
+    """Nidbathed and Nidhere do. Nobody else has the mark."""
     marked = {k: game_tables.kind(k).stands_up for k in (3675, 3677, 3685)}
-    assert marked == {3675: 0, 3677: 0.5, 3685: 1}
+    assert marked == {3675: False, 3677: True, 3685: True}
     bathed, plain = game_tables.kind(3677), game_tables.kind(3675)
-    assert bathed.endures == 1.5 * bathed.health and plain.endures == plain.health
+    assert bathed.endures == 2 * bathed.health and plain.endures == plain.health

@@ -71,7 +71,7 @@ class Body(NamedTuple):
     crew: tuple                     # what those behind the rider shoot, on the move
     gold: int
     casts: bool
-    stands_up: float                # the chance that he does when he falls, once
+    stands_up: bool                 # when he falls, once
 
 
 @lru_cache(None)

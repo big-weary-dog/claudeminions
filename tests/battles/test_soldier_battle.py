@@ -336,10 +336,10 @@ def test_who_dies_by_an_arrow_of_his_own_crew_does_nothing_more(monkeypatch):
     assert beside.health == [h.health for h in body(HEAVY).halves] and (beside.x, beside.y) == (41, 25)
 
 
-@pytest.mark.parametrize("chance, stands", [(0.0, [False, False]), (1.0, [True, False])])
-def test_who_has_a_second_life_stands_up_once_with_all_his_health(chance, stands):
+@pytest.mark.parametrize("marked, stands", [(False, [False, False]), (True, [True, False])])
+def test_who_has_a_second_life_stands_up_once_with_all_his_health(marked, stands):
     field, man, _ = duel(HEAVY, ARCHER)
-    man.body, seen = man.body._replace(stands_up=chance), []
+    man.body, seen = man.body._replace(stands_up=marked), []
     for _ in stands:
         if man.up:
             field._wound(man, 0, 100)

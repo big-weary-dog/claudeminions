@@ -366,7 +366,7 @@ class Field:
     def _wound(self, man: Man, half: int, hurt: float) -> None:
         led = man.health[0] > 0
         man.health[half] -= max(1, round(hurt))
-        if led and man.health[0] <= 0 and man.body.stands_up and not man.rose and self.dice.random.random() < man.body.stands_up:
+        if led and man.health[0] <= 0 and man.body.stands_up and not man.rose:
             man.health[0], man.rose = man.body.halves[0].health, True
         if 0 < man.health[half] <= 0.8 * man.body.halves[half].health:
             man.squad.hurt += 1
