@@ -629,7 +629,7 @@ The marks were written down before the fights, and nothing was changed after the
 
 So it is right on average and too often wrong for a single pair, as today's forecast is. On the fresh pairs neither beats a coin.
 
-- **Riders do better than both say.** On foot against riders without tramplers they won 31 of 35 squares; the duel says 22.6, today's forecast 19 to 21. Blows at a
+- **Riders do better than both say.** In 35 squares of men on foot against riders, tramplers left out, the riders won 31; the duel says 22.6, today's forecast 19 to 21. Blows at a
   rider miss more often than his defence says ([measured](../dominions/battle-rules.md#where-a-blow-lands)). That explains most of the duel's error, but only about 2 of
   the 11 wins today's forecast is short; the rest was not found. It is not put into the forecast: no known rule of the game stands behind it, and in the
   attacks that the bot really chose [riders show no clear error](#is-the-stated-chance-honest).
