@@ -37,9 +37,8 @@ def purse(m: Month) -> None:
     mercenaries.MERCS(m).last()
     local_guards.guards(m)
     local_guards.walls(m)
-    spent = before - m.f.gold
     building.with_idle_gold(m)
-    hire_mages.better(m, spent)
+    hire_mages.better(m)
 
 
 def next_month(m: Month) -> dict[int, Counter]:

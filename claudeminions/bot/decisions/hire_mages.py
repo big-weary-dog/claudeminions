@@ -3,13 +3,12 @@ from __future__ import annotations
 
 from ...dominions import game_tables
 from ..questions import buildings, commander_skills, land_production, mage_value, recruitable_units
-from .budget import SURE
 from .month import Month
 
 
 def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None, idle: bool = False, most: int = 99) -> tuple[int, int] | None:
-    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price, and if the
-    gold would lie *idle* the price only decides between equals. He takes no more than so many places at *most*."""
+    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price, and if the gold
+    would lie *idle* the price only decides between equals. He takes no more than so many places at *most*."""
     can = [(kind, price) for k, price in recruitable_units.hiring(view, province)["commanders"].items() if price <= purse and (kind := game_tables.kind(k)).place <= most]
     dear = 1e-6 if idle else 0.045 if purse < 500 else 0.025 if purse < 1000 else 0.012
 
@@ -38,13 +37,12 @@ def needed(m: Month) -> dict[str, int]:
     return next((s.needs for s in game_tables.spells() if s.name == goal[0]), {})
 
 
-def better(m: Month, spent: int) -> None:
-    """Gold is left that nobody has a use for: exchange mages ordered this month for the best who take no more places. *spent* is what this month
-    took besides buildings. As much is kept for the next month as its income may not bring, and no soldier goes without his weapons for it."""
+def better(m: Month) -> None:
+    """Gold is left when the month's soldiers are paid and a building's gold is kept: exchange mages ordered this month for those who study most in
+    the same places. What next month might buy does not count: places are lost with the month, gold is not. No soldier goes without his weapons
+    for it."""
     f, v = m.f, m.view
-    idle = f.gold - m.saving - max(0, spent - int(SURE * land_production.income(v)))
-    if not m.unspent:                               # soldiers could have used more
-        return
+    idle = f.gold - m.saving
     for n, k in [(a["at"], int(k)) for a in m.given if a["do"] == "hire" for k in a.get("commanders", {}) if game_tables.kind(int(k)).mage]:
         price = game_tables.gold(k, True)
         best = mage(v, n, price + idle, needed(m), idle=True, most=game_tables.kind(k).place)

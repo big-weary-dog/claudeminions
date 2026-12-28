@@ -447,7 +447,8 @@ The first new fort stands by month 12 with its laboratory (`first_fort`): it is 
 - **Marignon pays with land:** 6 lands instead of 11 in month 13, in two games. In one it bought no soldiers in months 5 to 8 and stood at 3 lands from month 5 to 10.
 - Snow and passes can make a mage's way of one month take two. No month is added for that: it would cost a month of study at every fort.
 - **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 380, 439, 161; Marignon 119, 158, 188, 44; T'ien Ch'i 285, 483, 304, 148; Ulm 200, 222, 157, 80. Two games each.
-- **A better mage was no use for it.** Idle gold paid the step to a better mage in none of the 45 nation-months of 288 that had one on offer. On 432 other months a rule for it made 3 exchanges. Tried and dropped.
+- **Some of it buys a better mage** for the same places (`hire_mages.better`): places are lost with the month, gold is not. On the recorded months 1 to 12 of 36 nations that changed 5 of 432, all of them Man in months 1 to 3: a Mother of Avalon, who studies 13, instead of a Daughter with 9, and no soldier less. The others buy their best already, or have nobody better.
+- **A mage's price falls in steps with a full purse**, and that has to stay: with one price for all purses the study bought per month fell in all twelve months, from 10.7 to 9.4 on average.
 
 ### Caelum: long flights, separate fliers, less waiting
 
