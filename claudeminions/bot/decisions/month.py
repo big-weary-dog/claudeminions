@@ -20,6 +20,7 @@ class Month:
         self.elite = temper.elite if elite is None else elite
         self.memory = {} if memory is None else memory                  # kept between months, so everything in it has to fit into JSON
         self.dice = random.Random(seed * 1000 + self.f.turn)
+        self.taken = taken                                              # and those who had their orders before we came
         self.apart = apart                                              # commanders who get no soldiers from us
         self.on_site = {c.number for c in self.f.commanders if c.order == order_codes.FORT}       # a fort takes months, and its builder has to stay
         # as it goes

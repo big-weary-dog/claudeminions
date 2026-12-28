@@ -146,6 +146,28 @@ def test_the_builder_of_forts_and_whoever_has_an_army_do_not_become_prophets():
     assert [prophets_and_thrones.at_leisure(m, someone(n, 34, 2)) for n in (1, 2, 3)] == [False, False, True]
 
 
+@pytest.mark.parametrize("turn, orders, chosen", [
+    (1, (order_codes.DEFEND, order_codes.MOVE), 1), (1, (order_codes.MOVE, order_codes.DEFEND), 2), (1, (order_codes.MOVE, order_codes.MOVE), None),
+    (2, (order_codes.DEFEND, order_codes.DEFEND), None)])
+def test_in_month_1_whoever_stays_becomes_the_prophet_even_with_an_army(turn, orders, chosen):
+    """The war plan has dealt with both. One of its armies waits, or both march."""
+    from claudeminions.bot.decisions import prophets_and_thrones
+    view, given = realm(*(someone(n, 437, 1, order) for n, order in enumerate(orders, 1)), nation=80), []
+    view.orders.turn, view.orders.army = turn, lambda c: [1] * 12
+    m = SimpleNamespace(f=view.orders, view=view, memory={}, moved={1, 2}, taken=set(), apart=set(), do=lambda a: given.append(a) or True)
+    prophets_and_thrones.first(m)
+    assert given == ([{"do": "become prophet", "who": chosen}] if chosen else [])
+    assert m.memory.get("prophet") == chosen and m.moved == {1, 2}
+
+
+def test_gods_mages_those_who_hide_the_builder_and_those_whom_a_person_leads_or_ordered_become_no_prophet_in_month_1():
+    from claudeminions.bot.decisions import prophets_and_thrones
+    view, given = realm(someone(1, 437, 1), someone(2, 3397, 1), someone(3, 283, 1), someone(4, 437, 1), someone(5, 437, 1), someone(6, 437, 1), nation=80), []
+    view.orders.turn, view.gods = 1, {80: "No. 1"}
+    prophets_and_thrones.first(SimpleNamespace(f=view.orders, view=view, memory={"mason": 6}, moved=set(), taken={5}, apart={4}, do=given.append))
+    assert given == []
+
+
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]

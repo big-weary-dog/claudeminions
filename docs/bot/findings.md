@@ -60,6 +60,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 ### What the bot gets wrong about morale
 
 The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure was the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knew neither the leader nor the mounts. Now the forecast reads the new rules: see the next section.
+The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. The bot's figure is the type's morale -0.8, or -2.0 for the undisciplined, in `quick_battle.py`. It knows neither the leader nor the mounts, and nothing reads the new rules yet.
 
 - **Real squads are braver than it thinks, by 1.5 points on average.** The -0.8 and -2.0 were fitted to fights, so they also make up for other faults. What misleads it is that nations differ: Marignon +0.2, Bandar Log +0.5, Jotunheim +0.9, C'tis +1.0, Pangaea +1.0, against Shinuyama +1.8, Abysia +1.9, Man +2.1 and Nidavangr +2.5.
 - **The leader is one cause, mounts are another.** Under a Friar Marignon's Crossbowmen (11) fight with 10; under a Commander of Ulm Infantry of Ulm (10) fight with 12.
@@ -112,6 +113,23 @@ A fort hired one commander a month and let its other places lapse. Now the usual
 - **The mages have not paid yet.** They studied 41 mage-months in the year instead of 30, but most came late, and the levels reached are the same within the margin.
 - **No gold was idle to pay them with.** In the first six months 15 gold a month were left before and 4 after. So a mage more is soldiers less: 16.0 attacks were won in the year instead of 18.8.
 - Turning to mages only from month 3 did not help: 16.7 lands and 7.2 mages.
+
+### A prophet in month 1
+
+The first prophet came in month 6 or 7, because captains had land to win until then. But in month 1 the starting captain only waits for recruits. Now whoever is not sent out that month becomes the prophet, and marches the month after. 6 starts of Jotunheim alone on MapNuke maps, 12 months, against the bot that fills its forts' places. Margins are 95%.
+
+| | Before | After | Difference |
+|---|---|---|---|
+| Lands, month 7 | 5.8 | 6.2 | +0.3 ± 1.1 |
+| Lands, month 13 | 17.0 | 18.0 | +1.0 ± 3.4 |
+| Mages, month 13 | 8.3 | 8.3 | 0.0 ± 1.1 |
+| Levels of research, month 13 | 5.0 | 5.0 | 0.0 ± 0.0 |
+| Attacks won in the year | 16.0 | 17.2 | +1.2 ± 3.2 |
+
+- **No gain is proven**, and no loss is seen. It costs no gold and no march. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
+- **He fights in twice as many battles**: 63 instead of 31 in the six years. By himself he casts Holy Avenger first, then mostly Sermon of Courage (275 times) and Smite (273 times). He needs no script.
+- Dominion in the score graph is the same in months 4, 7 and 13.
+- **Still open:** the stated chance to win does not know his spells.
 
 ### Caelum: long flights, separate fliers, less waiting
 
