@@ -26,7 +26,7 @@ NOT_RECORDED = (
     "and after 12 months misses lands lost in the last month.",
     "Gold of soldiers lost covers attacks only: who fell defending is noted as a count (\"soldiers lost\"), not by type.",
     "Lands taken without a battle are not among the attacks.",
-    "Army-months, causes and the capital's home need a game played with --trace.",
+    "The capital's home needs a game played with --trace; soldiers' gold in no attack, its causes and gold without a commander need one played since the trace notes gold.",
 )
 
 

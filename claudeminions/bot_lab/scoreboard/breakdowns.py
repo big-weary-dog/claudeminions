@@ -122,7 +122,7 @@ def causes(runs: Runs) -> dict:
     title = "Soldiers' gold by what was done with it"
     now, then = runs.count(obs.army_gold)
     if not now:
-        return table(title, "decisions/choose_attacks.py", ["what was done", "share"], [], note="not recorded: play with a trace")
+        return table(title, "decisions/choose_attacks.py", ["what was done", "share"], [], note="no soldiers' gold on record: play again with a trace")
     share = lambda lot, why: [o._replace(top=o.bottom * (o.foe == why)) for o in lot]           # noqa: E731
     every = sorted({o.foe for o in now}, key=lambda why: -sum(o.top for o in share(now, why)))
     rows, bars = [], []
