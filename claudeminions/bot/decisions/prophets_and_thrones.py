@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ...dominions import game_tables, order_codes
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
@@ -44,16 +44,10 @@ def first(m: Month) -> None:
 
 
 @FAITH.version("free")
-def free(m: Month) -> None:
-    """Like "nearest", but nobody is called away from an army or from building forts."""
-    faith(m, at_leisure)
-
-
-@FAITH.version("nearest")
-def faith(m: Month, fits: Callable = anybody) -> None:
-    """The first commander at hand becomes a prophet. Whoever can claims the nearest throne."""
+def faith(m: Month) -> None:
+    """Whoever is free becomes a prophet; nobody is called away from an army or from building forts. Whoever can claims the nearest throne."""
     f, v = m.f, m.view
-    ordain(m, lambda c: c.number not in m.moved and fits(m, c))
+    ordain(m, lambda c: c.number not in m.moved and at_leisure(m, c))
     claimed = m.memory.setdefault("claimed", [])
     thrones = [n for n in v.mine if v.reports[n].throne and n not in claimed]
     for c in f.commanders:
@@ -64,6 +58,6 @@ def faith(m: Month, fits: Callable = anybody) -> None:
             if m.do({"do": "claim throne", "who": c.number}):
                 claimed.append(here)
                 m.moved.add(c.number)
-        elif ways := [(way[here], n) for n in thrones if here in (way := MARCHING(m).paths(n, [c]))]:
+        elif ways := [(way[here], n) for n in thrones if here in (way := Range(m).paths(n, [c]))]:
             if m.do({"do": "move", "who": c.number, "to": min(ways)[0][1]}, quiet=True):
                 m.moved.add(c.number)

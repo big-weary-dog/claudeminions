@@ -92,15 +92,6 @@ class Foe:
         return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
 
 
-def by_types(us: Army, foe: Foe, play: float) -> float:
-    """The odds with each type against each other, and as far as *play* says so, with the fight played through in short. We must know who they are."""
-    there = matchups.riders({k: foe.crowd * x * matchups.KNOWN.get(k, 1) for k, x in foe.share.items()})
-    odds = matchups.margin(us.bodies, there)
-    if play:
-        odds = quick_battle.blended(odds, quick_battle.outlook(us.line, foe.line(), ground=foe.ground).edge, play, PLAYED.blend)
-    return odds
-
-
 def by_strength(us: Army, foe: Foe, crowding: float) -> float:
     """Our strength for each point of theirs, less for a handful the more *crowding* says so."""
     crowd = min(1, 2.2 * us.men / max(1, foe.units * UNSEEN)) ** crowding          # a handful gets surrounded, however good they are

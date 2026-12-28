@@ -16,7 +16,7 @@ from copy import deepcopy
 from dataclasses import replace
 
 from ..bot.decisions import army_moves, choose_attacks, win_chances
-from ..bot.decisions.march_range import MARCHING
+from ..bot.decisions.march_range import Range
 from ..bot.decisions.month import Month
 from ..bot.questions import commander_skills, situation, unit_strength
 from ..dominions import game_tables, order_codes
@@ -101,7 +101,7 @@ def reasons(m: Month) -> dict[int, tuple]:
         elif stage == "onward":
             onward[people[n].unit.province].append(people[n])
     for here, team in onward.items():
-        aim = MARCHING(m).seek(team, lambda p: any(army_moves.fit(m, team, m.nerve, p)))
+        aim = Range(m).seek(team, lambda p: any(army_moves.fit(m, team, m.nerve, p)))
         for c in team:
             out[c.number] = ("patrol" if c.order == order_codes.PATROL else "walk" if c.target == aim else "shuffle", 0, 0, 0)
     return out
@@ -138,7 +138,7 @@ class Watch:
                 row["half"] = _half(m, c, goal, used.get(i))
             parties.append(row)
         led = {u.number for c in f.commanders for u in f.army(c)}
-        waits, loose, go = {}, [], MARCHING(m)
+        waits, loose, go = {}, [], Range(m)
         idle = [c for c in f.commanders if not f.army(c) and situation.leads(view, c) >= 10 and not game_tables.kind(c.unit.kind).mage
                 and c.name != view.gods.get(f.nation) and c.unit.province in view.mine]
         for n in sorted({u.province for u in f.units.values() if u.squad == -1 and u.owner == f.nation}):
@@ -233,7 +233,7 @@ def _plain(m: Month):
 
 def _chances(m: Month, parties: list[choose_attacks.Party]) -> list[tuple[int, float]]:
     """What these parties would attack in this very month, as [(land, chance to win)]: *m* is a month in which nobody waits for anybody."""
-    worth = choose_attacks.land_worth.PRIZE(m)
+    worth = choose_attacks.land_worth.worth(m)
     options = choose_attacks.plays(m, parties, lambda t: 0 if (t.holder or 0) > 4 else worth(t))
     return sorted((p.land, round(p.win, 2)) for p in choose_attacks.best([p for p in options if not p.months]))
 

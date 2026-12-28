@@ -12,7 +12,7 @@ from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, garrisons
 from . import choose_attacks, win_chances
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 
 WIN = 0.95                      # 79 of 79 in staged games, but games may hold surprises that those did not
@@ -37,7 +37,7 @@ def spare(m: Month) -> list[Commander]:
 
 def reaches(m: Month, team: list[Commander], land: int) -> bool:
     here = team[0].unit.province
-    return here == land or land in MARCHING(m).near(team)
+    return here == land or land in Range(m).near(team)
 
 
 @choose_attacks.FOLLOW.version("scout")

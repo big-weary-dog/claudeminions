@@ -1,14 +1,11 @@
 """Who are this month's commanders in a fort or laboratory, and the scouts hired elsewhere."""
 from __future__ import annotations
 
-from collections import Counter
-
 from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
-from . import assign_leaders, budget, choose_attacks, choose_soldiers, hire_mages, land_worth, win_chances
+from . import assign_leaders, hire_mages
 from .month import Month
-from .swappable_parts import Part
 
 
 def spies_wanted(m: Month, local: bool) -> int:
@@ -38,53 +35,26 @@ def queued(m: Month, n: int) -> list[game_tables.Kind]:
 
 def room(m: Month, n: int) -> int:
     """How many more soldiers the captains in this land could lead, with those about to be raised. Those who march off lead nobody here."""
-    squad = assign_leaders.LEAD(m).squad
-    return sum(k.leads for k in queued(m, n)) + sum(max(0, squad(c) - len(situation.led(m.view, c))) for c in m.f.commanders
+    return sum(k.leads for k in queued(m, n)) + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
                if not game_tables.kind(c.unit.kind).mage and c.unit.province == n and c.order != order_codes.MOVE)
 
 
-OFFICERS = Part("officers", "whether a fort hires another captain before its next mage", scores="Recruiting", keeps=("sent out",), usual="crowd")
-
-
-@OFFICERS.version("crowd")
 def crowd(m: Month, n: int, waiting: int) -> bool:
-    """For a crowd without a leader, and until there are as many captains as the first half-year wants."""
+    """Whether a fort hires a captain before its next mage: for a crowd without a leader, and until there are as many captains as the first half-year wants."""
     return waiting >= m.dials.captain_for and room(m, n) < waiting or m.f.turn < 6 and commander_skills.ours(
         m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
-
-
-@OFFICERS.version("winning")
-def winning(m: Month, n: int, waiting: int) -> bool:
-    """Also for soldiers who are no crowd, but good enough: those who will stand here next month, if no captain at home has room for them
-    and they would likely win a land that none of our armies goes for. Every other month at most, because mages want the place too."""
-    if crowd(m, n, waiting):
-        return True
-    pick, sent = commander_skills.leader(m.view, n), m.memory.setdefault("sent out", {})
-    if not pick or pick[1] > m.f.gold or sent.get(str(n), -9) >= m.f.turn - 1:
-        return False
-    men = Counter(u.kind for u in situation.idle_troops(m.view, n)) + Counter(k for k, _ in m.f.provinces[n].troops) + Counter(
-        choose_soldiers.BUYER(m, n, max(0, min(budget.allowance(m), m.f.gold - pick[1])), m.elite, land_production.beside(land_production.means(m.view, n), pick[0])))
-    if not men or room(m, n) >= men.total():
-        return False
-    prize = land_worth.PRIZE(m)
-    if any(t.land not in m.claimed and prize(t) > 0 and t.curve.chance(choose_attacks.dared(m, t), (t.holder or 0) > 4, men.total()) >= m.dials.sure
-           for t in win_chances.targets(m, [], n, men)):
-        sent[str(n)] = m.f.turn
-        return True
-    return False
 
 
 def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
     """Who we would like to have from here, as (type, gold), whoever is needed most first."""
     f, v, t = m.f, m.view, m.temper
     fort = bool(v.reports[n].fort)
-    lead = assign_leaders.LEAD(m)
-    waiting = lead.waiting(n)
+    waiting = assign_leaders.waiting(m, n)
     wants = []
     if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False
-    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn - lead.pause(waiting)) and OFFICERS(m, n, waiting):
+    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and crowd(m, n, waiting):
         wants.append(commander_skills.leader(v, n))              # not two months in a row: mages want the place too
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]

@@ -8,7 +8,7 @@ from ...dominions.order_file import Commander
 from ..bot_settings import Dials
 from ..questions import buildings, land_production, recruitable_units
 from ..questions.buildings import fort_sites, forts, unfinished
-from .march_range import MARCHING
+from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
@@ -64,7 +64,7 @@ def to_save(m: Month, cost: int, hands: list[Commander], sites: list[int]) -> in
 
 def walk(m: Month, c: Commander, site: int) -> int:
     """Months until this commander gets there."""
-    return MARCHING(m).paths(site, [c]).get(c.unit.province, (FAR,))[0]
+    return Range(m).paths(site, [c]).get(c.unit.province, (FAR,))[0]
 
 
 def send(m: Month, people: list[Commander], site: int) -> Commander | None:
@@ -75,7 +75,7 @@ def send(m: Month, people: list[Commander], site: int) -> Commander | None:
     m.moved.add(who.number)
     if who.unit.province == site:
         return who
-    m.do({"do": "move", "who": who.number, "to": MARCHING(m).paths(site, [who])[who.unit.province][1]}, quiet=True)
+    m.do({"do": "move", "who": who.number, "to": Range(m).paths(site, [who])[who.unit.province][1]}, quiet=True)
     return None
 
 

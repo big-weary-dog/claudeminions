@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import choose_attacks
-from claudeminions.bot.decisions.march_range import MARCHING
+from claudeminions.bot.decisions.march_range import Range
 from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.questions import travel
 from claudeminions.dominions import game_tables
@@ -62,14 +62,12 @@ def stands(*places):
     return SimpleNamespace(commanders=[SimpleNamespace(number=n, unit=SimpleNamespace(province=at)) for n, at in enumerate(places, 1)])
 
 
-@pytest.mark.parametrize("version", ["step", "full"])
-def test_a_march_that_did_not_happen_is_not_ordered_again_the_next_month(month, version):
+def test_a_march_that_did_not_happen_is_not_ordered_again_the_next_month(month):
     bot = Bot(seed=1)
     bot.memory["marches"] = {"1": [2, 1], "2": [4, 5]}
     month.closed = bot.unmoved(stands(2, 5, 4))
     assert month.closed == {(2, 1)}
-    month.temper.parts["marching"] = version
-    go = MARCHING(month)
+    go = Range(month)
     assert 1 not in go.near(jotuns(2)) and 2 in go.near(jotuns())           # only this way, not the way back
     assert 2 not in go.paths(1, jotuns()) or go.paths(1, jotuns())[2][0] > 1
     assert month.view.near(2) == [1, 3]                                     # who may come for us is another question
@@ -87,15 +85,14 @@ def test_who_lost_a_battle_and_came_back_has_marched():
     assert bot.unmoved(stands(1, 3, 5)) == {(1, 2), (3, 4), (5, 6)}
 
 
-def test_who_swims_crosses_a_river_all_year_also_a_land_a_month(month):
-    month.temper.parts["marching"] = "step"
+def test_who_swims_crosses_a_river_all_year(month):
     swimmer = next(k for k in range(1, 4000) if known(k) and travel.pace([k], [k]).wades)
     month.view.borders = {frozenset((1, 2)): 2}
-    go = MARCHING(month)
+    go = Range(month)
     assert go.near(jotuns(leader=swimmer)) == []                            # not with soldiers who don't
     alone = jotuns(leader=swimmer)
     alone[0].army = []
-    assert go.near(alone) == [2] and go.paths(5, alone)[1] == (4, 2) and go.paths(5, jotuns()).get(1) is None
+    assert 2 in go.near(alone) and 1 in go.paths(5, alone) and go.paths(5, jotuns()).get(1) is None
 
 
 def test_the_first_step_is_always_allowed():
@@ -170,15 +167,8 @@ def jotuns(land=1, leader=JOTUN):
     return [SimpleNamespace(number=1, unit=SimpleNamespace(kind=leader, province=land), army=[SimpleNamespace(number=2, kind=JOTUN)])]
 
 
-def test_a_step_is_one_land_for_everybody(month):
-    month.temper.parts["marching"] = "step"
-    go = MARCHING(month)
-    assert (go.near(jotuns()), go.paths(5, jotuns())[1], go.seek(jotuns(), lambda p: p == 5)) == ([2], (4, 2), 2)
-    assert not month.view.far
-
-
 def test_an_army_goes_straight_to_the_far_land_unless_told_otherwise(month):
-    go = MARCHING(month)
+    go = Range(month)
     assert game_tables.kind(JOTUN).march() >= 12
     assert go.near(jotuns()) == [2, 3]
     assert go.paths(5, jotuns())[1] == (2, 3) and go.seek(jotuns(), lambda p: p == 5) == 3
@@ -186,16 +176,14 @@ def test_an_army_goes_straight_to_the_far_land_unless_told_otherwise(month):
 
 
 def test_recruits_go_no_faster_than_the_leader_who_waits_for_them(month):
-    month.temper.parts["marching"] = "full"
-    go, fliers = MARCHING(month), Counter({ICECLAD: 5})
+    go, fliers = Range(month), Counter({ICECLAD: 5})
     assert go.paths(5, [], fliers)[1][0] == 2 and go.paths(5, jotuns())[1][0] == 2
     assert choose_attacks.led(go, jotuns(leader=MILITIA), Counter({ICECLAD: 5}), 5, 1) == 5            # four months on foot, after one to recruit them
 
 
 def test_a_land_supposed_to_be_won_costs_no_more_to_leave(month):
-    month.temper.parts["marching"] = "full"
     month.view.mine -= {3}
-    go = MARCHING(month)
+    go = Range(month)
     assert 1 in go.near(jotuns(), 3)
     assert 1 not in go.near(jotuns(3))                      # standing there now, it is not ours
 

@@ -2,11 +2,19 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 
 from ...dominions import fort_types, game_tables
-from ..best_party import Means
 
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
+
+
+@dataclass
+class Means:
+    """What a province can spend on soldiers in one month. All three run out separately, and gold is shared by the whole realm."""
+    arms: float                 # resources
+    points: float               # recruitment points
+    holy: int                   # holy points, for sacred soldiers
 
 
 def scale(view, province: int, key: str) -> int:

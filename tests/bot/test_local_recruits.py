@@ -31,7 +31,7 @@ def hired(monkeypatch, view, settings=None):
         given.append(order)
         f.gold -= 60 if "commanders" in order else 10 * sum(order["troops"].values())
         return True
-    monkeypatch.setattr(choose_soldiers, "BUYER", levy)
+    monkeypatch.setattr(choose_soldiers, "levy", levy)
     monkeypatch.setattr(commander_skills, "leader", lambda v, n, purse=None: (34, 60))
     monkeypatch.setattr(situation, "idle_troops", lambda v, n: [0] * view.idle[n])
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(leads=40))

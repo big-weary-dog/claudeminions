@@ -1,10 +1,9 @@
 """The soldiers of the forts, and whatever gold is left over."""
 from __future__ import annotations
 
-from ..best_party import Means
 from ..questions import commander_skills, situation
 from ..questions.borders import front, quiet
-from ..questions.land_production import in_time, late, means
+from ..questions.land_production import Means, in_time, late, means
 from . import choose_soldiers
 from .budget import allowance, spare
 from .month import Month
@@ -26,7 +25,7 @@ def garrison(m: Month, n: int) -> None:
     """This month's soldiers in a fort."""
     have = means(m.view, n)
     dismiss(m, n, have)
-    if troops := choose_soldiers.BUYER(m, n, allowance(m), m.elite, have):
+    if troops := choose_soldiers.levy(m, n, allowance(m), m.elite, have):
         m.do({"do": "hire", "at": n, "troops": {str(k): many for k, many in troops.items()}})
     note_queue(m, n, have)
 
@@ -40,13 +39,13 @@ def leftovers(m: Month) -> None:
         waiting = len(situation.idle_troops(v, n))
         if waiting > 60 or not v.reports[n].fort and len(f.provinces[n].troops) > 30:
             continue
-        lot = choose_soldiers.BUYER(m, n, spare(m), m.elite, means(v, n))
+        lot = choose_soldiers.levy(m, n, spare(m), m.elite, means(v, n))
         if sum(lot.values()) < 5:
             continue
         if not commander_skills.staying(v, n, m.on_site) and not f.provinces[n].commanders and not v.reports[n].fort:
             if not (lead := commander_skills.leader(v, n, spare(m) - 60)) or lead[1] > spare(m) - 60 or not m.do({"do": "hire", "at": n, "commanders": {str(lead[0]): 1}}):
                 continue
-            lot = choose_soldiers.BUYER(m, n, spare(m), m.elite, means(v, n))
+            lot = choose_soldiers.levy(m, n, spare(m), m.elite, means(v, n))
         if lot:
             m.do({"do": "hire", "at": n, "troops": {str(k): many for k, many in lot.items()}})
             f.line_up(n, in_time(v, n, means(v, n)))

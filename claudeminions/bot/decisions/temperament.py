@@ -30,7 +30,7 @@ class Temper:
     boast: str                          # after beating someone
     grudge: str                         # after losing to someone
     dials: Dials = Dials()              # what is the same for everybody, until somebody tunes it
-    parts: dict[str, str] = field(default_factory=dict)     # parts of the bot that are not the usual version: {"plan": "alone"}
+    parts: dict[str, str] = field(default_factory=dict)     # parts of the bot that are not the usual version: {"plan": "together"}
     line_shape: str = ""                # how their front line stands: a formation, "any" for whatever comes to mind, empty for as the dials say
     casts: float = 0.25                 # chance a month that a free mage tries a ritual that brings troops
     whim: int = 3                       # how many of the best research goals they pick between, by chance
@@ -73,7 +73,7 @@ STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 0.3, 4, 1
 
 
 def tuned(temper: Temper, settings: dict) -> Temper:
-    """The same temper with some things set differently: {"nerve": 1.1, "fort_month": 9, "plan": "alone"}."""
+    """The same temper with some things set differently: {"nerve": 1.1, "fort_month": 9, "plan": "together"}."""
     mine = {f.name for f in fields(Temper)} - {"dials", "parts"}
     if unknown := set(settings) - mine - OWN - set(PARTS):
         raise ValueError(f"There is no {', '.join(sorted(unknown))}. Parts: {', '.join(sorted(PARTS))}. Numbers: {', '.join(sorted(mine | OWN))}.")

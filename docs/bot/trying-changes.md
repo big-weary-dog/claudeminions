@@ -9,30 +9,23 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | Part | Decides | Versions |
 |---|---|---|
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
-| `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone. `played`: types against types, then played through. `summed`: strengths only. `parted`: scouting and battle doubt apart |
-| `unseen` | odds against a land not scouted this month | **`average`**: like any land, with a margin. `spread`: averaged over garrisons met in recorded games |
+| `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone |
 | `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
-| `prize` | what a land is worth | **`income`**: taxes, plus gold for resources beside a fort. `levy`: the soldiers those resources would buy |
-| `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `alone`: no meeting up. `careful`: only safe attacks early |
-| `groups` | which parties are considered together | **`nearest`**: each alone, or the nearest few. `choosy`: more combinations |
-| `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first. `weighed` [took no more land](findings.md#dealing-the-men-out-anew-no-more-land) |
+| `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
 | `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
-| `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much |
-| `marching` | how far an army gets in a month | **`full`**: as far as the slowest can go, by the rules of the game. `step`: one land. [What it brought](findings.md#armies-go-as-far-as-the-game-lets-them) |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
-| `leading` | who leads whom | **`fetch`**: leaders walk to soldiers next door. `muster`: no walking. `bands`: big armies are shared out. `paced`: fast and slow soldiers are sorted |
-| `officers` | captain before the next mage? | **`crowd`**: when soldiers lack a leader, or captains are few. `winning`: also for fewer who would likely win a land |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
-| `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land. `hire`: all lands in one plan. `monthly`: one plan, best party against the garrisons ahead |
-| `buyer` | which soldiers a land raises, for `rules` | **`greedy`**: one by one. `best`: the best whole basket, unless one much like it takes clearly more land for the gold and iron of its dead. `party`: this month's share of the party that takes the most land |
+| `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |
 | `build` | forts, laboratories, builders, savings | **`circles`** |
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
-| `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet, in both versions. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder. `nearest`: whoever is nearest |
+| `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder |
 | `talk` | letters, peace and war | **`moody`**. `silent`: writes nothing, makes no peace, declares no war |
+
+Older spare versions that were tried and removed are listed in [findings.md](findings.md#versions-tried-and-removed).
 
 A setting `name=value` picks a version of a part, or changes a number in `claudeminions/bot/bot_settings.py` or the temperament.
 
@@ -122,7 +115,7 @@ Three games of six bots each were played on to month 150, on small `bench` maps 
 | Question | Command |
 |---|---|
 | Did a refactoring change any order? | `python scripts/check_same_orders.py record --maps ...` once, then `check COMMIT` |
-| What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change dealing=weighed --tag deals`, then `show deals` |
+| What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change plan=together --tag plans`, then `show plans` |
 | What did the soldiers do all year? | `measure_expansion.py play ... --trace`, then `idle TAG` (`--nation`, `--who` for a diary) |
 | What looks like a blunder? | `python scripts/review_game.py play --maps out/mapnuke/nuke_a --tag mine`, then `warn mine` or `read mine --nation 60` |
 | What happened in a game? | `python scripts/write_game_report.py write TAG --best 3` |

@@ -16,7 +16,7 @@ def villagers(m: Month) -> None:
         if f.gold < spare + m.saving:
             break
         queue, idle = f.provinces[n], len(situation.idle_troops(v, n))
-        lot = choose_soldiers.BUYER(m, n, f.gold - m.saving - spare // 2, 0.3)
+        lot = choose_soldiers.levy(m, n, f.gold - m.saving - spare // 2, 0.3)
         if sum(lot.values()) + idle + len(queue.troops) < m.dials.locals_lot:
             continue
         if not commander_skills.staying(v, n, m.on_site) and not queue.commanders:

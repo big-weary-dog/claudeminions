@@ -10,11 +10,10 @@ from pathlib import Path
 import pytest
 
 from claudeminions.bot.bot_player import Bot
-from claudeminions.bot.decisions import buy_for_all_lands, swappable_parts
-from claudeminions.bot.decisions.month import Month
+from claudeminions.bot.decisions import swappable_parts
 from claudeminions.bot.decisions.swappable_parts import PARTS
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, setting, tuned
-from claudeminions.bot.questions import good_parties, land_production
+from claudeminions.bot.questions import land_production
 from claudeminions.bot_lab import measured_game
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View
@@ -59,9 +58,7 @@ def test_the_docs_list_every_part_and_version():
 
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
-        "buyer": "greedy", "credit": "none", "dealing": "stand", "faith": "free", "follow": "none", "formation": "sorted",
-        "forecast": "taught", "groups": "nearest", "leading": "fetch", "marching": "full", "mercenaries": "leftover", "officers": "crowd", "plan": "ahead", "prize": "income", "recruiting": "rules",
-        "talk": "moody", "unseen": "average", "waiting": "planned"}
+        "credit": "none", "follow": "none", "formation": "sorted", "forecast": "taught", "mercenaries": "leftover", "plan": "ahead", "talk": "moody"}
 
 
 @pytest.fixture(scope="module")
@@ -83,9 +80,7 @@ def months(tmp_path_factory):
 
 
 @pytest.mark.parametrize("part, version", [(p.name, v) for p in PARTS.values() for v in p.versions if v != p.usual])
-def test_every_version_plays_a_month(months, part, version, monkeypatch):
-    long = good_parties.best                                                 # it takes ten seconds with all twelve garrisons
-    monkeypatch.setattr(good_parties, "best", lambda *a, **b: long(*a, **b, foes=good_parties.unscouted_lands.garrisons()[:1]))
+def test_every_version_plays_a_month(months, part, version):
     keeps = SHARED | {key for p in PARTS.values() for key in p.keeps}
     for look, memory, seed in months:
         view, bot = look(), Bot(tuned(STEWARD, {part: version}), seed, json.loads(json.dumps(memory)))
@@ -98,15 +93,6 @@ def test_every_version_plays_a_month(months, part, version, monkeypatch):
                 heads.setdefault(a["at"], []).extend(int(k) for k, many in a.get("commanders", {}).items() for _ in range(many))
         for at, kinds in heads.items():                                 # another is only begun while places are left
             assert len(kinds) < 2 or sum(game_tables.kind(k).place for k in kinds[:-1]) < land_production.places(view, at)
-
-
-def test_the_part_that_plans_the_shopping_gives_no_orders(months):
-    look, memory, seed = months[-1]
-    m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
-    offers = buy_for_all_lands.shops(m, [m.view.home], {})
-    assert offers[0].land == m.view.home and offers[0].fort and offers[0].troops
-    assert all(s.fort == bool(m.view.reports[s.land].fort) for s in offers) and len({s.land for s in offers}) == len(offers)
-    assert len(buy_for_all_lands.needs(m, offers, 100).foes) <= buy_for_all_lands.FOES and m.given == []
 
 
 def test_the_steward_gives_no_letters_or_peace_offers(months):
@@ -131,7 +117,7 @@ def test_no_behaviour_hangs_on_the_name_of_a_temper():
 
 
 def test_two_set_ups_share_a_game_and_change_sides():
-    who, a, b = [5, 6, 7], {"plan": "alone"}, {}
+    who, a, b = [5, 6, 7], {"plan": "together"}, {}
     first, second = measured_game.sides(who, a, b), measured_game.sides(who, a, b, True)
     assert first == {5: a, 6: b, 7: a} and second == {5: b, 6: a, 7: b}
 

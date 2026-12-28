@@ -27,7 +27,7 @@ from statistics import mean, stdev
 
 from ..battles import matchups, unit_roles
 from ..battles.staged_battles import LEFT, Fight, Squad, Stage, StageError, led_by, same_stage
-from ..bot.best_party import Means
+from ..bot.questions.land_production import Means
 from ..bot.decisions import formations
 from ..bot.decisions.month import Month
 from ..bot.questions import land_production, recruitable_units

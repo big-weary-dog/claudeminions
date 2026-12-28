@@ -24,8 +24,6 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 |---|---|
 | `claudeminions/bot/bot_player.py` | A temperament's month, from view to orders |
 | `claudeminions/bot/bot_settings.py` | The numbers that can be tuned |
-| `claudeminions/bot/best_party.py` | Which soldiers make the best party for the money |
-| `claudeminions/bot/recruiting_plan.py` | A month's recruiting planned over all lands |
 | `claudeminions/bot/simple_player.py` | A small example player |
 
 ## Questions
@@ -46,8 +44,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/spells.py` | Which spells and items are within reach? |
 | `questions/travel.py` | How far does an army get in a month? |
 | `questions/unit_strength.py` | What is a soldier worth in battle? |
-| `questions/good_parties.py` | Which party takes the independents around us? |
-| `questions/recruit_value.py` | Which of several lots of soldiers is worth most, when the dead have to be bought again? |
+| `questions/good_parties.py` | How a party fares against independent garrisons, by battles fought out beforehand |
 | `questions/garrisons.py` | How many stand in a land, and who? |
 | `questions/scouting.py` | Given the reports, who may stand there? |
 | `questions/unscouted_lands.py` | Who may stand in a land nobody has looked at? |
@@ -62,7 +59,6 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/swappable_parts.py` | (the registry of parts and versions) |
 | `decisions/temperament.py` | What a player is like |
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
-| `decisions/buy_for_all_lands.py` | The same, planned for all lands at once |
 | `decisions/budget.py` | How much each kind of buying may have |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
@@ -73,17 +69,13 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/mercenaries.py` | Which mercenaries to hire |
 | `decisions/building.py` | Forts and laboratories: where, when, who |
 | `decisions/assign_leaders.py` | Who leads whom, and when to hire a captain |
-| `decisions/march_groups.py` | Which soldiers march together, by speed |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
 | `decisions/win_chances.py` | Which forecast to go by |
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
 | `decisions/look_ahead.py` | The same, looking months further |
-| `decisions/share_out_soldiers.py` | Whether soldiers change hands first |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
-| `decisions/wait_or_attack.py` | Whether a strong army waits for others |
-| `decisions/play_out_options.py` | Which of two courses brings more, played on paper |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
 | `decisions/research.py` | What mages research |

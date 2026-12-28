@@ -503,7 +503,7 @@ thinking time were to follow. They were not played, since the staged part had fa
   Whether the bow explains the gain has not been tested: `greedy` may like bows too much.
   Kappa alone do not explain it: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
   One of its nine turns could not be staged.
-- An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
+- An earlier buyer by forecast (`best_party.py`, removed after `1aa7a69`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
 
 ### How much of a fight is luck
 
@@ -687,7 +687,7 @@ So the bot now takes the usual make-up of the garrisons met with these types (`s
 | the rules alone | +0.0070 ± 0.0033 |
 | in use, but garrisons matched by name only (three sorts of militia share one) | +0.0017 ± 0.0026 |
 
-On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw`, `taught`, `played` and `summed` of the forecast all use the new make-up; `parted` averages over whole garrisons anyway. Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
+On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw` and `taught` of the forecast use the new make-up (as did the removed `played` and `summed`; the removed `parted` averaged over whole garrisons anyway). Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
 
 ## The game's own rules
 
@@ -706,3 +706,21 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - Recorded from the running game: all 28 battles of seven months; all 394 squares the log prints matched. Deaths differ from the log by 2 a battle on average.
 - Sides worked out from a log alone, over five games: 2,043 deaths on the right side, none wrong, 393 (16%) left unclear.
 - Replays worked out from the log are a guess. In 245 battles the checker found no rule breach, but 11 blows in 100 had nobody free to strike them. In 25 staged fights the middle soldier was 0 squares off early and 3.6 after moment 40.
+
+## Versions tried and removed
+
+Spare versions removed from `claudeminions/bot/decisions/` that did not already have a section above:
+
+| Version | What it did | What was seen | Last commit |
+|---|---|---|---|
+| `leading=bands` | Share big armies among captains (see [Expansion](#expansion)) | Never judged in whole games | `1aa7a69` |
+| `officers=winning` | Hire a captain before a mage when leaderless soldiers at home could likely win an unclaimed land | Never judged in whole games | `1aa7a69` |
+| `recruiting=hire` | Plan recruiting across all lands at once using `rules`'s soldier buyer | Never judged in whole games | `1aa7a69` |
+| `recruiting=monthly` | Plan all lands at once with `best_party.monthly` against garrisons ahead | Won as often as `greedy` in staged fights (8 nations; no difference on 5 held-out); never judged in whole games | `1aa7a69` |
+| `buyer=best` | Pick the best whole basket of soldiers by liking, preferring one that takes clearly more land for its dead | Bought the same as `greedy` on 48 first turns and 322 of 336 recorded nation-months; never judged in whole games | `1aa7a69` |
+| `buyer=party` | Buy this month's share of the multi-month party that takes the most land in staged fights | 11 of 24 pairs, +0.5 ± 0.8 lands at month 13, trial stopped early, under test conditions now void (gods awake, Heat 3) | `1aa7a69` |
+| `faith=nearest` | Ordain the first commander at hand as prophet, even if leading an army or building a fort (replaced by `free`) | Never judged in whole games | `1aa7a69` |
+| `unseen=spread` | Average odds for unscouted lands over garrisons met in recorded games | Never judged in whole games | `1aa7a69` |
+| `prize=levy` | Value a land beside a fort by the soldiers its resources would buy | Never judged in whole games | `1aa7a69` |
+| `plan=alone` | Plan attacks without armies meeting up first | Never judged in whole games | `1aa7a69` |
+| `groups=choosy` | Consider more combinations of parties, including leaving one out of a crowd | Never judged in whole games | `1aa7a69` |
