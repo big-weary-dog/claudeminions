@@ -61,7 +61,7 @@ Jotunheim, Caelum, Ulm, T'ien Ch'i, Shinuyama and Pangaea, six MapNuke maps once
 
 - **Lands in month 13:** Ulm 19.2, Jotunheim 17.0, T'ien Ch'i 15.2, Shinuyama 14.8, Pangaea 14.5, Caelum 14.2. A third of the map is still free. Jotunheim had 6.3 lands in month 7, as many as alone on 30 other starts.
 - **14 fights between nations.** Two lands changed hands and no capital was attacked.
-- **First to break: two bots march on the same free land.** 11 of the 14 fights began so, the first in month 6. One beats the tribe, then the other falls on what is left of it. The bot had given both sides 75 to 99%, since it reckons with the tribe alone. Six armies were lost to the last man in months of such a fight.
+- **First to break: two bots march on the same free land.** 11 of the 14 fights began so, the first in month 6. One beats the tribe, then the other falls on what is left of it. The bot had given both sides 75 to 99%, since it reckons with the tribe alone. Six armies were lost to the last man in months of such a fight. (Where the same two sides fight twice in one land, who took part is not told yet: issue #46.)
 - **Nothing allows for an army that moves in.** The report of a rival's land tells who stood there before the month. An attack given 99% on a land without soldiers met about 50 and lost 69.
 - **Caelum is slow by itself.** It made no attack in month 3 in any of the six games. In the game read turn by turn nearly all its men follow one captain: 165 against 78, 160 against 30 barbarians, while four free lands stood at 99% or more.
 - **Borders are open.** In month 12 half of the rivals' lands beside a nation had no soldier in them, province defence not counted.
