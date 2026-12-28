@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import heapq
 from collections.abc import Sequence
+from typing import NamedTuple
 
 from ..dominions import game_tables
 from . import battle_lines
@@ -19,7 +20,8 @@ HARD = 14                           # what courage has to beat, dice on both sid
 CHARGE = 4, 9.5
 # with less than half of its health left everybody alone is tested, with less than a quarter the army runs
 HALF, BEATEN = 0.5, 0.25
-ASTRAY = 1.25                       # how far shots stray, by the manual
+ASTRAY = 1.25                       # how far shots stray at most, by the manual
+IN_THE_AIR = (10, 0.05), (20, 0.1), (999, 0.25)     # what flies up to so many squares lands so much of a round after the shot
 WEARY = 100                         # so tired that one falls over
 LONGEST = 60                        # rounds, after which the attacker goes home
 PLACES = 10, 50, 20, 20             # how often in a hundred a blow meets the head, chest, arms and legs,
@@ -27,6 +29,15 @@ FROM_ABOVE = 20, 50, 20, 10         # and when the one who strikes is two sizes 
 MOUNT_FIRST = {3: 0.25, 4: 0.5}     # so much larger than its rider, a mount is met first so often; 0.75 if larger still
 WARDED = 2                          # who has just warded somebody off does it worse next time
 AROUND = [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
+
+
+class Volley(NamedTuple):
+    """What one shot sends off, and the square it is meant for."""
+    precision: int
+    bow: game_tables.Arm
+    x: int
+    y: int
+    far: int
 
 
 class Field:
@@ -65,7 +76,9 @@ class Field:
             end = n * BLOW
             while queue and queue[0][0] < end:
                 self.now, _, man = heapq.heappop(queue)
-                if man.up:
+                if isinstance(man, Volley):
+                    self._fall(*man)
+                elif man.up:
                     self.count += 1
                     heapq.heappush(queue, (self.now + max(10, int(self._act(man))), self.count, man))
             for side in (1, 0):
@@ -471,14 +484,22 @@ class Field:
             self._wound(foe, j, hurt * (1 + 0.25 * arm.cuts + 0.05 * arm.crushes))
 
     def _shoot(self, precision: int, bow: game_tables.Arm, foe: Man, far: int) -> None:
+        """By the game's rules it is in the air for a while, and comes down where the mark stood when it was shot."""
+        volley = Volley(precision, bow, foe.x, foe.y, far)
+        if not self.rules.places:
+            return self._fall(*volley)
+        self.count += 1
+        heapq.heappush(self.queue, (self.now + int(BLOW * next(part for reach, part in IN_THE_AIR if bow.reach <= reach)), self.count, volley))
+
+    def _fall(self, precision: int, bow: game_tables.Arm, x: int, y: int, far: int) -> None:
         """It comes down somewhere near, and takes whom it finds there, friend or foe."""
         skill = precision + bow.attack
         skill = max(1, skill + max(0, skill - 10))
         wide = 0.0 if far <= skill / 2 - 2 else far * (ASTRAY if self.rules.places else self.rules.stray) / skill
         for _ in range(max(1, round(bow.pace))):
-            at = foe.x, foe.y
+            at = x, y
             if wide:
-                at = round(foe.x + self.dice.random.gauss(0, wide)), round(foe.y + self.dice.random.gauss(0, wide))
+                at = round(x + self._astray(wide)), round(y + self._astray(wide))
             here = self.grid.get(at)
             if not here:
                 continue
@@ -488,6 +509,11 @@ class Field:
             edge = sum(m.body.size for m in here) / 2 + whom.tired / 20 + self.dice.gap()
             if edge > 0 and not (half.ethereal and self.dice.random.random() < 0.75):
                 self._cut(whom, j, half, bow, shield=edge <= 2 * half.parry)
+
+    def _astray(self, wide: float) -> float:
+        """By the game's rules a missile strays at most so *wide*, mostly less, as with two dice."""
+        chance = self.dice.random.random
+        return wide * (chance() + chance() - 1) if self.rules.places else self.dice.random.gauss(0, wide)
 
 
 def _reach(half: Half, arm: game_tables.Arm) -> int:

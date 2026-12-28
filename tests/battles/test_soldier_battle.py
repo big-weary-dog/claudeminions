@@ -257,6 +257,37 @@ def test_who_picks_his_own_mark_shoots_at_the_nearest_of_all():
         assert shots == [near if rules.own else far]
 
 
+def shot_at(rules, walks):
+    """An archer shoots at somebody ten squares off, who has *walks* squares behind him before the missile is down."""
+    plan = [((body(ARCHER), 0, "fire", "closest", False, 0, False), [(40, 25)]),
+            ((body(HEAVY), 1, "attack", "closest", False, 0, False), [(50, 25)])]
+    field = Field(plan, Dice(1), rules)
+    archer, mark = (s.men[0] for s in field.squads)
+    field.queue, struck = [], []
+    field._cut = lambda foe, *_, **__: struck.append(foe)
+    for _ in range(200):
+        field._put(mark, (50, 25))
+        field._shoot(30, archer.body.bows[0], mark, 10)         # with such an eye nothing strays
+        field._put(mark, (50 - walks, 25))
+        while field.queue:
+            field.now, _, volley = heapq.heappop(field.queue)
+            field._fall(*volley)
+    return len(struck), field.now
+
+
+def test_a_missile_comes_down_later_where_the_mark_stood_when_it_was_shot():
+    assert shot_at(GAME, walks=0)[0] > 100 and shot_at(GAME, walks=2)[0] == 0
+    assert shot_at(GAME, walks=0)[1] == 200 * BLOW // 4         # the bow reaches far: a quarter of a round each
+    assert shot_at(RULES, walks=2) == (shot_at(RULES, walks=0)[0], 0) and shot_at(RULES, walks=2)[0] > 100
+
+
+def test_a_missile_strays_no_further_than_the_manual_says():
+    field = Field([((body(ARCHER), 0, "fire", "closest", False, 0, False), [(40, 25)])], Dice(1), GAME)
+    strayed = [field._astray(4) for _ in range(4000)]
+    assert -4 <= min(strayed) < -3 and 3 < max(strayed) <= 4
+    assert 1.5 < (sum(s * s for s in strayed) / len(strayed)) ** 0.5 < 1.75      # two dice: 4 / sqrt(6)
+
+
 def test_those_told_to_hold_stand_for_two_rounds_but_the_undisciplined_go_at_once():
     def seen(kind, leader, until):
         plan = soldier_battle.drawn_up([Squad(kind, 5, order="hold and attack")], [leader], {HEAVY: 5}, [LEADER], GAME, [0], random.Random(1))

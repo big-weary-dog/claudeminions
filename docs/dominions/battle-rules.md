@@ -107,7 +107,7 @@ How far this is checked:
 | Encumbrance of its own and of armour* | yes; before, 1 for everybody and the armour. Mounts share the fatigue of the rider: different |
 | Lances | yes, measured |
 | Attacks of one soldier at several foes | no: all at one |
-| Missiles | yes, spread by the manual*. About 1.7 times too many die of them: not settled |
+| Missiles* | yes, see [Arrows](#arrows). Before contact they do 1.25 times (1.08 to 1.49) the logged harm: 1.16 times to men, 3.8 times to giants of size 6, not explained. After contact each kills about twice as many as in the log: not settled |
 | Trampling, displacing of the small by the large | yes; no |
 | Squads tested, the check itself, army below half and a quarter | yes*; before, only those alone and commanders were tested below half |
 | Morale by leader, squads, standard, mounts, ground* | yes, from `squad_morale.py`. Fear, rage, blessings, experience: no |
@@ -220,6 +220,12 @@ From 14,595 logged shots, at about 25 foes.
   there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
 - Everybody who shoots takes the enemy nearest to him, not one of the squad that his own squad goes for (C'tis: 186 shots a fight at the
   Runners in front; 175 when reckoned so, 81 when the whole squad aims at one squad).
+- A missile strays at most 1.25 squares times distance / precision (above 10 precision counts double), each way. Mostly it is less: at targets of
+  one single unit the usual deviation is 0.46 of that limit (31 volleys), about what two dice give (0.41).
+- It is in the air for a while: 5 % of a round from weapons that reach up to 10 squares, 10 % from those that reach 11 to 15, 25 % from
+  21 squares on (nothing seen in between). It comes down where the target stood when it was shot, not where it has gone since: of the two ways
+  only this one gives the simulator the drift seen in 449 logged groups of shots.
+- In the log the horse of a mounted archer repeats each shot of its rider as "fired 0". That is no missile.
 - An arrow that lands does about the damage that weapon and protection say on paper.
 - Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
 
