@@ -400,7 +400,7 @@ An army of the bot used to go one land a month (`marching=step`), although the g
 | Armies lost a game | 0.03 → 0 | 0.07 → 0.10 |
 
 - **Caelum's gain is only just beyond its margin.** The same 30 starts were played once before the repair and gave +0.4 ± 0.5. Those games were set aside because the code changed, not because of what they showed.
-- **Caelum stays behind Jotunheim**, by 1.9 lands instead of 2.5. Marching was the smaller part of the gap, as reckoned above.
+- **Caelum stays behind Jotunheim**, by about 2 lands instead of 2.5. Marching was the smaller part of the gap, as reckoned above.
 - **Not tested:** other nations, and games with rivals, where an army far from home may be missed.
 
 ## Battle orders
