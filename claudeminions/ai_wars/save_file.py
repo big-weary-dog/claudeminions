@@ -25,7 +25,10 @@ NAME_AT = 38
 MASK = 0x4F                                     # the header stores the name with every byte flipped by this
 LINKS = 20                                      # neighbour list, relative to the terrain field
 POPULATION = -12                                # the same, in tens of people
-OWNED = b"\x63\x01\xff\xff"                    # sits OWNER bytes after the owner in every record. Without the ffff, some magic sites look the same
+OWNED = b"\x63\x01"                            # sits OWNER bytes after the owner in every record. One magic site has the same number: see SITE
+SEARCHED = struct.Struct("<hBB")                # after OWNED, probably who searched for magic sites: a nation, the path (0 to 9), how deep (1 to 9)
+END = b"\xff\xff"                               # closes that list; in a land nobody has searched it follows at once
+SITE = (0, 1)                                   # what a magic site has where a province has its owner; no owner looked like it in 14,076 records
 OWNER = 20                                      # three nation numbers follow each other there: owner first
 LONGEST = 12000                                 # most bytes between records; about 350 is normal, 6,300 seen with many magic sites
 
@@ -87,12 +90,23 @@ def _owner(data: bytes, floor: int, end: int, number: int, nations: set[int]) ->
     fits, at = [], data.find(OWNED, floor + OWNER, end)
     while at >= 0:
         trio = struct.unpack_from("<hhh", data, at - OWNER)
-        if all(-1 <= n <= 4 or n in nations for n in trio[:2]):
+        if all(-1 <= n <= 4 or n in nations for n in trio[:2]) and trio[:2] != SITE \
+                and _searches_end(data, at + len(OWNED), end, nations):
             fits.append(trio[0])
         at = data.find(OWNED, at + 1, end)
     if len(fits) != 1:
         raise SaveError(f"The owner of province {number} is unclear, so the save is not trusted.")
     return fits[0] if fits[0] > 4 else 0
+
+
+def _searches_end(data: bytes, at: int, end: int, nations: set[int]) -> bool:
+    """Whether a well-formed list of searches stands here: entries that make sense, then its end."""
+    while at < end and data[at:at + len(END)] != END:
+        nation, path, depth = SEARCHED.unpack_from(data, at)
+        if nation not in nations or path > 9 or not 1 <= depth <= 9:
+            return False
+        at += SEARCHED.size
+    return at < end
 
 
 def _records(data: bytes, neighbours: dict[int, list[int]]) -> dict[int, int]:
