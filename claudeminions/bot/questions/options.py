@@ -8,7 +8,7 @@ from ...dominions.commander_orders import BUILDING, COMMANDS
 from ...dominions.game_tables import PATHS
 from . import land_production, travel
 from .recruitable_units import hiring
-from .situation import idle_troops, kind_name, kinds_of, leads, led, offers, others
+from .situation import idle_troops, kind_name, kinds_of, leads, led, offers, others, present
 
 UNDEAD_PRIESTS = 210            # in a nation's list of values
 # never offered in passing: they undo what the player has
@@ -94,7 +94,7 @@ def _here(view, c, name: str) -> str:
         return "is not on your own land"
     if name == "become prophet" and c.name == view.gods.get(f.nation):
         return "is your god"
-    if name == "become prophet" and any(f.levels(x).get("holy", 0) >= 3 and not game_tables.kind(x.unit.kind).priest for x in f.commanders):
+    if name == "become prophet" and any(f.levels(x).get("holy", 0) >= 3 and not game_tables.kind(x.unit.kind).priest for x in present(view)):
         return "cannot, you have a prophet"
     if name == "sacrifice" and not f.carried(c).get("blood"):
         return "carries no blood slaves"
