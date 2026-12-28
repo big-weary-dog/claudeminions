@@ -29,6 +29,7 @@ NATIONS = [[60, 80, 57, 50, 52, 61], [56, 62, 63, 64, 69, 73], [68, 70, 71, 75, 
 LEADERS = (70, 80, 60, 81, 52, 57, 64, 69, 62)
 HARD = (61, 56, 76, 50, 71, 63)
 IDLE = ("no army", "no free land beside us", "army too weak", "strong enough, but stayed")
+STANDARD = {"mercenaries": "none"}      # how the test games differ from the usual bot, unless their settings say otherwise
 GOD = "imprisoned"      # whom all nations get in a test game: he sleeps through the first year, so nobody expands with his help
 # Runs up to 27 December began with awake gods in the climate of the god that was saved, Heat 3 for all. Their kept first turns: {map: name}
 AWAKE_STARTS = {"95669b2a": "27e73783", "35e6312d": "5dc422e0", "11f9d8a9": "3a45b485", "74a8916d": "318b51ea", "e2f60ba4": "7222f0dc",
@@ -193,7 +194,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
         match = begin(world, seed, Path(place) / "game", god)
         start = hashlib.sha256(kept_start(world, seed, god).read_bytes()).hexdigest()[:12]
-        bots = {n: Bot(tuned(STEWARD, settings.get(n, {})), seed + n, {}) for n in who}
+        bots = {n: Bot(tuned(STEWARD, STANDARD | settings.get(n, {})), seed + n, {}) for n in who}
         watches = {n: soldier_trace.Watch() for n in who if traced}
         for _ in range(months):
             going = {}

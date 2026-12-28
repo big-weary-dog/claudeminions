@@ -42,6 +42,14 @@ class Leftover:
                 m.do({"do": "bid", "company": best.number, "gold": price, "at": v.home})
 
 
+@MERCS.version("none")
+class Nobody(Leftover):
+    """None at all. The test games play this: a company on offer is luck, and hides how well a nation expands by itself."""
+
+    def last(self) -> None:
+        """Nobody is hired."""
+
+
 @MERCS.version("worth")
 class Worth(Leftover):
     """Before our own soldiers: the company that brings most beyond what it costs, a little above the price it asks.

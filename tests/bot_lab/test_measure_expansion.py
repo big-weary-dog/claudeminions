@@ -203,3 +203,11 @@ def test_ab_begins_no_games_once_it_is_hopeless(tmp_path, monkeypatch, capsys, g
     kept = json.loads((tmp_path / "t_b.json").read_text())
     assert kept["stopped"] == (after and {"after": after, "of": 12}) and len(kept["games"]) + len(kept["lost"]) == played
     assert [x["why"] for x in kept["lost"]] == {"broken": ["OSError: no room; OSError: no room"], "cut": ["stopped before its second game"]}.get("".join(more), [])
+
+
+def test_a_run_says_that_nobody_hired_mercenaries(tmp_path, monkeypatch):
+    monkeypatch.setattr(measure_expansion, "OUT", tmp_path)
+    measure_expansion.keep("t", {"nerve": 1.0}, [], [])
+    now = json.loads((tmp_path / "t.json").read_text())["dials"]
+    assert now == {"mercenaries": "none", "nerve": 1.0}
+    assert measure_expansion.differ({"nerve": 1.0}, now) == {"mercenaries"}         # a run from before says nothing: it hired
