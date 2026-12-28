@@ -174,6 +174,16 @@ Attacks by the chance they were given, stated → won, their number in brackets:
 - **A lead: raw recruits.** Armies whose soldiers had served a month or less won 76% in the games and 92% on the stage (121 fights, +16 ± 8). The stage gives everybody four months of experience.
   Many ways to split these fights were looked at, and it is not all of the gap.
 
+### The stage with our recorded places and the real experience: the rule, written before the fights
+
+Attacks on independents from whole games of 28 December that no stage check had used, all of them: 782 of Caelum (72 starts) and 750 of Jotunheim (31 games on 12 starts). Our squads, places, orders, commanders and scripts are those of the game's record. Each is staged twice, (a) with four months of experience for everybody and (b) with the recorded experience of both sides, each kind of soldier its mean.
+
+- **Met** if for Caelum (b) minus the games is within two standard errors of nought and those two are at most 1.5 points, and the same for Jotunheim. The error is clustered by start. (a), and (b) minus (a), are reported whatever comes out, and attacks with and without a prophet, and in and out of our dominion, only as looks.
+- **One round.** Nothing is tuned on these attacks. An attack that two games played alike would count once; none did.
+- **The prophet is kept**, as a priest of level 3. The god of the stage and the gods of these games bless with nothing, so nothing is left out for blessings.
+- **Left out, of 1,737:** 192 where a Fravashi stood beside a commander of Caelum, which the stage does not give; 7 with others than the two sides, or a side without a leader; 4 with a mage of ours; 2 whose start is not recorded.
+- **Checked before:** 20 attacks, 10 with a prophet, began on the stage with the same men in the same squads, places and orders, and our priests cast the same spells but for the dice.
+
 ### Two attacks in month 2, and what stopped them there
 
 Jotunheim, made to attack two lands in month 2, had more land for a month and no more after that: 3.0 lands against 2.9 a month later where both attacks were won (28 of 54 replays). That was no verdict on attacking twice. In month 3 it made 0.17 attacks, where a single army made 0.85.
