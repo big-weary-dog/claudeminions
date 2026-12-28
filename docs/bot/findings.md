@@ -875,7 +875,7 @@ Level and slope of the chance were fitted again on the same 5,182 attacks, one c
 
 ### Next month's recruits, where they are really raised
 
-A fault against the rules, put right without a trial of land. The war plan counted recruits only in the capital, bought for 0.6 of the income, whatever gold there was. But the bot raises soldiers in every fort and in conquered lands too. Now it tries its own buying on a copy of the month (`recruiting.next_month`) and counts who can be equipped in time, land by land. All lands share the one purse, so no gold is spent twice, and gold kept for a building stays kept. The setting `levy` is gone.
+A fault against the rules, put right without a trial of land. The war plan counted recruits only in the capital, bought for 0.6 of the income, whatever gold there was. But the bot raises soldiers in every fort and in conquered lands too. Now it tries its own buying on a copy of the month (`recruiting.rehearsed`) and counts who can be equipped in time, land by land. All lands share the one purse, so no gold is spent twice, and gold kept for a building stays kept. The setting `levy` is gone.
 
 Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 

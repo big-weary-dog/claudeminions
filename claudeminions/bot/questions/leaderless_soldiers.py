@@ -15,12 +15,17 @@ def crowds(view, few: int) -> dict[int, int]:
     return {n: many for n in sorted(view.mine) if (many := len(situation.idle_troops(view, n))) >= few}
 
 
-def free(view, moved: set[int], mason: int = 0) -> list[Commander]:
-    """Captains on our land with neither soldiers nor orders. One of them stays at home for the recruits."""
+def idle_captains(view, moved: set[int], mason: int = 0) -> list[Commander]:
+    """Captains on our land with neither soldiers nor orders."""
     f = view.orders
-    out = [c for c in f.commanders if c.number not in moved and c.number != mason and c.order == order_codes.DEFEND and not f.army(c)
-           and c.unit.province in view.mine and not game_tables.kind(c.unit.kind).mage and game_tables.kind(c.unit.kind).leads >= commander_skills.CAPTAIN
-           and c.name != view.gods.get(f.nation)]
+    return [c for c in f.commanders if c.number not in moved and c.number != mason and c.order == order_codes.DEFEND and not f.army(c)
+            and c.unit.province in view.mine and not game_tables.kind(c.unit.kind).mage and game_tables.kind(c.unit.kind).leads >= commander_skills.CAPTAIN
+            and c.name != view.gods.get(f.nation)]
+
+
+def free(view, moved: set[int], mason: int = 0) -> list[Commander]:
+    """Those of them who may go elsewhere: one stays at home for the recruits."""
+    out = idle_captains(view, moved, mason)
     stays = next((c for c in out if c.unit.province == view.home), None)
     return [c for c in out if c is not stays]
 

@@ -220,6 +220,6 @@ def test_a_rehearsal_changes_nothing(realm, monkeypatch):
     monkeypatch.setattr(recruiting, "RECRUIT", buy)
     monkeypatch.setattr(recruiting, "means", lambda view, n: None)
     monkeypatch.setattr(recruiting, "equipped", lambda view, n, have: ([7] * len(view.orders.queue) if n == 3 else [], []))
-    assert recruiting.next_month(m) == {3: Counter({7: 2})}
+    assert recruiting.ready(recruiting.rehearsed(m)) == {3: Counter({7: 2})}
     assert (view.orders.gold, view.orders.queue, m.saving, m.memory, m.moved, m.given) == (500, [1], 300, {"queued": {"1": [2]}}, set(), [])
     assert m.view is view and m.f is view.orders and m.dice.getstate() == dice

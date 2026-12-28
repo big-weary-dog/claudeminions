@@ -16,7 +16,8 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, unit_strength
-from . import army_moves, follow_up_attack, land_worth, recruiting, win_chances
+from ..questions.leaderless_soldiers import idle_captains, room
+from . import army_moves, building, follow_up_attack, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -27,14 +28,14 @@ WIDTH = 100                     # how many half-made plans are kept while lookin
 
 @dataclass(frozen=True)
 class Party:
-    """Those who move as one. Next month's recruits have no commanders yet."""
+    """Those who move as one. Next month's recruits have no commander, or one who waits for them where they are raised."""
     team: tuple[Commander, ...]
     land: int
     recruits: Counter = field(default_factory=Counter, hash=False, compare=False)
 
     @property
     def late(self) -> int:
-        return int(not self.team)
+        return int(bool(self.recruits) or not self.team)
 
 
 class Later(NamedTuple):
@@ -94,7 +95,7 @@ def with_leaders(parties: list[Party], group: tuple[int, ...], meet: int) -> tup
 def crossing(m: Month, parties: list[Party], might: list[float]) -> set[tuple[int, ...]]:
     """Which parties from different lands may attack one land this month, each from where it stands."""
     beside: dict[int, list[int]] = {}
-    for i in sorted((i for i, p in enumerate(parties) if p.team), key=lambda i: -might[i]):
+    for i in sorted((i for i, p in enumerate(parties) if not p.late), key=lambda i: -might[i]):
         for n in Range(m).near(parties[i].team):
             if win_chances.open_to_us(m, n):
                 beside.setdefault(n, []).append(i)
@@ -183,10 +184,24 @@ def besiege(m: Month, team: list[Commander]) -> bool:
     return storm
 
 
+def recruits(land: int, lot: Counter, captains: list[Commander]) -> list[Party]:
+    """Next month's recruits of a land: those whom its idle *captains* can lead, and the rest, who need somebody to come for them."""
+    team, left, some = [], sum(lot.values()), Counter()
+    for c in sorted(captains, key=lambda c: (-room(c), c.number)):
+        if left > 0:
+            team.append(c)
+            left -= room(c)
+    places = sum(map(room, team))
+    for k, n in lot.items():
+        some[k] = min(n, places - sum(some.values()))
+    return [p for p in (Party(tuple(team), land, +some), Party((), land, lot - some)) if p.recruits]
+
+
 def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
     """The parties that these teams make, and next month's recruits of each land."""
+    idle = idle_captains(m.view, m.moved | set(m.apart), building.mason(m)) if levies else []
     out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
-    return out + [Party((), n, lot) for n, lot in levies.items()]
+    return out + [p for n, lot in levies.items() for p in recruits(n, lot, [c for c in idle if c.unit.province == n])]
 
 
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
@@ -226,7 +241,7 @@ def war(m: Month) -> None:
     m.mark("guard")
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
-    parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
+    parties, worth_of = gathered(m, teams, recruiting.ready(recruiting.rehearsed(m)) if teams else {}), land_worth.worth(m)
     parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
     m.parties = parties
     m.chosen = best(options)

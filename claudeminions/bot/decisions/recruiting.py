@@ -40,10 +40,14 @@ def purse(m: Month) -> None:
     building.with_idle_gold(m)
 
 
-def next_month(m: Month) -> dict[int, Counter]:
-    """The soldiers that each land will have raised by next month: what `RECRUIT` would buy with the gold there is now, rehearsed, and of
-    those in the queues whoever can be equipped in time."""
+def rehearsed(m: Month) -> Month:
+    """The month after `RECRUIT` with the gold there is now. Nothing is really bought."""
     trial = m.rehearsal()
     RECRUIT(trial)
+    return trial
+
+
+def ready(trial: Month) -> dict[int, Counter]:
+    """The soldiers that each land will have raised by next month: of those in the queues whoever can be equipped in time."""
     lots = {n: Counter(equipped(trial.view, n, means(trial.view, n))[0]) for n in sorted(trial.view.mine)}
     return {n: lot for n, lot in lots.items() if lot}
