@@ -97,6 +97,11 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **The part not met: more of the soldiers' gold is lost**, 3.3 ± 4.6 gold a fight. Won fights cost no more (25% against 26%), lost ones do (58% against 52%). Looked at only afterwards, so no proof: with the captains' own price counted, the loss is the same (-0.1 ± 4.8 gold a fight).
 - **Most falls do not come first.** They are counted to the end of the battle, so many of these captains fell after their army ran.
 
+**The rule of the second and last trial, written before its fights.** The usual way against five rounds at the back edge. The gold rule is looser than the first time, and was loosened after seeing the first trial: a captain's price is a loss like any other, so it counts now, and only a clear rise fails. The first 3,000 fights count for nothing here. Other recorded attacks, armies drawn up by the bot's own code, captains who cast nothing (for Jotunheim the Chief and the Herse, half each).
+
+- 1,500 close fights each way, stated at 45 to 75%. More must be won by over 1.96 standard errors, and the gold lost, soldiers and captains together, must not be higher by over 1.96.
+- 500 fights each way that the forecast states at 75 to 95%, where the bot really attacks. There it must not win fewer by more than 3 points.
+
 **What the game's orders make a captain do**, from 285 fights in which a priest had everybody's square written down:
 
 - Under "stay behind troops" he stands still for the first two rounds and walks with the line from round 3, to within a few squares of it, wherever he started.
