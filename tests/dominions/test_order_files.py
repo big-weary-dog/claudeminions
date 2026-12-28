@@ -964,8 +964,20 @@ def test_what_a_design_costs():
     dragon, plain = game_tables.kind(266), pretender.Build(2, 0, 0, cold=0)                     # nature 2, dominion 2, a new path costs 80
     assert pretender.cost(60, dragon, plain) == 0
     for change, price in (({"dominion": 8}, 147), ({"order": 1}, 40), ({"luck": -2}, -80), ({"cold": 2}, -80), ({"cold": -3}, -120),
-                          ({"paths": {"nature": 5}}, 48), ({"paths": {"earth": 1}}, 80), ({"paths": {"earth": 4}}, 152), ({"paths": {"nature": 1}}, 0)):
+                          ({"paths": {"nature": 5}}, 48), ({"paths": {"earth": 1}}, 80), ({"paths": {"earth": 4}}, 152)):
         assert pretender.cost(60, dragon, pretender.replace(plain, **change)) == price, change
+
+
+@needs_game
+def test_what_no_player_could_choose():
+    from claudeminions.dominions import pretender
+
+    assert [pretender.nearest_climate(71, game_tables.kind(form)) for form in (266, 957)] == [3, 2]          # the second form likes heat
+    dragon, plain = game_tables.kind(266), pretender.Build(2, 0, 0, cold=0)                     # nature 2, dominion 2
+    assert not pretender.faults(60, dragon, pretender.replace(plain, paths={"earth": 10}, dominion=10, order=2, wakes=2))
+    for change in ({"cold": -3}, {"order": 3}, {"dominion": 1}, {"dominion": 11}, {"wakes": 3}, {"paths": {"earth": -1}}, {"paths": {"earth": 11}},
+                   {"paths": {"nature": 1}}, {"paths": {"erth": 1}}, {"blessing": ("Bigger",)}):
+        assert len(pretender.faults(60, dragon, pretender.replace(plain, **change))) == 1, change
 
 
 @needs_game

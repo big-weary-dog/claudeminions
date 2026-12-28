@@ -21,6 +21,7 @@ NATION, REALMS, EXTRA = 26, 289, 314      # where a file says whose it is; a nat
 CLIMATE = 705                              # a nation's key for the cold it likes, heat below zero
 ATTUNED = {"order": 640, "production": 641, "heat": 642, "growth": 643, "luck": 644, "magic": 645}      # a nation's keys for scales it takes further
 FORM_ATTUNED = {"order": "moreorder", "production": "moreprod", "heat": "moreheat", "growth": "moregrowth", "luck": "moreluck", "magic": "moremagic"}
+MOST = 10                                  # of dominion and of levels in a path
 STEPS = 2                                  # how far a scale goes either way when neither nation nor form is attuned to it
 BLESS_POINTS = 329                         # a nation's key for bless points it has for nothing
 BLESSING_SIZE = 192                        # bytes for each effect in the game's table of blessings
@@ -90,6 +91,12 @@ def climate(nation: int) -> int:
     return next((v for k, v in game_tables.nation(nation).values if k == CLIMATE), 0)
 
 
+def nearest_climate(nation: int, form: game_tables.Kind) -> int:
+    """The climate this nation likes, or as near as this form lets a player go."""
+    least, most = limits(nation, form)["cold"]
+    return min(max(climate(nation), least), most)
+
+
 def limits(nation: int, form: game_tables.Kind | None = None) -> dict[str, tuple[int, int]]:
     """The least and the most of each scale that the game's menu lets a player choose, by the names in `Build`. The game does not check them when
     it starts, so a file could hold more. An attuned nation or form goes further to one side and less far to the other. Two
@@ -104,10 +111,13 @@ def limits(nation: int, form: game_tables.Kind | None = None) -> dict[str, tuple
 
 
 def faults(nation: int, form: game_tables.Kind, build: Build) -> list[str]:
-    """What is wrong with a build that the game would let pass."""
-    scales = [f"{name} {getattr(build, name)}, may be {least} to {most}" for name, (least, most) in limits(nation, form).items()
-              if getattr(build, name) is not None and not least <= getattr(build, name) <= most]
-    return scales + [f"no path is called {p}" for p in build.paths if p not in PATHS] + [f"no blessing is called {b}" for b in build.blessing if b not in blessings()]
+    """What no player could choose in the game's menu, whether or not the game would notice. What the god costs is for the game to judge."""
+    ranges = limits(nation, form) | {"dominion": (form.value(game_tables.START_DOMINION), MOST), "wakes": (AWAKE, IMPRISONED)}
+    chosen = {name: getattr(build, name) for name in ranges} | {p: n for p, n in build.paths.items() if p in PATHS}
+    ranges |= {p: (form.levels.get(p, 0), MOST) for p in PATHS}
+    wrong = [f"{name} {n}, may be {ranges[name][0]} to {ranges[name][1]}" for name, n in chosen.items()
+             if n is not None and not ranges[name][0] <= n <= ranges[name][1]]
+    return wrong + [f"no path is called {p}" for p in build.paths if p not in PATHS] + [f"no blessing is called {b}" for b in build.blessing if b not in blessings()]
 
 
 def builds(nation: int, god: str, form: game_tables.Kind | None = None) -> tuple[Build, ...]:

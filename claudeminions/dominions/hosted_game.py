@@ -114,7 +114,7 @@ class Match:
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
         computer players take the other starts, except where *bots* names a temperament from decisions/temperament.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
         The nation whose god you saved keeps that god, and the others get an awake one. With *god*, a name from `pretender.GODS`, all seats get that one.
-        *gods* gives nations a god of your own design, as (number of his form, build), whatever the others get. One that no player could have is a MatchError.
+        *gods* gives nations a god of your own design, as (number of his form, build), whatever the others get. Without a `cold` of his own he has the climate his nation likes, as far as his form allows. One that no player could have is a MatchError.
         Without *diplomacy* there is no peace to end first: whoever meets fights."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
@@ -138,9 +138,9 @@ class Match:
         starts = Ground.read(source).starts
         if len(seats) > starts:
             raise MatchError(f"The map has room for {starts} players.")
-        gods = gods or {}
-        if strangers := set(gods) - set(seats):
+        if strangers := set(gods or {}) - set(seats):
             raise MatchError(f"There are gods for nations that do not play: {', '.join(map(str, sorted(strangers)))}.")
+        gods = {n: (form, pretender.replace(build, cold=pretender.nearest_climate(n, game_tables.kind(form))) if build.cold is None else build) for n, (form, build) in (gods or {}).items()}
         if wrong := [f"{game_tables.nation(n).name}: {fault}" for n, (form, build) in gods.items() for fault in pretender.faults(n, game_tables.kind(form), build)]:
             raise MatchError(f"No player could choose these gods: {'; '.join(wrong)}.")
         mine, offers = file.read_bytes(), {n: pretender.Offer(n, not god and n == own, god or "awake") for n in seats if n not in gods}
