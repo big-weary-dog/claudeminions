@@ -833,6 +833,11 @@ class Nation:
         return sum(v for k, v in self.values if k == 312)
 
     @property
+    def temple_holy(self) -> int:
+        """How many holy points each of its temples adds: one in Ind and Piconye."""
+        return sum(v for k, v in self.values if k == 427)
+
+    @property
     def lives_on_sacrifice(self) -> bool:
         """Early and late Mictlan: their faith spreads by blood sacrifice. Others with the gift (704) can do without."""
         return any(k == 703 for k, _ in self.values)

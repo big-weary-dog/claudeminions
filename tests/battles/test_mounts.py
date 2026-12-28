@@ -12,6 +12,7 @@ from claudeminions.bot.questions import commander_skills, land_production, leade
 from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables, order_file as o, plain_orders
 from claudeminions.dominions.install import find_install
+from claudeminions.dominions.order_file import Given, Province
 
 KNIGHT, MAMMOTH, SPEARMAN, CHIEF, ICECLAD, GUARD = 19, 419, 18, 34, 132, 358
 HORSE = game_tables.kind(KNIGHT).rides.number if find_install() else 0
@@ -140,18 +141,21 @@ def test_the_crew_has_to_be_equipped_as_well():
 
 
 def test_commanders_in_the_queue_take_resources_but_no_points():
-    here = SimpleNamespace(troops=[(SPEARMAN, 0)] * 2, commanders=[(CHIEF, 0)])
+    here = Province(3, "", [(CHIEF, 0)], [(SPEARMAN, 0)] * 2)
     view = SimpleNamespace(orders=SimpleNamespace(provinces={3: here}))
     left, man = land_production.left(view, 3, Means(100, 100, 1)), game_tables.kind(SPEARMAN)
     assert left.arms == 100 - 2 * man.arms - game_tables.kind(CHIEF).arms and left.points == 100 - 2 * man.points
     here.troops = [(SPEARMAN, 0)]
     assert land_production.late(view, 3, Means(man.arms / 2, 100, 1)) == {SPEARMAN: 1}            # alone he would just have come in time
+    here.begun = Given(arms=game_tables.kind(CHIEF).arms), Given(arms=1, points=2)                 # what they got last month
+    left = land_production.left(view, 3, Means(100, 100, 1))
+    assert (left.arms, left.points) == (100 - (man.arms - 1), 100 - (man.points - 2))
 
 
 def test_who_cannot_be_equipped_this_month_stands_behind_those_who_can():
     man, beast = game_tables.kind(SPEARMAN), game_tables.kind(MAMMOTH)
     queue = [(MAMMOTH, 120), (SPEARMAN, 10), (SPEARMAN, 11)]
-    view = SimpleNamespace(orders=SimpleNamespace(provinces={3: SimpleNamespace(troops=queue, commanders=[])}))
+    view = SimpleNamespace(orders=SimpleNamespace(provinces={3: Province(3, "", [], queue)}))
     have = Means(beast.arms - 1 + man.arms, 100, 1)
     assert land_production.in_time(view, 3, have) == [MAMMOTH, SPEARMAN, SPEARMAN]                    # the beast fits, so nobody goes ahead of it
     have.arms = beast.arms - 1
