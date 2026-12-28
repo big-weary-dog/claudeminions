@@ -53,11 +53,14 @@ AWAKE_BUILDS = (Build(6, growth=2), Build(6, growth=1), Build(6), Build(5), Buil
 # more people every month, one of magic a point of research for each mage. A god who sleeps for years pays for all that a player may choose of
 # these: 3 stands for "as far as `limits` lets him". What is left goes into dominion, which carries the scales into new lands, then into luck.
 # No blessing. Each has to be cheaper than the one before, for `Offer` halves the list. The last two are for a form dearer than any we know.
-IMPRISONED_BUILDS = (*(Build(d, growth=3, luck=luck, magic=3, wakes=IMPRISONED) for d, luck in
-                       ((10, 3), (10, 2), (10, 1), (10, 0), (9, 1), (9, 0), (8, 0), (7, 0), (6, 0), (5, 0))),
-                     Build(5, growth=1, wakes=IMPRISONED), Build(5, growth=0, wakes=IMPRISONED))
-# "awake": for rivals in a story, in the climate of the saved god. "imprisoned": for games that test the bot, which must expand without any help
-GODS = {"awake": AWAKE_BUILDS, "imprisoned": IMPRISONED_BUILDS}
+RICH_BUILDS = (*(Build(d, growth=3, luck=luck, magic=3, wakes=IMPRISONED) for d, luck in
+                 ((10, 3), (10, 2), (10, 1), (10, 0), (9, 1), (9, 0), (8, 0), (7, 0), (6, 0), (5, 0))),
+               Build(5, growth=1, wakes=IMPRISONED), Build(5, growth=0, wakes=IMPRISONED))
+USUAL_BUILDS = tuple(Build(d, 2, 2, wakes=IMPRISONED) for d in (6, 5))
+# "awake": for rivals in a story, in the climate of the saved god. The sleeping ones are for games that test the bot, which must expand without
+# any help, and hold only what a player may choose. "imprisoned" is the usual one, a middling build: nobody puts everything into income. What is
+# left is not spent; a player would buy paths and a blessing with it. "imprisoned-rich" has the most income: only to measure what scales are worth.
+GODS = {"awake": AWAKE_BUILDS, "imprisoned": USUAL_BUILDS, "imprisoned-rich": RICH_BUILDS}
 
 
 @lru_cache(None)
@@ -81,7 +84,7 @@ def limits(nation: int, form: game_tables.Kind | None = None) -> dict[str, tuple
 
 def builds(nation: int, god: str, form: game_tables.Kind | None = None) -> tuple[Build, ...]:
     """What a *god* of `GODS` in this form could give this nation, best first."""
-    if god != "imprisoned":
+    if god == "awake":
         return GODS[god]
     most = limits(nation, form)
     return tuple(replace(b, **{scale: min(max(getattr(b, scale), low), high) for scale, (low, high) in most.items()})
