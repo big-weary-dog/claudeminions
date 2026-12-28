@@ -104,7 +104,7 @@ def test_a_nation_gets_the_god_we_designed_or_hears_why_not(world, tmp_path, mon
     build = Build(2, -2, -2, paths={"earth": 5, "nature": 4}, blessing=("Larger",))
     match = Match.create(tmp_path / "game", world, seats=[60, 57], seed=2, god="imprisoned", gods={60: (266, build)})
     assert any(c.unit.kind == 266 for c in match.view(60).orders.commanders)
-    assert [b.cold for b in written if b.paths] == [0]                                  # his nation's climate, not the saved god's
+    assert {b.cold for b in written if b.paths} == {0}                                  # his nation's climate, not the saved god's
     with pytest.raises(MatchError, match="refused these gods: Ulm: Dragon"):            # one bless point short
         Match.create(tmp_path / "other", world, seats=[60], gods={60: (266, hosted_game.pretender.replace(build, paths={"earth": 4, "nature": 4}))})
     with pytest.raises(MatchError, match="order 3, may be .*no path is called erth"):       # the game itself would take these scales

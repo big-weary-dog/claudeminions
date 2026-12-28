@@ -47,7 +47,7 @@ class Build:
     growth: int = 0
     luck: int = 0
     magic: int = 0
-    cold: int | None = None                # heat below zero; None leaves it as in the saved god, which may be the wrong one
+    cold: int | None = None                # heat below zero; None leaves it as in the saved god, but `Match.create` gives a designed one his nation's
     wakes: int = AWAKE                     # ours stay at home in any case, so an early god only studies there
     paths: dict[str, int] = field(default_factory=dict, hash=False)     # levels he has all told, such as {"earth": 4}; the others as his form has them
     blessing: tuple[str, ...] = ()         # names from `blessings()`. The levels pay for them, see `bless_points`. One named twice counts twice
@@ -158,8 +158,8 @@ def cost(nation: int, form: game_tables.Kind, build: Build) -> int:
 
     out = rising(DOMINION_POINT, build.dominion - form.value(game_tables.START_DOMINION))
     out += STEP * (build.order + build.production + build.growth + build.luck + build.magic)
-    if build.cold is not None:
-        out -= STEP * min(3, abs(build.cold - climate(nation)))
+    cold = nearest_climate(nation, form) if build.cold is None else build.cold
+    out -= STEP * min(3, abs(cold - climate(nation)))
     for path, level in build.paths.items():                 # the first level of a new path has its own price, and the next goes on as if it had cost 8
         own = form.levels.get(path, 0)
         out += rising(LEVEL, max(0, level - own)) if own else form.value(game_tables.PATH_COST) - LEVEL + rising(LEVEL, level) if level else 0
