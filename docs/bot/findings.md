@@ -183,7 +183,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
 - **Who gets the soldiers:** in a land with several captains they go first to those who keep up with them (as fast, and flying if they all fly), of these to whoever wins most by the same rule, and among equals to the one with the most men. Hiring asks the same question. Before, the one with the most men came first, whoever he was. Of 720 recorded turns 12 change. One is doubtful: a Wolf Lord (12 health) comes before a Herse (36), because the rule counts that he leads 100 and not his health.
 - **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
-- **Still open:** the stated chance to win does not know who leads.
+- **Partly mended:** the stated chance to win [now knows who leads](#a-commander-can-fall-in-the-forecast), but makes too little of it.
 
 ### Where a captain goes in battle
 
@@ -267,8 +267,80 @@ The rule, written before anybody looked:
 | C'tis, Taskmaster to Commander of C'tis | 130 | +28 ± 9 | +2.2 | +2.2 |
 | T'ien Ch'i, Eunuch to General | 130 | +19 ± 8 | +3.0 | +3.2 |
 
-- **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
+- **Our captain never died in that forecast** ([mended since](#a-commander-can-fall-in-the-forecast)). The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
 - **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
+
+### A commander can fall in the forecast
+
+**How fights are really lost.** In 240 staged fights whose captain we know from the log, we won all 168 in which he was never wounded. All 45 that the log shows as lost had a wounded captain. In 36 of them more than a quarter of the army still stood, in 26 more than half. He seldom dies: one wound makes him test his courage, and if he runs, everybody runs. So the forecast now works out for both sides, round by round, how likely it is that the last leader is gone.
+
+**What decides it**, measured on 515 recorded attacks fought again with their logs, 5 to 97% chance, and never on who won:
+
+- Blows at a commander, for each at one of his soldiers: none in the first two rounds of blows and 0.3 after, if he walks behind them, as ours do. Independent commanders fight among theirs: 0.6 in every round, from the 240 fights in which we sent nobody at commanders. Who is sent at them is reckoned apart. Their priests and mages stay behind.
+- One of our captains is on the square where 1 arrow in about 60 comes down.
+- 0.7 of the blows and 0.41 of the arrows that reach somebody wound him, against what the dice and armour say on paper. The forecast's arrows at soldiers are not changed by that, and perhaps should be.
+- A blow at a rider falls on his mount instead, the more often the larger it is: 0.4 of them for a horse (size 5 under 3), 0.1 for a wolf, 0.8 for a great spider. Arrows are nearly always at the rider.
+- Everything else comes from health, armour, courage and the number of commanders.
+
+**A rule that was missing with it:** under half its health, an army tests every squad in every round. The forecast tested a third of them. Alone that changes nothing (-0.0002 ± 0.0006), as before; without it the new rule makes the forecast worse (-0.0044 ± 0.0020), for soldiers held on until their leaders were gone.
+
+What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ± one standard error. **None of this is a check:** all these fights were looked at while building. The learned tables and blends were not fitted again. Only the first row was counted again after [a repair of the sums](#wounds-only-add-up); it stood at 0.501 before, from 0.529.
+
+| Book | Log loss of the played fight alone, before | After | Gain of `KNOWN` |
+|---|---|---|---|
+| 515 fights | 0.537 | 0.515, better by 0.023 ± 0.013 | 0.007 ± 0.009 |
+| 3,993 fights of seed 31 | 0.587 | 0.577 | 0.002 ± 0.004 |
+| 1,536 fights in 24 lands | 0.525 | 0.554, worse by 0.029 ± 0.015 over lands | -0.016 ± 0.023 |
+
+Counted before the repair. Since then the Jotun captains and those of Caelum in the table further down moved by at most 1.7 points, all the same way:
+
+| Captains, same soldiers and foes, margins 95% | Really | `KNOWN` before | After |
+|---|---|---|---|
+| Jotunheim, Chief to Herse | +17 ± 6 | +4.4 | +8.5 |
+| Machaka, Chief to Commander | +29 ± 9 | +1.9 | +10.9 |
+| C'tis, Taskmaster to Commander of C'tis; to Lizard Lord | +28 ± 9; +28 ± 9 | +2.2; +2.7 | +10.1; +11.0 |
+| T'ien Ch'i, Eunuch to General | +19 ± 8 | +3.4 | +15.2 |
+| Marignon, Friar to Paladin | +17 ± 8 | +3.9 | +15.0 |
+| Shinuyama, Bakemono Chief to Kappa Chief; to General | +4 ± 7; +15 ± 9 | +1.6; +3.3 | +6.9; +10.4 |
+| Bandar Log, Atavi Chieftain to Vanara Captain; to Bandar Commander | +4 ± 10; +22 ± 9 | +0.8; +2.0 | +5.8; +8.0 |
+
+- **What it is for: the forecast now tells captains apart.** Where the difference was clear, it sees a third to nearly all of it, before a tenth to a quarter.
+- **For the finished forecast nothing measurable is gained or lost.** Over the lands, said and won go together at 0.65, before at 0.68.
+- **His fall is the cause, not a sign, of the defeat.** In the 240 fights he fell 25 times, 24 times before anybody ran, and all were lost: the army ran in that round (14) or the next (10). What the 24 would have won is worked out from the 216 fights in which he stood until somebody ran, by the health of both armies in the same round and the stated chance: 17.2 of 24. In 5 of them the fight was already going badly (under 35%), in 18 it would have been won three times in four or better. He fell where the stated chance was a little lower, 74% against 86%.
+- **Foot soldiers kill him, 14 times of 24, and mostly while our line still fights.** Of these and the one that a mount killed: in 11 of 15 over 60% of our health was left, in the median 0.87, no more than two squads had run, and in the last round the foes still struck at soldiers more than at him in all but three. In the other 4, between 23% and 47% was left. So they come past the line or around its end, for 14 of these 15 armies had under 30 men. The log has no squares for the soldiers, so it cannot say which. The other 9 times no blow was seen, so probably arrows. No rider struck him down.
+- **Can his place matter?** It could: he is hit while there is still a line to stand behind. [Another place at the start and three guards](#the-captain-decides-the-fight) did not help, but there he always had the order to stay behind the troops, and with it he walks up to where the lines fight. An order that keeps him away from the fighting was never tried.
+- **Armour and health keep him alive.** Of 40 each fell: Machaka Chief 7 (armour 0), Taskmaster 7 (5), Chief 6 (9), Machaka Commander 3, Commander of C'tis 1 (17), Jotun Herse 0 (19, with 36 health). So do men: with fewer than 20 he fell in 15 of 118 fights, with 40 or more in 2 of 22.
+- **He still goes too seldom.** Dead or run before the army: 10% said and 19% seen in the 240 fights, 12% and 24% in the 206 of the 515 with one captain. The Chief 13% and 30%, the Taskmaster 18% and 38%.
+- Played alone, our dominion is worth 2.4 points and 1.5 after the blend. Really it is 6 ± 3. Counted before "who strikes in a round".
+- One fight takes 0.5 ms instead of 0.3.
+
+<a id="wounds-only-add-up"></a>**Wounds only add up.** At first the forecast kept the mean size of all his wounds. After heavy ones, some light ones lowered the mean and brought him back to life: 10 health, half a wound of 9, 64% alive; half a wound of 1 more, 74%. Now it keeps how many wounds of each size he has, and works out the chance that all together are less than his health and that he stood the test after each. More wounds can only lower that. The second fault: soldiers sent at commanders also counted as striking at the soldiers, who then hit him a second time. With that went the rate for commanders among their men, which had been counted with such squads in it (2.9 in the first two rounds and 1 after; now 0.6). The other rates are right as they were: independents send nobody at our captains, and the shares of blows and arrows that wound are for each that reaches somebody.
+
+**On recorded attacks**, 5,182 on independents from 120 starts, nothing fitted again. Main's own forecast chose all of them, and nearly all had the same three good captains, so they cannot say whether the rule is right. It is in because the game has it: a commander can fall, and then his men may leave.
+
+| Said | Caelum before: said / won (attacks) | After | Jotunheim before | After |
+|---|---|---|---|---|
+| 50 to 70% | 62 / 68 (88) | 62 / 67 (92) | 62 / 78 (88) | 63 / 77 (64) |
+| 70 to 80% | 75 / 79 (90) | 76 / 83 (102) | 75 / 86 (132) | 76 / 82 (107) |
+| 80 to 90% | 86 / 90 (288) | 86 / 88 (241) | 86 / 96 (485) | 86 / 95 (380) |
+| 90% and more | 97 / 98 (1,536) | 97 / 98 (1,568) | 96 / 99 (2,416) | 96 / 99 (2,571) |
+
+**The same army under another captain**, mean chance over many sizes and three garrisons:
+
+| Captain | Before | After | He is gone at the end |
+|---|---|---|---|
+| Caelum: High Seraph | 76.4 | 74.9 | 30% |
+| Spire Horn Seraph | 75.9 | 75.5 | 25% |
+| Storm General | 78.3 | 79.1 | 12% |
+| Airya Noble | 78.0 | 79.5 | 12% |
+| Jotunheim: Chief | 82.4 | 77.5 | 25% |
+| Gygja | 86.1 | 83.8 | 18% |
+| Gode | 91.0 | 92.3 | 4% |
+| Herse | 92.8 | 94.2 | 2% |
+
+The order follows from health and armour, with one exception: a Wolf Lord (85.2, 12 health) stands above a Gygja (30 health), because he has more morale and leads 100. For one army size the chance can jump by about 4 points, for the fight goes in whole rounds.
+
+**In 720 recorded turns** 190 give other orders, and 1,068 attacks start in the same month instead of 1,048, said at 94.5% on average instead of 94.2%. The 42 lands that are new in turns with more attacks are said at 86%, 7 of them under 70%. Jotunheim sends 19 independent Commanders instead of 29, for they no longer add to an army that a Herse leads. Planning takes as long as before, about a quarter of a second per turn.
 
 ### Who strikes in a round
 
@@ -295,7 +367,7 @@ Log loss of the fight played through alone, with its scale fitted on the other h
 
 **Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. `TAUGHT`, the one in use, loses 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
 
-**Flyers gain nothing:** in the 136 fights of seed 31 with flyers the played fight changes by -0.010 ± 0.019 and `KNOWN` by -0.017 ± 0.013. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
+**Flyers are still said too low, and `KNOWN` a little worse than before:** in the 136 fights of seed 31 with flyers its gain is -0.017 ± 0.013, and that of the played fight -0.010 ± 0.019. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
 
 ### All of a fort's places for commanders
 
@@ -656,7 +728,7 @@ The tables behind the forecast come from recorded attacks, so the usual dominion
 Gains in log-likelihood on starts held out, ± two standard errors:
 
 - Half `taught`, half `parted` (which averages over the garrisons that reports allow), against `taught` alone: +0.0050 ± 0.0032 on bench_a and bench_b, but +0.0017 ± 0.0034 on bench_c and +0.0022 ± 0.0028 on MapNuke maps. Among the tenth of attacks it liked least were 73 of the 190 lost ones; with `taught`, 76.
-- Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength, squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
+- Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength (taken since, [together with commanders who can fall](#a-commander-can-fall-in-the-forecast)), squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
 - Not tried: pursuit of the routed.
 
 ## Garrisons: estimate against truth
@@ -678,7 +750,22 @@ Two faults against the rules, put right without a trial of land. Shown on 720 re
 - **A counted garrison was still guessed from our defeat.** A land that beat us off was reckoned at least 1.5 times as strong as our lost army, also where the battle had shown every survivor. In 54 of 64 cases that was more than the count with its usual margin, by 2.6 times in the middle and 17 at most. Now the guess is kept only where the battle does not show who is left. Orders change in 8 turns of Caelum and 18 of Jotunheim. The count holds: 14 such lands were fought over again later. 11 had exactly the men counted, 2 one man fewer, and for one the record names nobody.
 - **A garrison without leaders was treated like any other.** It gives way to whoever attacks, so going there is no longer a version (`follow`) but how the bot plays. In the real game (`check_follow_up_attack.py`, 24 lands) 14 garrisons were left without a leader: the bot sent somebody to all 14 and took all 14, 9 of them with a scout alone. No scout went alone to the 7 that kept a leader. It is rare in play: 3 of the 720 turns change.
 - **Everybody was reckoned with two leaders**, also where a battle had shown how many are left. Now the forecast takes the number that it showed, which was right in 102 of 103 lands. In 5,189 recorded attacks on independents the log loss stays the same overall (Caelum 0.1725 -> 0.1717, change -0.0008 ± 0.0006; Jotunheim -0.0000 ± 0.0001). On the counted lands alone it falls by 0.021 ± 0.015 (Caelum, 76 attacks) and 0.004 ± 0.013 (Jotunheim, 27). Of the 720 recorded turns, 57 know the number and 5 give other orders.
-- **Where nobody has counted them, two stays**, although it is too few. Unlike garrisons (2,880 known from reports) have 2.9 on average: two is right for 31%, one for each reported type and at least two for 56%. But the forecast gets worse with that rule: log loss +0.0077 ± 0.0024 for Caelum, +0.0069 ± 0.0031 for Jotunheim. The true number is no better than two either (+0.002 ± 0.006, +0.003 ± 0.003). Probably the curve, which was fitted with two, has the usual leaders in its level already. So the rule can only come in together with a new fit.
+- **Where nobody has counted them, two stays**, although it is too few. Unlike garrisons (2,880 known from reports) have 2.9 on average: two is right for 31%, one for each reported type and at least two for 56%. But the forecast gets worse with that rule: log loss +0.0077 ± 0.0024 for Caelum, +0.0069 ± 0.0031 for Jotunheim. The true number is no better than two either (+0.002 ± 0.006, +0.003 ± 0.003). Probably the curve, which was fitted with two, has the usual leaders in its level already. With a new fit it is no better: see [below](#the-forecasts-level-is-not-fitted-anew).
+
+### The forecast's level is not fitted anew
+
+Level and slope of the chance were fitted again on the same 5,182 attacks, one curve for both nations, each start judged by the fit on the others. Changes of the log loss, ± two standard errors, below 0 is better:
+
+| | Caelum | Jotunheim |
+|---|---|---|
+| New fit alone, against main | +0.0001 ± 0.0102 | -0.0242 ± 0.0052 |
+| A captain can fall, both fitted anew | +0.0004 ± 0.0024 | +0.0007 ± 0.0015 |
+| Leaders by type in uncounted garrisons, both fitted anew | +0.0032 ± 0.0021 | -0.0006 ± 0.0031 |
+| Both rules, fitted anew, before [the sums were repaired](#wounds-only-add-up) | +0.0014 ± 0.0034 | -0.0011 ± 0.0034 |
+
+- **No new fit.** What Jotunheim gains makes Caelum too sure: it wins 79% of 107 attacks where 86% is said. A curve for each nation would only hide what the forecast does not know about them.
+- **Two leaders stay for garrisons nobody has counted.** The rule by type makes Caelum worse even after the fit.
+- **A captain who can fall gains nothing measurable here either.** Why it is in all the same: [above](#a-commander-can-fall-in-the-forecast).
 
 ### Next month's recruits, where they are really raised
 
