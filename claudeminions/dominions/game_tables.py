@@ -41,6 +41,9 @@ UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slo
 MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
 BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
+OLDEST, START_DOMINION, PATH_COST, REGENERATES, DIVINE = 284, 242, 243, 1065, 1130     # of a type: the age it lives to, and what lengthens it
+MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 20, 25, 29, 30     # marks of a type that decide how old it gets
+AGEING = ((3, 6), (2, 5), (1.6, 4), (1.4, 3), (1.2, 2), (1, 1))     # this many times the age it lives to -> how many times old age counts
 OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
@@ -271,11 +274,47 @@ class Kind:
                 total += special.get(MARCH_LOSS, min(6, 2 * (weight - light)))
         return int(total / 2) if total > 0 and _read("h", at + OWN_BURDEN)[0] == 0 else total
 
+    def oldest(self, levels: dict[str, int]) -> int:
+        """The age from which one with this magic is old, read out of the game's program. The magic that keeps it going adds half as much
+        again for each level, counted on no more than 250 years; fire takes a twentieth."""
+        age = self.value(OLDEST)
+        if age <= 0:
+            if DEMON in self.flags:
+                age = 1000
+            elif UNDEAD in self.flags:
+                age = 1000 if SPIRIT in self.flags else 500
+            elif INANIMATE in self.flags:
+                age = 200 * self.size
+            elif SPIRIT in self.flags:
+                age = 150
+            else:
+                age = 90 if MAGIC_BEING in self.flags else 50 if ANIMAL not in self.flags else self.size * (8 if self.resistance > 5 else 4)
+                age *= 3 if self.value(REGENERATES) > 0 else 1
+            if COLD_BLOODED in self.flags:
+                age += age // 2
+            if self.value(START_DOMINION) > 1:
+                age = max(age, 5000)
+            elif self.value(START_DOMINION) > 0 or self.value(PATH_COST) > 0:
+                age = max(age, 500 if self.size <= 7 else 1000)
+            elif self.value(DIVINE):
+                age = max(age, 1000)
+        counted = min(age, 250)
+        for mark, path in ((UNDEAD, "death"), (DEMON, "blood"), (INANIMATE, "earth")):
+            if mark in self.flags:
+                return age + counted * levels.get(path, 0) // 2
+        return age + counted * levels.get("nature", 0) // 2 - (counted // 20 * levels.get("fire", 0) if age >= 40 else 0)
+
+    def ageing(self, age: int, levels: dict[str, int]) -> int:
+        """How many times old age counts for a commander of this age and magic: 0 while not old, 6 at most."""
+        oldest = self.oldest(levels)
+        return next((times for share, times in AGEING if age >= share * oldest), 0)
+
     @lru_cache(None)
-    def march(self, leads: bool = False) -> int:
+    def march(self, leads: bool = False, ageing: int = 0, wound: str = "") -> int:
         """Its map move as the game counts it when armies march, which is not the number in the table: a commander (*leads*) goes 2 farther,
-        armour slows, and riders go as far as their mount. Read out of the game's program and borne out by scripts/measure_marching.py. It leaves out
-        what a type does not show: age, wounds, items and spells."""
+        armour slows, and riders go as far as their mount. Read out of the game's program and borne out by scripts/measure_marching.py. Of a commander
+        *ageing* (see there) takes 2 each time and 6 at most, and *wound* is "limp" or "crippled"; neither slows flight. It leaves out items and
+        spells."""
         if self.rides:
             return self.rides.march(leads)
         move = self.map_move
@@ -286,7 +325,8 @@ class Kind:
         move += 2 * leads
         if move > 40:
             move = (move + 2) // 5 * 5
-        move = max(2, move - self.hampered) + self.value(MAP_SPEED)
+        move -= min(6, 2 * ageing) + self.hampered
+        move = max(2, move // 4 if wound == "crippled" else move - 4 * (wound == "limp")) + self.value(MAP_SPEED)
         return max(move, 2, (self.value(FLIGHT) or 20) - self.hampered) if self.flies else move
 
     @property
