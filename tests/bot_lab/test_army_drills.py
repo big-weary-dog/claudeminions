@@ -140,7 +140,7 @@ def test_independents_are_staged_with_their_own_commanders(tmp_path):
     stage = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2)])
     lines = stage._army(2, None, [staged_battles.Squad(30, 12)], None, 0, [141, 34])
     assert [line for line in lines if line.startswith("#commander")] == ["#commander 141", "#commander 34"]
-    assert "#units 12 30" in lines
+    assert sum(int(line.split()[1]) for line in lines if line.startswith("#units")) == 12 and sum(line.startswith("#units") for line in lines) == 2
     many = stage._army(2, None, [staged_battles.Squad(k, 5) for k in (30, 17, 39, 18, 33)], None, 0, [141, 34])
     second = many.index("#commander 34")                                   # squads are shared out: several under one cost them morale
     assert many[2:second] == ["#units 5 30", "#units 5 39", "#units 5 33"] and many[second + 1:] == ["#units 5 17", "#units 5 18"]
@@ -245,7 +245,9 @@ def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch
     import repeat_fights
     chosen = [{"army": army(kind).key, "foe": FOES[0].key} for kind in (30, 39)]
     asked, book = [], tmp_path / "results.jsonl"
-    book.write_text('{"fight": 0, "dominion": true}\n' * 2)
+    book.write_text(json.dumps({"fight": 0, **staged_battles.mark()}) + "\n")
+    with book.open("a") as more:
+        more.write(book.read_text())
     battle = SimpleNamespace(winner=61, province=15, lines=["createvcr to60 lnr9 (own 80/80) def80 att60 cstlmode2 seed77"], fallen=Counter)
 
     def months(fights):
@@ -253,7 +255,7 @@ def test_of_repeated_fights_only_what_is_missing_is_fought(tmp_path, monkeypatch
         yield [(i, SimpleNamespace(battle=battle) if i else None) for i in range(len(fights))]
     assert repeat_fights.fight(chosen, 3, SimpleNamespace(months=months), book, random.Random(1)) == 1 and len(asked) == 4
     rows = [json.loads(line) for line in book.read_text().splitlines()]
-    assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, "dominion": True, "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
+    assert len(rows) == 5 and rows[-1] | {"fight": 1} == {"fight": 1, "won": True, **staged_battles.mark(), "lost": 0, "their_lost": 0, "place": 15, "seed": 77}
 
 
 def test_an_empty_book_of_repeated_fights_is_told_and_not_judged(tmp_path, monkeypatch, capsys):
@@ -299,13 +301,33 @@ def test_independents_with_too_many_types_for_their_leaders_are_refused_at_once(
 def test_a_book_keeps_to_fights_with_our_dominion_or_without(tmp_path):
     (tmp_path / "book.world.places").write_text("[[1, 2]]")
     row = {"army": army(30).key, "foe": FOES[0].key, "won": True, "lost": 0.1}
-    for said, dominion, fits in (({"dominion": True}, True, True), ({"dominion": False}, True, False), ({}, True, False), ({"dominion": False}, False, True)):
+    for said, dominion, fits in ((staged_battles.mark(), True, True), (staged_battles.mark(False), True, False), ({"dominion": True}, True, False), ({"dominion": True, "stage": 1}, True, False),
+                                 (staged_battles.mark(False), False, True)):
         (tmp_path / "book.jsonl").write_text(json.dumps(row | said) + "\n")
         if fits:
             assert len(army_drills.Range(tmp_path / "world", tmp_path / "book.jsonl", FOES, dominion=dominion).known) == 1
         else:
             with pytest.raises(staged_battles.StageError, match="take a new book"):
                 army_drills.Range(tmp_path / "world", tmp_path / "book.jsonl", FOES, dominion=dominion)
+
+
+def test_a_garrison_that_was_not_wholly_put_in_its_place_is_refused(tmp_path, monkeypatch):
+    stage = staged_battles.Stage(tmp_path / "world", tmp_path, pairs=[(1, 2), (3, 4)])
+    fight = staged_battles.Fight([staged_battles.Squad(39, 5)], [staged_battles.Squad(30, 9), staged_battles.Squad(33, 9)], wild=True, chiefs=[34, 34])
+    view = SimpleNamespace(reports={p: SimpleNamespace(seen={"dominion"}) for p in (2, 4)})
+    turn = tmp_path / "turn"
+    turn.write_bytes(b"")
+    match = SimpleNamespace(host=lambda **_: SimpleNamespace(log="", everywhere=[]), view=lambda _: view, save=lambda _: None, save_folder=tmp_path,
+                            turn_file=lambda _: turn)
+    monkeypatch.setattr(stage, "_game", lambda lines: match)
+    monkeypatch.setattr(stage, "_line_up", lambda *_: {})
+    monkeypatch.setattr(stage, "_as_ordered", lambda *_: True)
+    monkeypatch.setattr(staged_battles, "read_battles", lambda *_: [SimpleNamespace(province=p) for p in (2, 4)])
+    monkeypatch.setattr(staged_battles, "_read", lambda battle, *_: battle.province)
+    monkeypatch.setattr(staged_battles.garrison_lines, "line_up", lambda *_: Counter({2: 2, 4: 1}))
+    assert stage._host([fight, fight], strict=False) == [2, None]
+    with pytest.raises(staged_battles.StageError, match=r"in its place in \[4\]"):
+        stage._host([fight, fight])
 
 
 def test_only_armies_against_independents_wait_for_dominion(tmp_path, monkeypatch):

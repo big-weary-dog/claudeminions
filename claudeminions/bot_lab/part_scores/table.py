@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ...battles.staged_battles import StageError
 from .. import army_drills
 from .compare_versions import MEASURES, Pair, compare, paired, reading, rows, side_by_side, stop_after, verdict
 from .drills import orders, purchases
@@ -55,6 +56,8 @@ def read(folder: Path) -> Records:
                 continue
         out.drills += rows
         out.files[f.stem] = len(rows)
+    if len({r.get("stage") for r in out.drills}) > 1:
+        raise StageError(f"The books in {folder / 'drills'} were fought on unlike stages. They do not mix: keep the older ones elsewhere.")
     for f in sorted(folder.glob("expansion/*.json"), key=lambda f: (f.stat().st_mtime, f.name)):       # oldest first
         try:
             d = json.loads(f.read_text("utf-8"))

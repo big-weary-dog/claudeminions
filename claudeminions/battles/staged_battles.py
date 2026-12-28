@@ -10,6 +10,13 @@ the first month. The game fights battles before that month's random events, so n
 it: +1 morale for us and -1 for them. A new game has no dominion anywhere, and there we win 2 to 10 attacks in 100 fewer. Whoever wants that asks for it
 by name, `Stage(world, dominion=False)`. It waits as long, so that both sides have the same experience.
 
+**Independents stand where the game puts them** (`garrison_lines.py`), since December 2026. Before, their squads were strewn over the field and their
+commanders stood in the middle, and Caelum won 3 attacks in 100 more than it did against the same garrisons in games.
+
+**Those who stand up again** (Nidbathed) get one life to spare, which a map file does not give them.
+
+Results in a book carry `mark`, so that books of unlike stages are never joined (`same_stage`).
+
 Priests on both sides can bless everybody after so many rounds. The game then writes down the exact square of every blessed soldier, which
 it does not do otherwise; that only works on sacred troops. Stage the same fight with different rounds to see how it goes on.
 
@@ -19,11 +26,12 @@ it does not do otherwise; that only works on sacred troops. Stage the same fight
 """
 from __future__ import annotations
 
+import random
 import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,14 +39,15 @@ from pathlib import Path
 from ..ai_wars.play import plane_files
 from ..dominions import game_tables, order_codes
 from ..dominions.hosted_game import Ground, Match
-from . import matchups
+from . import garrison_lines, matchups
 from .battle_log import TICK, Battle, read_battles
+from .garrison_lines import HEAD
 
 LEFT, RIGHT = 61, 57                    # the two nations that fight. Both like a mild climate, and that is what their gods give them
 CAPTAIN = 34                            # leads whoever has no leader of their own
 PRIEST, BLESSING = 4, 220               # how holy the commanders are, and the spell that reaches everyone
+VERSION = 3                             # of the stage. It goes up whenever the same fight would come out otherwise than before
 TRIAL = 30                              # militia, to try a province out
-HEAD = 4                                # squads to a commander: of a fifth type under one commander the game puts nobody on the map
 TRIES = 3
 WAIT = 4                                # months until our dominion is everywhere, and both sides are about as experienced as garrisons in games
 TAXPAYERS = 30000                       # in the land of an army that waits
@@ -81,6 +90,8 @@ class Fight:
     captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
     told: Callable | None = None                                        # (view, commander, land) -> None: sorts his men and orders them, in place of
                                                                         # what the squads on the left say. Squad i goes to captain i modulo their number
+    left_experience: int | Mapping[int, int] | None = None              # leaders too: one number, or by type. None is what the stage gives everybody
+    right_experience: int | Mapping[int, int] | None = None
 
     def __post_init__(self) -> None:
         if self.wild and len(self.right) > (room := HEAD * max(1, len(self.chiefs))):
@@ -199,9 +210,8 @@ class Stage:
         """The map lines for one army, led by *chiefs*. They go by number, for the game takes a name for the first type that has it."""
         if not nation:
             out = [f"#land {province}"]
-            chiefs = chiefs or [CAPTAIN]
-            for i, k in enumerate(chiefs):                              # each has a squad of his own, as in games: several under one cost them morale
-                out += [f"#commander {k}", *(f"#units {s.count} {s.kind}" for s in squads[i::len(chiefs)])]
+            for k, own in garrison_lines.shared_out(chiefs or [CAPTAIN], [(s.kind, s.count) for s in squads], random.Random()):
+                out += [f"#commander {k}", *(f"#units {n} {kind}" for kind, n in own)]          # several squads under one cost them morale
             return out
         out = [f"#land {province}", f"#owner {nation}", f"#defence {guards}"]
         for n, i in enumerate(range(0, max(max(leaders, len(chiefs)) * HEAD - HEAD + 1, len(squads)), HEAD)):
@@ -238,12 +248,14 @@ class Stage:
         """Host one month with all of them. When something came in the way of a fight, *strict* refuses the lot; otherwise it gives None."""
         if len({f.wild for f in fights}) > 1:
             raise StageError("Fights against independents and fights between nations need a stage each: only the first wait for dominion.")
-        lines, places, wait = [], list(zip(self.pairs, fights)), WAIT if fights[0].wild else 0
+        lines, squads, places, wait = [], {}, list(zip(self.pairs, fights)), WAIT if fights[0].wild else 0
         for (a, b), f in places:
             lines += self._army(a, LEFT, f.left, f.bless, chiefs=f.captains, leaders=f.leaders)
             if wait:                                                    # without forts the gold for the soldiers runs out
                 lines += ["#fort 1", f"#population {TAXPAYERS}", *["#temple"] * self.dominion]
-            lines += self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
+            theirs = self._army(b, None if f.wild else RIGHT, f.right, f.bless, f.guards, f.chiefs)
+            squads[b] = sum(line.startswith("#units") for line in theirs)
+            lines += theirs
         match = self._game([f"#dominionstr {LEFT} 10", *lines] if wait and self.dominion else lines)
         for _ in range(wait):
             match.host(replays=False)
@@ -263,6 +275,18 @@ class Stage:
                     if strict:
                         raise
             match.save(view)
+        astray = set()                                                  # lands where some independents could not be put in their places
+        if any(game_tables.kind(s.kind).stands_up for _, f in places for s in f.left + f.right):
+            garrison_lines.spare_lives(match.save_folder / "ftherlnd")
+        veterans = {(land, owner): xp for (a, b), f in places
+                    for land, owner, xp in ((a, LEFT, f.left_experience), (b, 0 if f.wild else RIGHT, f.right_experience)) if xp is not None}
+        if veterans:
+            garrison_lines.set_experience(match.save_folder / "ftherlnd", veterans)
+        if wait:
+            placed = garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
+            astray = {b for b, n in squads.items() if placed[b] != n}
+            if astray and strict:
+                raise StageError(f"Not every squad of independents was put in its place in {sorted(astray)}.")
         hosted = match.host()
         battles = {b.province: b for b in read_battles(hosted.log, {}, match.turn_file(LEFT).read_bytes(), {})}
         for b in hosted.everywhere:
@@ -271,7 +295,7 @@ class Stage:
         missing = [b for (_, b), _ in places if b not in battles]
         if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
-        results = [_read(battles[b], who, f) if b in battles else None for (_, b), f in places]
+        results = [_read(battles[b], who, f) if b in battles and b not in astray else None for (_, b), f in places]
         self._tidy(match)
         for i, (r, f) in enumerate(zip(results, fights)):
             if r and not self._as_ordered(r, f):
@@ -341,10 +365,17 @@ class Stage:
         return who
 
 
+def mark(dominion: bool = True) -> dict:
+    """What every result in a book says about the stage it was fought on."""
+    return {"dominion": dominion, "stage": VERSION}
+
+
 def same_stage(rows: Iterable[dict], dominion: bool = True) -> None:
-    """Results in a book say whether the land had our dominion. A StageError if some were fought on another stage than *dominion* says."""
-    if any(r.get("dominion") != dominion for r in rows):
-        raise StageError(f"This book has fights that were not staged {'in' if dominion else 'without'} our dominion. They do not mix: take a new book.")
+    """A StageError if some results were not fought on the stage of today, or not with or without our dominion as *dominion* says."""
+    for r in rows:
+        if any(r.get(what) != value for what, value in mark(dominion).items()):
+            raise StageError(f"This book has fights of another stage: {'in' if r.get('dominion') else 'without'} our dominion, version {r.get('stage', 1)} "
+                             f"where {'in' if dominion else 'without'} and version {VERSION} were asked for. They do not mix: take a new book.")
 
 
 def led_by(f: Fight, side: str) -> list[int]:

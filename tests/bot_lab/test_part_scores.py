@@ -8,6 +8,7 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
+from claudeminions.battles.staged_battles import StageError, mark
 from claudeminions.bot_lab import army_drills
 from claudeminions.bot_lab.part_scores import games, odds, table
 from claudeminions.bot_lab.part_scores.table import Cases, Row, average, bands, compare, gap, held_out, skill
@@ -108,6 +109,14 @@ def test_half_written_records_are_passed_over(tmp_path):
     (tmp_path / "expansion" / "h.json").write_text('{"games": [', "utf-8")
     r = table.read(tmp_path)
     assert r.files == {"a": 1, "g": 1} and r.drills == [{"won": 1, "book": "a"}] and r.games == [{"seed": 1, "tag": "g", "dials": {"land": 1}}]
+
+
+def test_books_of_unlike_stages_are_not_scored_together(tmp_path):
+    (tmp_path / "drills").mkdir()
+    for name, stage in (("a", {}), ("b", mark())):
+        (tmp_path / "drills" / f"{name}.jsonl").write_text(json.dumps({"won": 1, **stage}), "utf-8")
+    with pytest.raises(StageError, match="unlike stages"):
+        table.read(tmp_path)
 
 
 def test_the_page_marks_what_is_fitted_proposed_or_missing():

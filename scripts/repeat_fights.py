@@ -49,7 +49,7 @@ def fight(chosen: list[dict], times: int, stage: staged_battles.Stage, book: Pat
                 for s in army.squads:
                     ours[s.kind] += s.count
                 fell, seed = b.fallen(), next((int(m[1]) for line in b.lines if (m := SEED.search(line))), None)
-                out.write(json.dumps({"fight": lot[j], "won": b.winner == staged_battles.LEFT, "dominion": True, "lost": lost(ours, fell, "attacker"),
+                out.write(json.dumps({"fight": lot[j], "won": b.winner == staged_battles.LEFT, **staged_battles.mark(), "lost": lost(ours, fell, "attacker"),
                                       "their_lost": lost(Counter(dict(foe.troops)), fell, "defender"), "place": b.province, "seed": seed}) + "\n")
             out.flush()
     return failed
