@@ -30,9 +30,12 @@ EASING = 0.5                    # the share of the harassment that is left a rou
 TREADS = 2.0                    # how often in a round a trampler walks over each man in the square: 1.6 to 2.4 in 31 staged duels
 TREADING = 0.5                  # how often he and his mount strike meanwhile, by the same duels; others on it strike every round
 PLACES = 10, 50, 20, 20         # how often in a hundred a blow meets the head, chest, arms and legs
+FROM_ABOVE = 20, 50, 20, 10     # and if whoever strikes, or his mount, is at least so many sizes larger:
+ABOVE = 2
 WORN = 0, 1, 1, 3               # whose armour counts there: arms do as well as the chest, by 6,300 logged blows (battle-rules.md)
 FINE = 30, 12                   # into how many steps health is divided, on foot and for a rider or a mount
 IN_THE_SADDLE = 3               # attack lost by both hands on a weapon and none for the reins
+CALM = 12                       # what the courage of a wounded man has to beat for him to rage
 NERVE = 10                      # what the courage of somebody has to beat at the point of a longer weapon
 
 
@@ -44,6 +47,7 @@ class Fighter(NamedTuple):
     tramples: bool = False
     withstands: tuple[int, ...] = (0, 0)        # what his body takes off a dose of poison, and the mount's
     regrows: tuple[float, ...] = (0.0, 0.0)     # the share of full health that comes back in a round, for himself and for the mount
+    rage: int = 0               # what a wound adds to his strength and attack and takes from his defence
     fits: int = 1               # how many find room on a square
 
 
@@ -65,7 +69,7 @@ def standing(number: int) -> Fighter:
     riding = [k, k.rides] if k.rides else [k]
     room = SQUARE + k.abilities.get("formationfighter", 0)
     return Fighter(b.halves, b.size, b.morale, b.tramples, tuple(h.abilities.get("poisonres", 0) for h in riding),
-                   tuple(h.abilities.get("regeneration", 0) / 100 for h in riding), max(1, room // b.size))
+                   tuple(h.abilities.get("regeneration", 0) / 100 for h in riding), k.abilities.get("berserk", 0), max(1, room // b.size))
 
 
 # chances of the dice
@@ -99,13 +103,14 @@ def _warded(nerve: int) -> np.ndarray:
 # what a blow takes
 
 @lru_cache(8192)
-def _damage(arm: game_tables.Arm, more: float, foe: Half, shield: bool, tired: int) -> np.ndarray:
-    """The chances of losing 0, 1, 2 ... health to a blow that lands. *tired* is how many protection rolls more let the armour give way."""
+def _damage(arm: game_tables.Arm, more: float, foe: Half, above: bool, shield: bool, tired: int) -> np.ndarray:
+    """The chances of losing 0, 1, 2 ... health to a blow that lands. *tired* is how many protection rolls more let the armour give way.
+    A cut to the head that takes half of the full health takes the head off."""
     out = np.zeros(foe.health + 1)
     sorts = [("stab", arm.stabs), ("cut", arm.cuts), ("crush", arm.crushes), ("", max(0.0, 1 - arm.stabs - arm.cuts - arm.crushes))]
     luck, blow = _ROLLS[None, :], (arm.damage + more + 0.25 * arm.both + _ROLLS)[:, None]
     odds = _ODDS[:, None] * _ODDS[None, :]
-    for place, often in enumerate(PLACES):
+    for place, often in enumerate(FROM_ABOVE if above else PLACES):
         for sort, share in sorts:
             if often * share < 1e-9:
                 continue
@@ -115,6 +120,8 @@ def _damage(arm: game_tables.Arm, more: float, foe: Half, shield: bool, tired: i
             hurt = np.where(hurt > 0, np.maximum(1, np.rint(hurt * (1.25 if sort == "cut" else 1))), 0)
             if place > 1:
                 hurt = np.minimum(hurt, (foe.health + 1) // 2)
+            if place == 0 and sort == "cut":
+                hurt = np.where(hurt >= foe.health / 2, foe.health, hurt)
             np.add.at(out, np.minimum(hurt, foe.health).astype(int), often * share / sum(PLACES) * odds)
     return out
 
@@ -182,6 +189,7 @@ class _Side:
         self.alive = (r > 0) | (self.stays & (m > 0))
         self.able = [(r > 0) * 1.0, (m > 0) * 1.0, self.alive * 1.0]
         self.both = (r > 0) & (m > 0) if len(self.parts) > 1 else np.zeros_like(self.alive)
+        self.whole = r >= np.flatnonzero(rider)[0]                  # not wounded yet
         self.tired = 0
         self.burden = fighter.halves[0].tiring
         grown = [self._grown(part, share) for part, share in zip(self.parts, fighter.regrows)]
@@ -277,13 +285,19 @@ class _Fight:
                 if arm.both and blow.half == 0 and len(side.parts) > 1:
                     edge -= IN_THE_SADDLE
                 edge = edge + self.press[1 - who][j]
+                raging = self._raging(who) if side.fighter.rage and blow.half == 0 else 0.0
+                edge = edge + side.fighter.rage * raging
+                if other.fighter.rage and j == 0:
+                    edge = edge + other.fighter.rage * self._raging(1 - who)
                 if self.dose[0].any() or self.dose[1].any():
                     edge = edge - (a.attack + arm.attack) * self._sick(who, min(blow.half, len(side.parts) - 1)) + half.nimble * self._sick(1 - who, j)
                 struck, clean = _chance(edge), _chance(edge - half.parry)
                 pierced = 0.25 if half.ethereal else 1.0
-                what = arm, blow.more, half
-                moves = [(clean * pierced, _move("blow", half.health, self._fine(other), *what, False, tired)),
-                         ((struck - clean) * pierced, _move("blow", half.health, self._fine(other), *what, True, tired))]
+                what = arm, blow.more, half, side.fighter.size >= half.size + ABOVE
+                harder = (arm, blow.more + side.fighter.rage, *what[2:])
+                moves = [(chance * pierced * share_of, _move("blow", half.health, self._fine(other), *how, shield, tired))
+                         for chance, shield in ((clean, False), (struck - clean, True))
+                         for how, share_of in (((what, 1 - raging), (harder, raging)) if side.fighter.rage else ((what, 1.0),))]
                 rate_here = rate * (1 - kept)
                 if dose := max(0, arm.poison - other.fighter.withstands[j]) if arm.poison else 0:
                     wounds = [1 - _damage(*what, shield, tired)[0] for shield in (False, True)]
@@ -312,6 +326,12 @@ class _Fight:
     def _sick(self, who: int, j: int) -> np.ndarray:
         """The share of his skill that poison takes: a quarter for a dose as large as his health, a half at most."""
         return np.minimum(0.5, 0.25 * self.dose[who][j] / self.sides[who].fighter.halves[j].health)
+
+    def _raging(self, who: int) -> np.ndarray:
+        """The share of this side that a wound has sent into a rage."""
+        side = self.sides[who]
+        whole = np.divide((self.spread[who] * side.whole).sum((2, 3)), self.weight, out=np.ones_like(self.weight), where=self.weight > 1e-9)
+        return (1 - whole).clip(0, 1) * _BEATS[min(HIGH, side.fighter.morale - CALM) - LOW]
 
     def _held(self, who: int, a: Half, arm: game_tables.Arm, half: Half) -> tuple[np.ndarray | float, np.ndarray | None]:
         """How often a longer weapon keeps this blow away, and how often he comes on but is touched by it: None if there is no longer one."""
