@@ -59,6 +59,18 @@ def test_a_priest_casts_the_best_blessing_he_can():
     assert party.gold == 10 * game_tables.gold(WARDEN) + game_tables.gold(CASTELLAN, True) + game_tables.gold(MONK, True)
 
 
+def test_the_priest_of_a_garrison_does_not_count_as_ours():
+    def cast(x, spell="200 (Blessing)"):
+        return f"castspell: cnr356 spl{spell} vis0 x{x} y20 spldmg1"
+
+    def hit(number):
+        return f"  eff_ben 10 on Warden of Avalon (unr {number}, hp 17)"
+
+    lines = [cast(78), "  eff_ben 10 on Militia (unr 9, hp 9)", cast(24, "220 (Divine Blessing)"), hit(1), hit(2), cast(24), hit(2), hit(3)]
+    assert blessed_fights._reached(lines, {"Warden of Avalon"}) == (3, 2)
+    assert blessed_fights._reached(lines[:2], {"Warden of Avalon"}) == (0, 0)
+
+
 @pytest.mark.game
 def test_a_blessed_army_goes_from_land_to_land():
     larger = pretender.Build(6, 0, 0, wakes=pretender.IMPRISONED, paths={"earth": 5, "nature": 4}, blessing=("Larger",))

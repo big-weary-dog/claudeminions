@@ -17,7 +17,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +36,7 @@ WET, NO_WAY = 4, 512 | 4096             # bits of the terrain: sea; caves and th
 SHAKEN = "the army was not whole when it set out"
 LEADERLESS = "nobody is left to lead them"
 REACHED = re.compile(r"eff_ben .* on (.+) \(unr (\d+), hp (-?\d+)")
-OURS = re.compile(r"castspell: cnr\d+ spl(?:200|220) .* x(\d+) y")       # a blessing, and how far across the field its caster stands
+CAST = re.compile(r"castspell: cnr\d+ spl(?:200|220) .* x(\d+) y")       # a blessing, and how far across the field its caster stands
 MIDDLE = 50                             # of the field; whoever attacks stands before it
 HEALTH = re.compile(r"\s*leftplayer teamhp (-?\d+)(?:-\d+)? max (\d+)")
 
@@ -278,17 +278,23 @@ def _land(battle, view, nation: int, party: Party, step: int, land: int, ours: b
         if kind and not left[kind] and (went is None or went.get(kind)):       # who fell in an earlier land does not fall again
             fell[kind] = 1
     dead = sum(n * game_tables.gold(k, k in (party.captain, party.priest)) for k, n in fell.items() if k != party.god[0])
-    reached, spells = {}, 0
-    first: set[str] = set()
-    for line in battle.lines:
-        if cast := OURS.search(line):
-            spells += int(cast[1]) < MIDDLE                                 # garrisons can have a priest as well
-        elif spells and (hit := REACHED.search(line)) and hit[1] in names:
-            reached[hit[2]] = int(hit[3])
-            if spells == 1:
-                first.add(hit[2])
-    return Land(party.foes[step], battle.winner == nation, dead, dict(fell), dict(left), len(battle.rounds), ours, len(reached), len(first),
+    reached, first = _reached(battle.lines, names)
+    return Land(party.foes[step], battle.winner == nation, dead, dict(fell), dict(left), len(battle.rounds), ours, reached, first,
                 [int(h[1]) for line in battle.lines if (h := HEALTH.match(line))], list(battle.lines) if lines else [])
+
+
+def _reached(lines: Sequence[str], names: Collection[str]) -> tuple[int, int]:
+    """How many different soldiers of these types our priest blessed, and how many of them with his first spell. Garrisons can have a priest too."""
+    reached: set[str] = set()
+    spells = first = 0
+    for line in lines:
+        if cast := CAST.search(line):
+            spells += int(cast[1]) < MIDDLE
+        elif spells and (hit := REACHED.search(line)) and hit[1] in names:
+            reached.add(hit[2])
+            if spells == 1:
+                first = len(reached)
+    return len(reached), first
 
 
 __all__ = ["AT_ONCE", "Land", "March", "MarchError", "Party", "begin", "march", "marches", "rows"]
