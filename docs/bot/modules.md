@@ -124,6 +124,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/game_diary.py` | A game written down for a language model |
 | `bot_lab/find_blunders.py` | Known blunders in such a game |
 | `bot_lab/army_drills.py` | Armies tried in many staged battles |
+| `bot_lab/blessed_fights.py` | Armies and gods of your own design, sent from their real homes through a row of garrisons |
 | `bot_lab/random_battles.py` | Random armies, to test forecasts on the unforeseen |
 | `bot_lab/forecast_check.py` | Is the stated chance right, from easy fights to hard ones? |
 | `bot_lab/dominion_of_lands.py` | Which lands had our dominion, among those attacked and those refused? From saved turns |
