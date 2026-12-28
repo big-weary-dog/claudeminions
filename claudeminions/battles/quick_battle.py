@@ -33,16 +33,15 @@ TOUCH = 1.5                     # squares between two who can strike each other
 FRONT = 2.5                     # whoever is no further behind the foremost than this stands in the front line
 NOBODY = 0.02                   # fewer men than this are none: averages never quite reach zero
 
-# Measured on the logs of 314 staged fights, blow by blow
-STRIKE = 0.85                   # damage of a blow, against what the dice and armour say on paper
+# Measured on the logs of staged fights, blow by blow
+STRIKE = 0.70                   # damage of a blow, against what the dice and armour say on paper
 LANCE = 1.43                    # the same for a lance
 SPREAD = (0.9, 0.08, 0.05)      # squares an arrow strays: at no distance, more for each square of it, less for each point of precision over 10
 THICK = 3                       # soldiers to a square where arrows come down
 THROWN = 3                      # squares a javelin flies in the charge
 TREAD = 0.7                     # how many a trampler walks over in a round
-STRIKERS = 0.55                 # of those who stand at the enemy, how many land a blow in a round
-CROWDED = (0.63, -0.45, 0.25)   # and fewer in a big army, more against a big one: x * ours ** y * theirs ** z
-PASSING = 0.62                  # riders and beasts come past and are struck at less
+CROWDED = (0.68, -0.19, 0.10)   # the share of those at the enemy who strike in a round, fewer in a big army: x * ours ** y * theirs ** z
+PASSING = 0.62                  # riders and beasts are struck at less: not so in the logs, but who wins says so
 MOST = 4                        # blows that can fall on one man in a round
 
 
@@ -192,7 +191,7 @@ def _facts(kind: int) -> Facts:
     halves = [game_tables.kind(n) for n in _halves(kind)]
     many = len(halves)
     aboard = max((a.shots for n in _crew(kind) for a in game_tables.kind(n).arsenal if a.far and a.shots > 3), default=0)
-    return Facts(health=sum(h.health for h in halves) / many * (1 + 0.5 * (many - 1)), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
+    return Facts(health=sum(h.health for h in halves), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
                  fury=FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
                  volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
@@ -264,7 +263,7 @@ def _strikers(us: list[_Squad], them: list[_Squad]) -> float:
     """What share of those at the enemy get a blow in."""
     many, foes = sum(s.men for s in us if s.volleys <= 0 and not s.chief), sum(f.men for f in them)
     x, y, z = CROWDED
-    return min(STRIKERS, x * max(1, many) ** y * max(1, foes) ** z)
+    return min(1.0, x * max(1, many) ** y * max(1, foes) ** z)
 
 
 def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]]:
@@ -289,9 +288,9 @@ def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]
 
 def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What *us* does to *them* in one round. Damage goes into *hits*, by squad."""
-    busy = _strikers(us, them)
-    for s in us:
-        aims = _aims(s, them, t) if s.men >= NOBODY else []
+    goals = [_aims(s, them, t) if s.men >= NOBODY else [] for s in us]
+    busy = _strikers([s for s, aims in zip(us, goals) if any(gap - s.at - f.at <= TOUCH + s.pace for f, _ in aims)], them)
+    for s, aims in zip(us, goals):
         met = any(gap - s.at - f.at <= TOUCH for f, _ in aims)
         if not aims:
             continue

@@ -2,7 +2,7 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
-**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day, but those staged in the cold on purpose, were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. Never go on with a half-filled book from the heat on the new stage: nothing notices the difference, so start a new one. The new gods also bring growth (0 to 3 in the logs of 12 fights) and magic (0 or 1), of which the old stage had none. Order, production and growth work on the map, not in a fight. Magic can matter where mages cast; how much, nobody has measured. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
 
 ## Expansion
 
@@ -100,6 +100,31 @@ The rule, written before anybody looked:
 
 - **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
 - **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
+
+### Who strikes in a round
+
+The forecast let far too few strike. In 515 staged fights with logs we counted the blows in the second to fourth round of contact, for each man still alive:
+
+| | Really strike | Forecast before | Now |
+|---|---|---|---|
+| 1 to 3 on foot against 30 to 60 | 57% | 44% | 61% |
+| 16 to 29 on foot against 30 to 60 | 49% | 31% | 49% |
+| 30 to 59 on foot against 10 to 30 | 39% | 23% | 43% |
+
+- **The cause:** the old share was counted over whole armies, so it took in those who had not arrived. A small troop of riders that is there first struck like a crowd. Now the share is of those at the enemy, and only those near enough make the crowd.
+- **With it goes the harm of a blow:** 0.70 of what the table says, as measured, not 0.85. The two errors had partly made up for each other.
+- **Rider and mount are two lives.** When one falls the other fights on, so a rider bears the health of both; the forecast gave him three quarters of it.
+- **Kept against the logs:** riders are struck at less often (0.62). The logs show no such thing, but without it all three books are foretold worse. Something else about riders is still missing.
+
+Log loss of the fight played through alone, with its scale fitted on the other half of each book. All three had been looked at before, so this is not the check:
+
+| Book | Before | Now |
+|---|---|---|
+| 515 fights the shares were counted in | 0.547 | 0.527 |
+| 1,536 fights in 24 lands | 0.577 | 0.525 |
+| 3,993 fights of seed 31 | 0.618 | 0.585 |
+
+**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
 
 ### All of a fort's places for commanders
 

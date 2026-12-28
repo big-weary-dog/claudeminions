@@ -113,3 +113,15 @@ def test_a_garrison_of_many_types_under_one_chief_is_timid():
     kinds = [troops(k, 10) for k in (HEAVY, ARCHER, LIGHT, 22)]
     one, two = (quick_battle.morale([*kinds, chief(LEADER, n)], defending=True)[HEAVY, False] for n in (1, 2))
     assert one == two - 2
+
+
+def test_who_is_still_on_the_way_does_not_crowd_those_who_strike(monkeypatch):
+    crowds, real = [], quick_battle._strikers
+    monkeypatch.setattr(quick_battle, "_strikers", lambda us, them: crowds.append(sum(s.kind == 30 for s in us)) or real(us, them))
+    quick_battle.play([troops(22, 5, x=30), troops(30, 60), chief(34)], [troops(30, 40), chief(34)])
+    assert crowds[1] == 0 and max(crowds[1::2]) == 1            # ours is every second one: the militia joins the crowd only once it is near
+
+
+def test_rider_and_mount_are_two_lives():
+    rider = game_tables.kind(22)
+    assert rider.rides and quick_battle._facts(22).health == rider.health + rider.rides.health
