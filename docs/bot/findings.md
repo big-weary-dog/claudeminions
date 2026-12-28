@@ -26,6 +26,27 @@ What helps early: a prophet and second captain in month 1; troops by what is sca
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
 
+### Armies that part and meet again: no more land
+
+Looking ahead lets only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counts for less than one big army or a month of waiting.
+Tried: two armies that attack two lands may take a third one together afterwards, and those who stay at home with the recruits may join an army that attacked.
+
+Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, both ways from the same first turns. The rule, fixed before: half a land more on average over months 4, 7 and 13,
+in none of them more than half a land fewer, and mages, research and gold in living soldiers no worse than set limits. Margins are 95%.
+
+| Set | Lands in month 7 | Lands in month 13 | Average of months 4, 7 and 13 | Rule |
+|---|---|---|---|---|
+| Before #36 and #37 | +0.1 | +0.8 | +0.3 | failed |
+| With them | 0.0 ± 0.7 | +2.5 ± 2.3 | +0.8 | met |
+| With #39 too, and a fault in the trial repaired | -0.2 ± 0.8 | -1.2 ± 2.1 | -0.4 | **failed** |
+
+- **It did not go in.** In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
+- **Twelve starts are few.** The margin in month 13 is about two lands, and the bot without the change had 19.9 lands there in the second set and 22.4 in the third. One set that meets a rule can be luck.
+- In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
+- **The slow start has another cause.** No set had more land in months 4 or 7.
+- **The plan does not flatter a big army.** What a won fight costs is counted already: 14% of its gold is foretold for 17 men and 12% dies in staged fights, for 9 men 21% and 14%.
+- The code is on the branch `fix/armies-meet-again`.
+
 ### Two attacks in month 2, and what stopped them there
 
 Jotunheim, made to attack two lands in month 2, had more land for a month and no more after that: 3.0 lands against 2.9 a month later where both attacks were won (28 of 54 replays). That was no verdict on attacking twice. In month 3 it made 0.17 attacks, where a single army made 0.85.
