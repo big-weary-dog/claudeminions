@@ -171,7 +171,7 @@ def test_more_looks_and_more_soldiers_make_better_odds():
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
-                           reports={2: SimpleNamespace(scouted=seen, throne=0)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
+                           reports={2: SimpleNamespace(scouted=seen, throne=0, strength=None)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
     once = win_chances.targets(Month(view), [who])[0]
     more = wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
