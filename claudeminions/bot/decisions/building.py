@@ -60,6 +60,13 @@ def local_builder(m: Month, sites: list[int], left: int | None = None) -> bool:
     return False
 
 
+def spared(m: Month, c: Commander) -> bool:
+    """Whether the army can do without them: the only captain leads it and builds nothing. A prophet or a stealthy friar is a captain too, one at
+    work on a fort is not."""
+    captain = lambda c: game_tables.kind(c.unit.kind).leads >= 40 and not game_tables.kind(c.unit.kind).mage and c.name != m.view.gods.get(m.f.nation)    # noqa: E731
+    return not captain(c) or sum(captain(x) for x in m.f.commanders if x.unit.province in m.view.mine and x.number not in m.on_site) > 1
+
+
 def mason(m: Month) -> int:
     """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
     f, v = m.f, m.view
@@ -76,9 +83,7 @@ def mason(m: Month) -> int:
     late = lambda c: max(0, nearest(m, [c], sites) - max(0, left)) if sites else 0                 # noqa: E731
     if not any(c.number == old and not f.army(c) and not late(c) for c in can):
         free = [c for c in can if not f.army(c)]
-        heads = sum(game_tables.kind(c.unit.kind).leads >= 40 and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
-                    for c in f.commanders if c.unit.province in v.mine and c.number not in m.on_site)     # a prophet or a stealthy friar too
-        free = [c for c in free if heads > 1 or game_tables.kind(c.unit.kind).leads < 40]       # the only captain leads the army
+        free = [c for c in free if spared(m, c)]
         old = m.memory["mason"] = min(free, key=lambda c: (late(c), game_tables.kind(c.unit.kind).leads)).number if free else 0
     return old
 
@@ -138,12 +143,13 @@ def with_the_fort(m: Month, free: list[Commander]) -> list[tuple[int, int]]:
     f, v, bills, builder = m.f, m.view, [], mason(m)
     left = {n: 0 if v.reports[n].fort else buildings.months_left(v, n) for n in v.mine if buildings.lacking(v, n)}      # 0: it stands, they are late
     who = {LAB: [c for c in free if set(f.levels(c)) - {"holy"}],
-           TEMPLE: [c for c in free if (f.levels(c).get("holy") or game_tables.kind(c.unit.kind).sacred) and c.number != builder]}
+           TEMPLE: [c for c in free if (f.levels(c).get("holy") or game_tables.kind(c.unit.kind).sacred) and c.number != builder and spared(m, c)]}
     for site, house in sorted(((n, house) for n in left for house in buildings.lacking(v, n)), key=lambda x: (left[x[0]], x)):
         cost, spare = f.bill(site, house), left[site] - 1
         way = nearest(m, [c for c in who[house] if c.number not in m.moved], [site])
         if house == TEMPLE and way >= FAR:
-            m.priest = not any(game_tables.kind(k).sacred for n in v.mine for k, _ in f.provinces[n].commanders)        # or one is in training
+            if not who[house] and not any(game_tables.kind(k).sacred for n in v.mine for k, _ in f.provinces[n].commanders):   # nor in training
+                m.priest = site
         here = send(m, who[house], site) if spare <= way < FAR else None
         if spare <= 0 and here and f.gold >= cost and m.do({"do": "build lab" if house == LAB else "build temple", "who": here.number}):
             continue
