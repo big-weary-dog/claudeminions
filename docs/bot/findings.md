@@ -2,7 +2,7 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
-**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day, but those staged in the cold on purpose, were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat). Never go on with a half-filled book from the heat on the new stage: nothing notices the difference, so start a new one. The new gods also bring growth (0 to 3 in the logs of 12 fights) and magic (0 or 1), of which the old stage had none. Order, production and growth work on the map, not in a fight. Magic can matter where mages cast; how much, nobody has measured.
 
 ## Expansion
 
@@ -100,6 +100,33 @@ The rule, written before anybody looked:
 
 - **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
 - **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
+
+### Who strikes in a round
+
+The forecast let far too few strike. In 515 staged fights with logs we counted the blows in the second to fourth round of contact, for each man still alive:
+
+| | Really strike | Forecast before | Now |
+|---|---|---|---|
+| 1 to 3 on foot against 30 to 60 | 57% | 44% | 61% |
+| 16 to 29 on foot against 30 to 60 | 49% | 31% | 49% |
+| 30 to 59 on foot against 10 to 30 | 39% | 23% | 43% |
+
+- **The cause:** the old share was counted over whole armies, so it took in those who had not arrived. A small troop of riders that is there first struck like a crowd. Now the share is of those at the enemy, and only those near enough make the crowd.
+- **With it goes the harm of a blow:** 0.70 of what the table says, as measured, not 0.85. The two errors had partly made up for each other.
+- **Rider and mount are two lives.** When one falls the other fights on, so a rider bears the health of both; the forecast gave him three quarters of it.
+- **Kept against the logs:** riders are struck at less often (0.62). The logs show no such thing, but without it all three books are foretold worse. Something else about riders is still missing.
+
+Log loss of the fight played through alone, with its scale fitted on the other half of each book. All three had been looked at before, so this is not the check:
+
+| Book | Before | Now |
+|---|---|---|
+| 515 fights the shares were counted in | 0.547 | 0.529 |
+| 1,536 fights in 24 lands | 0.577 | 0.525 |
+| 3,993 fights of seed 31 | 0.618 | 0.587 |
+
+**Little of it reaches the finished forecast yet**, because its table and its blend were learned with the old play and give it little weight. Gain of `KNOWN`: 0.013 ± 0.006 in the 24 lands, where said and won now go together at 0.68 instead of 0.62; 0.004 ± 0.004 in the 515 fights; 0.001 ± 0.002 on seed 31, where riders still win far more often than said. `TAUGHT`, the one in use, loses 0.001 ± 0.001 on 2,740 recorded attacks. Where most of the garrison rides, 64 of the 1,536 fights, 8% were won; the fight played through alone now says 26% there, before 45%.
+
+**Flyers gain nothing:** in the 136 fights of seed 31 with flyers the played fight changes by -0.010 ± 0.019 and `KNOWN` by -0.017 ± 0.013. They were won 62% of the time; `KNOWN` said 47% before and says 45% now.
 
 ### All of a fort's places for commanders
 
@@ -220,6 +247,34 @@ Skill on 13,466 real attacks as scouted, each judged without its own start or na
 | `taught` | 0.28 | 0.22 | 50% | 4.0% (new nation 4.9%) |
 
 Attacks on nations were too few to judge here: 64 fights with both armies noted. [Later games](#is-the-stated-chance-honest) have more.
+
+### The forecast is no better buyer than the liking
+
+`greedy` picks soldiers one by one by how much each is liked. Tried in its place: the forecast (`taught`) chooses the whole lot, together with those who
+stay at home, against the garrisons that scouts have seen in reach, with the same gold, resources and points. Both lots were bought on the same
+recorded turns of months 2 to 4, three starts for each nation, and fought against 24 garrisons in the climate each nation likes. The rule was fixed before: more fights won over
+all nations by more than the margin, no nation worse by more than its own, and no more gold dead a fight. Six whole games with limits on lands, mages, research and
+thinking time were to follow. They were not played, since the staged part had failed.
+
+| | Turns | `greedy` won | Forecast won | Difference (95%) | Foretold (`greedy`, forecast) | Gold that dies a fight (the same) |
+|---|---|---|---|---|---|---|
+| Jotunheim | 9 | 62% | 58% | -3.7 ± 6.8 | 47%, 57% | 126, 131 |
+| Arcoscephale | 9 | 56% | 59% | +2.3 ± 6.5 | 52%, 56% | 193, 218 |
+| Caelum (the same lot on 6 turns) | 9 | 71% | 71% | 0.0 ± 2.6 | 45%, 47% | 156, 156 |
+| Shinuyama | 8 | 47% | 66% | +18.8 ± 7.6 | 39%, 58% | 214, 165 |
+| T'ien Ch'i | 9 | 36% | 28% | -7.9 ± 5.6 | 27%, 29% | 149, 131 |
+| All | 44 | 55% | 56% | +1.5 ± 2.7 | 42%, 49% | 167, 160 |
+
+- **It failed the rule, so `greedy` stays.** The forecast promised 7 points more and 1.5 came. Whoever picks the best of many lots by a forecast also picks what it is wrong about.
+- **It ranks lots well, and that is not enough.** Over 32 lots of Jotunheim, each fought alone, what it said goes with the staged results by 0.89. But those lots won from 0 to 83%. On the 38 turns
+  here where the two buyers differed, the gain it promised goes with the gain that came by only 0.51.
+- **T'ien Ch'i:** it bought plain Imperial Footmen, `greedy` Imperial and Red Guards. The guards won more than foretold.
+- **Shinuyama is a lead:** the forecast's lots won more on 7 of 8 turns. Two of its soldiers are called Dai Bakemono, at the same price:
+  type 1397 has a Long Bow, type 1396 has none, but 1 more health, strength, defence and morale. `greedy` bought 5 to 8 of 1397 on all nine turns and hardly any 1396. The forecast never bought 1397.
+  Whether the bow explains the gain has not been tested: `greedy` may like bows too much.
+  Kappa alone do not explain it: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
+  One of its nine turns could not be staged.
+- An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
 
 ### How much of a fight is luck
 
