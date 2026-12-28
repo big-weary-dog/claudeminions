@@ -843,6 +843,23 @@ Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 - Recruits count only where somebody of the army stands to lead them, or where the army meets.
 - Two plans may now wait in two lands. Each land picks its soldiers against whom its own plan attacks (`choose_soldiers.prey`).
 
+### Giants that the game refuses
+
+A fault against the rules, put right without a trial of land. Jotunheim queued Niefel Giants that the game never raised, and since the plan counts next month's recruits it waited for them too.
+Asked of the real game, with the giants queued by force each month:
+
+| Niefel Giant queued | Accepted |
+|---|---|
+| Jotunheim, capital, cold 0 to 3, all seasons | never |
+| Jotunheim, other forts, also with temple and laboratory at cold 3 | never |
+| Niefelheim, capital | exactly when the cold with the season is 2 or more |
+| Niefelheim, other forts, also with temple and laboratory at cold 2 and 3 | never |
+
+- **It comes only where a magic site offers it.** Niefelheim's own site does, Jotunheim's do not. Both nations have the giant on their list for forts too, but its limit a month is -2 there, and no other type on any nation's list has one below 0.
+- **The season counts:** spring makes a land one step warmer and autumn one colder, for hiring as for rivers. A Thrymshirding, who needs cold 1, was refused in spring at cold 1 and accepted in autumn at cold 0.
+- On 720 recorded turns 76 of Jotunheim's change, the 76 in which it had queued giants (143). It buys 922 Thrymshirdings instead of 733. Caelum's turns stay as they were.
+- The forecast of Jotunheim's recruits is off by 1908 soldiers, not 1645. The old number counted the giants as raised. The gold they held now goes to other soldiers, many in villages, and where those are bought is harder to foretell.
+
 ### What a report leaves out
 
 10,705 reports on 2,703 lands, against who really stood there. All came from next door; the bot had no scout inside in these games:
