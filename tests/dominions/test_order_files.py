@@ -208,6 +208,19 @@ def test_hiring_is_always_paid_for():
         f.hire(3, [], [8999])
 
 
+@needs_game
+def test_a_province_queues_ten_commanders_and_no_more():
+    f = o.OrderFile(order_file(gold=2000))
+    f.hire(3, [114] * 9)
+    f.hire(3, [114])
+    gold = f.gold
+    with pytest.raises(o.OrderError, match="10 commanders at most"):
+        f.hire(3, [114])
+    assert f.gold == gold and len(f.provinces[3].commanders) == 10
+    f.hire(3, [], [67])
+    f.hire(9, [114])
+
+
 def test_defence_is_paid_for_level_by_level():
     f = o.OrderFile(order_file(gold=100))
     assert f.defend(3, 10) == 54                    # as in the manual: 2 + 3 + ... + 10

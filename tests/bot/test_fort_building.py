@@ -55,7 +55,7 @@ def test_the_work_goes_on_without_paying_again(month):
 
 def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     monkeypatch.setattr(situation, "idle_troops", lambda view, n: [SimpleNamespace(kind=1)] * 20)
-    monkeypatch.setattr(assign_leaders.travel, "keeps_up", lambda captain, men: True)
+    monkeypatch.setattr(assign_leaders.travel, "keeps_up", lambda captain, men, most: True)
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, leads=40, arms=10))
     now = month(commander(7, 3, order_codes.FORT))
     monkeypatch.setattr(building, "mason", lambda m: 0)
