@@ -70,6 +70,39 @@ on six other types, 95 fights: +0.24 in the game, +0.21 here.
 without flyers and archers agrees with the game's by 0.58 (rank correlation, all garrisons together); with all twelve types it is between −0.05
 and 0.85, garrison by garrison. It puts Black Knights far too high and Jotun Spearmen too low. Who reaches whom, and who runs, is not in it.
 
+## Army against army
+
+`army_battle.py` plays an army against another on the pair tables of `pair_rates.py`: squads with a place, a width and an order, no field. It is judged
+together with today's forecast (`KNOWN`), in one curve, because on the building fights that beat either alone. **Frozen before the exam:**
+
+| | Played | Today's | Constant |
+|---|---|---|---|
+| Both together, the one candidate | 0.521 | 0.362 | -0.036 |
+| Today's alone, its fresh curve | | 0.652 | -0.128 |
+| Played alone, reported without marks | 0.79 | | 0.287 |
+
+Weights on log odds, chances kept within 0.01 and 0.99, 40 plays a fight, a share of k wins read as (k + 0.5) / 41. Fitted with 100 plays, on 1,552 real attacks (Caelum
+and Jotunheim) and 2,400 staged fights, both weighing the same.
+
+Log loss of the frozen numbers on those building fights (so flattered for all three), standard error by game or garrison:
+
+| | Played | Today's | Both | Both minus today's |
+|---|---|---|---|---|
+| Real attacks | 0.225 | 0.207 | 0.190 | -0.017 (0.004) |
+| Staged, mixed armies | 0.621 | 0.602 | 0.581 | -0.021 (0.011) |
+| Staged, one type | 0.646 | 0.718 | 0.654 | -0.064 (0.033) |
+| Staged, flyers | 0.725 | 0.769 | 0.721 | -0.049 (0.031) |
+
+The better of two armies against one garrison (one won, one lost; both / today's): mixed 0.792 / 0.780, one type 0.713 / 0.666, flyers 0.690 / 0.717.
+
+**Marks for "both"**, once, on fresh fights. A to D decide whether it tells the chances of attacks, E whether it also ranks armies for buying:
+A 4,000 staged fights with real places: log loss below today's by 2 SE, and below today's plus the best constant by 2 SE. B real attacks of `main_second_life`: not worse by
+more than 1 SE, with the lost ones among the safest as foreseen. C said and won agree by tenths. D no kind of foe or army worse by more than 2 SE. E names the better of
+two armies of equal gold more often, by 2 SE. F at most 1.5 times today's time a turn: for making it usual, not for the exam. If "both" misses, the played one is not put in its place.
+
+**Speed.** A fight alone takes about 24 ms, of which 16 ms do not depend on the number of plays. Many garrisons in one set of arrays would take an estimated 6 ms a fight and give the same
+chances; that is not built. A new pair of types takes about a second, so tables have to be reckoned ahead and kept.
+
 ## Open
 
 - Riders and lancers win a little more often in the game than here (+0.09 over 15 pairs), too few to be sure, and no rule was found for it.
@@ -77,3 +110,5 @@ and 0.85, garrison by garrison. It puts Black Knights far too high and Jotun Spe
 - Somebody large who regenerates lasted longer among eight foes than here (20.6 rounds against 13.2).
 - Quickness, fire shields and clouds are built in by the manual and were never checked in the game.
 - The tables give a soldier with lives to spare one of them. How many he really has depends on [where he was raised](findings.md#a-second-life).
+- Giants struck by two or three squares at once fell 2 to 4 times too fast in the pair tables when last checked; at one square they fit.
+- Ice Lances killed Archers and Militia 1.2 to 1.4 times as fast in the game as here. The armour of ice counting less on the warm stage is assumed, not measured.
