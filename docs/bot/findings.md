@@ -2,7 +2,7 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
-**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. Staged fights against independents are made with the same god: twelve that were looked at took place in 1 to 2 degrees of heat. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
 
 ## Expansion
 
