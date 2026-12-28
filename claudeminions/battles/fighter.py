@@ -161,7 +161,7 @@ def fighter(number: int) -> Fighter:
     return Fighter(tuple(_body(b) for b in riding), size, bool(k.rides), len(riding) > 2, any(b.tramples for b in riding), (k.rides or k).flies,
                    max(b.abilities.get("fear", 0) for b in riding),
                    *(max(max(b.abilities.get(word, 0), AURA * (flag in b.flags)) for b in riding) for word, flag in CLOUDS), fits=max(1, (ROOM + k.abilities.get("formationfighter", 0)) // size),
-                   skirmishes="undisciplined" in k.abilities, second=fighter(then) if (then := k.abilities.get("secondshape", 0)) > 0 and then != number else None)
+                   skirmishes="undisciplined" in k.abilities, lives=int(k.stands_up), second=fighter(then) if (then := k.abilities.get("secondshape", 0)) > 0 and then != number else None)
 
 
 # what a buff changes
@@ -225,5 +225,5 @@ def quickened(one: Fighter) -> Fighter:
 
 
 def living_again(one: Fighter, times: int = 1) -> Fighter:
-    """With so many more lives to spare."""
+    """With so many more lives to spare. The tables give one to those who have any; how many it is depends on the dominion where he was raised."""
     return one._replace(lives=one.lives + times)

@@ -1,0 +1,78 @@
+# One square against another
+
+`battles/fighter.py` holds everything about a soldier that counts in a fight, as plain data; a buff turns one `Fighter` into another.
+`battles/square_matchup.py` lets one square of them fight another with dice, 200 games at once: who wins, how fast, what health is left, and what
+the losers died of (blows, crowding, tiredness, trampling, poison, fear). Nothing is learned per type, and heads are not counted as strength.
+
+**The bot does not use it yet.** It knows no field, no walking, no arrows and no spells. How whole armies meet is the next step.
+
+## Rules measured for it
+
+In staged fights between made-up types, December 2026. The numbers stand at the top of `square_matchup.py`. The last column says what today's
+forecast (`matchups.py`, `quick_battle.py`) and the simulator (`soldier_battle.py`) make of the rule.
+
+| Rule | Seen | Today |
+|---|---|---|
+| Rage protects as well: about as much armour as it adds strength, up to 7 | armour 12 lasts 12, 18, 29, 45 rounds at rage 0, 2, 5, 10 | missing in both |
+| Stabbing takes 15% off armour, what is left is rounded up; nothing on top of an armour-piercing weapon | 13.1 rounds against 13.1 | too strong in both |
+| Trampling: three walks a round, each over one foe; each other foe on the square is caught with 0.2 | 5 types, 25 fights | not so in either |
+| A lance has no charge against foes who come down from the air; fear changes nothing | riders hardly use it then, always against others | missing in both |
+| Fear puts squads to the test every round, more often the more men see it. Squads of up to 4 are tested in half of the rounds | 60 squads of 1 to 24 | flat bonus / missing |
+| Fear wears morale down by about 2 (fear 5), 7 (fear 10), 8 to 9 (fear 20) | same fights | flat bonus / missing |
+| Awe: to strike, morale and dice must beat 6 + awe, not 10 + awe | 0.70, 0.37, 0.09 dared at awe 1, 5, 10 | flat bonus / missing |
+| A rider is about 3 harder to hit and his mount about 4 easier, while both live | logged blows | not in the simulator; `quick_battle` only lets riders be struck at less |
+| Who was struck at stays harassed: 0.3 of it is left a round later | 6,000 blows by 1 to 12 at one man | too weak in `quick_battle` |
+| The unconscious are not easier to hit by another 10 | logged blows | the simulator adds it |
+| Long weapons driving off short ones was never seen (length 5 against 1) | all strikes made, normal hit rate | both have it |
+
+Shields, size, invulnerability and regeneration (but see the end) came out as the rules have them.
+
+## How good it is
+
+Fresh pairs drawn before the fight and fought 6 to 8 times in the real game. The first exam was followed by a repair, the second judged it.
+Error is how far the share of wins is off, beside today's forecast (`KNOWN`) on the same fights.
+
+| | Pairs | This | Today |
+|---|---|---|---|
+| First exam, before the repair | 65 | 0.120 | 0.200 |
+| Second exam | 64 | 0.093 | 0.142 |
+
+- A perfect forecast would show 0.069 in the second exam, by the dice alone. The gain there is 0.049 ± 0.026 (one standard error).
+- Over both exams it is neither too sure nor too soft: its log odds would have to be multiplied by 0.9 (0.75 to 1.05) to fit best.
+- It gains most where today's forecast is blind: a second shape (0.11 against 0.53) and fear (0.06 against 0.56, two pairs only).
+- **No better than today:** even pairs (0.134 against 0.094), able foes of high defence (0.221 against 0.162), lances (0.234 against 0.202).
+- Clear ends: 11 of 13 called with 0.8 or more, none on the wrong side; today's forecast calls all 13.
+- Crowds on one: rounds until he falls within a factor of 1.5 in 10 of 11.
+- Gods alone against crowds, never tuned on, 263 fights with few arrows: share of health lost, game / this: Serpent .56/.51, Bull .81/.89,
+  Dracolich .49/.57, Titan .50/.58, Fire Dragon .57/.59, Eagle .70/.66. Over all 597 fights it foresaw 73 of 107 deaths and called 22 of 156
+  survivors dead. It has no arrows, which explains most of what is left.
+- Speed: 8 ms for a new pair in the middle, 28 ms at worst; a pair asked again is remembered.
+
+- Who lost nobody in any fight of a pair: called with at most 5% lost for 15 of 20. The others were told too gloomily, by up to 57% (Triton Knight).
+
+**Buffs**, one at a time, on four types that fight their own kind, 8 fights each. Without a buff the share would be 0.5; this is what it adds:
+
+| Buff | Game | This |
+|---|---|---|
+| Defence 4 | +0.44 | +0.38 |
+| Attack 4 | +0.44 | +0.28 |
+| Protection 5 | +0.31 | +0.25 |
+| Strength 4 | +0.19 | +0.29 |
+| Health by half | +0.12 | +0.15 |
+| Awe 3 | +0.09 | +0.17 |
+| Regeneration 20% | 0.00 | +0.22 |
+
+Where the game moved by more than its error the direction was right in 15 of 15; the size has a slope of 0.92 ± 0.13. Regeneration was fought again
+on six other types, 95 fights: +0.24 in the game, +0.21 here.
+
+**It does not rank units for whole armies.** Against the 11,088 fights of units with equal gold against garrisons, its ranking of nine types
+without flyers and archers agrees with the game's by 0.58 (rank correlation, all garrisons together); with all twelve types it is between −0.05
+and 0.85, garrison by garrison. It puts Black Knights far too high and Jotun Spearmen too low. Who reaches whom, and who runs, is not in it.
+
+## Open
+
+- Riders and lancers win a little more often in the game than here (+0.09 over 15 pairs), too few to be sure, and no rule was found for it.
+- Cutting weapons are still slightly too weak against thick armour (34 ± 3 rounds in the game, 42 here).
+- Somebody large who regenerates lasted longer among eight foes than here (20.6 rounds against 13.2).
+- Quickness, fire shields and clouds are built in by the manual and were never checked in the game.
+- The tables give a soldier with lives to spare one of them. How many he really has depends on [where he was raised](findings.md#a-second-life).

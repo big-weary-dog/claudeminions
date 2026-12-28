@@ -92,6 +92,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/battle_forecast.py` | Who wins, and at what cost? The one entry for forecasts |
 | `battles/matchups.py` | How does one army fare against another? |
 | `battles/quick_battle.py` | The same, played round by round with averages |
+| `battles/fighter.py`, `battles/square_matchup.py` | One square of soldiers against another, abilities and buffs included: who wins, what is left and why? [Not in use yet](matchup-core.md) |
 | `battles/squad_morale.py` | What morale does a squad fight with, under this leader? |
 | `battles/soldier_battle.py` | How often does an army win, soldier by soldier? |
 | `battles/soldier_battle_men.py` | What one soldier brings, and when a squad loses heart |

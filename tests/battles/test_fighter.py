@@ -38,3 +38,8 @@ def test_a_thicker_hide_adds_less_under_armour():
     bare, clad = (f.fighter(40).bodies[0]._replace(hide=0, worn=(w,) * 4) for w in (0, 20))
     more = [f.tougher(f.fighter(40)._replace(bodies=(b,)), 10).bodies[0].armour[1] - b.armour[1] for b in (bare, clad)]
     assert more == [10, 5]
+
+
+def test_who_has_a_life_to_spare_has_one_from_the_tables():
+    marked = next(k for k in (3675, 3677, 3685) if game_tables.kind(k).stands_up)
+    assert f.fighter(marked).lives == 1 and f.fighter(40).lives == 0
