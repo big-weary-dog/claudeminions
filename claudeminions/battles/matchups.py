@@ -162,7 +162,7 @@ def value(kind: int, foes: Army, w: Weights = WEIGHTS, line: float = 1.0) -> flo
     theirs = sum(n * deals(foe, kind, w) for foe, n in foes.items()) / total
     if shoots(kind):
         theirs *= 1 - (1 - w.behind) * line
-    return 10 * (ours * game_tables.kind(kind).health / theirs) ** w.exponent * _spirit(kind, w.morale)
+    return 10 * (ours * game_tables.kind(kind).endures / theirs) ** w.exponent * _spirit(kind, w.morale)
 
 
 def riders(army: Army) -> dict[int, float]:

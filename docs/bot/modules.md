@@ -68,6 +68,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/mercenaries.py` | Which mercenaries to hire |
 | `decisions/building.py` | Forts and laboratories: where, when, who |
 | `decisions/assign_leaders.py` | Who leads whom, and when to hire a captain |
+| `decisions/merge_armies.py` | Which small armies go over to the captain beside them, and so free their own |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
 | `decisions/win_chances.py` | Which forecast to go by |

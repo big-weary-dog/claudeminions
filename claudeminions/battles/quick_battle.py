@@ -152,8 +152,8 @@ def _strikes(who: int, whom: int, press: float) -> Blows:
 
 @lru_cache(None)
 def _wounds(who: int, whom: int, press: float) -> tuple[tuple[tuple[int, float], ...], ...]:
-    """What one soldier does to a commander in a round: for each sort of `Blows`, how many wounds of which size. One as large as his health kills
-    him at once. A blow can fall on his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
+    """What one soldier does to a commander in a round: for each sort of `Blows`, how many wounds of which size. One as large as his health costs
+    him a life at once (`_nerve` knows whether he has one to spare). A blow can fall on his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
     k = game_tables.kind(whom)
     his = math.exp((k.size - k.rides.size) / ABOVE) if k.rides else 1.0
     wounds, harm, deaths = ([sum(x) for x in zip(*(matchups._blows(a, whom, matchups.WEIGHTS.both, press, count) for a in _halves(who) + _crew(who)))]
@@ -218,7 +218,7 @@ def _facts(kind: int) -> Facts:
     halves = [game_tables.kind(n) for n in _halves(kind)]
     many = len(halves)
     aboard = max((a.shots for n in _crew(kind) for a in game_tables.kind(n).arsenal if a.far and a.shots > 3), default=0)
-    return Facts(health=sum(h.health for h in halves), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
+    return Facts(health=sum(h.endures for h in halves), size=max(h.size for h in halves), pace=k.pace * ROUND_STEPS,
                  fury=FURY * (k.abilities.get("berserk", 0) > 0), burden=sum(h.burden for h in halves) / many + 2, flies=any(h.flies for h in halves),
                  volleys=sum(a.shots for a in k.arsenal if a.far and a.shots > 3), aboard=aboard, calm=k.morale >= 30,
                  passes=many > 1 or any(h.tramples for h in halves))
@@ -460,17 +460,18 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
 
 def _nerve(c: _Squad, half: bool) -> None:
     """The chance that a commander still leads. Every wound can be his last, and those that are not put his courage to the test: `alive` is the
-    chance that all of them together are less than his health and that he stood each test. With *half* of his army gone he is tested in every
-    round besides: `stay`."""
+    chance that all of them together are less than his health, twice over if he stands up again, and that he stood each test. With *half* of his
+    army gone he is tested in every round besides: `stay`."""
     fails = 0.0 if c.calm else matchups._chance(round(HARD - c.courage - CHEER, 1))
     if half:
         c.stay *= 1 - fails
     many = sum(c.wounds.values())
     if many > TOUCHED:
-        health, stands = game_tables.kind(c.kind).health, 1 - fails
-        sizes = [(size, size * wounds * stands) for size, wounds in c.wounds.items() if 0 < size < health]
+        k, stands = game_tables.kind(c.kind), 1 - fails
+        health = k.health
+        sizes = [(size, size * wounds * stands) for size, wounds in c.wounds.items() if 0 < size <= health]
         taken = [math.exp(c.wounds.get(0, 0) * stands - many)]          # the chance that he stands with none of his health gone, with 1 gone, and so on
-        for so_far in range(1, health):                                 # Panjer's rule for the sum of a random number of wounds
+        for so_far in range(1, 2 * health if k.stands_up else health):  # Panjer's rule for the sum of a random number of wounds
             taken.append(sum(w * taken[so_far - size] for size, w in sizes if size <= so_far) / so_far)
         c.alive = sum(taken)
     c.thin()
