@@ -16,7 +16,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
 | `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land |
-| `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |
+| `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs. `none`: nobody; the test games play this unless told otherwise |
 | `build` | forts, laboratories, builders, savings | **`circles`** |
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
@@ -55,7 +55,7 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
 - The first turn of each map, seed and god is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
-Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help.
+Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help. Nobody hires mercenaries (`STANDARD` in `measured_game.py`): a company on offer is luck. In 60 Caelum games one version of the buyer had hired in 2 and another in 21, which blurred the comparison.
 
 He is a middling god, as nobody puts everything into income: order 2, production 2, growth, luck and magic 0, the climate his nation likes, and dominion 6. What is left of his points stays unspent, about what a player would put into paths and a blessing. `--god imprisoned-rich` gives everybody the most income that a player may choose, only to measure what scales are worth. Results with the two are not to be compared as if they were one.
 

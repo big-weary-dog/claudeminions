@@ -109,7 +109,7 @@ def play(world: Path, seed: int, months: int, settings: dict | None = None, fold
     out: dict = {"map": world.name, "seed": seed, "nations": {str(n): [] for n in who}, "cheat": []}
     with tempfile.TemporaryDirectory(prefix="review_", dir=folder, ignore_cleanup_errors=True) as place:
         match = Match.create(Path(place) / "game", world, who, seed=seed, god="imprisoned")
-        bots = {n: Bot(tuned(STEWARD, (settings or {}).get(n, {})), seed + n, {}) for n in who}
+        bots = {n: Bot(tuned(STEWARD, measured_game.STANDARD | (settings or {}).get(n, {})), seed + n, {}) for n in who}
         for _ in range(months):
             now = {}
             for n, bot in bots.items():

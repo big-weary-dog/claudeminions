@@ -60,7 +60,6 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("nerve", "odds needed before attacking", 0.8, 2.0),
     Knob("elite", "few good soldiers rather than many", 0.0, 1.0),
     Knob("mages", "mages wanted in the first year", 1, 8),
-    Knob("mercs", "eagerness to hire mercenaries", 0.0, 1.0),
     Knob("scouts", "scouts to keep", 0, 5),
     Knob("defence", "province defence on the border", 0, 15),
     Knob("split", "armies split up when each is strong enough", words=(True, False)),

@@ -5,7 +5,10 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ...dominions import fort_types, game_tables
+from ...dominions.constants import CAVE, SEA
+from ...dominions.month_view import WALL
 
+SMITH = 407                                 # the value of commanders who add resources
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
 
 
@@ -22,17 +25,40 @@ def scale(view, province: int, key: str) -> int:
 
 
 def iron(view, province: int, unknown: float = 0) -> float:
-    """The resources that a land has this month, after its scales and unrest. *unknown* stands in where no report has counted them."""
+    """The resources that a land has this month. Its scales and unrest lower those of the ground, not those of its magic sites. *unknown*
+    stands in where no report has counted them. The rounding is the game's."""
     now = view.reports[province]
-    return ((now.resources or unknown) * (1 - 0.15 * scale(view, province, "sloth")) * (1 - 0.03 * scale(view, province, "turmoil"))
-            * 100 / (100 + (now.unrest or 0)))
+    ground = int((now.resources or unknown) * (100 - 3 * scale(view, province, "turmoil")) / 100)
+    ground = int(ground * (100 - 15 * scale(view, province, "sloth")) / 100)
+    sites = [game_tables.site(s) for s in now.sites]
+    return int(ground * 100 / (100 + (now.unrest or 0))) + sum(s.arms for s in sites if not s.throne)        # a throne gives only to its claimer
+
+
+def share(view, fort: int, land: int) -> int:
+    """How many hundredths of the resources of a land beside it a fort draws. None between land and sea, nor over a wall."""
+    kind = fort_types.kind(view.reports[fort].fort or 0)
+    apart = (view.terrain.get(fort, 0) ^ view.terrain.get(land, 0)) & SEA or view.borders.get(frozenset((fort, land)), 0) & WALL
+    if not kind.draws or apart or land not in view.links.get(fort, []):
+        return 0
+    most = round(100 * kind.draws)
+    return most - int((3 - view.chill(fort)) * most / 10) if kind.ice else most
+
+
+def shares(view, land: int) -> int:
+    """How many hundredths all our forts beside a land draw together."""
+    return sum(share(view, n, land) for n in view.links.get(land, []) if n in view.mine)
 
 
 def drawn(view, fort: int, land: int, unknown: float = 0) -> float:
-    """What a fort draws from a land beside it, once that is ours. Nothing from another fort."""
-    if not view.reports[fort].fort or land not in view.links.get(fort, []) or view.reports[land].fort:
+    """What a fort draws from a land beside it, once that is ours. Nothing from another fort. Forts that want more than all divide it."""
+    if view.reports[land].fort:
         return 0.0
-    return fort_types.kind(view.reports[fort].fort).draws * iron(view, land, unknown)
+    return int(share(view, fort, land) * int(iron(view, land, unknown) * 100 / max(100, shares(view, land))) / 100)
+
+
+def smiths(view, province: int) -> int:
+    """The resources that commanders who are smiths add where a fort stands."""
+    return sum(game_tables.kind(c.unit.kind).value(SMITH) for c in view.orders.commanders if c.unit.province == province)
 
 
 def means(view, province: int) -> Means:
@@ -46,9 +72,12 @@ def means(view, province: int) -> Means:
     arms = iron(view, province)
     if now.fort:
         points *= fort_types.kind(now.fort).recruits
-        arms += sum(drawn(view, province, n) for n in view.links.get(province, []) if n in view.mine)
+        who = game_tables.nation(view.orders.nation)
+        arms = int(arms * (100 + who.fort_arms) / 100)
+        arms = int(arms * (100 + who.cave_arms) / 100) if view.terrain.get(province, 0) & CAVE else arms
+        arms += smiths(view, province) + sum(drawn(view, province, n) for n in view.links.get(province, []) if n in view.mine)
     else:
-        arms /= 2
+        arms = max(2, int(arms * (100 - max(50, shares(view, province))) / 100)) if shares(view, province) < 100 else 0
     if (now.unrest or 0) >= 100:
         arms = points = 0
     return Means(arms, points, max(1, now.strength or 0))
