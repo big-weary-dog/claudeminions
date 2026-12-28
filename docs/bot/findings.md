@@ -193,6 +193,7 @@ Attacks on independents from whole games of 28 December that no stage check had 
 
 - Both gaps of (b) are within their errors, but neither error is at most 1.5. Caelum's games won fewer than those of the earlier check, and attacks differed more than expected.
 - **The real experience did not move Caelum much.** So this check does not show that the missing veterans caused the earlier failure.
+- **Both checks at four months together** (weighted by error; the first stood our side with today's formations, the second as recorded): Caelum -1.3 ± 1.1, Jotunheim -0.6 ± 0.8. So the usual stage is probably still about a point too hard for Caelum, cause unknown; experience is not shown to be it.
 - **Looks only, (b) minus games.** Caelum: with a prophet +0.3 ± 3.0, without +0.5 ± 3.8; lands of our dominion -1.7 ± 3.1, others +3.6 ± 4.1. Jotunheim: with a prophet 0.0 ± 1.9, without +2.3 ± 2.0; our dominion +0.7 ± 3.0, others +1.8 ± 1.3.
 
 ### Two attacks in month 2, and what stopped them there
