@@ -276,7 +276,7 @@ The rule, written before anybody looked:
 
 **What decides it**, measured on 515 recorded attacks fought again with their logs, 5 to 97% chance, and never on who won:
 
-- Blows at a commander, for each at one of his soldiers: none in the first two rounds of blows and 0.3 after, if he walks behind them, as ours do. Independent commanders fight among theirs: 2.9 in the first two rounds, about 1 after. Their priests and mages stay behind.
+- Blows at a commander, for each at one of his soldiers: none in the first two rounds of blows and 0.3 after, if he walks behind them, as ours do. Independent commanders fight among theirs: 0.6 in every round, from the 240 fights in which we sent nobody at commanders. Who is sent at them is reckoned apart. Their priests and mages stay behind.
 - One of our captains is on the square where 1 arrow in about 60 comes down.
 - 0.7 of the blows and 0.41 of the arrows that reach somebody wound him, against what the dice and armour say on paper. The forecast's arrows at soldiers are not changed by that, and perhaps should be.
 - A blow at a rider falls on his mount instead, the more often the larger it is: 0.4 of them for a horse (size 5 under 3), 0.1 for a wolf, 0.8 for a great spider. Arrows are nearly always at the rider.
@@ -284,13 +284,15 @@ The rule, written before anybody looked:
 
 **A rule that was missing with it:** under half its health, an army tests every squad in every round. The forecast tested a third of them. Alone that changes nothing (-0.0002 ± 0.0006), as before; without it the new rule makes the forecast worse (-0.0044 ± 0.0020), for soldiers held on until their leaders were gone.
 
-What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ± one standard error. **None of this is a check:** all these fights were looked at while building. The learned tables and blends were not fitted again.
+What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ± one standard error. **None of this is a check:** all these fights were looked at while building. The learned tables and blends were not fitted again. Only the first row was counted again after [a repair of the sums](#wounds-only-add-up); it stood at 0.501 before, from 0.529.
 
 | Book | Log loss of the played fight alone, before | After | Gain of `KNOWN` |
 |---|---|---|---|
-| 515 fights | 0.529 | 0.501, better by 0.028 ± 0.013 | 0.006 ± 0.010 |
+| 515 fights | 0.537 | 0.515, better by 0.023 ± 0.013 | 0.007 ± 0.009 |
 | 3,993 fights of seed 31 | 0.587 | 0.577 | 0.002 ± 0.004 |
 | 1,536 fights in 24 lands | 0.525 | 0.554, worse by 0.029 ± 0.015 over lands | -0.016 ± 0.023 |
+
+Counted before the repair. Since then the Jotun captains and those of Caelum in the table further down moved by at most 1.7 points, all the same way:
 
 | Captains, same soldiers and foes, margins 95% | Really | `KNOWN` before | After |
 |---|---|---|---|
@@ -308,35 +310,37 @@ What it changes, on top of [who strikes in a round](#who-strikes-in-a-round), ±
 - **Foot soldiers kill him, 14 times of 24, and mostly while our line still fights.** Of these and the one that a mount killed: in 11 of 15 over 60% of our health was left, in the median 0.87, no more than two squads had run, and in the last round the foes still struck at soldiers more than at him in all but three. In the other 4, between 23% and 47% was left. So they come past the line or around its end, for 14 of these 15 armies had under 30 men. The log has no squares for the soldiers, so it cannot say which. The other 9 times no blow was seen, so probably arrows. No rider struck him down.
 - **Can his place matter?** It could: he is hit while there is still a line to stand behind. [Another place at the start and three guards](#the-captain-decides-the-fight) did not help, but there he always had the order to stay behind the troops, and with it he walks up to where the lines fight. An order that keeps him away from the fighting was never tried.
 - **Armour and health keep him alive.** Of 40 each fell: Machaka Chief 7 (armour 0), Taskmaster 7 (5), Chief 6 (9), Machaka Commander 3, Commander of C'tis 1 (17), Jotun Herse 0 (19, with 36 health). So do men: with fewer than 20 he fell in 15 of 118 fights, with 40 or more in 2 of 22.
-- **He still falls too seldom**, 8.4% said and 10.0% seen, and in the 515 fights 5.6% and 8.3%. It is mostly those in armour who are said too safe.
+- **He still goes too seldom.** Dead or run before the army: 10% said and 19% seen in the 240 fights, 12% and 24% in the 206 of the 515 with one captain. The Chief 13% and 30%, the Taskmaster 18% and 38%.
 - Played alone, our dominion is worth 2.4 points and 1.5 after the blend. Really it is 6 ± 3. Counted before "who strikes in a round".
-- One fight takes 0.6 ms instead of 0.4.
+- One fight takes 0.5 ms instead of 0.3.
+
+<a id="wounds-only-add-up"></a>**Wounds only add up.** At first the forecast kept the mean size of all his wounds. After heavy ones, some light ones lowered the mean and brought him back to life: 10 health, half a wound of 9, 64% alive; half a wound of 1 more, 74%. Now it keeps how many wounds of each size he has, and works out the chance that all together are less than his health and that he stood the test after each. More wounds can only lower that. The second fault: soldiers sent at commanders also counted as striking at the soldiers, who then hit him a second time. With that went the rate for commanders among their men, which had been counted with such squads in it (2.9 in the first two rounds and 1 after; now 0.6). The other rates are right as they were: independents send nobody at our captains, and the shares of blows and arrows that wound are for each that reaches somebody.
 
 **On recorded attacks**, 5,182 on independents from 120 starts, nothing fitted again. Main's own forecast chose all of them, and nearly all had the same three good captains, so they cannot say whether the rule is right. It is in because the game has it: a commander can fall, and then his men may leave.
 
 | Said | Caelum before: said / won (attacks) | After | Jotunheim before | After |
 |---|---|---|---|---|
-| 50 to 70% | 62 / 68 (88) | 62 / 67 (84) | 62 / 78 (88) | 63 / 75 (59) |
-| 70 to 80% | 75 / 79 (90) | 76 / 80 (92) | 75 / 86 (132) | 76 / 82 (103) |
-| 80 to 90% | 86 / 90 (288) | 86 / 88 (219) | 86 / 96 (485) | 86 / 94 (359) |
-| 90% and more | 97 / 98 (1,536) | 97 / 98 (1,608) | 96 / 99 (2,416) | 97 / 99 (2,603) |
+| 50 to 70% | 62 / 68 (88) | 62 / 67 (92) | 62 / 78 (88) | 63 / 77 (64) |
+| 70 to 80% | 75 / 79 (90) | 76 / 83 (102) | 75 / 86 (132) | 76 / 82 (107) |
+| 80 to 90% | 86 / 90 (288) | 86 / 88 (241) | 86 / 96 (485) | 86 / 95 (380) |
+| 90% and more | 97 / 98 (1,536) | 97 / 98 (1,568) | 96 / 99 (2,416) | 96 / 99 (2,571) |
 
 **The same army under another captain**, mean chance over many sizes and three garrisons:
 
 | Captain | Before | After | He is gone at the end |
 |---|---|---|---|
-| Caelum: High Seraph | 76.4 | 76.3 | 31% |
-| Spire Horn Seraph | 75.9 | 77.0 | 25% |
-| Storm General | 78.3 | 80.8 | 12% |
-| Airya Noble | 78.0 | 81.0 | 12% |
-| Jotunheim: Chief | 82.4 | 77.6 | 26% |
-| Gygja | 86.1 | 83.9 | 19% |
-| Gode | 91.0 | 92.5 | 4% |
-| Herse | 92.8 | 94.4 | 2% |
+| Caelum: High Seraph | 76.4 | 74.9 | 30% |
+| Spire Horn Seraph | 75.9 | 75.5 | 25% |
+| Storm General | 78.3 | 79.1 | 12% |
+| Airya Noble | 78.0 | 79.5 | 12% |
+| Jotunheim: Chief | 82.4 | 77.5 | 25% |
+| Gygja | 86.1 | 83.8 | 18% |
+| Gode | 91.0 | 92.3 | 4% |
+| Herse | 92.8 | 94.2 | 2% |
 
-The order follows from health and armour, with one exception: a Wolf Lord (85.4, 12 health) stands above a Gygja (30 health), because he has more morale and leads 100. For one army size the chance can jump by about 4 points, for the fight goes in whole rounds.
+The order follows from health and armour, with one exception: a Wolf Lord (85.2, 12 health) stands above a Gygja (30 health), because he has more morale and leads 100. For one army size the chance can jump by about 4 points, for the fight goes in whole rounds.
 
-**In 720 recorded turns** 200 give other orders, and 1,080 attacks start in the same month instead of 1,048, said at 94.6% on average instead of 94.2%. The lands that are new in turns with more attacks are said at 85%. Jotunheim sends 19 independent Commanders instead of 29, for they no longer add to an army that a Herse leads. Planning takes as long as before, about a quarter of a second per turn.
+**In 720 recorded turns** 190 give other orders, and 1,068 attacks start in the same month instead of 1,048, said at 94.5% on average instead of 94.2%. The 42 lands that are new in turns with more attacks are said at 86%, 7 of them under 70%. Jotunheim sends 19 independent Commanders instead of 29, for they no longer add to an army that a Herse leads. Planning takes as long as before, about a quarter of a second per turn.
 
 ### Who strikes in a round
 
@@ -755,9 +759,9 @@ Level and slope of the chance were fitted again on the same 5,182 attacks, one c
 | | Caelum | Jotunheim |
 |---|---|---|
 | New fit alone, against main | +0.0001 ± 0.0102 | -0.0242 ± 0.0052 |
-| A captain can fall, both fitted anew | -0.0017 ± 0.0030 | -0.0004 ± 0.0014 |
+| A captain can fall, both fitted anew | +0.0004 ± 0.0024 | +0.0007 ± 0.0015 |
 | Leaders by type in uncounted garrisons, both fitted anew | +0.0032 ± 0.0021 | -0.0006 ± 0.0031 |
-| Both rules, fitted anew | +0.0014 ± 0.0034 | -0.0011 ± 0.0034 |
+| Both rules, fitted anew, before [the sums were repaired](#wounds-only-add-up) | +0.0014 ± 0.0034 | -0.0011 ± 0.0034 |
 
 - **No new fit.** What Jotunheim gains makes Caelum too sure: it wins 79% of 107 attacks where 86% is said. A curve for each nation would only hide what the forecast does not know about them.
 - **Two leaders stay for garrisons nobody has counted.** The rule by type makes Caelum worse even after the fit.
