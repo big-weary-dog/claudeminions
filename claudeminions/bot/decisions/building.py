@@ -198,10 +198,12 @@ def first_fort(m: Month, hands: list[Commander], left: int) -> None:
     """The first new fort has a date: a place, a builder and the gold are there when it has to be ordered, in so many months."""
     f, v = m.f, m.view
     cost, sites = fort_price(f.nation), fort_sites(v, crowded=True)     # next to the capital too: better there than late
-    if not hands and (sites or left <= 2):
+    if not sites:
+        return                                      # the way to a place is won by soldiers: the gold is theirs
+    if not hands:
         m.builder = not local_builder(m, sites[:NEAR], left) and left <= 2         # a place in the capital only if there is no other way
     months = max(1, left)
-    if hands and sites:
+    if hands:
         site = m.memory["site"] = chosen_site(m, hands, sites)
         here = send(m, hands, site)
         if left <= 0 and here and f.gold >= cost and m.do({"do": "build fort", "who": here.number}):
