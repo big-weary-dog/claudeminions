@@ -177,7 +177,7 @@ class Actions:
     def spells(self) -> list[game_tables.Spell]:
         """Every spell this nation has learned."""
         known = self.research
-        return [s for s in game_tables.spells() if s.school and (not s.nations or self.nation in s.nations)
+        return [s for s in game_tables.spells() if s.school and s.open_to(self.nation)
                 and known.get(s.school, 0) >= s.level]
 
     def _spell(self, number: int, who) -> game_tables.Spell:
