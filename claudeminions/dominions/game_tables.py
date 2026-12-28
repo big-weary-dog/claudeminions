@@ -40,6 +40,8 @@ ARMOR_BURDEN = 64                           # how much each piece of armour slow
 UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
 MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
+BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
+OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
              "boots": range(17, 18), "misc": range(18, 24)}
@@ -267,7 +269,7 @@ class Kind:
             if sort in (5, 9):                                              # as in SLOTS
                 light = weight > 0 and special.get(MAGIC_ARMOR, 0) > 0
                 total += special.get(MARCH_LOSS, min(6, 2 * (weight - light)))
-        return int(total / 2) if total > 0 and _read("h", at + 52)[0] == 0 else total
+        return int(total / 2) if total > 0 and _read("h", at + OWN_BURDEN)[0] == 0 else total
 
     @lru_cache(None)
     def march(self, leads: bool = False) -> int:
@@ -334,6 +336,31 @@ class Kind:
                     shield = max(shield, row[12])
         worn, skin = 0.85 * body + 0.15 * head, self.protection
         return skin + worn * (40 - skin) / 40, shield                   # the thicker the hide, the less mail adds: never over 40
+
+    @cached_property
+    def cover_by_place(self) -> dict[str, int]:
+        """How well each place of the body is covered, hide and armour together, without the shield. The game's table says for every helmet,
+        cuirass, pelt or barding which places it covers; how often a blow meets each is in battle-rules.md."""
+        table, worn, skin = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), dict.fromkeys(BODY_PLACES, 0), self.protection
+        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+            row = _read("12h", table + n * ARMOR + 36) if n > 0 else ()
+            for sort, solid in zip(row[::2], row[1::2]):
+                for place, number in BODY_PLACES.items():
+                    if sort in (number, WHOLE_BODY):
+                        worn[place] = max(worn[place], solid)
+        return {place: int(skin + solid * (40 - skin) / 40) for place, solid in worn.items()}
+
+    @cached_property
+    def tiring(self) -> int:
+        """What a round of its blows tires it: its own encumbrance and that of its armour, and a point for every weapon wielded beside the first.
+        What has none of its own never tires."""
+        own = _read("h", _units() + self.number * UNIT + OWN_BURDEN)[0]
+        weapon, wielded = _start(WEAPON, (1, "Spear"), (2, "Pike")), 0
+        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+            if n > 0:
+                far, bits = _read("h", weapon + n * WEAPON + 56)[0], _read("Q", weapon + n * WEAPON + 64)[0]
+                wielded += far == 0 and not bits >> 27 & 1
+        return own + self.burden + max(0, wielded - 1) if own > 0 else 0
 
     @cached_property
     def guard(self) -> int:

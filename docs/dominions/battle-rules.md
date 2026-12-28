@@ -49,6 +49,60 @@ A lance hits harder on each soldier's first blow, whichever round that falls in.
 damage more, a heavy lance (a single charge) about 9.5 more than spears do. An Ice Spear stays the same from round to round. The log shows the
 damage only for blows that land on a shield (`hitunit2: shielddmg`).
 
+## Where a blow lands
+
+From the manual ("Hit locations", "Hitting mounted units", "Limb cap"); the armour of each place is in the game's table of armour, which gives for every
+piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Kind.cover_by_place` reads it.
+
+- Chest 50, arms 20, legs 20, head 10 in a hundred. From somebody two sizes larger, or on a mount so much larger: head 20, legs 10.
+- Size and length of the weapon, 1 more from size 6 on, are its reach. The head needs a reach of the foe's size, the chest 1 less, the arms 2 less.
+- A blow at an arm or leg takes at most half of the full health.
+- The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100.
+- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows 16 become 12. One already
+  damaged breaks 1 time in 4 when it is damaged again. A weapon that can cut does half more damage to shields, a blunt one a quarter, with every blow, even
+  if it can also stab. Measured on 45,438 hits at shields: weapons that stab and cut do 39.9 on average, where half more is 40.3 and a sort drawn for each
+  blow would be 33.6.
+- At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
+  25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
+
+How far this is checked:
+
+- The values are right: hide, armour of each place, own encumbrance and that of armour are the same as in the community's Dom6 Inspector for all 4,066
+  types compared. It too lets what has no encumbrance of its own never tire. The armour of shields agrees with the logs.
+- All rules of a blow together: men on foot lose 0.96 +- 0.05 times the health per blow that they lose in the logs (390 fights, 14,770 blows, only rounds
+  without shots or trampling, before anybody ran).
+- NOT CHECKED: that blows go by place and not by one average. Both fit the logs equally well; only for the most uneven armour (chest 6 or more above the
+  limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of 0.16. The log does not say where a blow lands.
+- NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
+  reads it (`tired`), but only on Windows, and no recording is kept.
+
+## What the simulator keeps to
+
+`soldier_battle.py` under `GAME`. The bot still decides under `RULES`, without what is marked *.
+
+| Rule | In it? |
+|---|---|
+| Attack, defence, parry, fatigue on both, dice | yes |
+| Harassment, for rider and mount apart* | yes; how fast it wears off is a guess, a half each round |
+| Places of the body, reach, limb cap, failing armour, broken shields* | yes. Not: heads carried low, beasts without arms, limbs and heads cut off |
+| Stab, cut, crush; piercing and negating armour; two hands; several weapons | yes. A weapon of several sorts draws one for each blow, but not for what it does to shields* |
+| Who is met, rider or mount* | yes |
+| Two-handed weapons on a mount, -3 attack* | yes |
+| Repel | yes, with the point of damage and the wear on who repels* |
+| Encumbrance of its own and of armour* | yes; before, 1 for everybody and the armour. Mounts share the fatigue of the rider: different |
+| Lances | yes, measured |
+| Attacks of one soldier at several foes | no: all at one |
+| Missiles | yes, spread by the manual*. About 1.7 times too many die of them: not settled |
+| Trampling, displacing of the small by the large | yes; no |
+| Squads tested, the check itself, army below half and a quarter | yes*; before, only those alone and commanders were tested below half |
+| Morale by leader, squads, standard, mounts, ground* | yes, from `squad_morale.py`. Fear, rage, blessings, experience: no |
+| Slaves and province defence count for less of the army's health | no |
+| Those who run | vanish at once; really they flee past the foe with -4 defence |
+| Fallen riders | the mount is gone; really some fight on, and riders who lose their mount are hurt by the fall |
+| Marching and arriving | different: twice as many strike in the first round of contact as in the log |
+| Fear, awe, berserk, regeneration, poison and other effects, area weapons, magic weapons on the ethereal, formation fighters, skilled riders | no |
+| Spells | no |
+
 ## Fliers
 
 - Told to fly and attack, they take off at once and first land and strike at about tick 7,600 to 8,500, whatever the distance or formation.

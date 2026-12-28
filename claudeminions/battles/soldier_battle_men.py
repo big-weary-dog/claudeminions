@@ -4,12 +4,14 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import accumulate
 from typing import NamedTuple
 
 from ..dominions import game_tables
 from . import matchups
 
 BLOW = 7500                         # ticks from one blow to the next, which is a round
+DEAD = 100                          # in the game's count of troubles a dead man is worth so many wounded
 FEW = 4                             # squads of so many are tested whenever one of them is hurt
 
 
@@ -27,10 +29,12 @@ class Rules:
     mixed: bool = False             # several types in one squad share one courage, and break together
     ordered: bool = False           # only those told to fire shoot, and late those who held; otherwise whoever has a bow or javelin
     own: bool = False               # everybody shoots at the enemy nearest to him, not at the squad that his own goes for
+    places: bool = False            # a blow meets a place of the body within reach, armour can fail, shields break, own encumbrance tires
+    hearts: bool = False            # the morale of squad_morale.py, and the whole army is tested every round once half of it is gone
 
 
 RULES = Rules()
-GAME = Rules(mixed=True, ordered=True)
+GAME = Rules(mixed=True, ordered=True, places=True, hearts=True)
 
 
 class Half(NamedTuple):
@@ -45,6 +49,8 @@ class Half(NamedTuple):
     burden: float
     arms: tuple
     ethereal: bool
+    covered: tuple[int, ...]        # its armour at the head, chest, arms and legs
+    tiring: int
 
 
 class Body(NamedTuple):
@@ -68,7 +74,8 @@ def half(number: int) -> Half:
     k = game_tables.kind(number)
     armour, parry = k.cover
     arms = tuple(a for a in k.arsenal if not a.far)
-    return Half(k.health, k.size, k.attack, k.nimble, armour, parry, k.guard, k.burden, arms, matchups.ETHEREAL in k.flags)
+    return Half(k.health, k.size, k.attack, k.nimble, armour, parry, k.guard, k.burden, arms, matchups.ETHEREAL in k.flags,
+                tuple(k.cover_by_place.values()), k.tiring)
 
 
 @lru_cache(None)
@@ -96,6 +103,9 @@ def _thrown(seed: int, many: int) -> tuple[list[int], tuple]:
     return dice.choices(gaps, odds, k=many), dice.getstate()
 
 
+SIDES, ODDS = tuple(matchups._roll()), tuple(accumulate(matchups._roll().values()))
+
+
 class Dice:
     """The game's dice, thrown beforehand."""
     def __init__(self, seed: int, many: int = 1 << 14):
@@ -108,6 +118,10 @@ class Dice:
         """How far one roll ends up above another."""
         self.at = (self.at + 1) % self.many
         return self.gaps[self.at]
+
+    def roll(self) -> int:
+        """One roll by itself, for where it matters how low it is."""
+        return self.random.choices(SIDES, cum_weights=ODDS)[0]
 
 
 class Squad:
@@ -124,11 +138,12 @@ class Squad:
 
     def average(self, up: list[Man]) -> float:
         """The courage of a mixed squad: the mean of those still there. When the timid are dead the others stand firmer."""
-        return int(sum(m.body.morale for m in up) / len(up) + 0.5) + self.nerve
+        return int(sum(m.body.morale for m in up) / len(up) + self.nerve + 0.5)
 
-    def tested(self, up: int) -> bool:
-        """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs."""
-        if up <= FEW and self.fell + self.hurt >= max(1, up // 2):
+    def tested(self, up: int, dead: int = 1) -> bool:
+        """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs. In a small squad
+        somebody *dead* counts as many wounded: a hundred, by those logs."""
+        if up <= FEW and dead * self.fell + self.hurt >= max(1, up // 2):
             return True
         gone = min(40, max(10, 5 * (self.morale - 5)))          # the braver, the more of them have to be gone
         return (self.fell > 0 or self.hurt > up // 2) and 100 * (self.many - up) >= gone * self.many
@@ -136,7 +151,7 @@ class Squad:
 
 class Man:
     __slots__ = ("squad", "body", "soars", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
-                 "threw", "fresh", "up", "foe", "aloft")
+                 "threw", "fresh", "up", "foe", "aloft", "shield", "warded", "warding")
 
     def __init__(self, squad: Squad, at: tuple[int, int], own: Squad | None = None):
         """*own* are those of his type, if he stands in a mixed squad."""
@@ -144,7 +159,9 @@ class Man:
         self.squad, self.body, self.soars, self.side = squad, own.body, own.soars, squad.side
         self.x, self.y = at
         self.health = [h.health for h in self.body.halves]
-        self.tired, self.pressed, self.since = 0.0, 0.0, 0
+        self.tired, self.pressed, self.since = 0.0, [0.0] * len(self.health), [0] * len(self.health)   # rider and mount are harassed apart
+        self.shield = 1.0                                       # what is left of its protection
+        self.warded, self.warding = 0.0, 0                      # how much warding others off tells on him, and since when
         self.shots, self.darts = [a.shots for a in self.body.bows], [a.shots for _, a in self.body.crew]
         self.struck = self.threw = -BLOW
         self.fresh, self.up, self.foe, self.aloft = True, True, None, False
