@@ -62,6 +62,17 @@ piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Ki
 - At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
   25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
 
+How far this is checked:
+
+- The values are right: hide, armour of each place, own encumbrance and that of armour are the same as in the community's Dom6 Inspector for all 4,066
+  types compared. It too lets what has no encumbrance of its own never tire. The armour of shields agrees with the logs.
+- All rules of a blow together: men on foot lose 0.96 +- 0.05 times the health per blow that they lose in the logs (390 fights, 14,770 blows, only rounds
+  without shots or trampling, before anybody ran).
+- NOT CHECKED: that blows go by place and not by one average. Both fit the logs equally well; only for the most uneven armour (chest 6 or more above the
+  limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of 0.16. The log does not say where a blow lands.
+- NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
+  reads it (`tired`), but only on Windows, and no recording is kept.
+
 ## What the simulator keeps to
 
 `soldier_battle.py` under `GAME`. The bot still decides under `RULES`, without what is marked *.
