@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.ai_wars.play import ready
+from claudeminions.battles import battle_log
 from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.bot_player import Bot, cast
 from claudeminions.bot.decisions import assign_leaders, building, choose_soldiers, remembered_garrisons, research, win_chances
@@ -17,7 +18,7 @@ from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import TEMPERS
 from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
 from claudeminions.bot.questions.fight_outcome import wanted
-from claudeminions.dominions import game_tables, order_codes, plain_orders
+from claudeminions.dominions import game_tables, hosted_game, order_codes, plain_orders
 from claudeminions.dominions.hosted_game import Match, MatchError
 from claudeminions.dominions.install import find_install
 from claudeminions.dominions.monthly_news import News
@@ -377,3 +378,30 @@ def test_the_page_answers_only_its_own_address(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.parametrize("seats", [[60, 52], [52, 60]])
+def test_every_battle_of_a_land_reaches_all_who_fought_there(tmp_path, monkeypatch, seats):
+    """52 beats the tribe in land 7, then 60 falls on 52 there. It does not matter whose turn is read first."""
+    log = "\n".join(line for one, other in ((52, 0), (60, 52)) for line in (
+        f"{one} vs {other} in lnr 7 (castlemode 2)", "initbattle lnr7 ", "leftplayer teamhp 9 max 9 (batround 0)", f"___ the winner is {one}"))
+    units = lambda *owners: [SimpleNamespace(owner=n, number=10 * i + n, province=7, kind=n) for i, n in enumerate(owners)]          # noqa: E731
+    lists = {60: [(7, units(60, 52), [])], 52: [(7, units(52, 0), []), (7, units(60, 52), [])]}
+    monkeypatch.setattr(battle_log, "_muster", lambda turn: lists[int(turn)])
+    monkeypatch.setattr(battle_log, "_deployed", lambda turn, leaders: ({}, {}))
+    monkeypatch.setattr(battle_log, "_from_turn", lambda b, ids, muster, kinds: setattr(b, "units", muster[1]))
+    monkeypatch.setattr(battle_log, "_guards", lambda b, muster: Counter())
+    match = Match.__new__(Match)
+    match.folder = match.save_folder = tmp_path
+    match.seats, match.about, match.kinds, match.ground = seats, {}, {}, SimpleNamespace(names={7: "Hill"})
+    orders = lambda n: SimpleNamespace(nation=n, turn=3, commanders=[], write=lambda file: None)          # noqa: E731
+    match._saved = lambda blank: blank
+    monkeypatch.setattr(hosted_game.OrderFile, "from_turn", lambda file: orders(int(file.read_bytes())))
+    for n in match.seats:
+        match.turn_file(n).write_bytes(str(n).encode())
+    state = tmp_path / "ftherlnd"
+    state.write_bytes(b"before")
+    monkeypatch.setattr(hosted_game.run_game, "run_game", lambda *a, **k: (state.write_bytes(b"after"), SimpleNamespace(log=log, code=0, seconds=1.0))[1])
+    done = match.host(replays=False)
+    assert [b.sides for b in done.battles] == [(52, 0), (60, 52)]                       # in the order they were fought
+    assert [{u.owner for u in b.units} for b in done.battles] == [{52, 0}, {60, 52}]    # and each knows who was in it
