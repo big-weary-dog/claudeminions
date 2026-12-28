@@ -95,6 +95,13 @@ def test_the_first_fort_is_ordered_in_its_month(dated):
     assert [a["do"] for a in m.given] == ["build fort"] and m.saving == 0
 
 
+def test_nothing_is_kept_while_there_is_no_place_for_a_fort(dated, monkeypatch):
+    """One of 72 recorded nations stood in its capital for a year and kept 780 gold that its soldiers needed to get out."""
+    monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [])
+    building.BUILD(m := dated(8, 900, commander(7, 1)))
+    assert (m.saving, m.due, m.builder, m.given) == (0, 0, False, [])
+
+
 def test_it_is_ordered_earlier_only_with_idle_gold(dated):
     m = dated(6, 1000, commander(7, 3))
     building.BUILD(m)
