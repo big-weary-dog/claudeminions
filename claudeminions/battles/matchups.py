@@ -67,7 +67,7 @@ GAP = _gap()
 
 
 @lru_cache(None)
-def _beats(edge: int) -> float:
+def _beats(edge: float) -> float:
     """The chance that a roll with this much of a head start ends up higher."""
     return sum(p for gap, p in GAP.items() if edge + gap > 0)
 
@@ -94,11 +94,14 @@ def _repelled(who: int, whom: int, arm: game_tables.Arm, press: float) -> float:
 
 
 @lru_cache(None)
-def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float, float, float, float]:
+def _blows(who: int, whom: int, both: float, press: float, count: str = "harm") -> tuple[float, float, float, float, float]:
     """Health that one soldier takes from the other sort in a round: in the melee, by lance, by throwing, by shooting and by walking over it.
 
     A shield does not make a blow miss. It puts its own armour in the way, which stops an arrow and hardly slows a great sword.
+    *count* is "harm" for that, "wounds" for how many blows draw blood, "deaths" for how many of them kill him at one stroke.
     """
+    hurts = {"harm": _hurt, "wounds": lambda edge, more, health: _beats(edge),
+             "deaths": lambda edge, more, health: sum(p for gap, p in GAP.items() if (edge + gap) * more >= health)}[count]
     a, b = game_tables.kind(who), game_tables.kind(whom)
     armour, parry = b.cover
     melee = lance = thrown = shot = 0.0
@@ -110,15 +113,15 @@ def _blows(who: int, whom: int, both: float, press: float) -> tuple[float, float
         else:
             edge, stops = a.attack + arm.attack + press - b.nimble, parry
         struck, clean = _chance(edge), _chance(edge - stops)
-        hurt = arm.pace * (1 if arm.far else 1 - _repelled(who, whom, arm, press)) * (clean * _hurt(round(force - armour * part, 1), more, b.health)
-                           + (struck - clean) * _hurt(round(force - (armour + b.guard) * part, 1), more, b.health))
+        hurt = arm.pace * (1 if arm.far else 1 - _repelled(who, whom, arm, press)) * (clean * hurts(round(force - armour * part, 1), more, b.health)
+                           + (struck - clean) * hurts(round(force - (armour + b.guard) * part, 1), more, b.health))
         if not arm.far:
             lance, melee = (lance + hurt, melee) if arm.once else (lance, melee + hurt)
         elif arm.shots <= 3:
             thrown += hurt
         else:
             shot += hurt * min(1, arm.shots / SHAFTS)
-    trod = _hurt(round(TRODDEN + a.size - b.size - armour / 2, 1), 1, b.health) if a.tramples and a.size > b.size else 0.0
+    trod = hurts(round(TRODDEN + a.size - b.size - armour / 2, 1), 1, b.health) if a.tramples and a.size > b.size else 0.0
     thin = 0.25 if ETHEREAL in b.flags else 1.0                         # three in four go through an ethereal body, unless there is magic in the weapon
     return melee * thin, lance * thin, thrown * thin, shot * thin, trod * thin
 
