@@ -24,5 +24,5 @@ def test_new_forts_hire_only_mages(monkeypatch, n, mine, can, expected):
     monkeypatch.setattr(hire_commanders, "freed_one_comes", lambda m, n, waiting: False)
     monkeypatch.setattr(hire_commanders.commander_skills, "leader", lambda view, n: (CAPTAIN, 50))
     view = SimpleNamespace(home=1, mine=mine, reports={1: SimpleNamespace(fort=1), 2: SimpleNamespace(fort=1)})
-    m = SimpleNamespace(f=SimpleNamespace(turn=9), view=view, temper=None, memory={}, builder=False, local_scouts=True)
+    m = SimpleNamespace(f=SimpleNamespace(turn=9), view=view, temper=None, memory={}, priest=False, builder=False, local_scouts=True)
     assert [who for who, _ in hire_commanders.wanted(m, n, can)] == expected
