@@ -611,45 +611,31 @@ Where the model misreads (won / foretold, true armies, gap over two standard err
 - Ours underrated: Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82.
 - Garrisons underrated: Bloodhenge Druid 59/84, six leaders or more 23/52. Overrated: Woodsman 98/89, Bear Tribe 92/85.
 
-### One full square against another: right on average, too often wrong for a single pair
+### One full square against another, by the rules of a blow: tried and dropped
 
-`battles/duels.py` works out a melee between two full squares from the rules of a blow. **It failed its fresh test and is used nowhere.** The marks were
-written down before the fights, nothing was changed after them. 26 of 30 staged fights came about, 51 duels counted, 12 pairs drawn by lot from types
-not used before, five of them giants against men with shields:
+The idea: work out exactly how a full square of one type fares in melee against one of another, and build the forecast from that. **It failed its fresh test and was
+no better than today's forecast on the same fights.** The code is not in the project; it is kept in commit 346ed10, in the history of pull request 75.
 
-| Mark | Seen | Said | |
-|---|---|---|---|
-| Wins of the first over all pairs | 31 | 32.1 | passed |
-| The 12 pairs together (chi square, at most 21.0) | 31.1 | | **failed** |
-| Giants against shields: wins; kills | 15; 49 | 12.7; 44.8 | passed |
-| All others: kills | 125 | 107.8 | passed, 1.7 errors too many seen |
-| Length: overall within 10%; within a quarter for 9 of 12 | 1.15 times; 8 | | **failed** |
+The marks were written down before the fights, and nothing was changed after the fresh ones:
 
-- So few duels a pair make chi square rough, but by lot from the chances said, a spread so wide comes up about once in 700 times.
-- Nearly half of it is one pair: Imperial City Guard against Chief, a wolf rider (won 0 of 4, said 0.78; 3 kills in 45 strikes at the rider, said 0.23 a strike).
-  Most of that is the riders, see below. Next: Gileadite against Slave of Belphegor (1 of 5, said 0.71), Fomorian Warrior against Man at Arms (4 of 5, said 0.36).
-- Riders do better than said. On five foot-against-rider pairs without tramplers they won 31 of 35 squares; the duel says 22.6, today's forecast 19 to 21.
-  **Blows at a rider miss more often than his defence says**, as if he had about 3 points more. With 3 more in memory the duel says 27.5, with 4 28.9. This is not
-  in `duels.py`. The measurement is in [battle-rules.md](../dominions/battle-rules.md#where-a-blow-lands).
-- Today's forecast lacks the same thing: `matchups._blows` goes by the bare defence, and `PASSING` in `quick_battle.py` stands in for it. But 3 points more
-  bring it only to 21 to 22.5 of 31, so most of its error with riders has another cause, not found.
-- Trampling is a fault of its own: Barbarians died 38 times for 66 times that a mammoth walked over them, beside 29
-  ordinary blows; the duel has 0.17 killed by one such step. Why was not found.
+| | 20 pairs, 212 squares, rules corrected on them | 12 fresh pairs, 51 squares |
+|---|---|---|
+| Wins of the first, seen and said | 97, 88.4 | 31, 32.1 |
+| All pairs together, chi square | 44.4, at most 31: **failed** | 31.1, at most 21: **failed** |
+| Length of the fight | 1.04 times | 1.15 times, at most 1.10: **failed** |
+| Log-likelihood: duel | -117.4 | -37.2 |
+| Today's forecast (three versions) | -122.0 to -124.6 | -37.9 to -38.6 |
+| A coin | -146.9 | -35.4 |
 
-Before that, 160 fights with 311 duels of 20 other pairs, from which the rules were corrected, so this is no fresh test. Squares: 97 won, 88.4 said; chi
-square 44.4 where 31 is the most, **failed**; length 1.04 times, 16 of 20 within a quarter. Trampling is said too weak and poison too strong, both by 2.7
-errors. Pairs said at 80% or surer: 32 of 32 squares and 47 of 50 one against one went as said. One against one the length was within a quarter for only 13
-of 20 pairs, 15 were asked. Still far off: Ulfhedin against Coral Guard, Knight against Temple Guard, Mammoth against Hirdman, Atlantian Light Infantry
-against Heavy Infantry.
+So it is right on average and too often wrong for a single pair, as today's forecast is. On the fresh pairs neither beats a coin.
 
-**Giants do not kill men with shields twice as often as said,** as it first seemed. 30 fights with one thing changed at a time (shield, parry, size of the giant,
-formation) showed two causes:
-
-- Rage was missing: Gigantes killed Hoplites 1.25 times too often in every arm; with it they are right.
-- For the Hirdman it was mostly chance: the pair had been picked as the worst. In new fights he killed Temple Guards 24 times in 93 strikes, said 0.24 a strike.
-- The size of the giant made no difference.
-
-Not in the duel: broken shields, fear, paralysis, poisonous armour, hurt from a fall, what rage costs in encumbrance.
+- **Riders do better than both say.** On foot against riders without tramplers they won 31 of 35 squares; the duel says 22.6, today's forecast 19 to 21. Blows at a
+  rider miss more often than his defence says ([measured](../dominions/battle-rules.md#where-a-blow-lands)). That explains most of the duel's error, but only about 2 of
+  the 11 wins today's forecast is short; the rest was not found. It is not put into the forecast: no known rule of the game stands behind it, and in the
+  attacks that the bot really chose [riders show no clear error](#is-the-stated-chance-honest).
+- Mammoths kill faster than the duel says: they won 20 of 21 squares, said 14.8. The cause was not found.
+- **Withdrawn: that giants kill men with shields twice as often as the rules say.** 30 fights with one thing changed at a time showed two causes: rage was missing (Gigantes),
+  and the other pair had been picked as the worst and was mostly chance (Hirdman against Temple Guard, 24 kills in 93 new strikes, said 0.24 a strike).
 
 ## Two doubts
 

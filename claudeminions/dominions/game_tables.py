@@ -41,7 +41,6 @@ ARMOR_BURDEN = 64                           # how much each piece of armour slow
 UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
 MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
-POISONS = 7                     # what such a row in the table of weapons does: a dose of poison
 BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
 OLDEST, START_DOMINION, PATH_COST, REGENERATES, DIVINE = 284, 242, 243, 1065, 1130     # of a type: the age it lives to, and what lengthens it
 MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 20, 25, 29, 30     # marks of a type that decide how old it gets
@@ -187,7 +186,6 @@ class Arm:
     both: int = 0                               # the strength behind a weapon that takes both hands
     reach: int = 0                              # squares it flies
     charges: bool = False                       # a lance of any sort: the first blow does more
-    poison: int = 0                             # the dose that a wound from it leaves behind
 
     @property
     def far(self) -> bool:
@@ -441,7 +439,7 @@ class Kind:
                                times if times > 0 else 1 / -times, row[9], max(1, ammo) if far else 0,
                                not far and ammo == 1, bool(bits & 64), bool(bits & 128),
                                *(s / max(1, sum(sorts)) for s in sorts), self.strength if bits & 3 == 3 and not far else 0,
-                               row[10] if row[10] >= 0 else self.strength // -row[10], bool(bits >> 31 & 1), _poison(table, _read("h", at + 80)[0])))
+                               row[10] if row[10] >= 0 else self.strength // -row[10], bool(bits >> 31 & 1)))
                 held.append(not far and not bits >> 27 & 1)             # no hoof, bite or lance: those come on top
         if sum(held) > 1:                                               # two weapons get in each other's way, by how long they are
             hinder = max(0, sum(a.length for a, h in zip(out, held) if h) - self.abilities.get("ambidextrous", 0))
@@ -548,14 +546,6 @@ class Kind:
     @property
     def assassin(self) -> bool:
         return self.value(213) > 0
-
-
-def _poison(weapons: int, after: int) -> int:
-    """The dose of poison in what a weapon does besides wounding, which is a row of its own in the table of weapons."""
-    if after <= 0:
-        return 0
-    row = _read("9h", weapons + after * WEAPON + 36)
-    return row[2] if row[8] == POISONS else 0
 
 
 @lru_cache(None)
