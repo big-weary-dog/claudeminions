@@ -4,7 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables
 from ...dominions.fort_types import kind as fort_kind
 from ...dominions.fort_types import price as fort_price
-from ...dominions.order_codes import LAB
+from ...dominions.order_codes import LAB, TEMPLE
 from ...dominions.order_file import Commander
 from ..bot_settings import Dials
 from ..questions import buildings, land_production, mage_value, recruitable_units, travel
@@ -60,6 +60,13 @@ def local_builder(m: Month, sites: list[int], left: int | None = None) -> bool:
     return False
 
 
+def spared(m: Month, c: Commander) -> bool:
+    """Whether the army can do without them: the only captain leads it and builds nothing. A prophet or a stealthy friar is a captain too, one at
+    work on a fort is not."""
+    captain = lambda c: game_tables.kind(c.unit.kind).leads >= 40 and not game_tables.kind(c.unit.kind).mage and c.name != m.view.gods.get(m.f.nation)    # noqa: E731
+    return not captain(c) or sum(captain(x) for x in m.f.commanders if x.unit.province in m.view.mine and x.number not in m.on_site) > 1
+
+
 def mason(m: Month) -> int:
     """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
     f, v = m.f, m.view
@@ -76,9 +83,7 @@ def mason(m: Month) -> int:
     late = lambda c: max(0, nearest(m, [c], sites) - max(0, left)) if sites else 0                 # noqa: E731
     if not any(c.number == old and not f.army(c) and not late(c) for c in can):
         free = [c for c in can if not f.army(c)]
-        heads = sum(game_tables.kind(c.unit.kind).leads >= 40 and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
-                    for c in f.commanders if c.unit.province in v.mine and c.number not in m.on_site)     # a prophet or a stealthy friar too
-        free = [c for c in free if heads > 1 or game_tables.kind(c.unit.kind).leads < 40]       # the only captain leads the army
+        free = [c for c in free if spared(m, c)]
         old = m.memory["mason"] = min(free, key=lambda c: (late(c), game_tables.kind(c.unit.kind).leads)).number if free else 0
     return old
 
@@ -122,7 +127,7 @@ def next_lab(m: Month) -> int | None:
     extra = sum(bool(v.reports[n].lab and not v.reports[n].fort) for n in v.mine)
     for site in buildings.lab_sites(v):
         cost = f.bill(site, LAB)
-        if v.reports[site].building and not v.reports[site].fort or training_place(v, site):
+        if v.reports[site].building and not v.reports[site].fort or LAB in buildings.lacking(v, site):
             continue                                    # see `with_the_fort`
         if not v.reports[site].fort and (m.due or f.turn < 6 or extra > f.turn // 7 or f.gold < cost + 150
                                          or len(forts(v)) < 2 and f.gold < fort_price(f.nation) + cost):
@@ -131,25 +136,25 @@ def next_lab(m: Month) -> int | None:
     return None
 
 
-def training_place(view, n: int) -> bool:
-    """Whether a fort, finished or not, will train mages and has no laboratory yet."""
-    now = view.reports[n]
-    return bool((now.fort or now.building) and not now.lab and buildings.would_train(view, n))
-
-
-def with_the_fort(m: Month, mages: list[Commander]) -> list[tuple[int, int]]:
-    """A fort and its laboratory stand in the same month. A laboratory takes one month, also beside a fort that is going up, so a mage is there in
-    the last month of the work. He sets out as late as he can, for he does not study on the road. The bills to come: (gold, months until then)."""
-    f, v, bills = m.f, m.view, []
-    left = {n: 0 if v.reports[n].fort else buildings.months_left(v, n) for n in v.mine if training_place(v, n)}      # 0: it stands, the mage is late
-    for site in sorted(left, key=lambda n: (left[n], n)):
-        cost, spare = f.bill(site, LAB), left[site] - 1
-        way = nearest(m, [c for c in mages if c.number not in m.moved], [site])
-        here = send(m, mages, site) if spare <= way < FAR else None
-        if spare <= 0 and here and f.gold >= cost and m.do({"do": "build lab", "who": here.number}):
+def with_the_fort(m: Month, free: list[Commander]) -> list[tuple[int, int]]:
+    """A fort stands in the same month as the laboratory and the temple it needs to train mages. Each takes one month, also beside a fort that is
+    going up, so a mage and a priest are there in the last month of the work. They set out as late as they can, for nobody studies on the road.
+    The bills to come: (gold, months until then)."""
+    f, v, bills, builder = m.f, m.view, [], mason(m)
+    left = {n: 0 if v.reports[n].fort else buildings.months_left(v, n) for n in v.mine if buildings.lacking(v, n)}      # 0: it stands, they are late
+    who = {LAB: [c for c in free if set(f.levels(c)) - {"holy"}],
+           TEMPLE: [c for c in free if (f.levels(c).get("holy") or game_tables.kind(c.unit.kind).sacred) and c.number != builder and spared(m, c)]}
+    for site, house in sorted(((n, house) for n in left for house in buildings.lacking(v, n)), key=lambda x: (left[x[0]], x)):
+        cost, spare = f.bill(site, house), left[site] - 1
+        way = nearest(m, [c for c in who[house] if c.number not in m.moved], [site])
+        if house == TEMPLE and way >= FAR:
+            if not who[house] and not any(game_tables.kind(k).sacred for n in v.mine for k, _ in f.provinces[n].commanders):   # nor in training
+                m.priest = site
+        here = send(m, who[house], site) if spare <= way < FAR else None
+        if spare <= 0 and here and f.gold >= cost and m.do({"do": "build lab" if house == LAB else "build temple", "who": here.number}):
             continue
-        if way < FAR:                               # nothing is kept while nobody could build it
-            bills.append((cost, max(1, spare)))
+        if way < FAR:                               # in time for whoever builds it, and nothing while nobody can
+            bills.append((cost, max(1, spare, way)))
     return bills
 
 
@@ -157,7 +162,7 @@ def laboratory(m: Month, free: list[Commander]) -> None:
     """Send a mage to build the next laboratory, and keep the gold for one that a fort is waiting for."""
     f, v = m.f, m.view
     mages = [c for c in free if set(f.levels(c)) - {"holy"}]
-    m.saving = m.due = hold(m, with_the_fort(m, mages))
+    m.saving = m.due = hold(m, with_the_fort(m, free))
     mages = [c for c in mages if c.number not in m.moved]
     site = next_lab(m)
     if site is None:

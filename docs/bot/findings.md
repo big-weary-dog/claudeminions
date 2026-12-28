@@ -467,13 +467,31 @@ The first new fort stands by month 12 with its laboratory (`first_fort`): it is 
 
 - **It costs about a land and brings about a mage.** Most land went to Bandar Log (16 to 11), Marignon (11 to 8), Shinuyama (17 to 14) and Nidavangr (18 to 15), four games each; Caelum has more (11 to 14).
 - **The eight late ones:** three were taken by an enemy while they went up (Jotunheim, Gath, Abysia). Marignon had no builder three times (see below). Pythium had the gold in month 7, but its builder was not at the place; another one began elsewhere in month 8. Bandar Log never got out of its capital.
-- **That Bandar Log kept up to 820 gold for a fort that had no place**, which its soldiers needed; without the date it had 9 lands by month 13. Mended after these games: with no place for a fort nothing is kept. It was the only nation of the 72 that kept gold without a place, so the other numbers stand.
-- **The thirteen late laboratories** belong to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia.
+- **That Bandar Log kept up to 820 gold for a fort that had no place**, which its soldiers needed; without the date it had 9 lands by month 13. Mended after these games: with no place for a fort nothing is kept. It was the only nation of the 72 that kept gold without a place, so the other numbers stand. Played again with the mend, it kept nothing and still lost its attacks of months 2 to 9: 3 lands in month 13, one game.
+- **The thirteen late laboratories** belonged to nations whose new forts train nobody without a temple: Pythium, Bandar Log, Nidavangr and Abysia. [They have one in time now](#a-temple-with-the-fort-where-mages-need-one).
 - **Marignon** lost the most land in two games: 5 lands instead of 15 and 6 instead of 8 in month 13. In both its only army fell in month 5, in attacks the bot gave 94% and 74%. Then the gold was kept for the fort: from month 5 or 6 until it was ordered it raised 0 to 17 soldiers a month, against 18 to 37 if nothing had been kept. And the fort came a month and two months late, because no commander was allowed to build it: its captains are stealthy friars, whom the rule "the only captain leads the army" did not count. Mended after these games; on the same turns all three late forts of Marignon have a builder in month 6. The gold kept in months 5 and 6 is still the price of the date.
 - **New forts are there to train mages**: away from the capital a fort that has mages on offer hires nobody else, no captain, builder or scout, whether we built or conquered it. If the capital is lost, this no longer holds.
 - Snow and passes can make a mage's way of one month take two. No month is added for that: it would cost a month of study at every fort.
 - **Early gold still lies idle** where the month's mages and soldiers take all there is to buy. Gold left at the end of months 1 to 4 that no building was kept for: Man 205, 347, 335, 163; Marignon 165, 246, 195, 57; T'ien Ch'i 285, 490, 342, 206; Ulm 195, 287, 160, 83. Four games each.
 - **A better mage was no use for it.** Idle gold paid the step to a better mage in none of the 45 nation-months of 288 that had one on offer. On 432 other months a rule for it made 3 exchanges. Tried and dropped.
+
+### A temple with the fort, where mages need one
+
+Where a new fort offers only holy mages, they need a temple. It is built beside the unfinished fort in the same month as the laboratory, by a priest who comes in time. The same 72 starts, against the version that had only the date:
+
+| | Without | With | Difference |
+|---|---|---|---|
+| Laboratory in the same month as the fort | 55 of 68 | 71 of 72 | |
+| Mages trained there by month 15 | 1.2 | 1.6 | +0.4 ± 0.3 |
+| Mages, month 15 | 12.3 | 12.5 | +0.2 ± 0.4 |
+| Lands, month 13 | 14.6 | 14.2 | -0.5 ± 0.8 |
+| Fort by month 12 | 64 of 72 | 64 of 72 | |
+| Pythium, Bandar Log, Nidavangr, Abysia (16 pairs): mages trained there by month 15 | 0.1 | 1.6 | **+1.6 ± 0.3** |
+| The same four: mages, month 15 | 10.2 | 11.8 | **+1.6 ± 0.6** |
+| The same four: lands, month 13 | 14.5 | 14.9 | +0.4 ± 1.4 |
+
+- The other nations build no temple, so their numbers show how much two games on the same start differ by themselves.
+- Of the eight late forts three are Marignon's, which had no builder (mended since). Machaka twice and Bakemono once were short of gold in month 7. **Pyrene and Mictlan** changed their builder in month 7, and the new one had a month to walk. That is not mended.
 
 ### Caelum: long flights, separate fliers, less waiting
 
