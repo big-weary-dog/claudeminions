@@ -193,8 +193,8 @@ def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
                 m.moved.add(c.number)
             else:
                 m.all([c], "move", to=way[c.unit.province][1])
-    if fetch:
-        m.memory["massing"] = [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn]
+    if fetch:                                       # the plans come with the best first, and that is the one to note
+        m.memory.setdefault("massing", [p.land, p.meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
 
 
 def war(m: Month) -> None:

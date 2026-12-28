@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, choose_attacks, march_range, win_chances
+from claudeminions.bot.decisions import army_moves, choose_attacks, choose_soldiers, march_range, recruiting, win_chances
 from claudeminions.bot.decisions.choose_attacks import Party, Play
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, tuned
@@ -186,3 +186,38 @@ def test_whoever_is_with_the_recruits_waits_for_them(realm):
     sent = []
     choose_attacks.carry_out(m, Play(4, 3, frozenset({0, 1, 2}), 2, 1.0, 100), parties)
     assert [(o["do"], o["who"], o["to"]) for o in sent] == [("move", 2, 2)] and m.moved == {1, 2}
+
+
+def test_two_plans_wait_for_recruits_each_against_its_own_land(realm, monkeypatch):
+    """The recruits of a land are picked against whom their own plan attacks. For all other lands the best plan counts."""
+    view, _ = realm
+    parties, m = [party(1, 3, 12), recruits(3, 33), party(2, 1, 12), recruits(1, 8)], Month(view, STEWARD)
+    m.parties, m.chosen = parties, [Play(4, 3, frozenset({0, 1}), 1, 1.0, 200), Play(5, 1, frozenset({2, 3}), 1, 1.0, 100)]
+    for p in m.chosen:
+        choose_attacks.carry_out(m, p, [parties[i] for i in sorted(p.party)])
+    assert m.memory["massing"][:3] == [4, 3, 33]
+    monkeypatch.setattr(choose_soldiers.garrisons, "prey", lambda view, n, aim: aim)
+    assert [choose_soldiers.prey(m, n) for n in (1, 2, 3)] == [5, 4, 4]
+
+
+def test_a_rehearsal_changes_nothing(realm, monkeypatch):
+    """Whatever the buying does to its copy of the month. test_next_month.py asks the same of the real buying."""
+    view, _ = realm
+    view.orders = SimpleNamespace(commanders=[], turn=1, gold=500, queue=[1])
+    m = Month(view, STEWARD, {"queued": {"1": [2]}})
+    m.saving, dice = 300, m.dice.getstate()
+
+    def buy(trial):
+        assert (trial.f.gold, trial.saving, trial.memory, trial.dice.getstate()) == (500, 300, {"queued": {"1": [2]}}, dice)
+        trial.f.gold, trial.saving = 0, 0
+        trial.view.orders.queue.append(2)
+        trial.memory["queued"]["1"].append(3)
+        trial.moved.add(1)
+        trial.given.append({})
+        trial.dice.random()
+    monkeypatch.setattr(recruiting, "RECRUIT", buy)
+    monkeypatch.setattr(recruiting, "means", lambda view, n: None)
+    monkeypatch.setattr(recruiting, "equipped", lambda view, n, have: ([7] * len(view.orders.queue) if n == 3 else [], []))
+    assert recruiting.next_month(m) == {3: Counter({7: 2})}
+    assert (view.orders.gold, view.orders.queue, m.saving, m.memory, m.moved, m.given) == (500, [1], 300, {"queued": {"1": [2]}}, set(), [])
+    assert m.view is view and m.f is view.orders and m.dice.getstate() == dice

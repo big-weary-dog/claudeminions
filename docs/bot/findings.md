@@ -686,16 +686,17 @@ Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 | | Caelum | Jotunheim |
 |---|---|---|
 | Soldiers foretold too many or too few, before | 3688 | 3051 |
-| now | 1584 | 1568 |
+| now | 1578 | 1568 |
 | Turns foretold exactly, of 360, before | 33 | 51 |
 | now | 164 | 198 |
-| Turns with other orders | 5 | 16 |
-| Seconds a turn, before | 0.199 | 0.282 |
-| now | 0.208 | 0.311 |
+| Turns with other orders | 7 | 16 |
+| Seconds a turn, before | 0.184 | 0.186 |
+| now | 0.195 | 0.212 |
 
-- **Plans now get the recruits they wait for.** Over the recorded turns, plans that were carried out counted on 1795 recruits, and 65 of them were missing. Before it was 128 of 1431. 20 of the 104 times they wait outside the capital, before never.
+- **Plans now get the recruits they wait for.** Over the recorded turns, plans that were carried out counted on 1795 recruits, and 67 of them were missing. Before it was 128 of 1431. 20 of the 104 times they wait outside the capital, before never.
 - **It cannot be exact.** The bot buys after the plan has moved the leaders, and the plan needs the recruits first. With other people at home it may hire a scout more, and the last small order in line drops out.
 - Recruits count only where somebody of the army stands to lead them, or where the army meets.
+- Two plans may now wait in two lands. Each land picks its soldiers against whom its own plan attacks (`choose_soldiers.prey`).
 
 ### What a report leaves out
 
