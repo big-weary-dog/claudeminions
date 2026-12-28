@@ -14,7 +14,7 @@ from ...battles.battle_forecast import Curve, Forecast
 from ...battles.quick_battle import Ground
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from . import garrisons, unit_strength
+from . import garrisons, scouting, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
@@ -72,8 +72,11 @@ class Foe:
         met = view.counted.get(land) if seen else None                          # a battle showed us each of them
         casts = [k for k in met or seen.kinds if game_tables.kind(k).mage] if seen else []
         kinds = [k for k in met or seen.kinds if k not in casts] if seen else []
-        share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
-        each = sum(unit_strength.mounted(k) * share[k] for k in kinds) if kinds else unit_strength.FOE_WORTH
+        if kinds and not met and (view.holders.get(land) or 0) <= INDEPENDENTS:
+            share = scouting.shares(tuple(seen.kinds))
+        else:
+            share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
+        each = sum(unit_strength.mounted(k) * part for k, part in share.items()) if share else unit_strength.FOE_WORTH
         foes = plain = units * (UNSEEN if seen else 1) * each
         foes = max(foes, (beaten or 0) * unit_strength.PER_HEALTH)                   # who beat us once is no weaker than they look
         if seen and beaten is None:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from functools import lru_cache
 from pathlib import Path
@@ -31,6 +32,7 @@ PARTS = 15                      # so many garrisons stand for all. With 3 make-u
 STRIDE = 7                      # the next make-up goes with the size so many further on, so that neither comes in the order of the other
 WITHIN = 0.45                   # how far garrisons with the same two names stray from their middle, as a logarithm: a little less than all of them do
 NEXT_DOOR = 50                  # the margin of nearly all reports, in percent
+RARE = 0.05                     # types that make up less than this on average are left out of `shares`: forecasts take as long as there are types
 FIRST = 0.58                    # of those named, how many are of the first type, where no such garrison was ever met
 
 
@@ -114,21 +116,51 @@ def few(lot: Sequence[tuple[float, float]], parts: int = PARTS) -> tuple[float, 
     return tuple(out)
 
 
+def _row(names: tuple[str, ...]) -> dict | None:
+    return _book().get(names) or _book().get(names[::-1])
+
+
+def _met(names: tuple[str, ...]) -> tuple[Garrison, ...]:
+    """Garrisons with these two names as recorded fights met them. Empty if none was."""
+    row = _row(names)
+    return row["garrisons"] if row else ()
+
+
 def usual(names: tuple[str, ...]) -> float:
     """How many there are in the middle one of such garrisons, before anybody counts."""
-    row = _book().get(names) or _book().get(names[::-1])
+    row = _row(names)
     return row["size"] if row else garrisons.USUAL
 
 
 def makeups(names: tuple[str, ...]) -> tuple[Garrison, ...]:
     """Garrisons with these two names as recorded fights met them, all equally likely. Without a name: the twelve of questions/unscouted_lands.py."""
-    row = _book().get(names) or _book().get(names[::-1])
-    if row:
-        return row["garrisons"]
+    if met := _met(names):
+        return met
     if not names:
         return tuple(Garrison(tuple((k, chiefs.count(k)) for k in sorted(set(chiefs))), troops) for chiefs, troops in unscouted_lands.garrisons())
     kinds = [k for n in names if (k := _numbers().get(n))]
     return (Garrison(((unit_strength.LEADER, 2),), tuple(zip(kinds, (FIRST, 1 - FIRST) if len(kinds) > 1 else (1.0,)))),)
+
+
+@lru_cache(None)
+def shares(kinds: tuple[int, ...]) -> dict[int, float]:
+    """What part of the soldiers of independents each type makes if a scout names *kinds*: the average of the garrisons met with these names,
+    those with these very types if there are any, for three sorts of militia share one name.
+
+    A report tells less than it seems to. It leaves out every third type, it names one of two types with the same name (barbarians with great
+    swords and with mauls always stand together), and where there is only one name, it gives the two or three chiefs as the second."""
+    plain = [k for k in kinds if not game_tables.kind(k).mage]
+    if not plain:
+        return {}
+    lot = _met(tuple(game_tables.kind(k).name for k in kinds))
+    fit = [sum(k in dict(g.troops + g.chiefs) for k in kinds) for g in lot]
+    armies = [Counter({k: n for k, n in g.troops if not game_tables.kind(k).mage}) for g, fits in zip(lot, fit) if fits == max(fit)]
+    armies = [a for a in armies if a] or [Counter(plain)]
+    out = Counter()
+    for a in armies:
+        out.update({k: n / a.total() / len(armies) for k, n in a.items()})
+    often = {k: part for k, part in out.items() if part >= RARE}
+    return {k: part / sum(often.values()) for k, part in often.items()}
 
 
 def sized(g: Garrison, units: float) -> Garrison:
@@ -172,6 +204,7 @@ def use(rows: list[dict]) -> None:
     table = book(rows)
     _book = lambda: table                                                   # noqa: E731
     sizes.cache_clear()
+    shares.cache_clear()
     possible.cache_clear()
 
 
