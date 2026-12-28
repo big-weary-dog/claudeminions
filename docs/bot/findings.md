@@ -85,6 +85,26 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 
 **The rule, written before the fights.** The same close fights, about 1,000 for each of three ways, only the captains' own orders changed: as usual ("stay behind troops" from x -10); held for five rounds at the back edge, then as usual; held for five rounds at his usual place, then as usual. A third with Jotunheim's Chief, the rest with other nations' captains who cast nothing. Garrisons of foot, with archers, and with riders. A new way becomes the bot's if it wins more by over 2.24 standard errors (two are tried), counted over different fights, if no more of the soldiers' gold is lost, and if no sort of garrison is worse by over 2.24 standard errors.
 
+**What came of it: a win more in 20, but one part of the rule was not met, so the bot is unchanged.** 3,000 fights, 234 different ones, ± one standard error. The gold is the soldiers' only.
+
+| Captains | Won | A captain fell | Share of the soldiers' gold lost |
+|---|---|---|---|
+| As usual | 42.2% | 40.6% | 40.9% |
+| Held for five rounds at the back edge | 47.3% (+5.1 ± 2.0) | 17.5% | 42.3% (+1.4 ± 1.0) |
+| Held for five rounds at the usual place | 46.5% (+4.3 ± 2.0) | 21.4% | 42.2% (+1.2 ± 1.0) |
+
+- **The back edge wins more by 2.6 standard errors, and no sort of garrison is worse:** archers +10.0 ± 3.1, riders +3.0 ± 3.6, foot +1.3 ± 3.4. With the Chief it is +7.1 ± 2.6, with others +3.9 ± 2.7. At the usual place it is 2.2 standard errors, not enough.
+- **The part not met: more of the soldiers' gold is lost**, 3.3 ± 4.6 gold a fight. Won fights cost no more (25% against 26%), lost ones do (58% against 52%). Looked at only afterwards, so no proof: with the captains' own price counted, the loss is the same (-0.1 ± 4.8 gold a fight).
+- **Most falls do not come first.** They are counted to the end of the battle, so many of these captains fell after their army ran.
+
+**What the game's orders make a captain do**, from 285 fights in which a priest had everybody's square written down:
+
+- Under "stay behind troops" he stands still for the first two rounds and walks with the line from round 3, to within a few squares of it, wherever he started.
+- "None", "cast spells" (for one who has none), "fire", "hold and fire", "fire and keep distance", "hold and attack" and "guard commander" do the same.
+- "Attack" and "advance and cast" take him ahead of his soldiers in round 2.
+- "Retreat" takes him off the field, and if he is the only leader, his army runs in round 5 to 7: 0 of 20 won, against 11 of 20.
+- Only the script "hold" keeps him where he stands, for the five rounds that a script has. Then he walks up. It costs no morale: the soldiers' was the same at any distance (0.00 ± 0.05).
+
 ### What the bot gets wrong about morale
 
 The rules are measured now: see [battle-rules.md](../dominions/battle-rules.md). Here they are set against 1,073 recorded attacks by one captain, months 1 to 12, without home or dominion. The bot of those games still hired the cheapest captains. Its figure was the type's morale -0.8, or -2.0 for the undisciplined, and it knew neither the leader nor the mounts. The forecast has the rules since then: see the next section.
