@@ -19,7 +19,7 @@ RAISING = {order_codes.RAISE_GHOULS, order_codes.RAISE_SOULLESS, order_codes.RAI
 def reach(view, who: o.Commander) -> list[int]:
     """The lands next door, and those farther away if whoever plays asks for long marches: see `View.far`."""
     here, lands = who.unit.province, travel.around(view)
-    pace = travel.pace([who.unit.kind], [u.kind for u in view.orders.army(who) if u.number != who.number])
+    pace = travel.pace_of(view.orders, [who])
     near = travel.beside(lands, here, pace)
     return near + [n for n in travel.reach(lands, here, pace) if n not in near] if view.far else near
 

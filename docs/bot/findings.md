@@ -393,7 +393,7 @@ Log loss of the fight played through alone, with its scale fitted on the other h
 
 ### All of a fort's places for commanders
 
-A fort hired one commander a month and let its other places lapse. Now the usual way of recruiting (`rules`) hires until a month's places are all used, and who needs more than is left is begun now and finished next month. Places left over from earlier months are not counted on. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
+A fort hired one commander a month and let its other places lapse. Now the usual way of recruiting (`rules`) hires until a month's places are all used, and who needs more than is left is begun now and finished next month. Places that a month leaves unused are lost. 6 starts of Jotunheim alone on MapNuke maps, 12 months, each start once both ways. Margins are 95%.
 
 | | Month 7, before | After | Difference | Month 13, before | After | Difference |
 |---|---|---|---|---|---|---|
@@ -890,6 +890,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - The game drops illegal orders but does not check every price. So every paid order takes its price from the treasury.
 - Marching: of 5,902 marches in five games, 98% went as forecast. Armour slows an army on the map (up to 6 points for mail). The forecast errs towards too short; about one in ten marches it calls 1 or 2 points too dear arrives anyway. Rivers and mountain passes go by how cold the lands on both sides are, not by the month alone: a river needs snow on both sides, a pass a warm month (3 to 5) or warm scales on both, so that between two neutral lands it is shut in a mild month. The game shows the cold of the neighbours too. Checked with 3,330 more marches: of 17 armies sent over a river in winter with a mild side, 13 stood still and 4 had a way round.
 - The turn file lists commanders who stand in no land: the dead, and a god who is not awake yet, both in land -7. `situation.present` leaves them out. The bot used to count such a god as a mage: on 720 recorded turns it now orders 582 mages instead of 575.
+- **Old commanders march less far.** "invalid host_order 1" in the game's log means that a march was too far. All 11 refused moves of one commander in five games of 14 months were by such people: a Theurg past 50 goes 14, not 16, an Abysian Warlock of 53 at most 8, not 14, for Abysians are old at 35. Being old takes 2 map move, 2 more from 1.2 times that age and 2 more from 1.4 times. Nature magic puts off old age and fire brings it on. A limp takes 4, and a cripple goes a quarter as far. Flight is not slowed. The rule is read out of the game's program and was compared with 1,070 marches of known cost: all went or stayed as it says. None of those commanders limped or was crippled, so wounds are not measured. Played again with this known, the five games had no such refusal among 2,320 marches. (`Kind.oldest`, `Kind.march`)
 - A capital has the ground that its nation comes from, whatever the map file says: Caelum's is a highland, those of Shinuyama and Pangaea are forests, Jotunheim's is a plain. The turn file has the true ground of every land, and the bot takes it from there wherever it sees the land.
 
 ## Battle replays

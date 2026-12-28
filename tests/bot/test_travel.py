@@ -1,4 +1,5 @@
 """How far armies get: the rules that marches in the real game bore out (scripts/measure_marching.py), and the part of the bot that uses them."""
+import struct
 from collections import Counter
 from types import SimpleNamespace
 
@@ -10,9 +11,10 @@ from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.questions import travel
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View, ways
+from claudeminions.dominions.special_orders import LEVELS, Actions
 
 FOREST, SWAMP = 128, 32
-JOTUN, MILITIA, ICECLAD, KNIGHT = 1155, 83, 132, 64
+JOTUN, MILITIA, ICECLAD, KNIGHT, THEURG, WARLOCK = 1155, 83, 132, 64, 42, 89
 
 
 def row(*terrain, mine=None, borders=None, turn=6, cold=None):
@@ -140,6 +142,32 @@ def test_armour_slows_a_march_and_commanders_go_farther():
     assert iceclad.march() == iceclad.map_move - iceclad.hampered < iceclad.map_move
 
 
+def test_old_age_and_wounds_slow_a_commander():
+    """Theurgs past 50 went 14 and were refused at 16; Abysian Warlocks, who are old at 35, were refused at 10."""
+    theurg, warlock = game_tables.kind(THEURG), game_tables.kind(WARLOCK)
+    assert (theurg.oldest({"astral": 2}), warlock.oldest({"astral": 2, "blood": 4})) == (50, 35)
+    assert [theurg.ageing(age, {}) for age in (49, 50, 60, 70, 80, 100, 150)] == [0, 1, 2, 3, 4, 5, 6]
+    assert theurg.ageing(57, {"nature": 1}) == 0 and theurg.ageing(48, {"fire": 2}) == 1        # nature keeps young, fire burns up
+    assert (theurg.march(True), theurg.march(True, 1), theurg.march(True, 6)) == (16, 14, 10)
+    assert (theurg.march(True, 0, "limp"), theurg.march(True, 0, "crippled")) == (12, 4)
+    assert warlock.march(True, warlock.ageing(55, {"blood": 4})) < 10
+
+
+def test_age_and_wounds_are_read_from_the_turn_file():
+    """A unit at byte 0: wounds in 8 bytes from 4, age in 2 from 62. The commander's levels follow, fire first."""
+    who = SimpleNamespace(at=100, unit=SimpleNamespace(kind=THEURG, at=0))
+
+    def goes(age, wounds=0, fire=0):
+        file = Actions()
+        file.body = bytearray(300)
+        struct.pack_into("<Q", file.body, 4, wounds)
+        struct.pack_into("<h", file.body, 62, age)
+        file.body[100 + LEVELS] = fire
+        return file.march(who)
+    assert (goes(49), goes(50), goes(48, fire=2)) == (16, 14, 14)
+    assert (goes(30, 1 << 18), goes(30, 1 << 24), goes(30, 1 << 20)) == (12, 4, 16)          # a limp, crippled, weakened
+
+
 def test_riders_go_as_their_mounts_which_the_game_lists_as_soldiers():
     knight = game_tables.kind(KNIGHT)
     assert knight.march() == knight.rides.march() and knight.march(True) == knight.rides.march(True)
@@ -160,11 +188,11 @@ def month():
     near = lambda p: lands.links[p]                         # noqa: E731
     view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False, reports={},
                            orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
-    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army), reaches={}, closed=set(), temper=SimpleNamespace(parts={}))
+    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army, march=lambda c: c.march), reaches={}, closed=set(), temper=SimpleNamespace(parts={}))
 
 
-def jotuns(land=1, leader=JOTUN):
-    return [SimpleNamespace(number=1, unit=SimpleNamespace(kind=leader, province=land), army=[SimpleNamespace(number=2, kind=JOTUN)])]
+def jotuns(land=1, leader=JOTUN, march=1000):
+    return [SimpleNamespace(number=1, march=march, unit=SimpleNamespace(kind=leader, province=land), army=[SimpleNamespace(number=2, kind=JOTUN)])]
 
 
 def test_an_army_goes_straight_to_the_far_land_unless_told_otherwise(month):
@@ -173,6 +201,10 @@ def test_an_army_goes_straight_to_the_far_land_unless_told_otherwise(month):
     assert go.near(jotuns()) == [2, 3]
     assert go.paths(5, jotuns())[1] == (2, 3) and go.seek(jotuns(), lambda p: p == 5) == 3
     assert month.view.far
+
+
+def test_a_lame_leader_holds_his_army_back(month):
+    assert Range(month).near(jotuns(march=6)) == [2]
 
 
 def test_recruits_go_no_faster_than_the_leader_who_waits_for_them(month):
