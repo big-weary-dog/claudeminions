@@ -139,7 +139,7 @@ def test_a_real_attack_is_judged_by_what_the_bot_acts_on():
         pytest.skip("needs Dominions 6")
     foe = army_drills.garrisons()[0]
     kinds = [game_tables.kind(k).name for k, _ in foe.troops]
-    fight = {"ours": {"18": 60}, "theirs": {str(k): n for k, n in foe.troops}, "chiefs": {}, "seen": 20, "kinds": kinds, "won": True}
+    fight = {"foe": 0, "ours": {"18": 60}, "theirs": {str(k): n for k, n in foe.troops}, "chiefs": {}, "seen": 20, "kinds": kinds, "won": True}
     many, few = table.attack(fight), table.attack({**fight, "ours": {"18": 6}})
     assert many["men"] == 60 and many["there"] == sum(n for _, n in foe.troops)
     assert 0 < table.stated(few) < table.stated(many) < 1

@@ -2,7 +2,7 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
-**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. Staged fights against independents are made with the same god: twelve that were looked at took place in 1 to 2 degrees of heat. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. All staged fights against independents up to that day were made with the same god and stood in the heat too, the books of seeds 31 and 32 among them: 34 of 40 looked at took place in 1 to 2 degrees. Later ones stand in a mild climate, 40 of 40, with imprisoned gods. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
 
 ## Expansion
 
@@ -385,6 +385,25 @@ Checked in two games against the host's own file, on all 1,281 inexact reports.
 - A battle shows everyone: after 28 attacks beaten off, 25 counts were exact and three too high by one to three.
 - A lone commander retreating from the rear learns the same (98 of 98 exact, 33 of 35 lived). It rarely pays, so the bot does not.
 - Remembering reports cut the miss before an attack from 18.1 to 7.8 soldiers in six pairs of games. It won no land: -0.1, give or take 1.5.
+
+### What a report leaves out
+
+10,705 reports on 2,703 lands, against who really stood there. All came from next door; the bot had no scout inside in these games:
+
+- The number is right for every sort of garrison: 1.05 of the truth, barbarians 1.00, wolf tribe 0.99, foot 1.06, horsemen 1.12.
+- The make-up is not. A third type is never named: the two named make up all of the tribes, 91% of the lands with horsemen and 80% of those with foot.
+- Types that share a name are named once. Barbarians with great swords and with mauls stood together in all 149 lands, but the report names only mauls. The forecast gives 17 giants 57% against 58 swords and 94% against 58 mauls.
+- With only one name in the land, the second one is that of the two or three chiefs (34 of 149 barbarian lands). The bot took half the land for chiefs.
+
+So the bot now takes the usual make-up of the garrisons met with these types (`scouting.shares`), not equal parts of what was named. On 2,740 recorded attacks that were not used for that table, log-likelihood against equal parts, where the whole truth would bring about 0.027:
+
+| | Change |
+|---|---|
+| the forecast in use | +0.0048 ± 0.0023 |
+| the rules alone | +0.0070 ± 0.0033 |
+| in use, but garrisons matched by name only (three sorts of militia share one) | +0.0017 ± 0.0026 |
+
+On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw`, `taught`, `played` and `summed` of the forecast all use the new make-up; `parted` averages over whole garrisons anyway. Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
 
 ## The game's own rules
 
