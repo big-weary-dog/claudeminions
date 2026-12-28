@@ -58,7 +58,10 @@ piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Ki
 - Size and length of the weapon, 1 more from size 6 on, are its reach. The head needs a reach of the foe's size, the chest 1 less, the arms 2 less.
 - A blow at an arm or leg takes at most half of the full health.
 - The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100.
-- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows both: 16 becomes 12. Cutting weapons count half more here, blunt a quarter.
+- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows 16 become 12. One already
+  damaged breaks 1 time in 4 when it is damaged again. A weapon that can cut does half more damage to shields, a blunt one a quarter, with every blow, even
+  if it can also stab. Measured on 45,438 hits at shields: weapons that stab and cut do 39.9 on average, where half more is 40.3 and a sort drawn for each
+  blow would be 33.6.
 - At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
   25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
 
@@ -82,7 +85,7 @@ How far this is checked:
 | Attack, defence, parry, fatigue on both, dice | yes |
 | Harassment, for rider and mount apart* | yes; how fast it wears off is a guess, a half each round |
 | Places of the body, reach, limb cap, failing armour, broken shields* | yes. Not: heads carried low, beasts without arms, limbs and heads cut off |
-| Stab, cut, crush; piercing and negating armour; two hands; several weapons | yes. A weapon of several sorts draws one for each blow* |
+| Stab, cut, crush; piercing and negating armour; two hands; several weapons | yes. A weapon of several sorts draws one for each blow, but not for what it does to shields* |
 | Who is met, rider or mount* | yes |
 | Two-handed weapons on a mount, -3 attack* | yes |
 | Repel | yes, with the point of damage and the wear on who repels* |

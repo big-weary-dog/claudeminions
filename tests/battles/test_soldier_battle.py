@@ -169,6 +169,31 @@ def test_a_soldier_killed_while_warded_off_does_not_strike_on():
     assert not man.up and not struck
 
 
+def test_whoever_of_two_equal_mates_is_warded_off_takes_the_wound_himself():
+    beast = next(k.number for k in map(game_tables.kind, range(1, 3000)) if len(k.crew) > 1)
+    field, man, foe = duel(beast, HEAVY)
+    last = len(man.body.halves) - 1
+    assert man.body.halves[last] is man.body.halves[last - 1]
+    man.health[last - 1] = 0                                    # his mate is dead already
+    whole, half, short = man.health[last], body(HEAVY).halves[0], replace(body(HEAVY).halves[0].arms[0], length=0)
+    pike = half._replace(attack=0, arms=(replace(short, length=1, damage=99, attack=man.body.halves[last].nimble + 4),))
+    man.body, field.dice.gap = man.body._replace(morale=29), lambda: 0      # it hits, he is not afraid, and it goes through his armour
+    dropped = field._held_off(man, last, short, foe, pike)
+    assert man.health[last - 1] == 0 and man.health[last] == whole - 1 and not dropped
+
+
+def test_our_leaders_can_be_named_by_type():
+    def nerves(leaders):
+        plan = soldier_battle.drawn_up([Squad(HEAVY, 5)], leaders, {HEAVY: 5}, [LEADER], GAME, [0], random.Random(1))
+        ours = [who for who, _ in plan if who[1] == 0]
+        return [who[0] for who in ours if who[4]], next(who[5] for who in ours if not who[4])
+    good = max(range(1, 200), key=lambda k: squad_morale.led(k))
+    (plain, usual), (named, same), (better, braver) = nerves(1), nerves([soldier_battle.CAPTAIN]), nerves([good])
+    assert plain == named == [body(soldier_battle.CAPTAIN)] and usual == same
+    assert better == [body(good)] and braver - usual == squad_morale.led(good) - squad_morale.led(soldier_battle.CAPTAIN) > 0
+    assert soldier_battle.judge([Squad(HEAVY, 5)], [good, good], {HEAVY: 5}, [LEADER], 2).rounds > 0
+
+
 def test_harassment_wears_off():
     man = Man(Company(body(HEAVY), 0, "attack", "closest", False, 0, False), (1, 1))
     field = Field([((body(HEAVY), 0, "attack", "closest", False, 0, False), [(1, 1)])], Dice(1), RULES)
