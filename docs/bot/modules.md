@@ -75,6 +75,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
 | `decisions/look_ahead.py` | The same, looking months further |
+| `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
 | `decisions/research.py` | What mages research |

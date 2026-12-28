@@ -713,13 +713,12 @@ Spare versions removed from `claudeminions/bot/decisions/` that did not already 
 
 | Version | What it did | What was seen | Last commit |
 |---|---|---|---|
-| `follow=scout` | Remember a garrison whose leaders all fell so a lone scout or captain may take the land | Never judged in whole games | `1aa7a69` |
 | `leading=bands` | Share big armies among captains (see [Expansion](#expansion)) | Never judged in whole games | `1aa7a69` |
 | `officers=winning` | Hire a captain before a mage when leaderless soldiers at home could likely win an unclaimed land | Never judged in whole games | `1aa7a69` |
 | `recruiting=hire` | Plan recruiting across all lands at once using `rules`'s soldier buyer | Never judged in whole games | `1aa7a69` |
 | `recruiting=monthly` | Plan all lands at once with `best_party.monthly` against garrisons ahead | Won as often as `greedy` in staged fights (8 nations; no difference on 5 held-out); never judged in whole games | `1aa7a69` |
 | `buyer=best` | Pick the best whole basket of soldiers by liking, preferring one that takes clearly more land for its dead | Bought the same as `greedy` on 48 first turns and 322 of 336 recorded nation-months; never judged in whole games | `1aa7a69` |
-| `buyer=party` | Buy this month's share of the multi-month party that takes the most land in staged fights | Never judged in whole games | `1aa7a69` |
+| `buyer=party` | Buy this month's share of the multi-month party that takes the most land in staged fights | 11 of 24 pairs, +0.5 ± 0.8 lands at month 13, trial stopped early, under test conditions now void (gods awake, Heat 3) | `1aa7a69` |
 | `faith=nearest` | Ordain the first commander at hand as prophet, even if leading an army or building a fort (replaced by `free`) | Never judged in whole games | `1aa7a69` |
 | `unseen=spread` | Average odds for unscouted lands over garrisons met in recorded games | Never judged in whole games | `1aa7a69` |
 | `prize=levy` | Value a land beside a fort by the soldiers its resources would buy | Never judged in whole games | `1aa7a69` |

@@ -101,6 +101,6 @@ Each against today's bot, 12 starts, on MapNuke maps made with our standard sett
 | Cause | Change | Win rule |
 |---|---|---|
 | 2 | `marching=full`: done, it is the usual version now | |
-| 3 | `buyer=party` was removed untried (see [findings.md](findings.md#versions-tried-and-removed)) | |
-| 4 | `groups=choosy` was removed untried (see [findings.md](findings.md#versions-tried-and-removed)) | |
+| 3 | `buyer=party` (removed; see [findings.md](findings.md#versions-tried-and-removed)) | `--win lands=0.7 --keep armies=0.3` |
+| 4 | `groups=choosy` (removed; see [findings.md](findings.md#versions-tried-and-removed)) | `--win lands=0.7 --keep armies=0.3` |
 | 5 | needs a new setting for the 1,200 gold rule in `building.py`, then that at 2,500 with `fort_month=10 fort_lands=12` | `--win lands=0.7 --keep mages=1` |

@@ -183,6 +183,16 @@ def gathered(m: Month, teams: list[list[Commander]], levy: Counter) -> list[Part
     return out + [Party((), m.view.home, levy)] if levy else out
 
 
+FOLLOW = Part("follow", "who goes after a garrison whose leaders all fell when it beat us: gives the parties and the plays with theirs added",
+              scores="Choosing moves", usual="none")
+
+
+@FOLLOW.version("none")
+def nobody(m: Month, parties: list[Party], options: list[Play], worth_of: Callable[[win_chances.Target], float]) -> tuple[list[Party], list[Play]]:
+    """Such a land is like any other."""
+    return parties, options
+
+
 def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     """Attack, or go to where the others will be. Who is there already waits for them."""
     m.claimed.add(p.land)
@@ -215,7 +225,7 @@ def war(m: Month) -> None:
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
     m.mark("siege")
     parties, worth_of = gathered(m, teams, next_levy(m)), land_worth.worth(m)
-    options = PLAN(m, parties, worth_of)
+    parties, options = FOLLOW(m, parties, PLAN(m, parties, worth_of), worth_of)
     m.parties = parties
     m.chosen = best(options)
     for p in m.chosen:

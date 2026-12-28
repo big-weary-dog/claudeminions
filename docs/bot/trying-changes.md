@@ -12,6 +12,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone |
 | `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
+| `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
@@ -122,6 +123,7 @@ Three games of six bots each were played on to month 150, on small `bench` maps 
 | Who wins it in the real game? | `python scripts/stage_battle.py "40 30" "15 39" --times 20` |
 | Which army should a nation buy? | `python scripts/drill_armies.py rank 71` (also `tactics`, `versus`) |
 | Which numbers should the bot use? | `python scripts/tune_bot.py run --name first --hours 8`, then `report` |
+| Does it follow up a lost battle? | `python scripts/check_follow_up_attack.py --world out/The_Dundan_Succession` |
 | Are marches forecast right? | `python scripts/measure_marching.py check` |
 
 `find_blunders.py` in `claudeminions/bot_lab` has one short function for each known blunder. Add one when you find a new kind. A warning is a question, not a verdict.
