@@ -217,6 +217,24 @@ def test_gods_mages_those_who_hide_the_builder_and_those_whom_a_person_leads_or_
     assert given == []
 
 
+@pytest.mark.parametrize("fallen", [[], [someone(1, 437, -7)]])
+def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
+    """The turn file goes on listing some of the dead, in no land, and others not. A second one who dies is mourned as long."""
+    from claudeminions.bot.decisions import prophets_and_thrones
+    view, memory = realm(someone(1, 437, 2), someone(2, 437, 1)), {"prophet": 1}
+    assert prophets_and_thrones.vacant(view, {}) and not prophets_and_thrones.vacant(view, memory)
+    view.orders.commanders[:1] = fallen
+    free = []
+    for view.orders.turn in range(8, 15):
+        free.append(prophets_and_thrones.vacant(view, memory))
+    assert free == [False] * 5 + [True] * 2
+    memory["prophet"] = 2
+    second = view.orders.commanders.pop()                               # who dies in the month he is named
+    assert not prophets_and_thrones.vacant(view, memory) and memory["prophet_died"] == [2, 14]
+    view.orders.commanders.append(second)                               # or has come back
+    assert not prophets_and_thrones.vacant(view, memory) and "prophet_died" not in memory
+
+
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]
