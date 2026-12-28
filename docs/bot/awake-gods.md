@@ -4,7 +4,7 @@ The god is given. Which valuable lands does he open that the army must leave, ho
 
 ## In short
 
-- **A god who can hardly be hurt opens the lands our armies leave**: knights, heavy horsemen, elephants, rich lands. The Dracolich won 98 of 100 such fights, the Fire Dragon 70 alone and 94 with men. 40 heavy foot by themselves won 31, a nation's starting army 20.
+- **A god who can hardly be hurt opens the lands our armies leave**: knights, heavy horsemen, elephants, rich lands, trolls. The Dracolich won 98 of 100 such fights (75 against trolls, all the others), the Fire Dragon 70 alone and 94 with men. 40 heavy foot by themselves won 31, a nation's starting army 20.
 - **Send men with every god but the Dracolich.** 20 heavy foot in front raise the Solar Serpent from 53 to 72, the Great White Bull from 13 to 54, the Solar Eagle from 4 to 41, and far fewer gods die.
 - **Keep half of the men back.** A side leaves the field once it is down to about a quarter of its hit points, and the god leaves with it, however healthy. For the Fire Dragon 20 in front and 20 at the back won 22 ± 10 in 100 more than 40 in front. For the others it made no clear difference, and more Eagles died.
 - **Barbarians kill gods.** Alone 5 of 6 kinds never won and the Dracolich died in 13 of 16. Even behind 40 men only the Dracolich beat them in more than half of the fights.
@@ -16,18 +16,20 @@ The god is given. Which valuable lands does he open that the army must leave, ho
 
 Look at what a blow costs him, not at his fame. Hit points lost for each blow aimed at him, hits and misses together, with the fights of lone gods:
 
-| God | Health, armour | Spear, sword | Lance | Axe, hammer, two-handed | Troll | Spear blows he can take |
+| God, his magic | Health, armour | Spear, sword | Lance | Axe, hammer, two-handed | Troll | Spear blows he can take |
 |---|---|---|---|---|---|---|
-| Dracolich | 180, 9, invulnerable 20 | 0.6 | 0.3 | 4.7 | 8 | about 320 |
-| Solar Serpent | 155, 15, awe, heals | 0.8 | 3 to 8 | 5 | 7 | 210 |
-| Great White Bull | 181, 12 | 1.6 | 7 to 9 | 7 | 12 | 130 |
-| Fire Dragon | 125, 18, breath | 1.2 | 0.6 to 1.4 | 6 | 9 | 110 |
-| Solar Eagle | 108, 11, awe, flies | 4.2 | 2 to 5 | 9 | 10 | 28 |
-| Titan of the Forge | 90, 3, magic | 4.6 | 10 to 19, few seen | 13 | 15 | 22 |
+| Dracolich, death 2 | 180, 9, invulnerable 20 | 0.6 | 0.3 | 4.7 | 8 | 330 |
+| Solar Serpent, fire 2 | 155, 15, awe, heals | 0.8 | 3 to 8 | 5 | 7 | 220 |
+| Great White Bull, earth 1, nature 1 | 181, 12 | 1.6 | 7 to 9 | 7 | 12 | 130 |
+| Fire Dragon, fire 2 | 125, 18, breath | 1.2 | 0.6 to 1.4 | 6 | 9 | 110 |
+| Solar Eagle, fire 1, air 1 | 108, 11, awe, flies | 4.2 | 2 to 5 | 9 | 10 | 29 |
+| Titan of the Forge, earth 2, fire 1 | 90, 3 | 4.6 | 10 to 19, few seen | 13 | 15 | 22 |
+
+The last column is the health he starts the fight with, divided by the cost of a spear blow. Dominion 6 raises that health by about an eighth above the figure in the second column.
 
 Arrows cost at most 0.3 a volley, even the titan: **archers are no reason to stay away.** Great weapons go through every hide, and that is why barbarians kill gods.
 
-- **Can hardly be hurt (Dracolich).** Alone, "attack closest", at once. Any land but barbarians; trolls with 20 men. More men change nothing. Knights and rich lands first: nobody else gets them.
+- **Can hardly be hurt (Dracolich).** Alone, "attack closest", at once. Any land but barbarians; trolls with 20 men. More men than that do not help against trolls, but they do against barbarians: 12 won alone, 56 with 20 men, 75 with 40. Knights and rich lands first: nobody else gets them.
 - **Thick hide (Fire Dragon).** With 40 men, half in front, half at the back guarding their captain: 94 won, 4 dead. With no men to spare, alone against elephants (88), light horse (81) and heavy horse (75). Not alone against trolls (68 dead) or barbarians (100 dead).
 - **Heals, but lances bite (Solar Serpent).** Alone against rich lands (81), elephants and light horse (75). With 20 to 40 men against heavy horse and trolls. Knights stay a coin toss that kills him one time in four or more.
 - **Big body, thin hide (Great White Bull).** Never alone. With 40 men: rich lands, trolls, heavy and light horse, 75 to 94. Knights and elephants kill him in four fights of ten or more, whatever is done.
@@ -103,7 +105,7 @@ To send gods, the bot would need a forecast that reads invulnerability, healing 
 ## Where the numbers come from
 
 - **Garrisons**: recorded ones of independents within two steps of home from 228 starts of 27 December, the hard ones first: those that our armies lost at, or that the bot never gave itself 80%. Knights were hard in 79% of the lands that had them, elephants 57, heavy horsemen 46, trolls 45, light horsemen 38. There are only 7 troll garrisons (3 of them hard) and 14 with elephants (8 hard), so some were fought more than once; all others are hard.
-- **Stage**: every number above is from fights in which each leader stands behind his own squad, as in games (placing of draft pull request 54), except where the old stage is named. There, squads were strewn over the field. The main fights were done on both, and the picture is the same: 40 men without a god won 34 then and 31 now, the Fire Dragon alone 71 and 70, the Eagle with 40 men 50 and 57. The table of blows gives both stages where they differ.
+- **Stage**: every number above is from fights in which each leader stands behind his own squad, as in games (placing of draft pull request 54, a touch too hard for Caelum), except where the old stage is named. There, squads were strewn over the field. The main fights were done on both, and the picture is the same: 40 men without a god won 34 then and 31 now, the Fire Dragon alone 71 and 70, the Eagle with 40 men 50 and 57. The table of blows gives both stages where they differ.
 - **Each fight** is one month of the real game: the god sets out in month 1 with dominion 6 and even scales, without the help of our dominion in the land he attacks. Heavy foot are 10 gold each, led by one captain. Early magic was opened by a small mod in a throwaway profile.
 - **±** is 95%, over 69 different garrisons of the first five kinds, each counted once. The figures in the text are counted so too, those in the tables by fights. Many comparisons were made, so a gain just outside its error may be chance.
 - **Not known**: thrones, garrisons with strong mages, months after the first, several fights in a row with these ways of playing, magic items, and what the god's death costs. Six gods are few: a god of another build should be tried before he is trusted.
