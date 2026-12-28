@@ -26,7 +26,36 @@ What helps early: a prophet and second captain in month 1; troops by what is sca
 
 Against the game's normal AI, over six mixed games on one map and 13 months, the scripted rivals held 10.0 provinces and the AI 6.4. These are small tests.
 
-### Armies that part and meet again: no more land
+### More attacks in the first half year: no clear gain
+
+Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 months, all from the same first turns. What each outcome would mean was fixed before the games. Two probes against the bot as it is:
+
+- **Halves:** in month 2 it had to attack two lands, each with half its men.
+- **Bold:** in months 3 to 6 its plan counted nothing that comes after the month itself.
+
+The last column is luck alone: an earlier set of the same bot on the same first turns. The game's dice are not fixed. Differences are against the bot as it is, margins are 95%.
+
+| Lands in month | The bot | Halves | Bold | Same bot again |
+|---|---|---|---|---|
+| 3 | 1.9 | +0.4 ± 0.3 | +0.1 ± 0.2 | +0.1 ± 0.2 |
+| 4 | 2.9 | +0.1 ± 0.7 | +0.1 ± 0.2 | 0.0 ± 0.3 |
+| 5 | 3.9 | +0.2 ± 0.8 | +0.3 ± 0.5 | 0.0 ± 0.3 |
+| 7 | 6.4 | +0.1 ± 0.8 | +0.9 ± 0.9 | +0.4 ± 0.6 |
+| 13 | 19.5 | +0.3 ± 2.1 | +1.7 ± 1.6 | +2.9 ± 2.4 |
+
+| | The bot | Halves | Bold |
+|---|---|---|---|
+| Attacks, month 2 | 0.9 | +1.1 ± 0.2 | +0.1 ± 0.2 |
+| Attacks, months 3 to 6 | 4.5 | -0.1 ± 0.6 | +1.2 ± 0.8 |
+| Soldiers lost, months 2 to 6 | 5.6 | +8.4 ± 3.8 | +6.7 ± 2.2 |
+| Gold in living soldiers, month 3 | 938 | -172 ± 109 | -6 ± 71 |
+| Mages, month 7 | 4.7 | -0.2 ± 0.4 | -0.1 ± 0.4 |
+
+- **Month 13 decides nothing with twelve starts.** The same bot differed from itself by 2.9 lands there, more than either probe did. Judge such games at month 7, and take more starts: half a land takes about 30.
+- **Neither probe reached an outcome fixed before.** The land that the halves win early is gone a month later. The bold plan missed the one land in month 7 that was asked for. It is a hint that the plan holds back too much from month 3 on, no more.
+- **The bot attacks only what it is nearly sure of:** it lost one of 224 attacks in the twelve games.
+
+### Armies that part and meet again: no gain shown
 
 Looking ahead lets only those armies go on together that set out together. So attacking two lands, or attacking now while the recruits are raised, counts for less than one big army or a month of waiting.
 Tried: two armies that attack two lands may take a third one together afterwards, and those who stay at home with the recruits may join an army that attacked.
@@ -41,9 +70,9 @@ in none of them more than half a land fewer, and mages, research and gold in liv
 | With #39 too, and a fault in the trial repaired | -0.2 ± 0.8 | -1.2 ± 2.1 | -0.4 | **failed** |
 
 - **It did not go in.** In the first two sets the trial could count one later land for two armies. Only the third set played the correct code, and it alone was to decide.
-- **Twelve starts are few.** The margin in month 13 is about two lands, and the bot without the change had 19.9 lands there in the second set and 22.4 in the third. One set that meets a rule can be luck.
+- **The rule leant on month 13, which [decides nothing with twelve starts](#more-attacks-in-the-first-half-year-no-clear-gain).** So neither the "met" of the second set nor the -1.2 of the third says what the change is worth. It stayed out because nothing speaks for it, not because it was shown to do harm.
 - In the third set mages (month 7: +0.6 ± 0.5, month 13: 0.0 ± 0.8) and research were no worse, and gold in living soldiers in months 3, 5 and 7 was 3% lower. Attacks in 12 months: 20.8 against 21.5.
-- **The slow start has another cause.** No set showed a gain in months 4 or 7 beyond its margin.
+- **It is not what mainly makes the start slow.** No set showed a gain in month 4 or 7 beyond its margin. A gain of half a land in month 7 would not have been seen.
 - **A lead: the plan leans against small armies.** What a won fight costs is counted, but for 9 men the plan foretells that 21% of their gold dies, and 14% did in staged fights. For 17 men it foretells 14%,
   and 12% did. So splitting looks dearer than it is. Whether that holds the bot back has not been tested.
 - The code is on the branch `fix/armies-meet-again`.
@@ -160,10 +189,11 @@ A fort hired one commander a month and let its other places lapse. Now the usual
 | Mages | 4.0 | 5.0 | +1.0 ± 0.0 | 4.8 | 8.3 | +3.5 ± 1.1 |
 | Levels of research reached | 3.7 | 3.5 | -0.2 ± 0.4 | 4.8 | 5.0 | +0.2 ± 0.4 |
 
-- **It costs about 3 lands in the first year, and buys 3 to 4 mages.** That is the wanted trade: mages are scarce and are not cut for land.
+- **It buys 3 to 4 mages in the first year.** That is what was wanted: mages are scarce and are not cut for land.
+- **What it costs in land is not known.** Six starts cannot tell it: the same bot [differed from itself](#more-attacks-in-the-first-half-year-no-clear-gain) by 2.9 lands in month 13 over twelve. In month 7 it was -0.3 ± 1.3.
 - **The mages have not paid yet.** They studied 41 mage-months in the year instead of 30, but most came late, and the levels reached are the same within the margin.
-- **No gold was idle to pay them with.** In the first six months 15 gold a month were left before and 4 after. So a mage more is soldiers less: 16.0 attacks were won in the year instead of 18.8.
-- Turning to mages only from month 3 did not help: 16.7 lands and 7.2 mages.
+- **No gold was idle to pay them with.** In the first six months 15 gold a month were left before and 4 after. So a mage more is soldiers less. How many attacks that costs is as uncertain as the land: 16.0 were won in the year instead of 18.8.
+- Turning to mages only from month 3 gave 16.7 lands and 7.2 mages. Whether that is worse cannot be told from six starts either.
 
 ### A prophet in month 1
 
@@ -177,7 +207,7 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 | Levels of research, month 13 | 5.0 | 5.0 | 0.0 ± 0.0 |
 | Attacks won in the year | 16.0 | 17.2 | +1.2 ± 3.2 |
 
-- **No gain is proven**, and no loss is seen. It costs no gold and no march. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
+- **Neither a gain nor a loss is proven.** Six starts could not show even three lands in month 13. It costs no gold and no march. He led the same 12 men out in month 2 in 5 of 6 starts. In the sixth the best attack stood just under the bar of 80%, by that game's report of the garrison.
 - **He fights in twice as many battles**: 63 instead of 31 in the six years. By himself he casts Holy Avenger first, then mostly Sermon of Courage (275 times) and Smite (273 times). He needs no script.
 - Dominion in the score graph is the same in months 4, 7 and 13.
 - **Still open:** the stated chance to win does not know his spells.
