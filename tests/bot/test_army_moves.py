@@ -111,7 +111,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: None)
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
-    view.holders, view.reports, view.treaties, view.near = {}, {}, {}, LINKS.get
+    view.holders, view.reports, view.treaties, view.counted, view.near = {}, {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):
         monkeypatch.setitem(win_chances.FORECAST.versions, name, lambda m, us, foe, odds=odds: win_chances.Guess(odds, win_chances.FORECASTS[name].curve))
     plays = lambda name: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "forecast": name})), [party(1, 3, 27)], lambda t: 600)  # noqa: E731

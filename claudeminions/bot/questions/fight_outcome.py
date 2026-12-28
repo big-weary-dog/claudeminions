@@ -68,18 +68,19 @@ class Foe:
         stronger a mage among them makes them, and *beaten* the health of an army of ours that they beat."""
         now = view.reports.get(land)
         seen = now.scouted if now else None
-        units = view.averages.get(land, seen.units) if seen else unknown
-        met = view.counted.get(land) if seen else None                          # a battle showed us each of them
-        casts = [k for k in met or seen.kinds if game_tables.kind(k).mage] if seen else []
-        kinds = [k for k in met or seen.kinds if k not in casts] if seen else []
+        met = view.counted.get(land)                                            # a battle showed us each of them, scouts or no scouts since
+        looked, types = bool(seen or met), met or (seen.kinds if seen else ())
+        units = view.averages.get(land, seen.units if seen else sum((met or {}).values())) if looked else unknown
+        casts = [k for k in types if game_tables.kind(k).mage]
+        kinds = [k for k in types if k not in casts]
         if kinds and not met and (view.holders.get(land) or 0) <= INDEPENDENTS:
             share = scouting.shares(tuple(seen.kinds))
         else:
             share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
         each = sum(unit_strength.mounted(k) * part for k, part in share.items()) if share else unit_strength.FOE_WORTH
-        foes = plain = units * (UNSEEN if seen else 1) * each
+        foes = plain = units * (UNSEEN if looked else 1) * each
         foes = max(foes, (beaten or 0) * unit_strength.PER_HEALTH)                   # who beat us once is no weaker than they look
-        if seen and beaten is None:
+        if looked and beaten is None:
             foes *= 1 + glance * view.unsure.get(land, 0.3)
         if now and now.throne and view.holders.get(land) == 0:
             foes *= THRONE_GUARD

@@ -3,9 +3,9 @@
     python scripts/check_follow_up_attack.py --world out/The_Dundan_Succession
 
 Twenty-three flying warriors strike at the commanders of a garrison, and their leader flees after three rounds, so that the leaders are dead
-but the battle is lost. In every sixth land he flees after one: most leaders live there, and nobody should go. Then the bot, with
-follow=scout, learns from these battles and plays the next month as it would in any game. There are scouts in three kinds of places: with
-the army that strikes ("home"), in hiding in the land itself ("inside") and in hiding in another land beside it ("beside").
+but the battle is lost. In every sixth land he flees after one: most leaders live there, and nobody should go. Then the bot
+learns from these battles and plays the next month as it would in any game. There are scouts in three kinds of places: with the army that
+strikes ("home"), in hiding in the land itself ("inside") and in hiding in another land beside it ("beside").
 
 The orders and the log of each month stay in --keep, and whoever had an order refused by the game is described.
 """
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from claudeminions.battles.battle_log import read_battles  # noqa: E402
 from claudeminions.battles.staged_battles import LEFT, Fight, Squad, Stage, Upset  # noqa: E402
 from claudeminions.bot.bot_player import Bot  # noqa: E402
-from claudeminions.bot.decisions.temperament import STEWARD, tuned  # noqa: E402
+from claudeminions.bot.decisions.temperament import STEWARD  # noqa: E402
 from claudeminions.bot.questions import garrisons  # noqa: E402
 from claudeminions.dominions import game_tables, order_codes  # noqa: E402
 
@@ -42,11 +42,10 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--world", type=Path, default=Path("out/The_Dundan_Succession"))
     p.add_argument("--lands", type=int, default=24)
-    p.add_argument("--follow", default="scout", help="the version of the part to try")
     p.add_argument("--keep", type=Path, default=Path("out/follow_up"), help="where the turn, orders and log of each month go")
     args = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="follow_", ignore_cleanup_errors=True) as folder:
-        print(verdict(play(Stage(args.world, Path(folder), exact=False), args.lands, args.follow, args.keep)))
+        print(verdict(play(Stage(args.world, Path(folder), exact=False), args.lands, args.keep)))
 
 
 def beside(stage: Stage, here: int, there: int, taken: set[int]) -> int:
@@ -105,7 +104,7 @@ def month(match, view, keep: Path, name: str, given: list[dict] = (), **how):
     return done
 
 
-def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
+def play(stage: Stage, many: int, keep: Path) -> list[dict]:
     pairs = stage.pairs[:many]
     taken, lines, plan = {n for pair in stage.pairs for n in pair}, [], []
     for i, (a, b) in enumerate(pairs):
@@ -148,7 +147,7 @@ def play(stage: Stage, many: int, follow: str, keep: Path) -> list[dict]:
         c.unit.province *= -1
     done = month(match, view, keep, "month 2")
 
-    bot = Bot(tuned(STEWARD, {"follow": follow}), 1, {})
+    bot = Bot(STEWARD, 1, {})
     bot.learn(LEFT, done.battles)
     view = match.view(LEFT)                                                 # the third: the bot goes on
     seen, fought = bot.memory.get("seen", {}), {b.province for b in done.battles}

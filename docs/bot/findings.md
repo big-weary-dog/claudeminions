@@ -670,6 +670,13 @@ Checked in two games against the host's own file, on all 1,281 inexact reports.
 - A lone commander retreating from the rear learns the same (98 of 98 exact, 33 of 35 lived). It rarely pays, so the bot does not.
 - Remembering reports cut the miss before an attack from 18.1 to 7.8 soldiers in six pairs of games. It won no land: -0.1, give or take 1.5.
 
+### Counted garrisons, and those without leaders
+
+Two faults against the rules, put right without a trial of land. Shown on 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim.
+
+- **A counted garrison was still guessed from our defeat.** A land that beat us off was reckoned at least 1.5 times as strong as our lost army, also where the battle had shown every survivor. In 54 of 64 cases that was more than the count with its usual margin, by 2.6 times in the middle and 17 at most. Now the guess is kept only where the battle does not show who is left. Orders change in 8 turns of Caelum and 18 of Jotunheim. The count holds: 14 such lands were fought over again later. 11 had exactly the men counted, 2 one man fewer, and for one the record names nobody.
+- **A garrison without leaders was treated like any other.** It gives way to whoever attacks, so going there is no longer a version (`follow`) but how the bot plays. In the real game (`check_follow_up_attack.py`, 24 lands) 14 garrisons were left without a leader: the bot sent somebody to all 14 and took all 14, 9 of them with a scout alone. No scout went alone to the 7 that kept a leader. It is rare in play: 3 of the 720 turns change.
+
 ### What a report leaves out
 
 10,705 reports on 2,703 lands, against who really stood there. All came from next door; the bot had no scout inside in these games:
