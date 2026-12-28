@@ -173,11 +173,21 @@ def test_our_sleeping_gods_have_only_what_a_player_may_choose():
     for n in nations:
         for form in (None, *pretender.forms(n)):
             most, least = pretender.limits(n, form), form.value(game_tables.START_DOMINION) if form else 1
-            for b in pretender.builds(n, "imprisoned", form):
+            for b in pretender.builds(n, "imprisoned", form) + pretender.builds(n, "imprisoned-rich", form):
                 over = [s for s in scales if not most[s][0] <= getattr(b, s) <= most[s][1]]
                 if over or not least <= b.dominion <= 10:
                     wrong.append(f"{game_tables.nation(n).name} as {form.name if form else 'the saved god'}: {', '.join(over) or 'dominion'} in {b}")
     assert not wrong, "The game's menu would not give a player these gods, so every measure with them is flattered:\n" + "\n".join(wrong[:20])
+
+
+@needs_game
+def test_the_usual_god_is_middling_and_the_rich_one_has_more():
+    from claudeminions.dominions import pretender
+
+    usual, rich = pretender.builds(80, "imprisoned")[0], pretender.builds(80, "imprisoned-rich")[0]
+    assert usual == pretender.Build(6, 2, 2, cold=2, wakes=pretender.IMPRISONED) and usual.growth == usual.luck == usual.magic == 0
+    assert rich.dominion > usual.dominion and rich.growth == rich.magic == 2
+    assert pretender.builds(81, "imprisoned")[0].order == 1                      # Nidavangr is attuned to turmoil: nobody could choose more there
 
 
 @needs_game
