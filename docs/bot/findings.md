@@ -611,6 +611,31 @@ Where the model misreads (won / foretold, true armies, gap over two standard err
 - Ours underrated: Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82.
 - Garrisons underrated: Bloodhenge Druid 59/84, six leaders or more 23/52. Overrated: Woodsman 98/89, Bear Tribe 92/85.
 
+### One full square against another: right for men, wrong for giants against shields
+
+`battles/duels.py` works out a melee between two full squares from the rules of a blow. It was held against 160 staged fights of the real game, each with
+two duels side by side, nobody running: 20 pairs of types, 311 of 320 duels counted. What counts as right was written down before. Afterwards four
+rules were corrected from the logs of the same fights, so the second column is no fresh test, least of all for trampling.
+
+| | As first written | Corrected, same fights |
+|---|---|---|
+| Squares: wins of the first, 97 seen | 90.6 said, passed | 87.8 said, passed |
+| Squares: all 20 pairs together (chi square, at most 31) | 58.8, **failed** | 48.0, **failed** |
+| Squares: length of the fight | 1.08 times, 16 of 20 within a quarter, passed | 1.02 times, 17 of 20, passed |
+| Kinds of fighter off by more than 2 errors | trampling too weak, poison too strong, **failed** | the same, trampling less so, **failed** |
+| Pairs said at 80% or surer | squares: none; one against one 51 of 55, passed | 32 of 32; 47 of 50, passed |
+| One against one: length within a quarter | 11 of 20 where 15 were asked, **failed** | 12 of 20, **failed** |
+
+- Between types on foot of about equal size, the kills per strike are right round by round over the first eight rounds (0.05, 0.09, 0.13, 0.14 seen;
+  0.04, 0.09, 0.13, 0.15 said; 2,160 strikes).
+- **Giants three or more sizes larger kill men with shields about twice as often as said** (Hirdman against Temple Guard 0.41 a strike for 0.22, Ulfhedin
+  against Coral Guard 0.55 for 0.30, Gigante against Hoplite 0.52 for 0.38). Against men without shields they are right. The cause was not found. It is
+  not the damage, which the log prints; nor do large attackers get past shields more often in 970 strikes of other logs. Broken shields, which the
+  duel leaves out, are too small a thing.
+- Still far off: Ulfhedin against Coral Guard (won 1.00, said 0.42), Knight against Temple Guard (0.82, 0.47), Mammoth against Hirdman (0.90, 0.53),
+  Atlantian Light Infantry against Heavy Infantry (0.27, 0.61), Hoplite against Gigante (0.00, 0.26).
+- Not in the duel: broken shields, rage, fear, paralysis, poisonous armour, hurt from a fall.
+
 ## Two doubts
 
 Who stands there, and who wins if we know that, are separate questions.

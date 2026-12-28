@@ -71,6 +71,9 @@ piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Ki
 
 - Chest 50, arms 20, legs 20, head 10 in a hundred. From somebody two sizes larger, or on a mount so much larger: head 20, legs 10.
 - Size and length of the weapon, 1 more from size 6 on, are its reach. The head needs a reach of the foe's size, the chest 1 less, the arms 2 less.
+  **The logs speak against this limit.** `nextw ..., q N` in the log is the damage of the blow before it. Over 6,300 such blows the damage fits best if
+  every place can be met whatever the reach, and the arms count with the armour of the chest (log-likelihood -2089 against -2207). Only one row
+  speaks for the limit: the Jotun Spearman, 0.13 seen and 0.07 without it. `battles/duels.py` goes without, the simulator still has it.
 - A blow at an arm or leg takes at most half of the full health.
 - The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100.
 - A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows 16 become 12. One already
@@ -86,10 +89,13 @@ How far this is checked:
   types compared. It too lets what has no encumbrance of its own never tire. The armour of shields agrees with the logs.
 - All rules of a blow together: men on foot lose 0.96 +- 0.05 times the health per blow that they lose in the logs (390 fights, 14,770 blows, only rounds
   without shots or trampling, before anybody ran).
-- NOT CHECKED: that blows go by place and not by one average. Both fit the logs equally well; only for the most uneven armour (chest 6 or more above the
-  limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of 0.16. The log does not say where a blow lands.
+- That blows go by place and not by one average is seen in the damage of single blows (above), not in the losses of whole fights, which fit both
+  equally well. The log does not say where a blow lands.
 - NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
   reads it (`tired`), but only on Windows, and no recording is kept.
+
+- Who tramples walks over each man in his square 1.6 to 2.4 times a round, and strikes himself about every second round (31 staged duels).
+- Poison: a hoplite of 11 health hit for 6 by a coral spear died of exactly 5 more within four rounds. This one case could be read cleanly.
 
 ## What the simulator keeps to
 

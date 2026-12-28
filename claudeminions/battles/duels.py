@@ -7,6 +7,7 @@
 Both sides are given by what they are like (`Fighter`) and not by their type, so a blessing or a wound is another `Fighter`. Nothing is drawn
 by lot: the chances of every state are carried from blow to blow. The state is how many stand on each side and how the health of one
 of them is spread; that two men on a square share the wounds of their side by chance is the one simplification. One against one has none.
+How far it agrees with the game, and where it does not (giants against shields), is in docs/bot/findings.md.
 The rules of a blow are in docs/dominions/battle-rules.md. Nobody runs here: courage is a matter of the whole squad.
 """
 from __future__ import annotations
@@ -20,13 +21,16 @@ import numpy as np
 from ..dominions import game_tables
 from .matchups import GAP, _roll
 from .soldier_battle_men import Half, body
-from .soldier_battle_rules import CHARGE, FROM_ABOVE, PLACES, WARDED, WEARY, _meets_mount, _reach
+from .soldier_battle_rules import CHARGE, WARDED, WEARY, _meets_mount, _reach
 
 SQUARE = 10                     # points of size that find room on a square
 ROUNDS = 60                     # who has not won by then never will
 SETTLED = 0.005                 # so little left undecided is not worth another round
 EASING = 0.5                    # the share of the harassment that is left a round later: a guess, as in soldier_battle_men.py
-TREADS = 1.0                    # how often in a round a trampler walks over the square
+TREADS = 2.0                    # how often in a round a trampler walks over each man in the square: 1.6 to 2.4 in 31 staged duels
+TREADING = 0.5                  # how often he and his mount strike meanwhile, by the same duels; others on it strike every round
+PLACES = 10, 50, 20, 20         # how often in a hundred a blow meets the head, chest, arms and legs
+WORN = 0, 1, 1, 3               # whose armour counts there: arms do as well as the chest, by 6,300 logged blows (battle-rules.md)
 FINE = 30, 12                   # into how many steps health is divided, on foot and for a rider or a mount
 IN_THE_SADDLE = 3               # attack lost by both hands on a weapon and none for the reins
 NERVE = 10                      # what the courage of somebody has to beat at the point of a longer weapon
@@ -95,36 +99,35 @@ def _warded(nerve: int) -> np.ndarray:
 # what a blow takes
 
 @lru_cache(8192)
-def _damage(arm: game_tables.Arm, more: float, size: int, reach: int, foe: Half, shield: bool, tired: int) -> np.ndarray:
+def _damage(arm: game_tables.Arm, more: float, foe: Half, shield: bool, tired: int) -> np.ndarray:
     """The chances of losing 0, 1, 2 ... health to a blow that lands. *tired* is how many protection rolls more let the armour give way."""
     out = np.zeros(foe.health + 1)
-    places = [n if reach >= foe.size - low else 0 for low, n in zip((0, 1, 2, 99), FROM_ABOVE if size >= foe.size + 2 else PLACES)]
     sorts = [("stab", arm.stabs), ("cut", arm.cuts), ("crush", arm.crushes), ("", max(0.0, 1 - arm.stabs - arm.cuts - arm.crushes))]
     luck, blow = _ROLLS[None, :], (arm.damage + more + 0.25 * arm.both + _ROLLS)[:, None]
     odds = _ODDS[:, None] * _ODDS[None, :]
-    for place, often in enumerate(places):
+    for place, often in enumerate(PLACES):
         for sort, share in sorts:
             if often * share < 1e-9:
                 continue
             part = (0 if arm.negates else 0.5 if arm.pierces else 1) - 0.15 * (sort == "stab" and not arm.negates)
-            solid = (foe.covered[place] + (foe.guard if shield else 0)) * part * np.where(luck <= 2 + tired, 0.75, 1)
+            solid = (foe.covered[WORN[place]] + (foe.guard if shield else 0)) * part * np.where(luck <= 2 + tired, 0.75, 1)
             hurt = blow * (1.25 if sort == "crush" and place == 0 else 1) - solid - luck
             hurt = np.where(hurt > 0, np.maximum(1, np.rint(hurt * (1.25 if sort == "cut" else 1))), 0)
             if place > 1:
-                hurt = np.minimum(hurt, max(1, foe.health // 2))
-            np.add.at(out, np.minimum(hurt, foe.health).astype(int), often * share / sum(places) * odds)
+                hurt = np.minimum(hurt, (foe.health + 1) // 2)
+            np.add.at(out, np.minimum(hurt, foe.health).astype(int), often * share / sum(PLACES) * odds)
     return out
 
 
 @lru_cache(8192)
-def _trodden(size: int, foe: Half, evades: bool) -> np.ndarray:
+def _trodden(size: int, ethereal: bool, foe: Half, evades: bool) -> np.ndarray:
     """The same for being walked over by somebody of this size. Who gets out of the way still loses a point."""
     out = np.zeros(foe.health + 1)
     if evades:
         out[min(1, foe.health)] = 1
         return out
     mean = sum(foe.covered[i] * n for i, n in enumerate(PLACES)) / 100
-    hurt = (7 + size) * (0.5 if foe.ethereal else 1) + _ROLLS[:, None] - mean / 2 - _ROLLS[None, :]
+    hurt = (7 + size) * (0.5 if ethereal else 1) + _ROLLS[:, None] - mean / 2 - _ROLLS[None, :]
     np.add.at(out, np.clip(np.rint(hurt), 1, foe.health).astype(int), _ODDS[:, None] * _ODDS[None, :])
     return out
 
@@ -191,14 +194,15 @@ class _Side:
                 if arm.once and not charge:
                     continue
                 strikes = math.ceil(arm.pace)
+                often = arm.pace / strikes * (TREADING if treads and i < 2 else 1)
                 more = CHARGE[arm.once] if charge and lance else 0.0
                 for _ in range(strikes):
                     if more and not arm.once:                       # a light lance goes on as a spear
-                        self.blows += [_Blow(arm, min(i, 2), arm.pace / strikes, True, more), _Blow(arm, min(i, 2), arm.pace / strikes, False)]
+                        self.blows += [_Blow(arm, min(i, 2), often, True, more), _Blow(arm, min(i, 2), often, False)]
                     else:
-                        self.blows.append(_Blow(arm, min(i, 2), arm.pace / strikes, arm.once, more))
+                        self.blows.append(_Blow(arm, min(i, 2), often, arm.once, more))
         if treads:
-            self.blows += [_Blow(None, min(1, len(fighter.halves) - 1), TREADS, False)] * foes
+            self.blows += [_Blow(None, min(1, len(fighter.halves) - 1), TREADS / math.ceil(TREADS), False)] * (foes * math.ceil(TREADS))
 
     @staticmethod
     def _grown(part: _Health, share: float) -> np.ndarray | None:
@@ -255,11 +259,11 @@ class _Fight:
                     continue
                 full = 1.0 - _THREE[max(0, min(19, half.nimble - other.tired // 10))]
                 caught = 1 - full
-                moves = [(caught, _move("tread", half.health, self._fine(other), side.fighter.size, half, False)),
-                         (full, _move("tread", half.health, self._fine(other), side.fighter.size, half, True))]
+                moves = [(caught, _move("tread", half.health, self._fine(other), side.fighter.size, a.ethereal, half, False)),
+                         (full, _move("tread", half.health, self._fine(other), side.fighter.size, a.ethereal, half, True))]
                 rate_here = rate * self.up[1 - who] / other.many
             else:
-                arm, length = blow.arm, _reach(a, blow.arm)
+                arm = blow.arm
                 share = other.able[j]
                 if len(other.parts) > 1:
                     mounted = _meets_mount(other.fighter, a, arm)
@@ -277,7 +281,7 @@ class _Fight:
                     edge = edge - (a.attack + arm.attack) * self._sick(who, min(blow.half, len(side.parts) - 1)) + half.nimble * self._sick(1 - who, j)
                 struck, clean = _chance(edge), _chance(edge - half.parry)
                 pierced = 0.25 if half.ethereal else 1.0
-                what = arm, blow.more, a.size, a.size + length, half
+                what = arm, blow.more, half
                 moves = [(clean * pierced, _move("blow", half.health, self._fine(other), *what, False, tired)),
                          ((struck - clean) * pierced, _move("blow", half.health, self._fine(other), *what, True, tired))]
                 rate_here = rate * (1 - kept)

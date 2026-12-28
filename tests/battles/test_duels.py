@@ -34,7 +34,7 @@ def test_as_many_stand_on_a_square_as_there_is_room_for():
 
 
 def test_a_giant_beats_any_man_but_not_always_three():
-    assert fight(GIANT, GUARD, ONE).win > 0.98 and fight(GIANT, GUARD).win < 0.8
+    assert fight(GIANT, GUARD, ONE).win > 0.98 and fight(GIANT, GUARD).win < 0.95
 
 
 def test_it_goes_by_what_they_are_like_and_not_by_their_type():
