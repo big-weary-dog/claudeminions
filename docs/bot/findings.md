@@ -99,7 +99,12 @@ An army larger than its fight could be two armies that take two lands. The part 
 - **Captains are not what is missing.** More of them would allow another attack at 80% or better in only 9 turns.
 - **The chance of the parts is.** In months 3 to 6 Jotunheim's largest army finds about 2.7 lands at 80% or better as a whole, and 0.7 with half its men. The plan then prefers one sure land now and the next one a month later.
 
-**In games:** `weighed` against `stand`, each nation alone on 30 starts on six MapNuke maps, imprisoned god, 12 months. The rule, fixed before: more lands on average over months 5 to 10, beyond the margin. Margins are 95%.
+**In games:** `weighed` against `stand`, each nation alone on 30 starts on six MapNuke maps, imprisoned god, 12 months. Margins are 95%. The rule, fixed before, had four conditions:
+
+1. More lands on average over months 5 to 10, both nations together, beyond the margin. **Failed.**
+2. Neither nation has fewer by more than its own margin. Held.
+3. Mages (months 5 to 10) and research (levels in month 10) not lower by more than their margins, both together. **Failed** on mages; research -0.13 ± 0.14.
+4. Gold in living soldiers at most 10% lower in months 5, 7 and 10, both together. Held: -2%, -5%, -6%.
 
 | | Lands, months 5 to 10 | Lands in month 13 | Mages, months 5 to 10 | Attacks a game |
 |---|---|---|---|---|
@@ -109,7 +114,42 @@ An army larger than its fight could be two armies that take two lands. The part 
 
 - **`stand` stays.** Land did not rise, and mages fell by more than their margin. A gain above about 0.2 lands is unlikely.
 - **The stated chances are too low, more for Jotunheim than for Caelum.** Of the attacks given less than 85%, Jotunheim was given 73% and won 85% (115 attacks), Caelum was given 72% and won 79% (107). These are attacks the bot chose, not those it refused.
-- **Higher chances bring more attacks, dealing hardly any.** With 80% read as 92%, the same recorded turns of months 3 to 6 give Jotunheim 1.4 attacks instead of 1.1, armies as they stand. Whether those would be won as often has not been played.
+- **Higher chances bring more attacks, dealing hardly any.** With 80% read as 92%, the same recorded turns of months 3 to 6 give Jotunheim 1.4 attacks instead of 1.1, armies as they stand. Dealing adds at most 0.05 to that for either nation. With the
+  [forecast learned from staged fights](#a-forecast-learned-from-staged-fights-land-for-jotunheim-none-for-caelum) in place of that guess it adds 0.04 in months 3 to 10 (margins 0.06 and 0.04).
+
+### A forecast learned from staged fights: land for Jotunheim, none for Caelum
+
+The tables of `taught` were learned anew from staged fights ([pull request 48](https://github.com/big-weary-dog/claudeminions/pull/48)), because stated chances from 70 to 90% looked too low. On fights it had not seen it was the better forecast.
+**In games:** the bot with it against the bot as it is, each nation alone on the 30 starts of the dealing trial, imprisoned god, 12 months. Margins are 95%. The rule, fixed before the forecast existed:
+
+1. More lands on average over months 5 to 10, both nations together, beyond the margin. **Failed.**
+2. Neither nation has fewer by more than its own margin. Held.
+3. Mages (months 5 to 10) and research (levels in month 10) not lower by more than their margins. Held: -0.08 ± 0.13 and -0.05 ± 0.10.
+4. Gold in living soldiers at most 10% lower in months 5, 7 and 10. Held, only just: -8%, -10%, -8%.
+5. At least 90% of attacks won. Held: 92%, before 97%.
+6. At most 0.3 armies a game more lost. Held: 0.17 instead of 0.05.
+
+| | Lands, months 5 to 10 | Lands in month 13 | Attacks a game | Attacks won |
+|---|---|---|---|---|
+| Jotunheim | 7.8 → 8.6 (+0.8 ± 0.5) | +1.9 ± 1.4 | 20.6 → 23.1 | 98% → 96% |
+| Caelum | 5.7 → 5.5 (-0.1 ± 0.5) | -0.4 ± 1.2 | 13.9 → 15.0 | 95% → 86% |
+| Both | **+0.3 ± 0.4** | +0.8 ± 1.0 | 17.3 → 19.0 | 97% → 92% |
+
+Attacks by the chance they were given, stated → won, their number in brackets:
+
+| | 50 to 70% | 70 to 85% | 85% and more |
+|---|---|---|---|
+| Jotunheim, before | 62 → 73 (11) | 80 → 95 (40) | 95 → 99 (567) |
+| Jotunheim, new | 62 → 77 (26) | 79 → 83 (70) | 95 → 98 (595) |
+| Caelum, before | 62 → 56 (18) | 79 → 86 (44) | 96 → 98 (354) |
+| Caelum, new | 61 → 50 (28) | 78 → 67 (49) | 95 → 91 (367) |
+
+- **It is not in the bot.** The trial is to be played again on new starts once the forecast has been learned again.
+- **For Caelum it says too much.** It sent 119 armies of less than 45 men instead of 40. They were given 80% and won 71%. Gold in Caelum's living soldiers fell by 16 to 23%.
+- **The stage wins fights of Caelum that games lose.** Its real attacks were staged once each, with the same men, captains and garrisons. Of those before, 95% were won in both. Of the new ones, 86% were won in the games
+  and 95% on the stage (+9 ± 4 points; +19 ± 9 for less than 45 men). So a share won on the stage by small Caelum armies is an upper limit.
+- **A lead: raw recruits.** Armies whose soldiers had served a month or less won 76% in the games and 92% on the stage (121 fights, +16 ± 8). The stage gives everybody four months of experience.
+  Many ways to split these fights were looked at, and it is not all of the gap.
 
 ### Two attacks in month 2, and what stopped them there
 
