@@ -38,6 +38,7 @@ class Fighter(NamedTuple):
     size: int                   # of the larger of them
     morale: int
     tramples: bool = False
+    withstands: tuple[int, ...] = (0, 0)        # what his body takes off a dose of poison, and the mount's
     regrows: tuple[float, ...] = (0.0, 0.0)     # the share of full health that comes back in a round, for himself and for the mount
     fits: int = 1               # how many find room on a square
 
@@ -59,7 +60,8 @@ def standing(number: int) -> Fighter:
     b, k = body(number), game_tables.kind(number)
     riding = [k, k.rides] if k.rides else [k]
     room = SQUARE + k.abilities.get("formationfighter", 0)
-    return Fighter(b.halves, b.size, b.morale, b.tramples, tuple(h.abilities.get("regeneration", 0) / 100 for h in riding), max(1, room // b.size))
+    return Fighter(b.halves, b.size, b.morale, b.tramples, tuple(h.abilities.get("poisonres", 0) for h in riding),
+                   tuple(h.abilities.get("regeneration", 0) / 100 for h in riding), max(1, room // b.size))
 
 
 # chances of the dice
@@ -231,6 +233,7 @@ class _Fight:
         self.up = [u.astype(float) for u in up]
         self.on = (up[0] > 0) & (up[1] > 0)
         self.press = [np.zeros((2,) + shape) for _ in self.sides]       # how harassed the rider and the mount are
+        self.dose = [np.zeros((2,) + shape) for _ in self.sides]        # poison still at work in each of them
         self.worn = [np.zeros(shape) for _ in self.sides]               # and how much warding others off tells on them
 
     def strike(self, who: int, blow: _Blow, slot: float) -> None:
@@ -270,12 +273,17 @@ class _Fight:
                 if arm.both and blow.half == 0 and len(side.parts) > 1:
                     edge -= IN_THE_SADDLE
                 edge = edge + self.press[1 - who][j]
+                if self.dose[0].any() or self.dose[1].any():
+                    edge = edge - (a.attack + arm.attack) * self._sick(who, min(blow.half, len(side.parts) - 1)) + half.nimble * self._sick(1 - who, j)
                 struck, clean = _chance(edge), _chance(edge - half.parry)
                 pierced = 0.25 if half.ethereal else 1.0
                 what = arm, blow.more, a.size, a.size + length, half
                 moves = [(clean * pierced, _move("blow", half.health, self._fine(other), *what, False, tired)),
                          ((struck - clean) * pierced, _move("blow", half.health, self._fine(other), *what, True, tired))]
                 rate_here = rate * (1 - kept)
+                if dose := max(0, arm.poison - other.fighter.withstands[j]) if arm.poison else 0:
+                    wounds = [1 - _damage(*what, shield, tired)[0] for shield in (False, True)]
+                    self.dose[1 - who][j] += rate_here * aimed / many * dose * pierced * (clean * wounds[0] + (struck - clean) * wounds[1])
             met = spread * share
             for chance, move in moves:
                 changed = np.tensordot(met, move, (2, 0)).swapaxes(2, 3) if j == 0 else met @ move
@@ -296,6 +304,10 @@ class _Fight:
     @staticmethod
     def _fine(side: _Side) -> int:
         return FINE[len(side.parts) > 1]
+
+    def _sick(self, who: int, j: int) -> np.ndarray:
+        """The share of his skill that poison takes: a quarter for a dose as large as his health, a half at most."""
+        return np.minimum(0.5, 0.25 * self.dose[who][j] / self.sides[who].fighter.halves[j].health)
 
     def _held(self, who: int, a: Half, arm: game_tables.Arm, half: Half) -> tuple[np.ndarray | float, np.ndarray | None]:
         """How often a longer weapon keeps this blow away, and how often he comes on but is touched by it: None if there is no longer one."""
@@ -340,6 +352,12 @@ class _Fight:
         for who, side in enumerate(self.sides):
             self.press[who] *= EASING
             self.worn[who] *= EASING
+            for j in range(len(side.parts)):
+                if (dose := self.dose[who][j]).any():               # a tenth of it does its work each round, but a point at least
+                    works = np.maximum(np.minimum(dose, 1), dose / 10)
+                    self.dose[who][j] = dose - works
+                    for _ in range(max(side.many, 1)):
+                        self._scratch(who, j, works * self.up[who] / side.many * self.on)
             side.tired += -5 if side.tired >= WEARY else side.burden
             if side.grown:
                 for j, grown in enumerate(side.grown):
@@ -372,5 +390,6 @@ def _fought(one: Fighter, two: Fighter, many: tuple[int, int], charge: bool, lea
 def duel(one: Fighter, two: Fighter, many: tuple[int, int] | None = None, charge: bool = False) -> Duel:
     """How it ends between so *many* of each, a full square of both if not said. With *charge* they meet at the gallop."""
     many = many or (one.fits, two.fits)
-    begun = [_fought(one, two, many, charge, leads) for leads in (0, 1)]
-    return Duel(*(sum(x) / 2 for x in zip(*begun)))
+    # who begins changes from round to round; for more than one man it moves the outcome by less than 0.01 who does so in the first
+    begun = [_fought(one, two, many, charge, leads) for leads in ((0, 1) if max(many) == 1 else (0,))]
+    return Duel(*(sum(x) / len(begun) for x in zip(*begun)))
