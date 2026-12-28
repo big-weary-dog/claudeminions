@@ -340,7 +340,7 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 | An army that the bot believes strong enough goes instead of waiting (`waiting=go`) | 10.4 | 10.9 | +0.5 ± 0.9 | +0.3 ± 0.4 | NOT MET |
 
 - The first two were played before the bot knew which rivers are frozen, the third after.
-- **`marching=full` is the usual version now, because the game lets armies go that far.** That it wins more land is not proven. See [Armies go as far as the game lets them](#armies-go-as-far-as-the-game-lets-them).
+- **`marching=full` is the usual version now, because the game lets armies go that far.** It won Caelum some land, cost nobody any, and gave Jotunheim none. See [Armies go as far as the game lets them](#armies-go-as-far-as-the-game-lets-them).
 - With `waiting=go` all six nations together gained 0.37 ± 0.34. That was not the measure chosen beforehand, so it is a hint and no more.
 - **Where Caelum falls behind:** after 6 months it has 4.2 lands, the others 5.5. It wins 3.2 attacks in months 2 to 6, the others 4.6. Most is lost in month 3, when it stays home in 18 of 24 games. In 12 of the 18 the bot believed that its best fight was less likely to be won than the 80% it asks for until month 3. Over all nations staged fights [agree with such chances](#attacks-that-the-bot-refused), on a stage that failed its own check. For Caelum alone too few were tried. What holds it back when it plays alone is [below](#caelums-first-months-what-holds-it-back).
 
@@ -359,7 +359,7 @@ The buyer likes them for how they fight and gives nothing for flight. 391 armies
 | The walkers' resources in Warriors | +5 ± 5 | -7 ± 13 |
 | Walkers left out | -2 ± 5 | -14 ± 14 |
 
-**The rule of one land a month is one cause, the smaller part of the gap at first.** Attacks a game when the recorded turns are planned again. This is what the plan would order, not land won; no game has yet shown whether it wins land:
+**The rule of one land a month is one cause, the smaller part of the gap at first.** Attacks a game when the recorded turns are planned again. This is what the plan would order, not land won; for that see [the games](#armies-go-as-far-as-the-game-lets-them):
 
 | | Months 2 to 6 | Months 7 to 10 |
 |---|---|---|
@@ -384,8 +384,24 @@ An army of the bot used to go one land a month (`marching=step`), although the g
 - **This found a fault.** 34 far marches never started, 16 of them attacks, and 3 of these armies were missed in a joint attack that was lost without them. 33 had mammoths, which walk, and one was a lone rider. All went out of the capital, through it or into it.
   The bot took the ground from the map file, where that capital is a plain. In the game it is a highland, 3 points dearer to leave and to enter for whoever has no wings.
 - **With the ground from the turn file** all 34 are known to be out of reach, and every march that did happen still counts as in reach. 12 other armies stood at home afterwards because they had arrived, lost their battle and fled.
-- **Still open:** 30 games of Caelum and 30 of Jotunheim, each played with `full` and with `step`, as a check that nobody loses land or battles by it.
 - **Followers and home:** nobody was left behind at the start of a far march. Whether home lies open longer cannot be told from these games, where Caelum had no rival. 416 of 420 far attacks met their enemy, and 396 of those were won.
+- **After the repair**, in 30 new games of Caelum, all 576 marches beyond next door started, and 481 of 484 far attacks were won.
+
+**Nobody loses by it.** 30 starts of Caelum and 30 of Jotunheim, each alone, 12 months, played with `step` and with `full` on the repaired code. The rule was fixed before the first game (commit `f53d653`), and all six points of it hold. Difference by start, margins 95%:
+
+| | Caelum | Jotunheim |
+|---|---|---|
+| Lands, mean of months 5 to 10 | 5.3 → 5.9 (**+0.6 ± 0.5**) | 7.8 → 7.8 (0.0 ± 0.5) |
+| Lands after 12 months | +0.9 ± 1.1 | +0.7 ± 1.6 |
+| Mages, mean of months 5 to 10 | 8.5 → 8.5 (0.0 ± 0.2) | 4.7 → 4.7 (0.0 ± 0.1) |
+| Research levels by month 10 | 0.0 ± 0.2 | -0.1 ± 0.1 |
+| Attacks a game | 12.9 → 13.7 | 20.3 → 21.1 |
+| Attacks won | 96% → 98% | 98% → 98% |
+| Armies lost a game | 0.03 → 0 | 0.07 → 0.10 |
+
+- **Caelum's gain is only just beyond its margin.** The same 30 starts were played once before the repair and gave +0.4 ± 0.5. Those games were set aside because the code changed, not because of what they showed.
+- **Caelum stays behind Jotunheim**, by 1.9 lands instead of 2.5. Marching was the smaller part of the gap, as reckoned above.
+- **Not tested:** other nations, and games with rivals, where an army far from home may be missed.
 
 ## Battle orders
 

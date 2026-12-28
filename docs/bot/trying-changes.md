@@ -18,7 +18,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `dealing` | whether soldiers change hands before armies leave | **`stand`**: no. `weighed`: try a few deals, keep the best plan. `tested`: play each deal on paper first. `weighed` [took no more land](findings.md#dealing-the-men-out-anew-no-more-land) |
 | `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
 | `waiting` | whether a strong army waits for others | **`planned`**: if the plan is worth more so. `go`: it goes unless waiting is worth twice as much |
-| `marching` | how far an army gets in a month | **`full`**: as far as the slowest can go, by the rules of the game. `step`: one land |
+| `marching` | how far an army gets in a month | **`full`**: as far as the slowest can go, by the rules of the game. `step`: one land. [What it brought](findings.md#armies-go-as-far-as-the-game-lets-them) |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `leading` | who leads whom | **`fetch`**: leaders walk to soldiers next door. `muster`: no walking. `bands`: big armies are shared out. `paced`: fast and slow soldiers are sorted |
