@@ -113,3 +113,32 @@ def test_a_garrison_of_many_types_under_one_chief_is_timid():
     kinds = [troops(k, 10) for k in (HEAVY, ARCHER, LIGHT, 22)]
     one, two = (quick_battle.morale([*kinds, chief(LEADER, n)], defending=True)[HEAVY, False] for n in (1, 2))
     assert one == two - 2
+
+
+def test_a_captain_lives_by_his_body_and_his_soldiers():
+    herse, chief_on_wolf, bare, foes = 437, 283, 148, [troops(HEAVY, 30), chief(LEADER, 2)]
+    edge = {who: outlook([troops(HEAVY, 25), chief(who)], foes).edge for who in (herse, chief_on_wolf, bare)}
+    assert edge[herse] > edge[chief_on_wolf] > edge[bare]
+    assert outlook([troops(HEAVY, 25), chief(bare, 3)], foes).edge > edge[bare]          # one of three is likelier to be left
+
+    def still_leads(soldiers: int) -> float:
+        us, them = (quick_battle._squads(side, quick_battle.GROUND) for side in ([troops(HEAVY, soldiers), chief(bare)], [troops(HEAVY, 20)]))
+        for now in range(12):
+            quick_battle._round(now, them, us, TUNING, TUNING.gap, {})
+        return -us[1].wounds - us[1].deaths
+    assert still_leads(60) > still_leads(5)                                              # fewer blows fall on one among many
+
+
+def test_what_a_wound_does_to_a_commander():
+    captain = quick_battle._squads([chief(LEADER)], quick_battle.GROUND)[0]
+    quick_battle._nerve(captain, False)
+    assert captain.men == 1
+    captain.wounds, captain.harm = 1.0, 3.0
+    quick_battle._nerve(captain, False)
+    light = captain.men
+    captain.harm = 9.0
+    quick_battle._nerve(captain, False)
+    assert 0 < captain.men < light < 1
+    captain.deaths = 2.0
+    quick_battle._nerve(captain, False)
+    assert captain.men < 0.15

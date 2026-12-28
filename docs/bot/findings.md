@@ -55,7 +55,7 @@ Staged fights: the same soldiers against the same garrison, taken from recorded 
 - **Speed is no reason for the Chief.** On his wolf he marches 22 and the Herse 14, but the giants march 12 to 16.
 - **What it changed:** who is hired as captain. It had been the lowest price for each man he can lead. Now it is what his better chance is worth, with 500 gold for a won attack, and a little for room, less his price. He must keep up with the soldiers who wait. Seven nations of 18 hire another: Jotunheim, T'ien Ch'i, Shinuyama, Bandar Log, C'tis, Machaka and Pangaea. If the gold is short, it is the best that can be paid for. The rule is wrong for C'tis, by 40 gold: the Commander of C'tis did as well as the dearer Lizard Lord (0 ± 5). Pangaea's is no better than before, and Marignon keeps the Friar because a Paladin costs too much. In whole games of Jotunheim alone (6 starts, twice, 7 months) nothing can be seen yet: 7.75 lands both ways (0.0 ± 1.4) and 4.0 mages against 3.6 (+0.4 ± 0.9). There the bot attacks only what it is nearly sure to win, 81 of 85 both ways. A Herse costs one or two giants in the month he is hired.
 - **On the older stage.** These fights were fought before the stage waited for our dominion. There we win 2 to 10 attacks in 100 fewer, so the shares won are too low. The differences between captains were not measured again.
-- **Still open:** the stated chance to win does not know who leads.
+- **Partly mended:** the stated chance to win [now knows who leads](#a-commander-can-fall-in-the-forecast), but makes too little of it.
 
 ### What the bot gets wrong about morale
 
@@ -96,8 +96,49 @@ The rule, written before anybody looked:
 | C'tis, Taskmaster to Commander of C'tis | 130 | +28 ± 9 | +2.2 | +2.2 |
 | T'ien Ch'i, Eunuch to General | 130 | +19 ± 8 | +3.0 | +3.2 |
 
-- **Our captain never dies in the forecast.** The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
+- **Our captain never died in that forecast** ([mended since](#a-commander-can-fall-in-the-forecast)). The Chief really fell in 19% of these fights and the Herse in 5%, and in the forecast nobody fell in any of them. Both lead 50 men, so morale cannot tell them apart. The 4 points come from adding up the captain's own strength.
 - **The 0.3 off the strength of the undisciplined stays**, in `matchups.py`. Its reason is not in the history. Without it, and nothing refitted, the 344 fights where only our side had such soldiers are foretold worse (-0.0085 ± 0.0064). Over all 1,106 fights with such soldiers it is -0.0149 ± 0.0122.
+
+### A commander can fall in the forecast
+
+**How fights are really lost.** In 240 staged fights whose captain we know from the log, we won all 168 in which he was never wounded. All 45 that the log shows as lost had a wounded captain. In 36 of them more than a quarter of the army still stood, in 26 more than half. He seldom dies: one wound makes him test his courage, and if he runs, everybody runs. So the forecast now works out for both sides, round by round, how likely it is that the last leader is gone.
+
+**What decides it**, measured on 515 recorded attacks fought again with their logs, 5 to 97% chance, and never on who won:
+
+- Blows at a commander, for each at one of his soldiers: none in the first two rounds of blows and 0.3 after, if he walks behind them, as ours do. Independent commanders fight among theirs: 2.9 in the first two rounds, about 1 after. Their priests and mages stay behind.
+- One of our captains is on the square where 1 arrow in about 60 comes down.
+- 0.7 of the blows and 0.41 of the arrows that reach somebody wound him, against what the dice and armour say on paper. The forecast's arrows at soldiers are not changed by that, and perhaps should be.
+- A blow at a rider falls on his mount instead, the more often the larger it is: 0.4 of them for a horse (size 5 under 3), 0.1 for a wolf, 0.8 for a great spider. Arrows are nearly always at the rider.
+- Everything else comes from health, armour, courage and the number of commanders.
+
+**A rule that was missing with it:** under half its health, an army tests every squad in every round. The forecast tested a third of them. Alone that changes nothing (-0.0002 ± 0.0006), as before; without it the new rule makes the forecast worse (-0.0044 ± 0.0020), for soldiers held on until their leaders were gone.
+
+| Both rules together | Before | After |
+|---|---|---|
+| Squared error on the 3,993 fights of seed 31 | 0.1820 | 0.1788, a gain of 0.0032 ± 0.0016 |
+| Typical error by type; by who meets whom (points, 5 allowed) | 13.2; 11.3 | 12.6; 8.9 |
+| Types and pairs that are off | 23 | 15 |
+| Log loss on the 515 attacks | 0.4865 | 0.4848 |
+| Log loss on 1,536 fights of Jotunheim in 24 lands | 0.5676 | 0.5823, worse by 0.015 ± 0.024 over lands |
+
+± is one standard error here. **None of this is a check:** I looked at these fights while building, and picked where commanders stand by them. The check needs a new book. The learned tables and blends were not fitted again.
+
+| Captains, same soldiers and foes, margins 95% | Really | Forecast before | After |
+|---|---|---|---|
+| Jotunheim, Chief to Herse | +17 ± 6 | +4.3 | +6.7 |
+| Machaka, Chief to Commander | +29 ± 9 | +1.8 | +8.6 |
+| C'tis, Taskmaster to Commander of C'tis; to Lizard Lord | +28 ± 9; +28 ± 9 | +2.2; +2.6 | +9.3; +10.0 |
+| T'ien Ch'i, Eunuch to General | +19 ± 8 | +3.0 | +14.2 |
+| Marignon, Friar to Paladin | +17 ± 8 | +3.7 | +13.5 |
+| Shinuyama, Bakemono Chief to Kappa Chief; to General | +4 ± 7; +15 ± 9 | +1.3; +2.7 | +4.9; +7.2 |
+| Bandar Log, Atavi Chieftain to Vanara Captain; to Bandar Commander | +4 ± 10; +22 ± 9 | +0.7; +1.6 | +5.0; +6.7 |
+
+- **The order is right, the size is a third to three quarters of the real one.** The edge moves by 0.5 to 1.7, and the blend with adding up lets little of it through.
+- **Too few die, above all those in armour.** Until the army runs, the forecast has the Chief fall in 5% (really 6 of 40, and 19% with the dead after the rout) and the Herse in 0.1% (0 of 40; 5% with those after).
+- **Too few armies run for want of a leader:** of the 515 fights they really lost 30% that way and we 11%. The forecast says 11% and 6%, and lets more armies die off instead.
+- **Jotunheim's lands are told apart less well than before.** Those with horsemen are now called easier (56% said, 29% won), and tribes are still called too hard (60% said, 89% won). That has another cause, not yet found.
+- Played alone, our dominion is now worth 2.4 points instead of 1.7, and 1.5 after the blend. Really it is 6 ± 3.
+- One fight takes 0.6 ms instead of 0.4.
 
 ### All of a fort's places for commanders
 
@@ -369,7 +410,7 @@ The tables behind the forecast come from recorded attacks, so the usual dominion
 Gains in log-likelihood on starts held out, ± two standard errors:
 
 - Half `taught`, half `parted` (which averages over the garrisons that reports allow), against `taught` alone: +0.0050 ± 0.0032 on bench_a and bench_b, but +0.0017 ± 0.0034 on bench_c and +0.0022 ± 0.0028 on MapNuke maps. Among the tenth of attacks it liked least were 73 of the 190 lost ones; with `taught`, 76.
-- Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength, squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
+- Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength (taken since, [together with commanders who can fall](#a-commander-can-fall-in-the-forecast)), squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
 - Not tried: pursuit of the routed.
 
 ## Garrisons: estimate against truth

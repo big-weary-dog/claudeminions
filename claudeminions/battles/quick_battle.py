@@ -6,7 +6,7 @@
 
 No dice are thrown: every round takes the average of what the dice would give. Soldiers walk up, shoot, use up their lances on whoever they
 meet first, tire, lose heart and run, by the rules in docs/dominions/battle-rules.md. An army is beaten when three quarters of it are dead or gone, or
-when no commander is left. How brave a squad is says
+when its last commander is: nobody knows in which round he falls or runs, so every round takes its share of the chance. How brave a squad is says
 squad_morale.py. The few numbers in `Tuning` were fitted to staged fights. Mages are left out.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from operator import mul
 from typing import NamedTuple
 
 from ..dominions import game_tables
@@ -32,6 +33,7 @@ WAIT = 2                        # rounds that "hold and attack" waits
 TOUCH = 1.5                     # squares between two who can strike each other
 FRONT = 2.5                     # whoever is no further behind the foremost than this stands in the front line
 NOBODY = 0.02                   # fewer men than this are none: averages never quite reach zero
+TOUCHED = 1e-6                  # fewer wounds than this are none
 
 # Measured on the logs of 314 staged fights, blow by blow
 STRIKE = 0.85                   # damage of a blow, against what the dice and armour say on paper
@@ -44,6 +46,11 @@ STRIKERS = 0.55                 # of those who stand at the enemy, how many land
 CROWDED = (0.63, -0.45, 0.25)   # and fewer in a big army, more against a big one: x * ours ** y * theirs ** z
 PASSING = 0.62                  # riders and beasts come past and are struck at less
 MOST = 4                        # blows that can fall on one man in a round
+AHEAD, AMONG, BEHIND = 2.9, 1.0, 0.3    # blows at a commander for each at one of his soldiers: among them in the first rounds, later, and behind them
+PASSED = 2                      # rounds of blows before anybody gets round the soldiers to a commander behind them
+CLOSE = 3.5                     # squares between him and the soldiers that arrows are meant for: about one in 60 strays to his square
+ABOVE = 4                       # sizes that a mount has over its rider to take all but a third of the blows itself
+CUT, PIERCED = 0.7, 0.41        # wounds from a blow, and from an arrow that comes down on somebody's square, against what is on paper
 
 
 @dataclass(frozen=True)
@@ -55,7 +62,6 @@ class Tuning:
     test: float = 0.33          # how often a squad that lost men this round is tested
     around: float = 0.36        # how many of those on foot or horseback get past the line to whoever they were sent for
     over: float = 0.05          # the same for flyers
-    lead: float = 2.13          # commanders it takes to be sure that somebody still leads
     arrow: float = 0.95         # damage of an arrow that comes down on somebody, against what is on paper
     favour: float = 0.91        # how much the first army, the attacker, is favoured when both would have as much left
     steep: float = 0.72         # how fast its chances grow with what it would have left
@@ -147,6 +153,19 @@ def _strikes(who: int, whom: int, press: float) -> Blows:
 
 
 @lru_cache(None)
+def _wounds(who: int, whom: int, press: float) -> tuple[Blows, Blows, Blows]:
+    """How often one soldier wounds a commander in a round, the health that takes, and how often it kills him at one stroke. A blow can fall on
+    his mount instead, the more so the larger it is, and does not hurt him then; an arrow hardly ever does."""
+    k = game_tables.kind(whom)
+    his = math.exp((k.size - k.rides.size) / ABOVE) if k.rides else 1.0
+    out = []
+    for count in ("wounds", "harm", "deaths"):
+        melee, lance, thrown, shot, trod = map(sum, zip(*(matchups._blows(a, whom, matchups.WEIGHTS.both, press, count) for a in _halves(who) + _crew(who))))
+        out.append(Blows(melee * his, lance * his, thrown, shot, trod * his))
+    return tuple(out)
+
+
+@lru_cache(None)
 def _halves(kind: int) -> tuple[int, ...]:
     mount = game_tables.kind(kind).rides
     return (kind, mount.number) if mount else (kind,)
@@ -167,10 +186,13 @@ def _bow(kind: int) -> tuple[int, int]:
 
 def landing(precision: float, squares: float, foes: float) -> float:
     """What share of arrows come down on somebody. Measured on 14,595 shots: about half of them close by, one in five from afar."""
-    near, far, aim = SPREAD
-    stray = max(0.4, near + far * squares - aim * (precision - 10))
     room = foes / THICK
-    return room / (room + 2 * math.pi * stray ** 2)
+    return room / (room + 2 * math.pi * _stray(precision, squares) ** 2)
+
+
+def _stray(precision: float, squares: float) -> float:
+    near, far, aim = SPREAD
+    return max(0.4, near + far * squares - aim * (precision - 10))
 
 
 class Facts(NamedTuple):
@@ -236,15 +258,15 @@ def _morale(men: tuple, chiefs: tuple, ground: Ground, defending: bool) -> dict[
 
 def _squads(side: Force, ground: Ground, defending: bool = False) -> list[_Squad]:
     brave = morale(side, ground, defending)
-    return [_Squad(g, brave[g.kind, g.chief]) for g in side if g.count > 0]
+    return [_Squad(g, brave[g.kind, g.chief], defending and not ground.nation, defending) for g in side if g.count > 0]
 
 
 class _Squad:
     """A group as the fight goes on."""
     __slots__ = ("kind", "count", "order", "target", "chief", "health", "size", "pace", "burden", "flies", "volleys", "aboard", "calm", "passes",
-                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men")
+                 "courage", "alive", "stay", "fresh", "tired", "at", "whole", "men", "leads", "rests", "struck", "wounds", "harm", "deaths", "calmly")
 
-    def __init__(self, g: Group, courage: float):
+    def __init__(self, g: Group, courage: float, wild: bool = False, defending: bool = False):
         f = _facts(g.kind)
         self.kind, self.count, self.order, self.target, self.chief = g.kind, g.count, g.order, g.target, g.chief
         self.health, self.size, self.pace, self.burden, self.flies = f.health, f.size, f.pace, f.burden, f.flies
@@ -253,6 +275,12 @@ class _Squad:
         self.alive = self.stay = self.fresh = 1.0                       # shares: not dead, not running, lance unused
         self.at, self.tired = float(g.x), 0.0
         self.whole = self.count * self.health
+        casts = bool(game_tables.kind(g.kind).magic)
+        self.leads = wild and not casts                                 # a commander who fights among his soldiers, wherever most of them are
+        self.rests = defending and casts                                # and one who casts from where he stood at the start
+        self.struck = 0                                                 # rounds in which it struck somebody
+        self.wounds = self.harm = self.deaths = 0.0                     # wounds a commander got so far, on average, the health they took, and deadly ones
+        self.calmly = 1.0                                               # the chance that he stood every test that came without a wound
         self.men = self.count * self.alive * self.stay                  # asked for much more often than it changes: see `thin`
 
     def thin(self) -> None:
@@ -272,16 +300,17 @@ def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]
     there = [f for f in foes if f.men > NOBODY]
     if not there:
         return []
+    line = [f for f in there if not f.chief] or there
     out, rest = [], 1.0
-    wish = {"closest": [], "commanders": [f for f in there if f.chief], "archers": [f for f in there if f.volleys]}.get(s.target, there)
+    wish = {"closest": [], "commanders": [f for f in there if f.chief], "archers": [f for f in there if f.volleys]}.get(s.target, line)
     if wish:
         prize = min(wish, key=lambda f: f.at)                           # the one furthest back
         past = 1.0 if len(there) == 1 else t.over if s.flies else t.around
         out.append((prize, past))
         rest -= past
     if rest > 0:
-        foremost = max(f.at for f in there)
-        near = [f for f in there if f.at > foremost - FRONT]
+        foremost = max(f.at for f in line)
+        near = [f for f in line if f.at > foremost - FRONT]
         room = sum(f.men * f.size for f in near) or 1.0
         out += [(f, rest * f.men * f.size / room) for f in near]
     return out
@@ -298,14 +327,14 @@ def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float
         if s.order == "stay":                                           # a commander only strikes who comes to him
             _fight(now, s, [(f, part) for f, part in aims if gap - s.at - f.at <= TOUCH], them, t, gap, busy, hits)
         elif s.order == "fire" and s.volleys > 0 and not met:
-            _shoot(s, aims, t, gap, hits)
+            _shoot(s, aims, them, t, gap, hits)
         elif not s.order.startswith("hold") or now >= WAIT or met:
             if s.aboard > 0:
-                _loose(s, aims, t, gap, hits)
+                _loose(s, aims, them, t, gap, hits)
             _fight(now, s, aims, them, t, gap, busy, hits)
 
 
-def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], t: Tuning, gap: float, hits: dict[int, float]) -> None:
+def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """One volley, or a walk until the nearest of them are in range."""
     precision, reach = _bow(s.kind)
     short = min(gap - s.at - f.at for f, _ in aims) - reach
@@ -313,19 +342,46 @@ def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], t: Tuning, gap: float, h
         s.at += min(short, s.pace)
         return
     s.volleys -= 1
-    for f, part in aims:
-        force = landing(precision, gap - s.at - f.at, f.men) * _strikes(s.kind, f.kind, 0).shot
-        hits[id(f)] = hits.get(id(f), 0) + part * s.men * t.arrow * force
+    _arrows(s, aims, them, precision, t, gap, hits)
 
 
-def _loose(s: _Squad, aims: list[tuple[_Squad, float]], t: Tuning, gap: float, hits: dict[int, float]) -> None:
+def _loose(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What the crew of a beast shoots while it walks or tramples."""
     precision, reach = _bow(_crew(s.kind)[0])
     near = [(f, part) for f, part in aims if gap - s.at - f.at <= reach]
     s.aboard -= bool(near)
-    for f, part in near:
-        force = landing(precision, max(0, gap - s.at - f.at), f.men) * _strikes(s.kind, f.kind, 0).shot
-        hits[id(f)] = hits.get(id(f), 0) + part * s.men * t.arrow * force
+    _arrows(s, near, them, precision, t, gap, hits)
+
+
+def _arrows(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], precision: float, t: Tuning, gap: float, hits: dict[int, float]) -> None:
+    """One volley comes down. An arrow meant for the soldiers can stray as far as the commander behind them."""
+    chiefs = [c for c in them if c.chief and c.men > NOBODY]
+    for f, part in aims:
+        far, shots = max(0, gap - s.at - f.at), part * s.men
+        if not f.chief:
+            hits[id(f)] = hits.get(id(f), 0) + shots * t.arrow * landing(precision, far, f.men) * _strikes(s.kind, f.kind, 0).shot
+        for c in chiefs:
+            wide = 2 * _stray(precision, far) ** 2
+            _wound(c, shots * c.count * math.exp(-(f.at - c.at) ** 2 / wide) / (math.pi * wide), _wounds(s.kind, c.kind, 0), Blows(0, 0, 0, PIERCED, 0))
+
+
+def _wound(c: _Squad, number: float, each: tuple[Blows, Blows, Blows], counts: Blows) -> None:
+    """So many blows, arrows and the like at commanders of one type, shared among them. *counts* weighs the sorts."""
+    wounds, harm, deaths = (number / c.count * sum(map(mul, counts, x)) for x in each)
+    c.wounds += wounds - deaths
+    c.harm += harm - deaths * game_tables.kind(c.kind).health
+    c.deaths += deaths
+
+
+def _at_chiefs(s: _Squad, them: list[_Squad], t: Tuning, busy: float) -> None:
+    """Blows that fall on commanders, among those that were meant for their soldiers."""
+    line = [f for f in them if not f.chief and f.men > NOBODY]
+    men, foremost = sum(f.men for f in line), max((f.at for f in line), default=0.0)
+    for c in them:
+        if c.chief and c.men > NOBODY:
+            often = (AHEAD if s.struck < PASSED else AMONG) if c.leads and c.at > foremost - FRONT else BEHIND * (s.struck >= PASSED)
+            blows = s.men * busy * often * c.count / (men + often * c.count) if often else 0.0
+            _wound(c, blows, _wounds(s.kind, c.kind, 0), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
 
 
 def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, busy: float, hits: dict[int, float]) -> None:
@@ -342,18 +398,34 @@ def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Sq
         met = True
         crew = min(part * men * busy * (PASSING if f.passes else 1), MOST * f.men)
         press = t.crowd * min(6, crew / max(0.5, f.men)) + (f.tired / 10 - s.tired / 20)
+        if f.chief:
+            _wound(f, crew, _wounds(s.kind, f.kind, round(press)), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
+            continue
         blow = _strikes(s.kind, f.kind, round(press))
         once = LANCE * blow.lance + t.arrow * landing(_bow(s.kind)[0], THROWN, f.men) * blow.thrown
         hits[id(f)] = hits.get(id(f), 0) + (crew * (STRIKE * blow.melee + s.fresh * once) + part * men * TREAD * blow.trod)
     s.at = at
     if met:
+        if not s.chief and any(not f.chief for f, _ in aims):
+            _at_chiefs(s, them, t, busy)
+        s.struck += 1
         s.fresh = 0.0
         s.tired = min(90, s.tired + t.tire * s.burden)
 
 
 def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) -> None:
-    """Take the losses of the round, and see who runs. With *half* of the army gone, everybody is tested."""
+    """Take the losses of the round, and see who runs. With *half* of the army gone, everybody is tested in every round."""
+    line = [s for s in side if not s.chief and s.men > NOBODY]
+    front = max((s.at for s in line), default=None)
+    walk = [s for s in line if s.order != "fire"] or line
+    middle = sum(s.at * s.men for s in walk) / sum(s.men for s in walk) if line else 0.0
     for s in side:
+        if s.chief:
+            _nerve(s, half)
+            goal = middle if s.leads else front - CLOSE if line else s.at
+            if line and not s.rests and s.at < goal:
+                s.at = min(goal, s.at + s.pace)
+            continue
         hit = hits.get(id(s), 0) / max(1e-9, s.whole * s.stay)
         if hit <= 0 and not half:
             continue
@@ -366,42 +438,71 @@ def _spirits(side: list[_Squad], half: bool, hits: dict[int, float], t: Tuning) 
         if s.count * s.alive > 1.5:                                     # one man alone is tested whenever he is hit
             gone = 1 - s.alive                                          # each squad counts its own dead, not the squads that ran
             tested = tested * max(0.0, min(1.0, (gone - SHAKEN + 0.05) / 0.1)) * t.test
-        if half:
-            tested = max(tested, t.test)
+        tested = 1.0 if half else tested
         if tested > 0:
             s.stay *= 1 - tested * matchups._chance(round(HARD - s.courage - CHEER * s.alive, 1))
             s.thin()
 
 
-def _left(side: list[_Squad], whole: float, t: Tuning) -> tuple[float, float]:
+def _nerve(c: _Squad, half: bool) -> None:
+    """The chance that a commander still leads: every wound can be his last, and those that are not put his courage to the test. With *half* of
+    his army gone he is tested in every round."""
+    fails = 0.0 if c.calm else matchups._chance(round(HARD - c.courage - CHEER, 1))
+    if half:
+        c.calmly *= 1 - fails
+    c.alive = c.stay = 1.0
+    if c.wounds > TOUCHED:
+        bears = game_tables.kind(c.kind).health * c.wounds / max(1e-9, c.harm)      # so many of the lesser wounds kill him
+        chance, c.alive, stands = math.exp(-c.wounds), 0.0, 0.0
+        for n in range(math.ceil(bears)):
+            part = chance * min(1.0, bears - n)
+            c.alive += part
+            stands += part * (1 - fails) ** n
+            chance *= c.wounds / (n + 1)
+        c.stay = stands / max(1e-9, c.alive)
+    c.alive *= math.exp(-c.deaths)
+    c.stay *= c.calmly
+    c.thin()
+
+
+def _left(side: list[_Squad], whole: float) -> tuple[float, float]:
     """The share of an army that still stands, and the chance that somebody still leads it. One that came without leaders needs none."""
     share = sum(s.whole * s.alive * s.stay for s in side) / whole
-    chiefs = [s.men for s in side if s.chief]
-    return share, min(1.0, sum(chiefs) / t.lead) if chiefs else 1.0
+    chiefs = [s for s in side if s.chief]
+    return share, 1 - math.prod((1 - s.alive * s.stay) ** s.count for s in chiefs) if chiefs else 1.0
 
 
 def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = None, ground: Ground = GROUND) -> tuple[float, float, int]:
-    """Fight it out: (edge, share of our gold that died, rounds). What stands on both sides after each round goes into *tale*."""
+    """Fight it out: (edge, share of our gold that died, rounds). What stands on both sides after each round goes into *tale*.
+
+    Whoever loses the last leader first is beaten there and then. How likely that is adds up round by round; otherwise the soldiers decide."""
     us, them = _squads(ours, ground), _squads(theirs, ground, True)
     if not us or not them:
         return (math.log(1 / LAST) * (bool(us) - bool(them)), float(not us), 0)
     our_whole, their_whole = sum(s.whole for s in us), sum(s.whole for s in them)
-    ours_left = theirs_left = 1.0
+    price = [(s, s.count * game_tables.gold(s.kind)) for s in us if not s.chief] or [(us[0], 1)]
+    gold = max(1e-9, sum(p for _, p in price))
+    ours_left = theirs_left = ours_led = theirs_led = open_still = 1.0
+    edge = lost = 0.0
     for now in range(ROUNDS):
         hits: dict[int, float] = {}
         _round(now, them, us, t, t.gap, hits)                           # the defenders act first
         _round(now, us, them, t, t.gap, hits)
         _spirits(us, ours_left < 0.5, hits, t)
         _spirits(them, theirs_left < 0.5, hits, t)
-        (ours_left, ours_led), (theirs_left, theirs_led) = _left(us, our_whole, t), _left(them, their_whole, t)
+        led = ours_led, theirs_led
+        (ours_left, ours_led), (theirs_left, theirs_led) = _left(us, our_whole), _left(them, their_whole)
         if tale is not None:
             tale.append((ours_left, theirs_left))
-        if min(ours_left, theirs_left, ours_led, theirs_led) < LEAST:
+        dead = sum(p * (1 - s.alive) for s, p in price) / gold
+        keep, held = ours_led / max(1e-9, led[0]), theirs_led / max(1e-9, led[1])
+        edge += open_still * (keep - held) * math.log(1 / LAST)         # they lost their last leader in this round, or we did
+        lost += open_still * (1 - keep * held) * dead
+        open_still *= keep * held
+        if min(ours_left, theirs_left) < LEAST or open_still < LAST:
             break
-    edge = math.log(max(LAST, ours_left * ours_led) / max(LAST, theirs_left * theirs_led))
-    price = [(s.count * game_tables.gold(s.kind), s.alive) for s in us if not s.chief] or [(1, us[0].alive)]
-    lost = 1 - sum(p * alive for p, alive in price) / max(1e-9, sum(p for p, _ in price))
-    return edge, lost, now + 1
+    edge += open_still * math.log(max(LAST, ours_left) / max(LAST, theirs_left))
+    return edge, lost + open_still * dead, now + 1
 
 
 @lru_cache(20_000)

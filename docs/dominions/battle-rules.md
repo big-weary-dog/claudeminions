@@ -65,6 +65,7 @@ damage only for blows that land on a shield (`hitunit2: shielddmg`).
 - All start at (76, 25), the middle of their side, with their soldiers round them. (From recordings.)
 - They first step at about tick 2,000 to 2,900, then follow their advancing soldiers at an ordinary pace, just behind or among a squad,
   reaching about 68 to 73 along the field by tick 7,000 to 8,000. Casters stay where they started.
+- How often blows and arrows reach commanders and wound them: see [findings.md](../bot/findings.md#a-commander-can-fall-in-the-forecast).
 
 ## Crewed mounts
 
