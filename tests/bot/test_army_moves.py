@@ -150,6 +150,8 @@ def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
     view = SimpleNamespace(orders=orders, mine={1, 2}, gods={}, reports={1: SimpleNamespace(lab=False), 2: SimpleNamespace(lab=True)})
     m = SimpleNamespace(f=orders, view=view, moved=set(), do=lambda *a, **k: True)
     assert [c.number for c in army_moves.staffed(m, people[:2], 4)] == [1, 2, 3, 5]
+    people[-1].unit.province = -7                       # one of those at home is dead: too few would stay
+    assert [c.number for c in army_moves.staffed(m, people[:2], 4)] == [1, 2]
 
 
 def recruits(land, men):

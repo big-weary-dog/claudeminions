@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import options
+from ..questions import options, situation
 from . import research
 from .month import Month
 from .swappable_parts import Part
@@ -16,7 +16,7 @@ def scholars_item(m: Month, c: Commander) -> bool:
         return False
     helps = lambda i: i > 0 and "researchbonus" in game_tables.item(i).abilities                            # noqa: E731
     readers = sum(game_tables.kind(x.unit.kind).mage and bool(m.view.reports.get(x.unit.province)) for x in f.commanders)
-    have = sum(map(helps, f.treasury)) + sum(helps(i) for x in f.commanders for i in f.worn(x).values()) + m.memory.get("forging", {}).get(str(f.turn), 0)
+    have = sum(map(helps, f.treasury)) + sum(helps(i) for x in situation.present(m.view) for i in f.worn(x).values()) + m.memory.get("forging", {}).get(str(f.turn), 0)
     if have >= readers:
         return False
     levels = f.levels(c)
