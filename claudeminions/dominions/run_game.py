@@ -10,9 +10,11 @@ key is missing, the check reports the stage "licence" and stops there.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -84,6 +86,17 @@ def linux_libraries(install: Install) -> str:
     return os.pathsep.join(filter(None, [str(here[0]), str(ours), os.environ.get("LD_LIBRARY_PATH", "")]))
 
 
+def _dies_with_us() -> Callable[[], None]:
+    """For the new process to call before it becomes the game: Linux then kills it as soon as we end, even when we are killed and cannot stop it ourselves.
+    Linux looks at the thread that started it, and that one waits for the game."""
+    prctl, us = ctypes.CDLL(None).prctl, os.getpid()                    # looked up here, for little is safe to do in the new process
+    def ask() -> None:
+        prctl(1, signal.SIGKILL)                                        # 1 is PR_SET_PDEATHSIG
+        if os.getppid() != us:                                          # we ended before it could ask
+            os._exit(1)
+    return ask
+
+
 def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None,
              tick: Callable[[], None] | None = None, watch: Callable[[int], AbstractContextManager] | None = None) -> RunResult:
     """Run the game headless with *profile* as its world, below normal priority.
@@ -109,6 +122,8 @@ def run_game(args: list[str], profile: Path, timeout: float = 120, install: Inst
         env["DOM6_DATA"] = str(install.folder)
         env.pop("DISPLAY", None)
         env.pop("WAYLAND_DISPLAY", None)
+        if sys.platform.startswith("linux"):
+            kw = {"preexec_fn": _dies_with_us()}
     with slot():
         began = time.time()
         proc = subprocess.Popen([str(install.exe), *HEADLESS, *args], cwd=profile, env=env, stdin=subprocess.DEVNULL,
