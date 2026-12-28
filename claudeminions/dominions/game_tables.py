@@ -224,6 +224,16 @@ class Kind:
         return _named(self.values)
 
     @property
+    def stands_up(self) -> bool:
+        """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
+        return self.abilities.get("extralives", 0) > 0
+
+    @property
+    def endures(self) -> float:
+        """The health that has to be taken from it before it stays down."""
+        return self.health * (1 + self.stands_up)
+
+    @property
     def weapons(self) -> list[str]:
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
         ids = _read("10h", _units() + self.number * UNIT + WEAPONS_AT)
