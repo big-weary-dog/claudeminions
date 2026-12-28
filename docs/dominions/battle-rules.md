@@ -131,6 +131,7 @@ How far this is checked:
 - Once they have landed and strike, the order is gone, and with it the commanders: the log says "Removing flyatt order", and from then on they go for the
   closest enemy. In 163 of 168 logged fights with fliers the order was dropped, in 134 of them within 2,000 ticks of their first blow. Of 640 searches
   for a new foe after that, 25 ended at a commander. So they do not fly on to the next one, and a garrison with a chief left fights on.
+  Seen only for fliers sent at the commanders. The simulator takes the same for other targets, and for a whole mixed squad once one flier has landed: not checked.
 - Garrison soldiers turn on fliers that have landed.
 
 ## Independent commanders
