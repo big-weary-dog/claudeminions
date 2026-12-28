@@ -5,7 +5,7 @@ The god is given. Which valuable lands does he open that the army must leave, ho
 ## In short
 
 - **A god who can hardly be hurt opens the lands our armies leave**: knights, heavy horsemen, elephants, rich lands, trolls. The Dracolich won 98 of 100 such fights (75 against trolls, all the others), the Fire Dragon 70 alone and 94 with men. 40 heavy foot by themselves won 31, a nation's starting army 20.
-- **Over six months a strong god is worth about three more lands, a frail one with the army none.** The Fire Dragon ended with 3.3 more lands for Caelum and 2.9 for Jotunheim than the same god left at home. See [six months in a row](#six-months-in-a-row).
+- **Over six months the Fire Dragon is worth about three more lands, the Earth Serpent one to two, a frail god with the army none.** The Dragon ended with 3.3 more lands for Caelum and 2.9 for Jotunheim than when he stayed at home, and died in 15 of 96 games; the Serpent died in 50. See [six months in a row](#six-months-in-a-row).
 - **Send men with every god but the Dracolich.** 20 heavy foot in front raise the Solar Serpent from 53 to 72, the Great White Bull from 13 to 54, the Solar Eagle from 4 to 41, and far fewer gods die.
 - **Keep half of the men back.** A side leaves the field once it is down to about a quarter of its hit points, and the god leaves with it, however healthy. For the Fire Dragon 20 in front and 20 at the back won 22 ± 10 in 100 more than 40 in front. For the others it made no clear difference, and more Eagles died.
 - **Barbarians kill gods.** Alone 5 of 6 kinds never won and the Dracolich died in 13 of 16. Even behind 40 men only the Dracolich beat them in more than half of the fights.
@@ -35,7 +35,7 @@ Arrows cost at most 0.3 a volley, even the titan: **archers are no reason to sta
 - **Heals, but lances bite (Solar Serpent).** Alone against rich lands (81), elephants and light horse (75). With 20 to 40 men against heavy horse and trolls. Knights stay a coin toss that kills him one time in four or more.
 - **Big body, thin hide (Great White Bull).** Never alone. With 40 men: rich lands, trolls, heavy and light horse, 75 to 94. Knights and elephants kill him in four fights of ten or more, whatever is done.
 - **Frail flyer (Solar Eagle).** Behind 40 men, all in front: heavy horse and rich lands 81, trolls 75, and he dies in 4 of 100. Kept from knights and elephants.
-- **Frail with magic (Titan of the Forge).** Not in front. At the back and casting he never died in month 1, but over six months he did in 42 of 96 games, when the army in front of him lost. He added only 8 ± 10 wins in 100 without research. If he must fight, he holds a round first, or puts on a skin of stone or iron: deaths go from 39 in 100 to about 20, with three spells to 3. At home he found some sites, but no more lands; the smithy was not tried.
+- **Frail with magic (Titan of the Forge).** Not in front. At the back and casting he never died in month 1, but added only 8 ± 10 wins in 100 without research. If he must fight, he holds a round first, or puts on a skin of stone or iron: deaths go from 39 in 100 to about 20, with three spells to 3. Over six months two other titans, not he, were tried: at the back they died in 42 of 96 games, and looking for sites at home they won no lands. The smithy was not tried.
 
 ## Won and died
 
@@ -75,22 +75,22 @@ A nation's starting army beside the god is worth about as much as 20 heavy foot;
 
 Whole games of the usual bot without mercenaries, for Caelum and Jotunheim. Wounds and dead stay. Every line met the same recorded lands, 48 neighbourhoods a nation.
 
-Lands after month 6 compared with an awake god who stays at home:
+Lands after month 6 compared with an awake god who stays at home. In the first half of the games that is the same god, in the second half always the Fire Dragon, whose scales are the same or nearly so:
 
 | God, played as above | Caelum | Jotunheim | God died | Alive with a lasting wound |
 |---|---|---|---|---|
 | Fire Dragon | **+3.3 ± 0.6** | **+2.9 ± 0.5** | 15 of 96 | 48 |
 | Earth Serpent (210 health, armour 20, earth 2) | **+2.0 ± 0.6** | **+1.3 ± 0.5** | 50 of 96 | 16 |
-| Titan, at the back of the army (air 3; air, earth and nature 1) | -1.0 ± 0.4 | -0.2 ± 0.5 | 42 of 96 | 3 |
+| Titan, at the back of the army (Caelum: Annunaki of the Sky, air 3; Jotunheim: Keeper of the Bridge, air, earth and nature 1) | -1.0 ± 0.4 | -0.2 ± 0.5 | 42 of 96 | 3 |
 | Master Lich, behind the army (30 health, invulnerable 25, death 3) | -0.9 ± 0.5 | +0.2 ± 0.6 | 0, he comes back | 50 |
 
 Without a god Caelum had 5 lands by then and Jotunheim 7.
 
-- **What a strong god brings is time.** He goes in month 1, when our own armies still wait, and takes a land in most months after. The Fire Dragon did better in 88 of 96 games. His men cost no more gold than the bot's own armies lost without him.
-- **Few of his lands are closed to the army for good.** Of 217 lands he took for Caelum, the army alone was never 80% sure of 53 within the six months: mostly horsemen, and foot with bows. A further 30 it never even reached. For Jotunheim there was no land that its army reached and was never sure of, but 78 of 232 it did not reach.
+- **What a strong god brings is time.** He goes in month 1, when our own armies still wait, and takes a land in most months after. The Fire Dragon did better in 88 of 96 games. In gold for the dead that cost Caelum nothing extra (-32 ± 128), and Jotunheim about a fifth more than without him (+77 ± 64).
+- **Few of his lands are closed to the army for good.** Of 217 lands he took for Caelum, the army alone was never 80% sure of 53 within the six months: 19 had horsemen, 16 ordinary foot, 9 foot with many bows. A further 30 it never even reached. For Jotunheim there was no land that its army reached and was never sure of, but 78 of 232 it did not reach.
 - **The Fire Dragon may go on alone** when his men are gone: he won 45 of 53 such fights and died in 2. The Earth Serpent may not: he died in 22 of 111 fights alone, and in 11 of 183 beside men worth 300 gold.
 - **Going home for more men is not worth it for the Dragon.** Tried on 24 neighbourhoods a nation: with at least 300 gold of men at his side always, he died no less often (8 of 48 against 4) and took 1.6 ± 0.7 lands fewer. For the Serpent it is a choice: dead in 9 of 48 games instead of 24, for 1.7 ± 0.7 lands. He then gains hardly anything over staying at home.
-- **A frail god holds up the army that has to guard him.** He cannot go blind in month 1, and waits for men worth 600 gold after that, or dies with fewer. Leave him at home. A Titan who looks for sites in our lands found about one more in six months, and cost no lands (+0.2 ± 0.3).
+- **A frail god holds up the army that has to guard him.** He cannot go blind in month 1, and with few men he loses or dies. Leave him at home. A Titan who looks for sites in our lands found about one more in six months, and cost no lands (+0.2 ± 0.3).
 - **No god came through safely**, not even the Dragon: one death in six games, and a lasting wound in every second one. He still won 86 of 100 fights with an old wound; the Serpent won 64 and died in 30.
 
 **What an awake god costs.** 350 of the 800 design points of a god who sleeps through the first years, almost 9 steps of scales. Within six months these bought no land: the same Dragon asleep, with order, growth, luck and magic at 2, ended with 0.1 ± 0.4 lands more than the usual sleeping god. They did buy study: 1.5 levels of magic more than with the Dragon in the field. What growth, luck and magic bring in later years was not measured. The usual sleeping god of our test games buys only order 2 and production 2, and the awake ones here had just one step of production less.
