@@ -517,7 +517,7 @@ An army of the bot used to go one land a month (`marching=step`), although the g
 
 - Attacking at once and aiming bows at archers made no clear difference. The screen that guides suggest did harm.
 - At equal gold, a militia wall paid for with fewer infantry mostly did not pay: against 14 Heavy Cavalry, 32 infantry won 12 of 12, 24 behind 11 militia won 3 of 12. Against 9 Knights: 1 of 12 and 3 of 12. Adding militia to an unchanged army was not tested.
-- Flyers in several squads find several commanders. Against 74 garrisons, 40 Spire Horn Warriors won 0.66 in one squad, 0.83 in two, 0.86 in three; 23 of them 0.46, 0.60, 0.69. A fourth squad added nothing. No whole game has been played with `formation=shared`.
+- Flyers sent at the commanders win more in several squads: see [below](#flyers-in-several-squads).
 - **Javelin men who throw from beside a line that attacks at once are not worth an option.** They won more in staged fights against barbarians and tribes, but at the size the bot really sends such fights are won anyway, and no whole game was played. The code is not in the bot; it is kept in commit 4d48c73 (pull request 15). Armies that the bot had sent, with javelin men and fewer than 6 archers, were staged again at 65% of their size, so that fights were close: 208 armies, each against another garrison, 4,200 fights.
 
   | Orders | Won | Gold of the dead |
@@ -555,6 +555,27 @@ An army of the bot used to go one land a month (`marching=step`), although the g
   Seen in the logs: holding puts off the first blow by about 0.7 of a round. The arrows and dead before it are nearly the same, and so is who strikes more just after it. So holding costs next to nothing. Guessed: it changes when the fight begins and little else; mounted archers are the exception because every round before contact is one in which only they do harm.
 - In 24 recorded games, 35% of the attacks on barbarians and tribes had five or more javelin men. Of these, 91% were won already.
 - Searching for a better way to stand does not help yet. In 77 match-ups in the real game the usual way won 52% and the found one 50% (-2 points, give or take 10), where the model had promised +17.
+
+### Flyers in several squads
+
+The bot sends flyers at the commanders in up to 3 squads for each captain, 5 men each at least, and only as many as he leads without strain. Where the commanders stand in front of their men, which is only known of Barbarians, they go in one (`unit_roles.LED_FROM_THE_FRONT`).
+
+Staged in pairs, the same army against the same garrison, in one squad and in several. Armies that the bot had sent in recorded games (Caelum, and Pangaea with Harpies), garrisons from such games, up to twice as many so that one squad won 30 to 80%. Independents stood where the game puts them, a stage that is not in the repository yet (pull request 54). Margins 95%.
+
+| Fights | Pairs | Won in one squad | In several | Difference, points | Gold of our dead |
+|---|---|---|---|---|---|
+| First round, without Barbarians | 1,036 | 61% | 69% | +8.6 ± 3.5 | -28 ± 15 |
+| **Fresh ones, without Barbarians, to confirm** | 500 | 61% | 74% | **+12.4 ± 4.6** | **-34 ± 21** |
+| First round, Barbarians | 164 | 9% | 7% | -1.2 ± 5.3 | +23 ± 19 |
+| Fresh ones, Barbarians, at even odds | 600 | 53% | 54% | +0.8 ± 4.8 | +19 ± 14 |
+
+- **Why:** a squad lands on one commander, then its order is gone and it fights [whoever is closest](../dominions/battle-rules.md#fliers). In one squad, the first commander was dead by round 3 in 83 of 100 fights, each other one by round 5 in 48. Others escape more often the further to the side they stand, the more men they have, and the fewer flyers come.
+- With all commanders dead by round 5 the fight was won in 97 of 100, otherwise in 32. Several squads make that happen in 57 of 100 instead of 44 (first round, without Barbarians).
+- **Barbarians:** some commander was dead by round 3 in only 53 of 100 fights, in one squad or in several. So more squads bring nothing, and cost men. The rule set before asked for no kind of enemy to be worse. The exception was therefore made after the first round, and the 500 fresh pairs were fought to confirm it.
+- By nation, in the fresh pairs: Caelum +14.8 ± 5.2, Pangaea +6.4 ± 9.0, which is not clear.
+- The old stage, which had the commanders in the wrong places, had said more: 40 Spire Horn Warriors 0.66 in one squad, 0.83 in two, 0.86 in three. Those numbers no longer count. A fourth squad for one captain added nothing there, and was not tried again.
+- **The forecast does not count it yet.** It says the same chance for one squad and for several.
+- No whole games were played one way against the other. In three games of 12 months the 66 armies with 10 or more flyers fought in the squads and with the orders that the bot had written, and the four that met Barbarians did so in one squad.
 
 ## Matchups and forecasts
 
@@ -796,7 +817,8 @@ The last two rows take both runs with dominion together. All steps are of the sa
 |---|---|
 | 1,917 fights of armies of one sort | void as proof that the odds are off |
 | the first round of the 500 refused attacks (won 43%) | void, replaced by the table above |
-| rounds on javelins, holding or attacking, near or forward; the 960 on orders; fliers in several squads | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
+| rounds on javelins, holding or attacking, near or forward; the 960 on orders | the differences stand, for both sides of each comparison had the same stage. The shares won do not, and with more morale on our side a difference may be of another size |
+| fliers in several squads | void, replaced by [new fights](#flyers-in-several-squads) |
 | weights and forecasts fitted partly to staged fights (622, 3,773) | not checked again. Scores on recorded attacks are not touched |
 
 The tables behind the forecast come from recorded attacks, so the usual dominion is built into their level. It is not counted twice, though the forecast now asks whose dominion a land has: over the 463 recorded attacks made, with our dominion in 82% of the lands, the edge of the fight played through is 0.02 higher than before (0.04 higher with it, 0.06 lower without).
@@ -959,6 +981,7 @@ Spare versions removed from `claudeminions/bot/decisions/` that did not already 
 
 | Version | What it did | What was seen | Last commit |
 |---|---|---|---|
+| `credit=squads` | Better odds for many flyers, by the squads they make | Never judged in whole games. Drawn from the old stage | `240863b` |
 | `leading=bands` | Share big armies among captains (see [Expansion](#expansion)) | Never judged in whole games | `1aa7a69` |
 | `officers=winning` | Hire a captain before a mage when leaderless soldiers at home could likely win an unclaimed land | Never judged in whole games | `1aa7a69` |
 | `recruiting=hire` | Plan recruiting across all lands at once using `rules`'s soldier buyer | Never judged in whole games | `1aa7a69` |

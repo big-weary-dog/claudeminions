@@ -1,12 +1,9 @@
-"""Fliers sent at the commanders can go in several squads, and the odds can count that."""
-from collections import Counter
+"""Fliers sent at the commanders go in several squads."""
 from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.battles import quick_battle
-from claudeminions.battles.battle_forecast import TAUGHT
-from claudeminions.bot.decisions import formations, win_chances
+from claudeminions.bot.decisions import formations
 from claudeminions.bot.decisions.temperament import STEWARD, tuned
 from claudeminions.dominions import game_tables, plain_orders
 
@@ -19,20 +16,29 @@ HEAVY, ARCHER, FLYER, MAMMOTH, CREW = 40, 17, 131, 419, 4015
 LEADS = {n: next(k for k in range(1, 3000) if game_tables.kind(k).leads == n) for n in (50, 100, 150)}
 
 
-def month(army, leads=100, **parts):
+BARBARIAN, CHIEF = 139, 141
+
+
+def month(army, leads=100, foes=()):
     units = [SimpleNamespace(kind=k, number=i, rider=0) for i, k in enumerate(k for k, n in army.items() for _ in range(n))]
     beasts = [u.number for u in units if u.kind == MAMMOTH]
     units += [SimpleNamespace(kind=CREW, number=1000 + i, rider=n) for i, n in enumerate(beasts * 2)]
     c = SimpleNamespace(number=7, unit=SimpleNamespace(kind=LEADS[leads]))
-    m = SimpleNamespace(f=SimpleNamespace(army=lambda who: units), view=SimpleNamespace(holders={}), temper=tuned(STEWARD, parts),
+    m = SimpleNamespace(f=SimpleNamespace(army=lambda who: units), temper=tuned(STEWARD, {}),
+                        view=SimpleNamespace(averages={}, counted={}, reports={9: SimpleNamespace(scouted=SimpleNamespace(kinds=foes, units=40))}),
                         dials=SimpleNamespace(shape="line"), dice=SimpleNamespace(choice=lambda lot: lot[0]))
     return m, c
 
 
-def stand(army, leads=100, version="shared"):
-    m, c = month(army, leads, formation=version)
-    groups, *plans, _ = formations.FORMATION(m, c)
+def stand(army, leads=100, foes=(HEAVY,)):
+    m, c = month(army, leads, foes)
+    groups, *plans, _ = formations.FORMATION(m, c, 9)
     return groups["groups"], plans
+
+
+def together(army, leads=100):
+    """With the fliers in one squad, as against those whose commander stands in front."""
+    return stand(army, leads, (BARBARIAN, CHIEF))
 
 
 def fliers(plans):
@@ -45,7 +51,7 @@ def fliers(plans):
     ({FLYER: 40, HEAVY: 20, ARCHER: 10}, 150, 2), ({FLYER: 28, MAMMOTH: 3}, 100, 2)])
 def test_fliers_take_only_places_that_are_left(army, leads, squads):
     groups, plans = stand(army, leads)
-    _, before = stand(army, leads, "sorted")
+    _, before = together(army, leads)
     assert len(fliers(plans)) == squads and len({p["squad"] for p in plans}) == len(plans)
     assert [p for p in plans if p not in fliers(plans)] == [p for p in before if p not in fliers(before)]
     assert {(p["order"], p["x"], p["formation"]) for p in fliers(plans)} == {(p["order"], p["x"], p["formation"]) for p in fliers(before)}
@@ -54,12 +60,18 @@ def test_fliers_take_only_places_that_are_left(army, leads, squads):
 
 @pytest.mark.parametrize("army", [{HEAVY: 40, ARCHER: 20}, {MAMMOTH: 6}, {MAMMOTH: 6, HEAVY: 20}, {HEAVY: 40, FLYER: 7}])
 def test_nobody_else_is_divided(army):
-    assert stand(army) == stand(army, version="sorted")
+    assert stand(army) == together(army)
 
 
-@pytest.mark.parametrize("version", ["sorted", "shared"])
-def test_the_crews_on_mammoths_are_no_archers(version):
-    groups, plans = stand({FLYER: 28, HEAVY: 12, MAMMOTH: 8}, version=version)
+def test_fliers_stay_together_where_the_commander_stands_in_front():
+    groups, plans = together({FLYER: 40})
+    assert len(fliers(plans)) == len(plans) == 1 and groups == {str(FLYER): plans[0]["squad"]}
+    assert len(fliers(stand({FLYER: 40}, foes=())[1])) == 3                                             # nobody has looked
+
+
+@pytest.mark.parametrize("draw", [stand, together])
+def test_the_crews_on_mammoths_are_no_archers(draw):
+    groups, plans = draw({FLYER: 28, HEAVY: 12, MAMMOTH: 8})
     assert str(CREW) not in groups and not any(p["order"] == "fire" for p in plans)
     assert {x for s in groups.values() for x in (s if isinstance(s, list) else [s])} == {p["squad"] for p in plans}
 
@@ -80,24 +92,3 @@ def test_a_list_of_squads_shares_soldiers_out_evenly_and_horses_go_along():
     for wrong in ([], [0, 5], "2", [True]):
         with pytest.raises(plain_orders.BadAction):
             plain_orders._arrange(d, 7, {"1": wrong})
-
-
-def credit(army, leads=100, captains=1, holder=0, version="squads"):
-    m, _ = month(army, leads, credit=version)
-    m.view.holders[9] = holder
-    us = SimpleNamespace(line=quick_battle.drawn(Counter(army), {LEADS[leads]: captains} if captains else {}))
-    return win_chances.CREDIT(m, us, SimpleNamespace(land=9), TAUGHT.curve)
-
-
-def test_the_odds_grow_with_the_squads_that_fliers_make():
-    two, three = credit({FLYER: 40}, 50), credit({FLYER: 40})
-    assert 1 < two < three
-    p, q = (TAUGHT.curve.chance(x, men=40) for x in (0.8, 0.8 * three))
-    assert q / (1 - q) == pytest.approx(p / (1 - p) * 2.718281828 ** win_chances.SQUADS[3])
-    assert credit({FLYER: 40}, 50, captains=2) == three
-    assert credit({FLYER: 25, ARCHER: 20}) == two and credit({FLYER: 25, ARCHER: 20}, 50) == 1        # the archers take a place
-
-
-@pytest.mark.parametrize("more", [{"army": {FLYER: 19}}, {"army": {FLYER: 19, ARCHER: 20}}, {"army": {FLYER: 40, HEAVY: 5}}, {"army": {MAMMOTH: 30}}, {"holder": 71}, {"captains": 0}, {"version": "none"}])
-def test_nobody_else_gets_better_odds(more):
-    assert credit(**{"army": {FLYER: 40}, **more}) == 1
