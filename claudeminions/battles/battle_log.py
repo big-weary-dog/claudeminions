@@ -128,6 +128,8 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
     for b, ids in zip(out, seen):
         match = [units for units in lists if units[0] == b.province and {u.owner for u in units[1]} <= {*b.sides, 0}
                  and {u.owner for u in units[1]} & set(b.sides)]
+        if len(match) > 1:                                      # two battles in this land: the list with both sides of this one
+            match = [units for units in match if {u.owner for u in units[1]} >= set(b.sides)]
         b.guards = _guards(b, match[0] if len(match) == 1 else None)
         if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
             _from_turn(b, ids, match[0], kinds)

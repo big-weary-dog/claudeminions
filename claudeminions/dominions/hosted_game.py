@@ -257,7 +257,7 @@ class Match:
         if run.code != 0 or state.read_bytes() == before or ENDED in run.log:
             out.ended = "The game is over." if ENDED in run.log else f"The game stopped: {last_words(run)}"
             return out
-        seen: list[Battle] = []
+        found: dict[int, Battle] = {}                           # by its place in the log: a land can see two battles in a month
         for n, orders in given.items():
             ours = {(c.name, str(c.unit.province)) for c in orders.commanders}
             out.refused[n] = re.findall(r"illegal (?:unit|com): .+", run.log) + [
@@ -268,8 +268,10 @@ class Match:
                                                if c.name == name and game_tables.kind(c.unit.kind).name == kind)})
             if not self.turn_file(n).exists():                  # wiped out this month
                 continue
-            seen += [b for b in read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)
-                     if n in b.sides and b.province not in {s.province for s in seen}]
+            for i, b in enumerate(read_battles(run.log, self.ground.names, self.turn_file(n).read_bytes(), self.kinds)):
+                if n in b.sides:
+                    found.setdefault(i, b)
+        seen = [found[i] for i in sorted(found)]
         if replays:
             attach(seen, reel[0] if reel else None)
         out.everywhere = seen
