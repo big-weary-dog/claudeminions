@@ -32,6 +32,7 @@ def test_a_mine_adds_its_resources_whatever_the_scales_and_the_unrest():
     assert land_production.iron(realm({1: land(sites=(GREAT_IRON_MINE,))}), 1) == 250
     assert land_production.iron(realm({1: land(sites=(GREAT_IRON_MINE,), unrest=100, scales={"sloth": 2})}), 1) == 35 + 150
     assert land_production.iron(realm({1: land(sites=(IRON_THRONE,), throne=2)}), 1) == 100             # only for whoever claimed it
+    assert land_production.iron(realm({1: land(sites=(IRON_THRONE, GREAT_IRON_MINE), throne=2)}), 1) == 250      # which does not hide the mine
 
 
 def test_an_ice_fort_draws_more_the_colder_it_is():

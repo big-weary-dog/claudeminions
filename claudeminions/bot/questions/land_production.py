@@ -30,7 +30,8 @@ def iron(view, province: int, unknown: float = 0) -> float:
     now = view.reports[province]
     ground = int((now.resources or unknown) * (100 - 3 * scale(view, province, "turmoil")) / 100)
     ground = int(ground * (100 - 15 * scale(view, province, "sloth")) / 100)
-    return int(ground * 100 / (100 + (now.unrest or 0))) + sum(game_tables.site(s).arms for s in now.sites if not now.throne)
+    sites = [game_tables.site(s) for s in now.sites]
+    return int(ground * 100 / (100 + (now.unrest or 0))) + sum(s.arms for s in sites if not s.throne)        # a throne gives only to its claimer
 
 
 def share(view, fort: int, land: int) -> int:
