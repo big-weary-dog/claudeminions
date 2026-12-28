@@ -75,6 +75,8 @@ piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Ki
   every place can be met whatever the reach, and the arms count with the armour of the chest (log-likelihood -2089 against -2207). Only one row
   speaks for the limit: the Jotun Spearman, 0.13 seen and 0.07 without it. `battles/duels.py` goes without, the simulator still has it.
 - A blow at an arm or leg takes at most half of the full health.
+- A cut to the head that takes half of the full health or more beheads: it kills whatever health is left. In the logs 7 men died with 5 to 9 health left, all by a
+  Broad Sword.
 - The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100.
 - A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows 16 become 12. One already
   damaged breaks 1 time in 4 when it is damaged again. A weapon that can cut does half more damage to shields, a blunt one a quarter, with every blow, even
@@ -95,6 +97,8 @@ How far this is checked:
   reads it (`tired`), but only on Windows, and no recording is kept.
 
 - Who tramples walks over each man in his square 1.6 to 2.4 times a round, and strikes himself about every second round (31 staged duels).
+- Rage (`berserk`), from the manual: once wounded, whoever passes a check of his morale against 12 adds the number to strength and attack and loses it in defence.
+  With it the kills of Gigantes fit the logs (30 staged fights). It also costs encumbrance; how much is not known.
 - Poison: a hoplite of 11 health hit for 6 by a coral spear died of exactly 5 more within four rounds. This one case could be read cleanly.
 
 ## What the simulator keeps to

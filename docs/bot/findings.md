@@ -611,30 +611,39 @@ Where the model misreads (won / foretold, true armies, gap over two standard err
 - Ours underrated: Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82.
 - Garrisons underrated: Bloodhenge Druid 59/84, six leaders or more 23/52. Overrated: Woodsman 98/89, Bear Tribe 92/85.
 
-### One full square against another: right for men, wrong for giants against shields
+### One full square against another: right on average, too often wrong for a single pair
 
-`battles/duels.py` works out a melee between two full squares from the rules of a blow. It was held against 160 staged fights of the real game, each with
-two duels side by side, nobody running: 20 pairs of types, 311 of 320 duels counted. What counts as right was written down before. Afterwards four
-rules were corrected from the logs of the same fights, so the second column is no fresh test, least of all for trampling.
+`battles/duels.py` works out a melee between two full squares from the rules of a blow. **It failed its fresh test and is used nowhere.** The marks were
+written down before the fights, nothing was changed after them. 26 of 30 staged fights came about, 51 duels counted, 12 pairs drawn by lot from types
+not used before, five of them giants against men with shields:
 
-| | As first written | Corrected, same fights |
-|---|---|---|
-| Squares: wins of the first, 97 seen | 90.6 said, passed | 87.8 said, passed |
-| Squares: all 20 pairs together (chi square, at most 31) | 58.8, **failed** | 48.0, **failed** |
-| Squares: length of the fight | 1.08 times, 16 of 20 within a quarter, passed | 1.02 times, 17 of 20, passed |
-| Kinds of fighter off by more than 2 errors | trampling too weak, poison too strong, **failed** | the same, trampling less so, **failed** |
-| Pairs said at 80% or surer | squares: none; one against one 51 of 55, passed | 32 of 32; 47 of 50, passed |
-| One against one: length within a quarter | 11 of 20 where 15 were asked, **failed** | 12 of 20, **failed** |
+| Mark | Seen | Said | |
+|---|---|---|---|
+| Wins of the first over all pairs | 31 | 32.1 | passed |
+| The 12 pairs together (chi square, at most 21.0) | 31.1 | | **failed** |
+| Giants against shields: wins; kills | 15; 49 | 12.7; 44.8 | passed |
+| All others: kills | 125 | 107.8 | passed, 1.7 errors too many seen |
+| Length: overall within 10%; within a quarter for 9 of 12 | 1.15 times; 8 | | **failed** |
 
-- Between types on foot of about equal size, the kills per strike are right round by round over the first eight rounds (0.05, 0.09, 0.13, 0.14 seen;
-  0.04, 0.09, 0.13, 0.15 said; 2,160 strikes).
-- **Giants three or more sizes larger kill men with shields about twice as often as said** (Hirdman against Temple Guard 0.41 a strike for 0.22, Ulfhedin
-  against Coral Guard 0.55 for 0.30, Gigante against Hoplite 0.52 for 0.38). Against men without shields they are right. The cause was not found. It is
-  not the damage, which the log prints; nor do large attackers get past shields more often in 970 strikes of other logs. Broken shields, which the
-  duel leaves out, are too small a thing.
-- Still far off: Ulfhedin against Coral Guard (won 1.00, said 0.42), Knight against Temple Guard (0.82, 0.47), Mammoth against Hirdman (0.90, 0.53),
-  Atlantian Light Infantry against Heavy Infantry (0.27, 0.61), Hoplite against Gigante (0.00, 0.26).
-- Not in the duel: broken shields, rage, fear, paralysis, poisonous armour, hurt from a fall.
+- So few duels a pair make chi square rough, but by lot from the chances said, a spread so wide comes up about once in 700 times.
+- Nearly half of it is one pair: Imperial City Guard against Chief, a wolf rider (won 0 of 4, said 0.78; 3 kills in 45 strikes at the rider, said 0.23 a strike).
+  The cause was not found. Next: Gileadite against Slave of Belphegor (1 of 5, said 0.71), Fomorian Warrior against Man at Arms (4 of 5, said 0.36).
+- Riders were already underrated in the older fights: Knight against Temple Guard 0.82 for 0.47, Heavy Cavalry against Barbarian 0.91 for 0.78.
+
+Before that, 160 fights with 311 duels of 20 other pairs, from which the rules were corrected, so this is no fresh test. Squares: 97 won, 88.4 said; chi
+square 44.4 where 31 is the most, **failed**; length 1.04 times, 16 of 20 within a quarter. Trampling is said too weak and poison too strong, both by 2.7
+errors. Pairs said at 80% or surer: 32 of 32 squares and 47 of 50 one against one went as said. One against one the length was within a quarter for only 13
+of 20 pairs, 15 were asked. Still far off: Ulfhedin against Coral Guard, Knight against Temple Guard, Mammoth against Hirdman, Atlantian Light Infantry
+against Heavy Infantry.
+
+**Giants do not kill men with shields twice as often as said,** as it first seemed. 30 fights with one thing changed at a time (shield, parry, size of the giant,
+formation) showed two causes:
+
+- Rage was missing: Gigantes killed Hoplites 1.25 times too often in every arm; with it they are right.
+- For the Hirdman it was mostly chance: the pair had been picked as the worst. In new fights he killed Temple Guards 24 times in 93 strikes, said 0.24 a strike.
+- The size of the giant made no difference.
+
+Not in the duel: broken shields, fear, paralysis, poisonous armour, hurt from a fall, what rage costs in encumbrance.
 
 ## Two doubts
 

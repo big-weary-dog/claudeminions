@@ -7,7 +7,7 @@
 Both sides are given by what they are like (`Fighter`) and not by their type, so a blessing or a wound is another `Fighter`. Nothing is drawn
 by lot: the chances of every state are carried from blow to blow. The state is how many stand on each side and how the health of one
 of them is spread; that two men on a square share the wounds of their side by chance is the one simplification. One against one has none.
-How far it agrees with the game, and where it does not (giants against shields), is in docs/bot/findings.md.
+It is right on average but too often wrong for a single pair: it failed its fresh test, see docs/bot/findings.md.
 The rules of a blow are in docs/dominions/battle-rules.md. Nobody runs here: courage is a matter of the whole squad.
 """
 from __future__ import annotations
