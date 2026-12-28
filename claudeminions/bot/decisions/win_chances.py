@@ -1,15 +1,12 @@
 """Which forecast this player goes by, and what it says about the lands in reach. questions/fight_outcome.py works out the fights."""
 from __future__ import annotations
 
-import math
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
-from ...battles import unit_roles
 from ...battles.battle_forecast import FORECASTS, Curve, Forecast
-from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import fight_outcome
 from ..questions.fight_outcome import Army
@@ -57,32 +54,6 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
     FORECAST.version(_name)(_asks(_by))
 
 
-CREDIT = Part("credit", "how much better the odds are because of how our soldiers will stand, which no forecast knows", scores="Odds, real attacks")
-# By how much the logarithm of won against lost grows with 2 and 3 squads of fliers, all else being the same. 10,600 staged fights of 21 armies
-# against 158 garrisons say 0.53 +- 0.08 and 0.87 +- 0.09 next to `taught`; this is less on purpose, for the garrisons were known to a man there.
-# Most of it comes from garrisons with 25 or more men to a leader (1.0 and 1.5, others 0.2 and 0.45), but those held back show little of that.
-SQUADS = {2: 0.35, 3: 0.6}
-ENOUGH = 20                     # men. Nobody has staged it with fewer
-
-
-@CREDIT.version("none")
-def as_it_is(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
-    return 1.0
-
-
-@CREDIT.version("squads")
-def squads(m: Month, us: Army, foe: Foe, curve: Curve) -> float:
-    """More for fliers who go for the commanders of independents, alone or beside archers, by the squads that `formation=shared` makes of them.
-    This does not look whether that version is on. The men count as shared out evenly among the captains."""
-    men, heads = [g for g in us.line if not g.chief], [g for g in us.line if g.chief]
-    roles = {unit_roles.role(g.kind) for g in men}
-    count, captains = sum(g.count for g in men if unit_roles.role(g.kind) == "fly"), sum(g.count for g in heads)
-    if (m.view.holders.get(foe.land) or 0) > 4 or not captains or count < ENOUGH or not roles <= {"fly", "shoot"}:
-        return 1.0
-    n = sum(g.count * unit_roles.shares(count / captains, unit_roles.easy(game_tables.kind(g.kind).leads) - len(roles) + 1) for g in heads)
-    return math.exp(SQUADS.get(min(n, max(SQUADS)), 0) / curve.steep)
-
-
 def care(m: Month, t: Target) -> float:
     """How much better the odds must be because nobody has looked."""
     return 1 if t.sure else m.dials.unseen_care
@@ -98,7 +69,6 @@ def against(m: Month, us: Army, foe: Foe) -> Target:
     n, now = foe.land, m.view.reports.get(foe.land)
     looked = bool(now and now.scouted) or n in m.view.counted
     guess = FORECAST(m, us, foe)
-    guess = guess._replace(odds=guess.odds * CREDIT(m, us, foe, guess.curve))
     units = round(getattr(guess.curve, "units", foe.units))
     return Target(n, units, *guess, m.view.holders.get(n), looked or str(n) in m.guard, bool(now and now.throne))
 
