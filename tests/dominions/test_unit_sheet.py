@@ -25,3 +25,12 @@ def test_armour_by_place_and_what_blows_cost(number, covered, tiring):
 
 def test_what_has_no_encumbrance_of_its_own_never_tires():
     assert game_tables.kind(40).burden and any(k.burden and not k.tiring for k in map(game_tables.kind, range(1, 3000)))
+
+
+@pytest.mark.parametrize("ritual, takes, refuses", [
+    ("Herd of Moose", (80, 78), (57, 76)), ("Pride of Lions", (76, 67), (57, 80)), ("Herd of Elephants", (20, 76), (57, 80)),
+    ("Sloth of Bears", (12, 80), (32, 57)), ("Summon Animals", (57, 80), ())])
+def test_a_ritual_of_one_part_of_the_world_is_only_for_its_nations(ritual, takes, refuses):
+    """By region, by name, or for all. Moose and lions were tried in the game with Jotunheim (80), Machaka (76) and Man (57)."""
+    s = next(s for s in game_tables.spells() if s.name == ritual and s.school)
+    assert all(s.open_to(n) for n in takes) and not any(s.open_to(n) for n in refuses)
