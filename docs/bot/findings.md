@@ -611,6 +611,32 @@ Where the model misreads (won / foretold, true armies, gap over two standard err
 - Ours underrated: Gileadite 93/78, Knight of Man 89/76, Warden of Avalon 95/82.
 - Garrisons underrated: Bloodhenge Druid 59/84, six leaders or more 23/52. Overrated: Woodsman 98/89, Bear Tribe 92/85.
 
+### One full square against another, by the rules of a blow: tried and dropped
+
+The idea: work out exactly how a full square of one type fares in melee against one of another, and build the forecast from that. **It failed its fresh test and was
+no better than today's forecast on the same fights.** The code is not in the project; it is kept in commit 346ed10, in the history of pull request 75.
+
+The marks were written down before the fights, and nothing was changed after the fresh ones:
+
+| | 20 pairs, 212 squares, rules corrected on them | 12 fresh pairs, 51 squares |
+|---|---|---|
+| Wins of the first, seen and said | 97, 88.4 | 31, 32.1 |
+| All pairs together, chi square | 44.4, at most 31: **failed** | 31.1, at most 21: **failed** |
+| Length of the fight | 1.04 times | 1.15 times, at most 1.10: **failed** |
+| Log-likelihood: duel | -117.4 | -37.2 |
+| Today's forecast (three versions) | -122.0 to -124.6 | -37.9 to -38.6 |
+| A coin | -146.9 | -35.4 |
+
+So it is right on average and too often wrong for a single pair, as today's forecast is. On the fresh pairs neither beats a coin.
+
+- **Riders do better than both say.** In 35 squares of men on foot against riders, tramplers left out, the riders won 31; the duel says 22.6, today's forecast 19 to 21. Blows at a
+  rider miss more often than his defence says ([measured](../dominions/battle-rules.md#where-a-blow-lands)). That explains most of the duel's error, but only about 2 of
+  the 11 wins today's forecast is short; the rest was not found. It is not put into the forecast: no known rule of the game stands behind it, and in the
+  attacks that the bot really chose [riders show no clear error](#is-the-stated-chance-honest).
+- Mammoths kill faster than the duel says: they won 20 of 21 squares, said 14.8. The cause was not found.
+- **Withdrawn: that giants kill men with shields twice as often as the rules say.** 30 fights with one thing changed at a time showed two causes: rage was missing (Gigantes),
+  and the other pair had been picked as the worst and was mostly chance (Hirdman against Temple Guard, 24 kills in 93 new strikes, said 0.24 a strike).
+
 ## Two doubts
 
 Who stands there, and who wins if we know that, are separate questions.

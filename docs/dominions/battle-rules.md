@@ -69,16 +69,28 @@ damage only for blows that land on a shield (`hitunit2: shielddmg`).
 From the manual ("Hit locations", "Hitting mounted units", "Limb cap"); the armour of each place is in the game's table of armour, which gives for every
 piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Kind.cover_by_place` reads it.
 
-- Chest 50, arms 20, legs 20, head 10 in a hundred. From somebody two sizes larger, or on a mount so much larger: head 20, legs 10.
+Each rule says whether it was measured or is only from the manual.
+
+- Chest 50, arms 20, legs 20, head 10 in a hundred. From somebody two sizes larger, or on a mount so much larger: head 20, legs 10. (Manual only: the log does
+  not say where a blow lands.)
 - Size and length of the weapon, 1 more from size 6 on, are its reach. The head needs a reach of the foe's size, the chest 1 less, the arms 2 less.
-- A blow at an arm or leg takes at most half of the full health.
-- The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100.
-- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. The log shows 16 become 12. One already
+  (Manual.) **The logs speak against this limit.** `nextw ..., q N` in the log is the damage of the blow before it. How many of 6,300 such blows did harm, about 3,600
+  of them at men with uneven armour, fits at log-likelihood -2207 with the limit and -2116 without; -2089 if the arms also count with the armour of the chest. Only one
+  row speaks for the limit: the Jotun Spearman, 0.13 of the blows at him did harm and 0.07 are said without it. The simulator still has it.
+- A blow at an arm or leg takes at most half of the full health. (Manual only.)
+- A cut to the head can behead, which kills whatever health is left. (Seen: 7 men died with 5 to 9 health left, all by a Broad Sword.) That it takes half of the
+  full health is a guess that fits them.
+- The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100. (Manual only.)
+- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. (Manual; the log shows 16 become 12.) One already
   damaged breaks 1 time in 4 when it is damaged again. A weapon that can cut does half more damage to shields, a blunt one a quarter, with every blow, even
   if it can also stab. Measured on 45,438 hits at shields: weapons that stab and cut do 39.9 on average, where half more is 40.3 and a sort drawn for each
   blow would be 33.6.
-- At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
+- (Manual, and roughly seen.) At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
   25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
+- **A rider is harder to hit than his defence says, by about 3.** (Measured. Not in the manual; what rule it is, is not known.) It shows in how many blows meet the shield, which
+  depends on defence and not on armour: 10,354 blows at 14 mounted types in 3,894 logs fit best with 3 more, where 54,717 blows at 35 types on foot, reckoned
+  the same way, fit with none. Longer weapons are not the reason. How crowded a rider is was assumed, not measured: it moves the 3 by a point or so either
+  way. Nor is it the same for all: Horse Tribe Cavalry and Red Guard fit 3 to 4, Black Knights none.
 
 How far this is checked:
 
@@ -86,10 +98,18 @@ How far this is checked:
   types compared. It too lets what has no encumbrance of its own never tire. The armour of shields agrees with the logs.
 - All rules of a blow together: men on foot lose 0.96 +- 0.05 times the health per blow that they lose in the logs (390 fights, 14,770 blows, only rounds
   without shots or trampling, before anybody ran).
-- NOT CHECKED: that blows go by place and not by one average. Both fit the logs equally well; only for the most uneven armour (chest 6 or more above the
-  limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of 0.16. The log does not say where a blow lands.
+- NOT CHECKED: that blows go by place and not by one average. Without the reach limit both fit the damage of single blows equally well (-2089, above), and the losses of
+  whole fights too; only for the most uneven armour (chest 6 or more above the limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of
+  0.16. The log does not say where a blow lands.
 - NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
   reads it (`tired`), but only on Windows, and no recording is kept.
+
+## Rage, poison and trampling
+
+- Who tramples walks over each man in his square 1.6 to 2.4 times a round, and strikes himself about every second round. (Measured, 31 staged duels.)
+- Rage (`berserk`): once wounded, whoever passes a check of his morale against 12 adds the number to strength and attack and loses it in defence. (Manual. With it the
+  kills of Gigantes fit 30 staged fights, without it the game shows 1.25 times the kills reckoned.) It also costs encumbrance; how much is not known.
+- Poison does its damage bit by bit after the blow. (Seen once cleanly: a hoplite of 11 health, hit for 6 by a coral spear, died of exactly 5 more within four rounds.)
 
 ## What the simulator keeps to
 
