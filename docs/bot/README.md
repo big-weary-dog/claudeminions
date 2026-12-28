@@ -7,7 +7,7 @@ A Python player for Dominions 6. It runs without the game's window: it reads its
 1. **Read.** `claudeminions/dominions/month_view.py` builds a `View`: only what a person at the screen could know ([what a player has](../dominions/turn-checklist.md)).
 2. **Ask.** [Questions](modules.md#questions) answer plain things about that view: who stands there, how far an army gets, whether we would win.
 3. **Decide.** [Decisions](modules.md#decisions) choose, one module each, by those answers and by the bot's temperament.
-4. **Order.** `claudeminions/bot/bot_player.py` runs the decisions in a fixed order: garrisons, research, talk, prophets and thrones, mercenaries, leaders, buildings, magic, attacks, the prophet of month 1, idle commanders, recruiting. Every order goes through `Month.do`.
+4. **Order.** `claudeminions/bot/bot_player.py` runs the decisions in a fixed order: garrisons, research, talk, prophets and thrones, mercenaries, leaders, merging small armies, buildings, magic, attacks, the prophet of month 1, idle commanders, recruiting. Every order goes through `Month.do`.
 5. **Learn.** After the month is hosted, the bot reads the battles and remembers who stood where and who beat whom.
 
 ```
