@@ -143,6 +143,7 @@ def rule_of(args) -> dict:
 
 def differ(a: dict, b: dict) -> set[str]:
     """What two set-ups do not have in common."""
+    a, b = ({**measured_game.STANDARD, **x} for x in (a, b))
     return {k for k in a | b if setting(tuned(STEWARD, a), k) != setting(tuned(STEWARD, b), k)}
 
 

@@ -24,7 +24,7 @@ def whole(games: list[dict]) -> list[dict]:
 def current(games: list[dict]) -> str:
     """The newest run of a full year that was played with today's settings."""
     runs = [g for g in whole(games) if not g.get("mixed")]                  # two versions in one game say how they compare, not how good one is
-    now = vars(STEWARD) | vars(STEWARD.dials) | {k: part.usual for k, part in PARTS.items()} | STEWARD.parts
+    now = vars(STEWARD) | vars(STEWARD.dials) | {k: part.usual for k, part in PARTS.items()} | STEWARD.parts | measured_game.STANDARD
     fits = [g["tag"] for g in runs if g["dials"] and all(now.get(k) == v for k, v in g["dials"].items())]
     return fits[-1] if fits else next((g["tag"] for g in reversed(runs)), "")
 
