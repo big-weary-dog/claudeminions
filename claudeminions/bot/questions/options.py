@@ -95,7 +95,7 @@ def _here(view, c, name: str) -> str:
     if name == "become prophet" and c.name == view.gods.get(f.nation):
         return "is your god"
     if name == "become prophet" and any(f.levels(x).get("holy", 0) >= 3 and not game_tables.kind(x.unit.kind).priest for x in f.commanders):
-        return "cannot, you have a prophet"
+        return "cannot, you have a prophet or mourn one"      # the file has some of the dead, but not since when
     if name == "sacrifice" and not f.carried(c).get("blood"):
         return "carries no blood slaves"
     if name.startswith("build"):
