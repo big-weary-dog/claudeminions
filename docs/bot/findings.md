@@ -641,7 +641,9 @@ Small parties, chosen by the bot in the same way: under 10 men, said 68% and won
 
 ### For whom the stated chance is wrong
 
-5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The garrisons are those the bot reckoned with. The worst of each kind with 60 attacks or more:
+5,181 attacks on independents by Caelum and Jotunheim, 120 starts, all later than those the forecast learned from, by [the table of said against won](measures.md#for-whom-the-chance-is-wrong), 28 December. The worst of each kind with 60 attacks or more:
+
+**What was asked:** the forecast of today, in which a captain can fall, about the garrison as the bot reckoned it that month, with the doubt that it adds to scouts' numbers (typically 7% more men). Before a captain could fall it said 92.6% of the Thrymshirdings below, not 93.6%. The attacks came from saved turns, given to the module directly. The command reads only recorded games and rebuilds garrisons without the doubt, so it does not give these numbers.
 
 | Attacks | Fights | Said | Won | Gap in points |
 |---|---|---|---|---|

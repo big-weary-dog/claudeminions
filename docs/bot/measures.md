@@ -32,6 +32,7 @@ python scripts/score_parts.py --said known --garrison true --fights 2000   anoth
 An average that fits can hide a type that is always marked down. So this sorts the same attacks by our main type of soldier (the one with most of the gold), the size of our army in heads and in health (beasts and crews included, leaders not), the garrison's main type, nation, nation against garrison, and nation with the chance said.
 
 - Within each, those come first whose gap is greatest **beyond its margin**. The margin is two standard errors by start, and never less than dice would give. `!`: beyond it.
+- Every chance is reckoned anew with today's code, not read from the record. The garrison is the one scouts let the bot expect, **without the doubt that the live bot adds to it** (`glance`), so the gaps are not exactly the live bot's: it says a little less.
 - Under 30 attacks or 5 starts it judges nothing, and only names who is missing. **Read that line too**: a type nobody has fought with is one the forecast knows nothing about.
 - Many lines are looked at, so some are beyond their margin by luck. The table says about how many. One that stands out is a lead, to be tested on other attacks.
 - `taught` learned from the older games. There its gaps are flattered, above all by type and by nation. Attacks played since are the honest test.
