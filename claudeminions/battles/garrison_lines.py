@@ -4,7 +4,8 @@ The game gives each of their commanders one squad, side by side and close togeth
 of the battles of 120 whole games: the rules in `post` are right for 3,900 of 3,948 squads, and in 97 of 100 for the order. But whoever comes out of a
 map file stands anywhere, up to 19 squares off, with every commander in the middle at 0, 0. So a stage has to put them where they belong
 (`line_up`), which it writes into the state of a game that it made itself and throws away. Whoever comes out of a map file also has no life to spare,
-where a recruit of a type marked so has one at least: that is written there too (`spare_lives`). Nothing else may be changed like that.
+where a recruit of a type marked so has one at least: that is written there too (`spare_lives`). So is the experience of soldiers whom a fight wants
+older or younger than the stage made them (`set_experience`). Nothing else may be changed like that.
 """
 from __future__ import annotations
 
@@ -12,14 +13,14 @@ import random
 import re
 import struct
 from collections import Counter
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..dominions import game_tables
 from ..dominions.order_codes import BATTLE, FORMATIONS
 from ..dominions.order_file import AFTER_NAME, END, KIND, MASK, OWNER, RIDER, SQUAD, SQUADS, UNIT
-from ..dominions.special_orders import FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
+from ..dominions.special_orders import EXPERIENCE, FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
 from .unit_roles import LED_FROM_THE_FRONT
 
 ACROSS = 6                              # a commander stands at most so far to either side, every place as often as the others
@@ -131,6 +132,18 @@ def spare_lives(state: Path) -> None:
         kind = struct.unpack_from("<h", data, at + KIND)[0]
         if kind > 0 and game_tables.kind(kind).stands_up and not data[at + LIVES]:
             data[at + LIVES] = 1
+    state.write_bytes(bytes(data))
+
+
+def set_experience(state: Path, of: Mapping[tuple[int, int], int | Mapping[int, int]]) -> None:
+    """Gives the units of a (land, owner) in *state* this much experience, commanders too: one number for all of them, or by type, and then other types
+    keep what they have."""
+    data = bytearray(state.read_bytes())
+    for at in _lists(bytes(data))[0].values():
+        kind, _, land = struct.unpack_from("<3h", data, at + KIND)
+        side = of.get((land, struct.unpack_from("<h", data, at + OWNER)[0]))
+        if kind > 0 and side is not None and (value := side if isinstance(side, int) else side.get(kind)) is not None:
+            struct.pack_into("<h", data, at + EXPERIENCE, value)
     state.write_bytes(bytes(data))
 
 

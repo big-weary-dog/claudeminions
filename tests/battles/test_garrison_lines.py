@@ -5,7 +5,7 @@ import pytest
 
 from claudeminions.battles import garrison_lines as lines
 from claudeminions.dominions.order_file import AFTER_NAME, END, KIND, MASK, OWNER, RIDER, SQUAD, SQUADS, UNIT
-from claudeminions.dominions.special_orders import FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
+from claudeminions.dominions.special_orders import EXPERIENCE, FORMATION, PLACE_X, PLACE_Y, SQUAD_ORDER, STAND
 
 COMMANDER, PRIEST, CHIEF, BARBARIAN, MILITIA, ARCHER, HEAVY = 35, 240, 141, 139, 30, 33, 40
 
@@ -105,6 +105,15 @@ def test_those_who_stand_up_again_get_one_life_to_spare(tmp_path):
     after = file.read_bytes()
     spot = lines._lists(after)[0][501] + lines.LIVES
     assert [i for i, (a, b) in enumerate(zip(before, after)) if a != b] == [spot] and after[spot] == 1
+
+
+def test_experience_is_given_to_one_side_of_one_land_by_type(state):
+    before = state.read_bytes()
+    lines.set_experience(state, {(15, 0): {HEAVY: 30}, (16, 61): 7})
+    after, units = state.read_bytes(), lines._lists(state.read_bytes())[0]
+    got = {n: struct.unpack_from("<h", after, at + EXPERIENCE)[0] for n, at in units.items()}
+    assert got == {500: 0, **{501 + i: 30 for i in range(6)}, 600: 7, 601: 7}
+    assert {i for i, (a, b) in enumerate(zip(before, after)) if a != b} <= {at + EXPERIENCE + i for at in units.values() for i in (0, 1)}
 
 
 def test_a_file_without_the_lists_is_left_alone(tmp_path):

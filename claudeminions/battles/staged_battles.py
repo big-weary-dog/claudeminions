@@ -31,7 +31,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,6 +90,8 @@ class Fight:
     captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
     told: Callable | None = None                                        # (view, commander, land) -> None: sorts his men and orders them, in place of
                                                                         # what the squads on the left say. Squad i goes to captain i modulo their number
+    left_experience: int | Mapping[int, int] | None = None              # leaders too: one number, or by type. None is what the stage gives everybody
+    right_experience: int | Mapping[int, int] | None = None
 
     def __post_init__(self) -> None:
         if self.wild and len(self.right) > (room := HEAD * max(1, len(self.chiefs))):
@@ -276,6 +278,10 @@ class Stage:
         astray = set()                                                  # lands where some independents could not be put in their places
         if any(game_tables.kind(s.kind).stands_up for _, f in places for s in f.left + f.right):
             garrison_lines.spare_lives(match.save_folder / "ftherlnd")
+        veterans = {(land, owner): xp for (a, b), f in places
+                    for land, owner, xp in ((a, LEFT, f.left_experience), (b, 0 if f.wild else RIGHT, f.right_experience)) if xp is not None}
+        if veterans:
+            garrison_lines.set_experience(match.save_folder / "ftherlnd", veterans)
         if wait:
             placed = garrison_lines.line_up(match.save_folder / "ftherlnd", {b for (_, b), _ in places}, random.Random())
             astray = {b for b, n in squads.items() if placed[b] != n}
