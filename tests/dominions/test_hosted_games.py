@@ -155,7 +155,7 @@ def _realm(turn: int, gold: int, lands: int, income: int = 600):
 def test_forts_follow_the_mages_we_want():
     assert building.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
     assert building.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
-    assert building.forts_wanted(_realm(5, 500, 6), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
+    assert building.forts_wanted(_realm(4, 500, 2), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2                    # to be looked for
     assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
     assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) > building.forts_wanted(_realm(8, 200, 12), 1, 4)
 

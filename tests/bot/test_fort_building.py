@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import assign_leaders, building, march_range
+from claudeminions.bot.decisions import assign_leaders, building, march_range, prophets_and_thrones
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import buildings, situation, travel
@@ -62,3 +62,110 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     assign_leaders.fill(now)
     assert now.given == []
     assert [a["who"] for a in assign_leaders.muster(now.view)] == [7]
+
+
+# the first new fort, by its date
+
+@pytest.fixture
+def dated(month, monkeypatch):
+    """Only the capital stands. The third land is the place for the first new fort, which takes 5 months and 1,000 gold."""
+    monkeypatch.setattr(building, "fort_kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(building, "fort_price", lambda nation: 1000)
+    monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3])
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=10))
+
+    def now(turn, gold, *them, heads=200, income=1000):
+        m = month(*them)
+        m.view.reports[3].building = 0
+        m.view.scores = {5: [SimpleNamespace(income=income)]}
+        m.f.turn, m.f.gold, m.memory = turn, gold, {"heads": heads}
+        return m
+    return now
+
+
+@pytest.mark.parametrize("turn, gold, kept", [(4, 900, 0), (5, 900, 0), (6, 900, 400), (6, 300, 300)])
+def test_only_what_next_months_will_not_bring_is_kept_for_the_first_fort(dated, turn, gold, kept):
+    """800 of the income are sure next month and 900 the month after, and 200 of it go to mages and captains each time."""
+    building.BUILD(m := dated(turn, gold, commander(7, 3)))
+    assert (m.saving, m.due) == (kept, kept) and m.given == []
+
+
+def test_the_first_fort_is_ordered_in_its_month(dated):
+    building.BUILD(m := dated(7, 1000, commander(7, 3)))
+    assert [a["do"] for a in m.given] == ["build fort"] and m.saving == 0
+
+
+def test_it_is_ordered_earlier_only_with_idle_gold(dated):
+    m = dated(6, 1000, commander(7, 3))
+    building.BUILD(m)
+    assert m.given == []
+    building.with_idle_gold(m)
+    assert [a["do"] for a in m.given] == ["build fort"]
+
+
+# its laboratory
+
+@pytest.mark.parametrize("done, land, given, kept", [
+    (1, 1, [], 0),                                  # a month too early for two months of road, and the months until then bring the gold
+    (2, 1, ["move"], 0),
+    (2, 3, [], 0),
+    (3, 3, [], 0),
+    (4, 3, ["build lab"], 0),
+    (3, 2, ["move"], 0)])
+def test_a_mage_comes_for_the_laboratory_as_late_as_he_can(month, monkeypatch, done, land, given, kept):
+    monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
+    m = month(commander(7, 3, order_codes.FORT), commander(8, land))
+    m.view.scores = {5: [SimpleNamespace(income=1000)]}
+    m.view.reports[3].lab, m.view.reports[3].months = False, done
+    m.f.gold, m.f.levels, m.f.bill = 700, lambda c: {"fire": 1}, lambda land, what: 600
+    building.BUILD(m)
+    assert [a["do"] for a in m.given] == given and m.saving == kept
+
+
+def test_of_two_builders_the_one_who_is_there_in_time_goes(dated):
+    building.BUILD(m := dated(6, 500, commander(7, 1), commander(8, 2)))
+    assert [(a["who"], a["to"]) for a in m.given] == [(8, 3)]
+
+
+def test_the_builder_does_not_leave_a_place_he_can_begin_at_for_one_that_is_too_far(dated, monkeypatch):
+    monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3, 2] if crowded else [3])
+    building.BUILD(m := dated(7, 1000, commander(7, 2)))
+    assert [a["do"] for a in m.given] == ["build fort"]
+    building.BUILD(m := dated(6, 1000, commander(7, 2)))
+    assert [(a["do"], a["to"]) for a in m.given] == [("move", 3)]
+
+
+def test_the_mage_at_a_fort_nearly_done_is_not_sent_to_another(month, monkeypatch):
+    monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
+    m = month(commander(6, 2, order_codes.FORT), commander(7, 3, order_codes.FORT), commander(8, 3))
+    m.view.scores = {5: [SimpleNamespace(income=1000)]}
+    m.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3)
+    m.view.reports[3].lab, m.view.reports[3].months = False, 4
+    m.f.gold, m.f.levels, m.f.bill = 700, lambda c: {"fire": 1}, lambda land, what: 600
+    building.BUILD(m)
+    assert [(a["do"], a["who"]) for a in m.given] == [("build lab", 8)]
+
+
+def test_a_mage_who_came_late_builds_where_the_fort_stands_before_he_goes_on(dated, monkeypatch):
+    monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
+    monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
+    now = dated(12, 1000, commander(8, 3))
+    now.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3)
+    now.view.reports[3].fort, now.view.reports[3].lab = 1, False
+    now.f.levels, now.f.bill = lambda c: {"fire": 1}, lambda land, what: 600
+    building.laboratory(now, now.f.commanders)
+    assert [(a["do"], a["who"]) for a in now.given] == [("build lab", 8)]
+
+
+def test_the_builder_hired_last_month_is_not_made_prophet(dated, monkeypatch):
+    monkeypatch.setattr(prophets_and_thrones, "vacant", lambda view, memory: True)
+    monkeypatch.setattr(prophets_and_thrones, "anybody", lambda m, c: True)
+    made = lambda m: [a["who"] for a in m.given if a["do"] == "become prophet"]                    # noqa: E731
+    for people, prophet in (([commander(7, 3)], []), ([commander(7, 3), commander(8, 1)], [8])):
+        now = dated(7, 0, *people)
+        now.memory.pop("mason", None)
+        now.view.reports = {n: SimpleNamespace(**{**vars(r), "throne": False}) for n, r in now.view.reports.items()}
+        prophets_and_thrones.faith(now)
+        assert made(now) == prophet

@@ -900,7 +900,7 @@ Resources, recruitment points and holy points lapse with the month. The bot used
 
 - **Earlier attempts** weighed whole baskets but left gold without a use elsewhere (`buyer=best`: the same lots in 322 of 336 months), or bought by the forecast (see above). New is that gold competes across lands.
 - **Nothing is kept for better soldiers.** Tried: keep gold as far as next month's income will not pay for soldiers worth more. Rebuilt from recorded turns, with the kept gold there again next month: one game of each of the 18 nations, months 1 to 6, and all three sides as shares of the worth the old buyer bought. Keeping bought 103%, spending at once 107%, with 91 mages each. Only Caelum is level (12 games, six months: 99% and 98%, 97 and 95 mages, 97 with the old buyer). Both trials were given 540 gold as the income of month 1, where the game's score table still says 0. On paper only.
-- **Buildings** are kept for only if they can be paid and begun next month. Before, half a month's income a month was trusted, and gold could wait for several months.
+- **Buildings** are kept for only if they can be paid and begun next month; the first new fort and laboratories beside forts going up [have dates](#the-first-new-fort-has-a-date). Before, half a month's income a month was trusted, and gold could wait for several months.
 
 In whole games, together with the mines of #82, on 60 Caelum starts with each buyer: month 4 +0.20 ± 0.13 lands, months 5 to 10 +0.13 ± 0.25, month 13 +0.55 ± 0.62, mages +0.41 ± 0.37, a second fort in 35 of 60 games against 22. The year's end proves nothing: the same bot played twice differed by 0.80 ± 0.76. Staged fights and other nations were not tried.
 

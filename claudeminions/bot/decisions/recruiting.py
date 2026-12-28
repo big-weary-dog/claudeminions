@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from ..questions.land_production import equipped, means
-from . import assign_leaders, hire_commanders, local_guards, mercenaries, raise_soldiers
+from . import assign_leaders, building, hire_commanders, local_guards, mercenaries, raise_soldiers
 from .month import Month
 from .swappable_parts import Part
 
@@ -16,24 +16,28 @@ def offices(m: Month) -> list[int]:
 
 
 RECRUIT = Part("recruiting", "everything the month's gold is spent on, except buildings",
-               scores="Recruiting", keeps=("led", "queued", "no mercs"))
+               scores="Recruiting", keeps=("led", "queued", "no mercs", "heads"))
 
 
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
     """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards. In this order."""
+    before = m.f.gold
     assign_leaders.hire(m)
     hire_commanders.scouts(m)
     mercenaries.MERCS(m).first()
     for n in offices(m):
         hire_commanders.commander(m, n)
+    paid = before - m.f.gold
+    m.memory["heads"] = (m.memory.get("heads", paid) + paid) // 2         # what a month's commanders cost, for `budget.hold`
     if m.f.gold < m.saving:
-        m.saving = 0                                    # the mages took so much that the building cannot be paid next month
+        m.saving = min(m.f.gold, m.due)                 # the mages took so much that a building without a date cannot be paid next month
     local_guards.beside_rivals(m)
     raise_soldiers.soldiers(m)
     mercenaries.MERCS(m).last()
     local_guards.guards(m)
     local_guards.walls(m)
+    building.with_idle_gold(m)
 
 
 def next_month(m: Month) -> dict[int, Counter]:

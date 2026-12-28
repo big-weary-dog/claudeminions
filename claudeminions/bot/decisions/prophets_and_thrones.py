@@ -5,6 +5,7 @@ from typing import Callable
 
 from ...dominions import game_tables, order_codes
 from ..questions import situation
+from . import building
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -61,7 +62,8 @@ def first(m: Month) -> None:
 def faith(m: Month) -> None:
     """Whoever is free becomes a prophet; nobody is called away from an army or from building forts. Whoever can claims the nearest throne."""
     f, v = m.f, m.view
-    ordain(m, lambda c: c.number not in m.moved and at_leisure(m, c))
+    builder = building.mason(m)                     # asked now, for one hired last month is not yet noted
+    ordain(m, lambda c: c.number not in m.moved and c.number != builder and at_leisure(m, c))
     claimed = m.memory.setdefault("claimed", [])
     thrones = [n for n in v.mine if v.reports[n].throne and n not in claimed]
     for c in f.commanders:

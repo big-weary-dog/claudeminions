@@ -124,4 +124,4 @@ def test_a_perfect_model_of_fights_knows_all_but_luck(ground):
 
 def test_forts_come_when_told(ground):
     built = lambda **k: [r["forts"] for r in play(world(ground, 4, income=2000), Rules.turned(k)).rows]              # noqa: E731
-    assert not any(built(forts=0)) and any(built(forts=1, fort_month=3, fort_lands=99))
+    assert not any(built(forts=0)) and any(built(forts=1, first_fort=7))

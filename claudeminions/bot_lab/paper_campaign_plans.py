@@ -98,7 +98,7 @@ class Rules:
     def _fort(self, s: State) -> float:
         """Order a fort if it is time. Otherwise, how much gold to keep for it."""
         d = self.dials
-        if len(s.forts) > self.forts or s.month < d.fort_month and len(s.mine) < d.fort_lands or s.month - s.fort_last < d.fort_pace:
+        if len(s.forts) > self.forts or s.month < d.first_fort - 4 or s.month - s.fort_last < d.fort_pace:
             return 0
         if s.gold < FORT:
             return FORT
