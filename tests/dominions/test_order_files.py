@@ -956,6 +956,45 @@ def test_a_build_says_when_the_god_wakes_and_leaves_the_climate_alone_unless_tol
     assert sum(x != y for x, y in zip(usual[:-2], late[:-2])) == sum(x != y for x, y in zip(usual[:-2], cold[:-2])) == 1
 
 
+@needs_game
+def test_what_a_design_costs():
+    """Numbers that the game confirmed: it took gods that cost just the points there are, and refused dearer ones."""
+    from claudeminions.dominions import pretender
+
+    dragon, plain = game_tables.kind(266), pretender.Build(2, 0, 0, cold=0)                     # nature 2, dominion 2, a new path costs 80
+    assert pretender.cost(60, dragon, plain) == 0
+    for change, price in (({"dominion": 8}, 147), ({"order": 1}, 40), ({"luck": -2}, -80), ({"cold": 2}, -80), ({"cold": -3}, -120),
+                          ({"paths": {"nature": 5}}, 48), ({"paths": {"earth": 1}}, 80), ({"paths": {"earth": 4}}, 152), ({"paths": {"nature": 1}}, 0)):
+        assert pretender.cost(60, dragon, pretender.replace(plain, **change)) == price, change
+
+
+@needs_game
+def test_blessings_and_who_can_pay_for_them():
+    from claudeminions.dominions import pretender
+
+    known, dragon = pretender.blessings(), game_tables.kind(266)
+    assert len(known) == 93 and [b.number for b in known.values()] == list(range(93))
+    assert (known["Larger"].needs, known["Larger"].awake_only) == ({"earth": 4, "nature": 3}, False)
+    assert known["Regeneration"].awake_only and known["Luck"].scales == {"luck": 2} and known["Half Dead"].scales == {"growth": -2}
+    assert known["Winter's Gift"].scales == {"cold": 1} and not known["Increased Morale"].needs
+    build = pretender.Build(2, paths={"nature": 5, "earth": 3})
+    assert [pretender.bless_points(n, dragon, build) for n in (60, 63, 73)] == [6, 7, 9]         # Abysia has one for nothing and Mictlan three
+
+
+@needs_game
+def test_paths_and_a_blessing_go_into_the_file_and_nothing_else_moves():
+    from claudeminions.dominions import hosted_game, pretender
+    if not (seat := hosted_game._seat()):
+        pytest.skip("needs a saved pretender")
+    form, saved, plain = game_tables.kind(266), seat[0].read_bytes(), pretender.Build(5)
+    before = pretender.reseat(saved, 71, form, build=plain)
+    after = pretender.reseat(saved, 71, form, build=pretender.replace(plain, paths={"earth": 4}, blessing=("Larger", "Reinvigoration")))
+    assert len(after) == len(before) + 8 and struct.pack("<4i", 2, 0, 40, 35) in after
+    assert [(x, y) for x, y in zip(before[:-10], after[:-18]) if x != y][:1] == [(0, 4)]            # earth
+    assert repr(plain) == ("Build(dominion=5, order=3, production=3, growth=0, luck=0, magic=0, cold=None, wakes=0)")  # kept first turns are named after it
+    assert "paths={'earth': 4}" in repr(pretender.replace(plain, paths={"earth": 4}))
+
+
 def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     from claudeminions.dominions import hosted_game, pretender
     if not (seat := hosted_game._seat()):

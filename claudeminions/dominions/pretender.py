@@ -1,7 +1,7 @@
 """A god for any nation, made from the pretender you saved in the game's own menu.
 
 Only our own private test games use these. The copy gets another nation and a form that nation may have,
-with just that form's own magic. The game checks gods when it starts a game, and `Match` asks it.
+with that form's own magic. A `Build` can buy more levels, and blessings with them. The game checks gods when it starts a game, and `Match` asks it.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import json
 import re
 import struct
 import zlib
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, fields, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,10 +22,15 @@ CLIMATE = 705                              # a nation's key for the cold it like
 ATTUNED = {"order": 640, "production": 641, "heat": 642, "growth": 643, "luck": 644, "magic": 645}      # a nation's keys for scales it takes further
 FORM_ATTUNED = {"order": "moreorder", "production": "moreprod", "heat": "moreheat", "growth": "moregrowth", "luck": "moreluck", "magic": "moremagic"}
 STEPS = 2                                  # how far a scale goes either way when neither nation nor form is attuned to it
+BLESS_POINTS = 329                         # a nation's key for bless points it has for nothing
+BLESSING_SIZE = 192                        # bytes for each effect in the game's table of blessings
+AWAKE_FROM = 5                             # an effect that needs this level in a path works only while the god is awake, says the manual
 MOVES = 1
 FOUND = Path(__file__).resolve().parents[2] / "out" / "gods.json"          # what the game accepted before: {"nation god builds": [form, build]}
 DOMINION, MAGIC, SCALES, WAKES, BLESSING = 153, 154, 207, 214, 226    # counted from the end of the god's name
 AWAKE, DORMANT, IMPRISONED = 0, 1, 2       # as the file says when the god wakes. To the game's 600 points: 150 more, nothing, 200 back
+POINTS = {AWAKE: 450, DORMANT: 600, IMPRISONED: 800}
+STEP, LEVEL, DOMINION_POINT = 40, 8, 7     # what a step of a scale costs, and the first level or point; the second costs twice as much, and so on
 # for gods of scripted rivals
 NAMES = ("Oshka", "Veldrun", "Ismene", "Tharkadd", "Quill", "Umbrael", "Sorrowgate", "Pip", "Anwyth", "Morrigault", "Yezzek",
          "Lady Ash", "Hollow King", "Brannoc", "Ninefold", "Ettal")
@@ -43,6 +48,25 @@ class Build:
     magic: int = 0
     cold: int | None = None                # heat below zero; None leaves it as in the saved god, which may be the wrong one
     wakes: int = AWAKE                     # ours stay at home in any case, so an early god only studies there
+    paths: dict[str, int] = field(default_factory=dict, hash=False)     # levels he has all told, such as {"earth": 4}; the others as his form has them
+    blessing: tuple[str, ...] = ()         # names from `blessings()`. The levels pay for them, see `bless_points`. One named twice counts twice
+
+    def __repr__(self) -> str:
+        """Without empty paths and blessing: the names of kept first turns are made from this."""
+        said = [f for f in fields(self) if f.name not in ("paths", "blessing") or getattr(self, f.name)]
+        return f"Build({', '.join(f'{f.name}={getattr(self, f.name)!r}' for f in said)})"
+
+
+@dataclass(frozen=True)
+class Blessing:
+    number: int                            # as a god's file names it
+    name: str
+    needs: dict[str, int] = field(hash=False)       # levels in paths; their sum is the price in bless points
+    scales: dict[str, int] = field(hash=False)      # what our scale has to be at least, or at most where it is below zero
+
+    @property
+    def awake_only(self) -> bool:
+        return max(self.needs.values(), default=0) >= AWAKE_FROM
 
 
 # What most nations do well with, best first: money and resources pay for the armies. The game says which one a god can afford.
@@ -79,6 +103,13 @@ def limits(nation: int, form: game_tables.Kind | None = None) -> dict[str, tuple
     return out | {"cold": (-most, -least)}
 
 
+def faults(nation: int, form: game_tables.Kind, build: Build) -> list[str]:
+    """What is wrong with a build that the game would let pass."""
+    scales = [f"{name} {getattr(build, name)}, may be {least} to {most}" for name, (least, most) in limits(nation, form).items()
+              if getattr(build, name) is not None and not least <= getattr(build, name) <= most]
+    return scales + [f"no path is called {p}" for p in build.paths if p not in PATHS] + [f"no blessing is called {b}" for b in build.blessing if b not in blessings()]
+
+
 def builds(nation: int, god: str, form: game_tables.Kind | None = None) -> tuple[Build, ...]:
     """What a *god* of `GODS` in this form could give this nation, best first."""
     if god != "imprisoned":
@@ -86,6 +117,43 @@ def builds(nation: int, god: str, form: game_tables.Kind | None = None) -> tuple
     most = limits(nation, form)
     return tuple(replace(b, **{scale: min(max(getattr(b, scale), low), high) for scale, (low, high) in most.items()})
                  for b in (replace(b, cold=climate(nation)) for b in GODS[god]))
+
+
+@lru_cache(1)
+def blessings() -> dict[str, Blessing]:
+    """All that a god can bless his sacred troops with, by name."""
+    start, out = game_tables._start(BLESSING_SIZE, (0, "Increased Morale"), (40, "Larger"), (72, "Regeneration")), {}
+    sides = [(scale, sign) for sign in (-1, 1) for scale in ("order", "production", "cold", "growth", "luck", "magic")]      # the bad sides come first
+    while (name := game_tables._text(at := start + len(out) * BLESSING_SIZE)) != "end":
+        first, n1, second, n2 = game_tables._read("4h", at + 32)
+        scales = {}
+        for side, steps in zip(*[iter(game_tables._read("8b", at + 176))] * 2):
+            if side < 0:
+                break
+            scale, sign = sides[side]
+            scales[scale] = steps * (-sign if scale == "cold" else sign)               # cold is the game's bad side, and above zero here
+        out[name] = Blessing(len(out), name, {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p >= 0 and n > 0}, scales)
+    return out
+
+
+def bless_points(nation: int, form: game_tables.Kind, build: Build) -> int:
+    """What this god can spend on blessings: one for each level above the first in a path, and what his nation has for nothing."""
+    return dict(game_tables.nation(nation).values).get(BLESS_POINTS, 0) + sum(max(0, n - 1) for n in (form.levels | build.paths).values())
+
+
+def cost(nation: int, form: game_tables.Kind, build: Build) -> int:
+    """What a build costs of `POINTS`, all but the form itself. The game works that price out, and no file has it."""
+    def rising(price: int, count: int) -> int:
+        return price * count * (count + 1) // 2
+
+    out = rising(DOMINION_POINT, build.dominion - form.value(game_tables.START_DOMINION))
+    out += STEP * (build.order + build.production + build.growth + build.luck + build.magic)
+    if build.cold is not None:
+        out -= STEP * min(3, abs(build.cold - climate(nation)))
+    for path, level in build.paths.items():                 # the first level of a new path has its own price, and the next goes on as if it had cost 8
+        own = form.levels.get(path, 0)
+        out += rising(LEVEL, max(0, level - own)) if own else form.value(game_tables.PATH_COST) - LEVEL + rising(LEVEL, level) if level else 0
+    return out
 
 
 @lru_cache(None)
@@ -184,7 +252,7 @@ def reseat(pretender: bytes, nation: int, form: game_tables.Kind, name: str = ""
     again = b.index(struct.pack("<h", shape), owner)
     struct.pack_into("<h", b, again, form.number)
     name_end = b.index(b"\x4f", unit + UNIT) + 1
-    b[name_end + MAGIC:name_end + MAGIC + len(PATHS)] = bytes(form.levels.get(p, 0) for p in PATHS)
+    b[name_end + MAGIC:name_end + MAGIC + len(PATHS)] = bytes((form.levels | (build.paths if build else {})).get(p, 0) for p in PATHS)
     if build:
         b[name_end + DOMINION] = build.dominion
         struct.pack_into("<2b", b, name_end + SCALES, -build.order, -build.production)                       # the file counts the bad side
@@ -193,8 +261,9 @@ def reseat(pretender: bytes, nation: int, form: game_tables.Kind, name: str = ""
             struct.pack_into("<b", b, name_end + SCALES + 2, build.cold)
         struct.pack_into("<i", b, name_end + WAKES, build.wakes)
     count, = struct.unpack_from("<i", b, name_end + BLESSING)      # paid for with the saved god's magic, which this one does not have
-    struct.pack_into("<i", b, name_end + BLESSING, 0)
-    del b[name_end + BLESSING + 8:name_end + BLESSING + 8 + 4 * count]
+    effects = [blessings()[n].number for n in build.blessing] if build else []
+    struct.pack_into("<i", b, name_end + BLESSING, len(effects))
+    b[name_end + BLESSING + 8:name_end + BLESSING + 8 + 4 * count] = struct.pack(f"<{len(effects)}i", *effects)
     if name:                                    # it is there twice, for the god and for the commander
         old_name = bytes(b[unit + UNIT:name_end])
         b = bytearray(bytes(b).replace(old_name, bytes(c ^ MASK for c in name.encode("ascii")) + bytes([MASK])))
