@@ -100,6 +100,18 @@ A 4,000 staged fights with real places: log loss below today's by 2 SE, and belo
 more than 1 SE, with the lost ones among the safest as foreseen. C said and won agree by tenths. D no kind of foe or army worse by more than 2 SE. E names the better of
 two armies of equal gold more often, by 2 SE. F at most 1.5 times today's time a turn: for making it usual, not for the exam. If "both" misses, the played one is not put in its place.
 
+**The exam: missed, so the bot does not use it.** Only B was run, once, with the code of commit 6973efd: 4,660 attacks of all 18 nations in 276 games of `main_second_life`, 342 lost.
+
+| Log loss | Played | Today's | Both | Today's as the bot has it |
+|---|---|---|---|---|
+| All attacks | 0.251 | 0.226 | 0.214 | 0.199 |
+
+- First half met: both against today's with its fresh curve -0.011 (0.003). But that curve made today's worse; against today's as the bot has it, both is behind by 0.016 (0.005).
+- Second half missed: of 3,488 attacks that both gave 85% and more, 84 were lost and 177 foreseen; of 3,323 that today's gave as much, 73 and 192.
+- Cause: one curve for staged fights and real attacks. The attacker wins half of the staged ones and 93% of the real ones, and no single constant suits both.
+- Looked at afterwards, no mark: with a curve from the real building attacks only, both is ahead of today's as it is by 0.003 (0.003). So on real attacks no gain is shown even then.
+- A, C, D and E were not run: 4,000 staged fights with real places are still unspent.
+
 **Speed.** A fight alone takes about 24 ms, of which 16 ms do not depend on the number of plays. Many garrisons in one set of arrays would take an estimated 6 ms a fight and give the same
 chances; that is not built. A new pair of types takes about a second, so tables have to be reckoned ahead and kept.
 
