@@ -679,6 +679,27 @@ Two faults against the rules, put right without a trial of land. Shown on 720 re
 - **Everybody was reckoned with two leaders**, also where a battle had shown how many are left. Now the forecast takes the number that it showed, which was right in 102 of 103 lands. In 5,189 recorded attacks on independents the log loss stays the same overall (Caelum 0.1725 -> 0.1717, change -0.0008 ± 0.0006; Jotunheim -0.0000 ± 0.0001). On the counted lands alone it falls by 0.021 ± 0.015 (Caelum, 76 attacks) and 0.004 ± 0.013 (Jotunheim, 27). Of the 720 recorded turns, 57 know the number and 5 give other orders.
 - **Where nobody has counted them, two stays**, although it is too few. Unlike garrisons (2,880 known from reports) have 2.9 on average: two is right for 31%, one for each reported type and at least two for 56%. But the forecast gets worse with that rule: log loss +0.0077 ± 0.0024 for Caelum, +0.0069 ± 0.0031 for Jotunheim. The true number is no better than two either (+0.002 ± 0.006, +0.003 ± 0.003). Probably the curve, which was fitted with two, has the usual leaders in its level already. So the rule can only come in together with a new fit.
 
+### Next month's recruits, where they are really raised
+
+A fault against the rules, put right without a trial of land. The war plan counted recruits only in the capital, bought for 0.6 of the income, whatever gold there was. But the bot raises soldiers in every fort and in conquered lands too. Now it tries its own buying on a copy of the month (`recruiting.next_month`) and counts who can be equipped in time, land by land. All lands share the one purse, so no gold is spent twice, and gold kept for a building stays kept. The setting `levy` is gone.
+
+Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
+
+| | Caelum | Jotunheim |
+|---|---|---|
+| Soldiers foretold too many or too few, before | 3688 | 3051 |
+| now | 1578 | 1568 |
+| Turns foretold exactly, of 360, before | 33 | 51 |
+| now | 164 | 198 |
+| Turns with other orders | 7 | 16 |
+| Seconds a turn, before | 0.184 | 0.186 |
+| now | 0.195 | 0.212 |
+
+- **Plans now get the recruits they wait for.** Over the recorded turns, plans that were carried out counted on 1795 recruits, and 67 of them were missing. Before it was 128 of 1431. 20 of the 104 times they wait outside the capital, before never.
+- **It cannot be exact.** The bot buys after the plan has moved the leaders, and the plan needs the recruits first. With other people at home it may hire a scout more, and the last small order in line drops out.
+- Recruits count only where somebody of the army stands to lead them, or where the army meets.
+- Two plans may now wait in two lands. Each land picks its soldiers against whom its own plan attacks (`choose_soldiers.prey`).
+
 ### What a report leaves out
 
 10,705 reports on 2,703 lands, against who really stood there. All came from next door; the bot had no scout inside in these games:
