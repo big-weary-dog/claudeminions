@@ -2,6 +2,8 @@
 
 Numbers are from staged fights and recorded test games. "Lands" means lands after twelve months.
 
+**Whole games up to 27 December 2026 were played in Heat 3 with awake gods**, for all 18 nations, whatever climate they like. Their lands, mages, research and gold are void for comparison with [later games](trying-changes.md). A difference between two versions that played the same games still says something, but only about that setting. Staged fights against independents are made with the same god: twelve that were looked at took place in 1 to 2 degrees of heat. That matters only for the few types whose strength goes with the cold. Jotunheim's Thrymshirdings, one of them, did as badly in the cold (3 with 2 Ulfhednar and a Javelinist won 49% of 72 fights there, 50% in the heat).
+
 ## Expansion
 
 The guides ask for [12 provinces by turn 12 and call 15 to 20 good](https://illwiki.com/dom5/expansion). Beating the game's own AI says little.

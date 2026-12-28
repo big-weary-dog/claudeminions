@@ -2,6 +2,8 @@
 
 Measured on 27 December 2026: 24 games of a year, six nations in each, all played by our bot. The measures are explained in [measures.md](measures.md).
 
+**Void for comparison with later games.** All 18 nations played in Heat 3 with awake gods, whatever climate they like: see [trying-changes.md](trying-changes.md). For Jotunheim that costs about a quarter of its income.
+
 **Nothing here decides anything yet.** Both kinds of map are our own, and the owner says our own maps are unusually hard. The yardstick is MapNuke maps made with our standard settings, 24 lands for each player. Until the figures are repeated there, they are only leads.
 
 - **bench**: 16 lands for each nation. Maps bench_a, b and c.
