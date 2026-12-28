@@ -11,13 +11,13 @@ from dataclasses import dataclass, field
 
 from ...dominions import game_tables
 from ..questions import commander_skills, recruitable_units, situation
-from ..questions.borders import quiet
 from ..questions.land_production import beside, in_time, late, left, means, places
 from . import assign_leaders
 from .budget import allowance
 from .choose_soldiers import MOST_A_MONTH, Offer, offer, prey
 from .month import Month
 
+RESTLESS = 30               # unrest from which nobody is raised in a land without a fort
 HALVINGS = 12               # of the worth of gold, until it is known well enough
 
 
@@ -94,19 +94,22 @@ def share_out(lands: list[Land], purse: float) -> list[Lot]:
 def able(m: Month) -> list[Land]:
     """The lands that can raise soldiers this month."""
     v, out = m.view, []
-    for n in sorted(quiet(v), key=lambda n: (n != v.home, n)):
+    for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
+        now = v.reports[n]
+        if now.fort_holder != m.f.nation or not now.fort and (now.unrest or 0) >= RESTLESS:
+            continue
         prices, have = recruitable_units.hiring(v, n)["troops"], left(v, n, means(v, n))
         if not prices or have.arms <= 0 or have.points <= 0:
             continue
         foes = prey(m, n)
         land = Land(n, offer(prices, have, m.elite, foes, m.dials.tailor))
-        if not v.reports[n].fort:
+        if not now.fort:
             queue = m.f.provinces[n]
             heads = [game_tables.kind(k) for k, _ in queue.commanders]
             land.room = (sum(k.leads for k in heads if k.leads >= commander_skills.CAPTAIN)
                          + sum(max(0, assign_leaders.room(c) - len(situation.led(v, c))) for c in commander_skills.staying(v, n, m.on_site)))
             land.waiting, land.fewest = len(situation.idle_troops(v, n)) + len(queue.troops), m.dials.locals_lot
-            if places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n)):
+            if places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
                 land.captain, land.after = (*lead, game_tables.kind(lead[0]).leads), offer(prices, beside(have, lead[0]), m.elite, foes, m.dials.tailor)
         out.append(land)
     return out

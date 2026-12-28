@@ -575,7 +575,7 @@ Attacks on nations were too few to judge here: 64 fights with both armies noted.
 
 ### The forecast is no better buyer than the liking
 
-`greedy` picks soldiers one by one by how much each is liked. Tried in its place: the forecast (`taught`) chooses the whole lot, together with those who
+`greedy`, the buyer of that time, picked soldiers one by one by how much each was liked. Tried in its place: the forecast (`taught`) chooses the whole lot, together with those who
 stay at home, against the garrisons that scouts have seen in reach, with the same gold, resources and points. Both lots were bought on the same
 recorded turns of months 2 to 4, three starts for each nation, and fought against 24 garrisons in the climate each nation likes. The rule was fixed before: more fights won over
 all nations by more than the margin, no nation worse by more than its own, and no more gold dead a fight. Six whole games with limits on lands, mages, research and
@@ -878,7 +878,9 @@ Resources, recruitment points and holy points lapse with the month. The bot used
 - **Nothing is kept for better soldiers.** Tried: keep gold as far as next month's income will not pay for soldiers worth more. Rebuilt from recorded turns, with the kept gold there again next month: one game of each of the 18 nations, months 1 to 6, and all three sides as shares of the worth the old buyer bought. Keeping bought 103%, spending at once 107%, with 91 mages each. Only Caelum is level (12 games, six months: 99% and 98%, 97 and 95 mages, 97 with the old buyer). Both trials were given 540 gold as the income of month 1, where the game's score table still says 0. On paper only.
 - **Buildings** are kept for only if they can be paid and begun next month. Before, half a month's income a month was trusted, and gold could wait for several months.
 
-No whole games or staged fights have been counted for this yet.
+In whole games, together with the mines of #82, on 60 Caelum starts with each buyer: month 4 +0.20 ± 0.13 lands, months 5 to 10 +0.13 ± 0.25, month 13 +0.55 ± 0.62, mages +0.41 ± 0.37, a second fort in 35 of 60 games against 22. The year's end proves nothing: the same bot played twice differed by 0.80 ± 0.76. Staged fights and other nations were not tried.
+
+**Open: local guards.** They are paid from what the soldiers leave, and that is little now. On 56 recorded turns (28 games, months 4 to 12) with a rival's land beside ours, the lands beside him got 2 gold of new guards a turn, where the old buyer gave 21: less on 21 turns, more on none. Whether that loses lands to rivals is not known.
 
 ### Giants that the game refuses
 

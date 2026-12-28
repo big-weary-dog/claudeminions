@@ -50,3 +50,14 @@ def test_who_goes_home_after_one_battle_is_worth_one_battle(monkeypatch):
     have = Means(1000, 1000, 0)
     assert choose_soldiers.raised({GLADIATOR: 10, TRIARIUS: 15}, 150, have) == {TRIARIUS: 10}       # dearer, but he fights about three times as often
     assert choose_soldiers.raised({GLADIATOR: 10}, 150, have) == {GLADIATOR: 15}                    # with nobody else on offer they still come
+
+
+def test_shooters_never_stand_alone_when_gold_is_worth_more_elsewhere():
+    """The warrior is not worth his gold here and the archer is: they still come in pairs, or not at all if the pair does not pay."""
+    kinds = [game_tables.kind(k) for k in (ARCHER, WARRIOR)]
+    here = choose_soldiers.Offer(kinds, [10, 10], [60.0, 25.0], Means(1000, 1000, 0))
+    lot = here.lot(200, gold_worth=3.0)
+    assert lot == {ARCHER: 10, WARRIOR: 10}
+    assert here.lot(200, gold_worth=5.0) == {}
+    alone = choose_soldiers.Offer(kinds[:1], [10], [60.0], Means(1000, 1000, 0))
+    assert alone.lot(200, gold_worth=3.0) == {ARCHER: 20}                           # nobody could stand in front

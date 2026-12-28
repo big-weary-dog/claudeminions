@@ -14,8 +14,8 @@ BATTLES, BATTLES_ONCE = 3.4, 1.2        # battles that a soldier fights by month
                                         # recorded games: most, and those who go home after one (`good_parties.single_use`)
 
 
-def greedy(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
-           foes: matchups.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
+def best_lot(view, province: int, purse: int, taste: float = 0.0, have: Means | None = None,
+             foes: matchups.Army | None = None, tailor: float = 1.0) -> dict[int, int]:
     """The lot worth most for its gold that this province can really raise this month, beside those in its queue: {type: number}."""
     free = land_production.left(view, province, have or land_production.means(view, province))
     return raised(recruitable_units.hiring(view, province)["troops"], purse, free, taste, foes, tailor)
@@ -45,15 +45,19 @@ class Offer:
         """The lot that adds most, {type: number}, where each gold piece could bring *gold_worth* elsewhere. At most so many soldiers."""
         now = {"gold": purse, "resources": self.have.arms, "points": self.have.points, "holy": self.have.holy}
         needs = [{"gold": price, "resources": k.arms, "points": k.points, "holy": k.holy} for k, price in zip(self.kinds, self.prices)]
-        use = [i for i, need in enumerate(needs) if self.likes[i] > gold_worth * self.prices[i] and all(x <= max(0, now[what]) for what, x in need.items())]
+        gains = [like - gold_worth * price for like, price in zip(self.likes, self.prices)]
+        can = [i for i, need in enumerate(needs) if all(x <= max(0, now[what]) for what, x in need.items())]
+        use = [i for i in can if gains[i] > 0]
         if not use or most < 1:
             return {}
+        if any(matchups.shoots(self.kinds[i].number) for i in use):             # somebody has to stand in front of them, even if he does not pay alone
+            use = [i for i in can if gains[i] > 0 or not matchups.shoots(self.kinds[i].number)]
         kinds = [self.kinds[i] for i in use]
         rows = [([needs[i][what] for i in use], max(0, has)) for what, has in now.items()] + [([1] * len(use), most)]
         rows += [([int(k is one) for k in kinds], limit) for one in kinds if (limit := one.value(game_tables.LIMIT)) > 0]
         if not all(matchups.shoots(k.number) for k in kinds):
             rows.append(([1 if matchups.shoots(k.number) else -1 for k in kinds], 0))
-        return {k.number: n for k, n in zip(kinds, whole([self.likes[i] - gold_worth * self.prices[i] for i in use], rows)) if n}
+        return {k.number: n for k, n in zip(kinds, whole([gains[i] for i in use], rows)) if n}
 
     def gold(self, lot: dict[int, int]) -> int:
         return sum(price * lot.get(k.number, 0) for k, price in zip(self.kinds, self.prices))

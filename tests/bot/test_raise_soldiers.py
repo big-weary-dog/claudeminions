@@ -1,11 +1,13 @@
 """One purse for the soldiers of all lands: a gold piece goes where it buys most."""
 import itertools
+from types import SimpleNamespace
 
 import pytest
 
 from claudeminions.bot.decisions import raise_soldiers
 from claudeminions.bot.decisions.choose_soldiers import Offer
-from claudeminions.bot.decisions.raise_soldiers import Land, share_out, worth_of_gold
+from claudeminions.bot.decisions.raise_soldiers import Land, able, share_out, worth_of_gold
+from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
@@ -13,6 +15,7 @@ from claudeminions.dominions.install import find_install
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 
 WARRIOR, ICECLAD, MAMMOTH, SPEAR = 131, 132, 419, 28
+CAPTAINS = 34, 116                              # a Commander, and a dearer Commander of Ulm who is worth more
 
 
 def offered(have, **likes):
@@ -64,3 +67,29 @@ def test_gold_is_never_kept_for_better_soldiers():
 
 def test_no_land_buys_nothing():
     assert share_out([], 100) == [] and raise_soldiers.Lot().gold == 0
+
+
+def month(monkeypatch, unrest, forts=(), gold=1000, saving=0, captains=None):
+    """A month with a land for each number in *unrest*, where spearmen are for hire."""
+    us, lands = 50, range(1, len(unrest) + 1)
+    orders = SimpleNamespace(nation=us, gold=gold, provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in lands})
+    view = SimpleNamespace(orders=orders, home=1, mine=set(lands), reports={n: SimpleNamespace(fort_holder=us, fort=n in forts, unrest=u) for n, u in zip(lands, unrest)})
+    for name, value in dict(means=Means(100, 100, 0), left=Means(100, 100, 0), places=1).items():
+        monkeypatch.setattr(raise_soldiers, name, lambda *_, value=value: value)
+    monkeypatch.setattr(raise_soldiers, "prey", lambda *_: {28: 10})
+    monkeypatch.setattr(raise_soldiers.recruitable_units, "hiring", lambda *_: {"troops": {SPEAR: 10}, "commanders": captains or {}})
+    monkeypatch.setattr(raise_soldiers.commander_skills, "staying", lambda *_: [])
+    monkeypatch.setattr(raise_soldiers.situation, "idle_troops", lambda *_: [])
+    return SimpleNamespace(view=view, f=orders, saving=saving, dials=STEWARD.dials, elite=0.0, on_site=set())
+
+
+def test_a_restless_fort_still_raises_soldiers_and_a_restless_village_does_not(monkeypatch):
+    m = month(monkeypatch, unrest=[45, 29, 30, 60], forts=[1, 4])
+    assert [land.number for land in able(m)] == [1, 2, 4]
+
+
+def test_the_captain_is_one_we_can_pay_beside_the_building(monkeypatch):
+    cheap, dear = CAPTAINS
+    prices = {k: game_tables.gold(k, True) for k in CAPTAINS}
+    assert able(month(monkeypatch, [0], captains=prices))[0].captain[0] == dear
+    assert able(month(monkeypatch, [0], captains=prices, saving=1000 - prices[cheap]))[0].captain[0] == cheap
