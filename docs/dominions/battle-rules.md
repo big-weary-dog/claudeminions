@@ -222,9 +222,13 @@ they run about half a point above their types' morale with one or two kinds, 0.5
 The army as a whole:
 
 - The log's `teamhp X max Y` counts the health of those still fighting. Those who fled count as lost, and mounts count 25%.
-- Under half its health, everyone checks every round (`autobreak`), commanders too. A man alone who fails runs: at morale 10, about 40% of
-  the time.
-- With less than a quarter left, the whole army runs.
+- Under half its health (`autobreak 25`, `Break tests for everyone`) everybody has 1 morale problem more each round, under a quarter (`autobreak 50`) 2.
+  For a lone man or a leader that is enough to be checked every round, even unhurt. A squad of more than four is still checked only if its
+  problems are above its limit: of 1,307 such squads with fewer, none was. A man alone who fails runs: at morale 10, about 40% of the time.
+- The army runs in the second round that it starts under a quarter, whoever still leads it. In 240 logged fights, with a leader standing and the foe
+  still fighting, it ran in none of 116 first rounds and in all 45 second ones.
+- None of this happens to a side whose foe has already run. In 9 more rounds under half it did not happen either; the foe was then at a quarter or
+  less himself. Why is not known.
 - When the last leader is dead or has run, the army runs at once. Of the independents who lost, 113 ran after losing their leaders and 87
   after falling below a quarter.
 
