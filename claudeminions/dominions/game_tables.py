@@ -35,6 +35,7 @@ INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 29
 SLOT_MASK = 182
 COLD_ONLY = 491                             # 10 and the cold it takes where it is hired, season included (`View.chill`)
 PEOPLE = 168                                 # the size of a row in the table of local peoples
+REGION = 289                                 # in a nation: a part of the world it belongs to; one may have several
 LIMIT = 381                                 # how many can be recruited in a month; below 0: only where a magic site offers it
 ARMOR_BURDEN = 64                           # how much each piece of armour slows whoever wears it
 UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
@@ -671,7 +672,15 @@ class Spell:
     effect: int
     amount: int                     # a unit type, damage or something else, depending on the effect
     reach: int                      # a ritual's range in provinces, 0 for the caster's own
-    nations: tuple[int, ...]        # who may research it; empty for everyone
+    nations: tuple[int, ...]        # who may research it, besides those of its regions; empty for everyone, if it has no region either
+    regions: tuple[int, ...]        # parts of the world whose nations may research it, by the game's number
+    barred: tuple[int, ...]         # nations that may not, whatever else holds
+
+    def open_to(self, number: int) -> bool:
+        """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
+        if number in self.barred:
+            return False
+        return not (self.nations or self.regions) or number in self.nations or any(k == REGION and v in self.regions for k, v in nation(number).values)
 
 
 @lru_cache(None)
@@ -688,7 +697,7 @@ def spell(number: int) -> Spell:
     needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p < 10 and n}
     return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
                  effect >= 10000, effect % 1000, _read("q", at + 56)[0],
-                 next((v for k, v in special if k == 700), 0), tuple(v for k, v in special if k == 278))
+                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)))
 
 
 @lru_cache(1)

@@ -12,7 +12,7 @@ def _able(levels: dict, needs: dict) -> bool:
 def unresearched(view) -> list:
     """Spells of the schools, not yet known, that somebody of ours has the paths for. In the game's order."""
     f, levels = view.orders, mage_value.reach(view)
-    return [s for s in game_tables.spells() if s.school and s.level > f.research.get(s.school, 9) and (not s.nations or f.nation in s.nations)
+    return [s for s in game_tables.spells() if s.school and s.level > f.research.get(s.school, 9) and s.open_to(f.nation)
             and _able(levels, s.needs)]
 
 
@@ -26,4 +26,4 @@ def castable(view, who) -> list:
     """The spells of the schools that this mage can cast with what we know now."""
     levels, known = view.orders.levels(who), view.orders.research
     return [s for s in game_tables.spells() if s.school and s.level <= known.get(s.school, -1)
-            and (not s.nations or view.orders.nation in s.nations) and _able(levels, s.needs)]
+            and s.open_to(view.orders.nation) and _able(levels, s.needs)]
