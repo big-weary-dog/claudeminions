@@ -71,9 +71,8 @@ def left(view, province: int, have: Means) -> Means:
                  have.holy - sum(k.holy for k in queue))
 
 
-def in_time(view, province: int, have: Means) -> list[int]:
-    """The soldiers in the queue, first those whom this month can equip. The game goes down the queue and stops at the first for whom
-    something is lacking, so whoever has to wait must not stand before others who need not."""
+def equipped(view, province: int, have: Means) -> tuple[list[int], list[int]]:
+    """The soldiers in the queue: those whom this month can equip, who stand there next month, and those who have to wait."""
     arms, points, holy = have.arms - captains(view, province), have.points, have.holy
     now, later = [], []
     for k, _ in view.orders.provinces[province].troops:
@@ -83,6 +82,13 @@ def in_time(view, province: int, have: Means) -> list[int]:
             arms, points, holy = arms - kind.arms, points - kind.points, holy - kind.holy
         else:
             later.append(k)
+    return now, later
+
+
+def in_time(view, province: int, have: Means) -> list[int]:
+    """The soldiers in the queue, first those whom this month can equip. The game goes down the queue and stops at the first for whom
+    something is lacking, so whoever has to wait must not stand before others who need not."""
+    now, later = equipped(view, province, have)
     return now + later
 
 
