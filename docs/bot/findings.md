@@ -503,7 +503,7 @@ thinking time were to follow. They were not played, since the staged part had fa
   Whether the bow explains the gain has not been tested: `greedy` may like bows too much.
   Kappa alone do not explain it: `greedy` bought 7 to 16 a turn, the forecast none on five turns and nearly as many on the other three.
   One of its nine turns could not be staged.
-- An earlier buyer by forecast (`claudeminions/bot/best_party.py`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
+- An earlier buyer by forecast (`best_party.py`, removed after `1aa7a69`) did no better than `greedy` either. The code tried here is on the branch `feat/forecast-chooses-lot`.
 
 ### How much of a fight is luck
 
@@ -687,7 +687,7 @@ So the bot now takes the usual make-up of the garrisons met with these types (`s
 | the rules alone | +0.0070 ± 0.0033 |
 | in use, but garrisons matched by name only (three sorts of militia share one) | +0.0017 ± 0.0026 |
 
-On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw`, `taught`, `played` and `summed` of the forecast all use the new make-up; `parted` averages over whole garrisons anyway. Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
+On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw` and `taught` of the forecast use the new make-up (as did the removed `played` and `summed`; the removed `parted` averaged over whole garrisons anyway). Equal parts remain in `garrisons.garrison`: for whom to recruit against (`garrisons.prey`), and for whether archers stand in a land (`decisions/formations.py`).
 
 ## The game's own rules
 

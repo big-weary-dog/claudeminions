@@ -1,6 +1,6 @@
 """Is a decision worth what the bot thinks it is? Real games are played on from the same month twice, with and without it.
 
-    python scripts/replay_decision.py play --maps out/mapnuke/big_a --seeds 1 --change dealing=weighed --tag deals
+    python scripts/replay_decision.py play --maps out/mapnuke/big_a --seeds 1 --change plan=together --tag plans
     python scripts/replay_decision.py show deals
 
 --at gives the months in which the change is tried, each in a copy of the game, and --after how many months are then played as usual.

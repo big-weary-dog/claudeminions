@@ -2,7 +2,7 @@
 
     python scripts/check_same_orders.py record --maps out/mapnuke/nuke_a out/mapnuke/nuke_b      # once: plays a game on each map and keeps every month
     python scripts/check_same_orders.py check 47484d6                                            # the bot of that commit against the one here
-    python scripts/check_same_orders.py check 47484d6 --now '{"plan": "alone"}'                  # what another version of a part changes
+    python scripts/check_same_orders.py check 47484d6 --now '{"plan": "together"}'               # what another version of a part changes
 
 Both bots get the same turn files and the same memory, month by month, and also as other tempers, with commanders who are taken and with
 errands from a player. Every order, note, order file and memory has to be the same.
