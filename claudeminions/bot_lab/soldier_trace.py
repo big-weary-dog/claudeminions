@@ -32,8 +32,9 @@ DOING = {
     "guard": "guards a fort against a rival next door",
     "meet": "marches to meet others",
     "wait": "waits for others to come",
-    "fetch": "marches home for next month's recruits",
-    "levy": "waits at home for next month's recruits",
+    "fetch": "marches to where next month's recruits are",
+    "levy": "waits for next month's recruits",
+    "join": "waits, or marches, to join an army that attacks now",
     "walk": "marches to where there is something to attack",
     "shuffle": "marches to the front or to a stronger army, with nothing in mind",
     "patrol": "patrols",
@@ -60,6 +61,11 @@ LOOSE = {
     "gift": "undead or magical: only a mage or priest could lead them, and nobody asks one",
 }
 USEFUL = ("attack", "siege", "guard")
+
+
+def cost_of(units: list) -> int:
+    """The gold these soldiers cost. A horse, or the crew of a mammoth, was paid for with its rider."""
+    return sum(game_tables.gold(u.kind) for u in units if not u.rider)
 
 
 class But:
@@ -89,9 +95,9 @@ def reasons(m: Month) -> dict[int, tuple]:
     people = {c.number: c for c in m.f.commanders}
     for p in m.chosen:
         parties = [m.parties[i] for i in p.party]
-        late = any(x.late for x in parties)
+        late = {x.land for x in parties if x.late}
         for c in (c for x in parties for c in x.team if m.why.get(c.number) == "plan"):
-            stays = c.unit.province == p.meet or late and c.unit.province == m.view.home
+            stays = c.unit.province == p.meet or c.unit.province in late
             what = "attack" if not p.months else ("levy" if late else "wait") if stays else "fetch" if late else "meet"
             out[c.number] = (what, p.land, p.months, p.meet)
     onward = defaultdict(list)
@@ -130,7 +136,7 @@ class Watch:
             options = near.get(i, [])
             why, goal, months, meet = whys.get(c.number) or (_still(options, i), 0, 0, 0)
             health = sum(max(1, game_tables.kind(u.kind).health) for u in army)
-            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
+            row = {"who": c.number, "name": c.name, "at": here, "men": len(army), "gold": cost_of(army), "leads": situation.leads(view, c), "health": round(sum(u.health for u in army) / health, 2),
                    "worth": round(sum(unit_strength.worth(u.kind) for u in army)), "why": why, "to": c.target if c.order == order_codes.MOVE else 0, "goal": goal, "months": months, "meet": meet,
                    "free": sum(n not in view.mine and (view.holders.get(n) or 0) <= 4 for n in view.near(here)),
                    "now": _likeliest([p for p in options if not p.months]), "best": _likeliest(options), "passed": _passed(m, options, i, used)}
@@ -148,7 +154,7 @@ class Watch:
                     continue
                 for u in units:
                     waits[u.number] = self.waits.get(u.number, f.turn)
-                loose.append({"at": n, "men": len(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
+                loose.append({"at": n, "men": len(units), "gold": cost_of(units), "why": "gift" if special else _alone(m, n), "home": n == view.home, "ours": n in view.mine,
                               "lost": sum(u.number in self.were_led for u in units), "nearest": min((go.paths(n, [c]).get(c.unit.province, (99,))[0] for c in idle), default=99),
                               "mage": any(c.unit.province == n and situation.leads(view, c) >= 10 and game_tables.kind(c.unit.kind).mage for c in f.commanders),
                               "fresh": sum(waits[u.number] == f.turn for u in units), "since": min(waits[u.number] for u in units),

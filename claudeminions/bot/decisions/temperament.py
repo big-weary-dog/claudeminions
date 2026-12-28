@@ -73,7 +73,7 @@ STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 0.3, 4, 1
 
 
 def tuned(temper: Temper, settings: dict) -> Temper:
-    """The same temper with some things set differently: {"nerve": 1.1, "fort_month": 9, "plan": "together"}."""
+    """The same temper with some things set differently: {"nerve": 1.1, "first_fort": 14, "plan": "together"}."""
     mine = {f.name for f in fields(Temper)} - {"dials", "parts"}
     if unknown := set(settings) - mine - OWN - set(PARTS):
         raise ValueError(f"There is no {', '.join(sorted(unknown))}. Parts: {', '.join(sorted(PARTS))}. Numbers: {', '.join(sorted(mine | OWN))}.")

@@ -4,11 +4,14 @@ from __future__ import annotations
 from typing import Callable
 
 from ...dominions import game_tables, order_codes
+from ..questions import situation
+from . import building
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
-FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "claimed"), usual="free")
+FAITH = Part("faith", "who becomes a prophet, and who claims a throne", keeps=("prophet", "prophet_died", "claimed"), usual="free")
+MOURNING = 5                # months from the one in which we first miss our prophet until the game lets us name another
 
 
 def anybody(m: Month, c) -> bool:
@@ -21,10 +24,22 @@ def at_leisure(m: Month, c) -> bool:
     return anybody(m, c) and not m.f.army(c) and c.number != m.memory.get("mason")
 
 
+def vacant(view, memory: dict) -> bool:
+    """Whether we may name a prophet: we have had none, or the last has been dead for long enough. The game itself takes the order sooner, but
+    a player is not offered it. Notes in *memory* when we first missed him, so ask every month."""
+    last, turn = memory.get("prophet"), view.orders.turn
+    if last is None or last in {c.number for c in situation.present(view)}:
+        memory.pop("prophet_died", None)
+        return last is None
+    if memory.get("prophet_died", [None])[0] != last:                   # and not the one before him
+        memory["prophet_died"] = [last, turn]
+    return turn >= memory["prophet_died"][1] + MOURNING
+
+
 def ordain(m: Month, fits: Callable) -> None:
-    """Whoever *fits* best becomes our prophet, if we have none."""
+    """Whoever *fits* best becomes our prophet, if we may name one."""
     f, v = m.f, m.view
-    if m.memory.get("prophet") in {c.number for c in f.commanders}:
+    if not vacant(v, m.memory):
         return
     fit = [c for c in f.commanders if c.unit.province in v.mine and c.name != v.gods.get(f.nation) and not game_tables.kind(c.unit.kind).mage
            and not game_tables.kind(c.unit.kind).stealthy and fits(c)]
@@ -47,7 +62,8 @@ def first(m: Month) -> None:
 def faith(m: Month) -> None:
     """Whoever is free becomes a prophet; nobody is called away from an army or from building forts. Whoever can claims the nearest throne."""
     f, v = m.f, m.view
-    ordain(m, lambda c: c.number not in m.moved and at_leisure(m, c))
+    builder = building.mason(m)                     # asked now, for one hired last month is not yet noted
+    ordain(m, lambda c: c.number not in m.moved and c.number != builder and at_leisure(m, c))
     claimed = m.memory.setdefault("claimed", [])
     thrones = [n for n in v.mine if v.reports[n].throne and n not in claimed]
     for c in f.commanders:

@@ -8,6 +8,7 @@ from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.decisions.choose_attacks import Play
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot_lab import soldier_trace
+from claudeminions.dominions import game_tables
 
 
 def group(who, men, why, now=(), **more):
@@ -107,6 +108,7 @@ def test_a_watched_bot_gives_the_same_orders(tmp_path):
             same.orders.write(tmp_path / "watched")
             assert (tmp_path / "plain").read_bytes() == (tmp_path / "watched").read_bytes()
             assert sum(p["men"] for p in notes["parties"]) == sum(len(same.orders.army(c)) for c in same.orders.commanders)
+            assert sum(p["gold"] for p in notes["parties"]) == sum(game_tables.gold(u.kind) for c in same.orders.commanders for u in same.orders.army(c) if not u.rider)
             match.save(same)
         done = match.host(replays=False)
         for n, bot in bots.items():

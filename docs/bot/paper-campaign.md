@@ -2,7 +2,7 @@
 
 One nation's first year of expansion, played without the game. A year takes about a hundredth of a second, so ways of sending soldiers can be compared over hundreds of years.
 
-`claudeminions/bot_lab/paper_campaign.py` is the world, with all measured numbers in `Facts`. `claudeminions/bot_lab/paper_campaign_plans.py` says who goes where; `Rules` does what the bot does, with knobs to turn.
+`claudeminions/bot_lab/paper_campaign.py` is the world, with all measured numbers in `Facts`. `claudeminions/bot_lab/paper_campaign_plans.py` says who goes where; `Rules` does what the bot does, with knobs to turn, but its armies wait for recruits only at home, while the bot waits for them in every land that raises them.
 
 ```
 python scripts/paper_campaign.py arms --maps out/mapnuke/nuke_? --runs 648 today blood=1 locals_lands=8,locals_lot=4

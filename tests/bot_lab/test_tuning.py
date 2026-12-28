@@ -21,13 +21,13 @@ def _made_up(games: int, truth, seed: int = 1) -> list[tuning.Trial]:
 
 
 def _truth(s: dict) -> float:
-    nerve, month = s.get("nerve", STEWARD.nerve), s.get("fort_month", STEWARD.dials.fort_month)
-    return -4 * ((nerve - 1.6) ** 2 - 0.16) + 0.15 * (month - 7) - 1.5 * (s.get("stance") == "attack")
+    nerve, month = s.get("nerve", STEWARD.nerve), s.get("first_fort", STEWARD.dials.first_fort)
+    return -4 * ((nerve - 1.6) ** 2 - 0.16) + 0.15 * (month - 12) - 1.5 * (s.get("stance") == "attack")
 
 
 def test_settings_reach_the_temper_and_its_dials():
-    changed = tuned(STEWARD, {"nerve": 1.5, "fort_month": 10})
-    assert (changed.nerve, changed.dials.fort_month) == (1.5, 10) and STEWARD.dials.fort_month != 10
+    changed = tuned(STEWARD, {"nerve": 1.5, "first_fort": 15})
+    assert (changed.nerve, changed.dials.first_fort) == (1.5, 15) and STEWARD.dials.first_fort != 15
     assert tuned(STEWARD, {}) == STEWARD
     dice = random.Random(1)
     for k in KNOBS:                                             # every knob exists, and what we play now is within its range
@@ -41,9 +41,9 @@ def test_the_search_finds_what_helps():
     for world in range(1, 5):                                   # one world alone can be a lucky or an unlucky draw
         found = _made_up(240, _truth, world)
         best = tuning.Model(found, STEWARD).best()
-        assert 1.4 <= best["nerve"] <= 1.8 and best["fort_month"] >= 10 and "stance" not in best
+        assert 1.4 <= best["nerve"] <= 1.8 and best["first_fort"] >= 15 and "stance" not in best
         gains.append(_truth(best))
-    assert sum(gains) / len(gains) > 0.75 * _truth({"nerve": 1.6, "fort_month": 14})
+    assert sum(gains) / len(gains) > 0.75 * _truth({"nerve": 1.6, "first_fort": 19})
     page = "\n".join(tuning.knobs_page(found, STEWARD))
     assert "| nerve |" in page and "| stance |" in page and page.count("\n| ") <= 10
 

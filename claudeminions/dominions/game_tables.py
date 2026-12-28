@@ -33,13 +33,19 @@ INSPIRES, RESEARCH_BONUS, SEDUCES, HEALS, MOUNT, RIDERS, CO_RIDER = 368, 121, 29
 
 
 SLOT_MASK = 182
-COLD_ONLY = 491                             # 10 and the cold it takes: 11 and 12 were both refused in a mild climate
+COLD_ONLY = 491                             # 10 and the cold it takes where it is hired, season included (`View.chill`)
 PEOPLE = 168                                 # the size of a row in the table of local peoples
-LIMIT = 381                                 # how many can be recruited in a month
+REGION = 289                                 # in a nation: a part of the world it belongs to; one may have several
+LIMIT = 381                                 # how many can be recruited in a month; below 0: only where a magic site offers it
 ARMOR_BURDEN = 64                           # how much each piece of armour slows whoever wears it
 UNHAMPERED, MAP_SPEED, FLIGHT = 583, 426, 230   # of a type: armour does not slow it on the map, moves that much farther, its map move in flight
 MAGIC_ARMOR, MARCH_LOSS = 557, 582          # of a piece of armour: it is magic, takes that much map move instead of what its weight says
 WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each piece of armour costs
+BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
+OLDEST, START_DOMINION, PATH_COST, REGENERATES, DIVINE = 284, 242, 243, 1065, 1130     # of a type: the age it lives to, and what lengthens it
+MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 20, 25, 29, 30     # marks of a type that decide how old it gets
+AGEING = ((3, 6), (2, 5), (1.6, 4), (1.4, 3), (1.2, 2), (1, 1))     # this many times the age it lives to -> how many times old age counts
+OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
              "boots": range(17, 18), "misc": range(18, 24)}
@@ -218,6 +224,16 @@ class Kind:
         return _named(self.values)
 
     @property
+    def stands_up(self) -> bool:
+        """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
+        return self.abilities.get("extralives", 0) > 0
+
+    @property
+    def endures(self) -> float:
+        """The health that has to be taken from it before it stays down."""
+        return self.health * (1 + self.stands_up)
+
+    @property
     def weapons(self) -> list[str]:
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
         ids = _read("10h", _units() + self.number * UNIT + WEAPONS_AT)
@@ -267,13 +283,49 @@ class Kind:
             if sort in (5, 9):                                              # as in SLOTS
                 light = weight > 0 and special.get(MAGIC_ARMOR, 0) > 0
                 total += special.get(MARCH_LOSS, min(6, 2 * (weight - light)))
-        return int(total / 2) if total > 0 and _read("h", at + 52)[0] == 0 else total
+        return int(total / 2) if total > 0 and _read("h", at + OWN_BURDEN)[0] == 0 else total
+
+    def oldest(self, levels: dict[str, int]) -> int:
+        """The age from which one with this magic is old, read out of the game's program. The magic that keeps it going adds half as much
+        again for each level, counted on no more than 250 years; fire takes a twentieth."""
+        age = self.value(OLDEST)
+        if age <= 0:
+            if DEMON in self.flags:
+                age = 1000
+            elif UNDEAD in self.flags:
+                age = 1000 if SPIRIT in self.flags else 500
+            elif INANIMATE in self.flags:
+                age = 200 * self.size
+            elif SPIRIT in self.flags:
+                age = 150
+            else:
+                age = 90 if MAGIC_BEING in self.flags else 50 if ANIMAL not in self.flags else self.size * (8 if self.resistance > 5 else 4)
+                age *= 3 if self.value(REGENERATES) > 0 else 1
+            if COLD_BLOODED in self.flags:
+                age += age // 2
+            if self.value(START_DOMINION) > 1:
+                age = max(age, 5000)
+            elif self.value(START_DOMINION) > 0 or self.value(PATH_COST) > 0:
+                age = max(age, 500 if self.size <= 7 else 1000)
+            elif self.value(DIVINE):
+                age = max(age, 1000)
+        counted = min(age, 250)
+        for mark, path in ((UNDEAD, "death"), (DEMON, "blood"), (INANIMATE, "earth")):
+            if mark in self.flags:
+                return age + counted * levels.get(path, 0) // 2
+        return age + counted * levels.get("nature", 0) // 2 - (counted // 20 * levels.get("fire", 0) if age >= 40 else 0)
+
+    def ageing(self, age: int, levels: dict[str, int]) -> int:
+        """How many times old age counts for a commander of this age and magic: 0 while not old, 6 at most."""
+        oldest = self.oldest(levels)
+        return next((times for share, times in AGEING if age >= share * oldest), 0)
 
     @lru_cache(None)
-    def march(self, leads: bool = False) -> int:
+    def march(self, leads: bool = False, ageing: int = 0, wound: str = "") -> int:
         """Its map move as the game counts it when armies march, which is not the number in the table: a commander (*leads*) goes 2 farther,
-        armour slows, and riders go as far as their mount. Read out of the game's program and borne out by scripts/measure_marching.py. It leaves out
-        what a type does not show: age, wounds, items and spells."""
+        armour slows, and riders go as far as their mount. Read out of the game's program and borne out by scripts/measure_marching.py. Of a commander
+        *ageing* (see there) takes 2 each time and 6 at most, and *wound* is "limp" or "crippled"; neither slows flight. It leaves out items and
+        spells."""
         if self.rides:
             return self.rides.march(leads)
         move = self.map_move
@@ -284,7 +336,8 @@ class Kind:
         move += 2 * leads
         if move > 40:
             move = (move + 2) // 5 * 5
-        move = max(2, move - self.hampered) + self.value(MAP_SPEED)
+        move -= min(6, 2 * ageing) + self.hampered
+        move = max(2, move // 4 if wound == "crippled" else move - 4 * (wound == "limp")) + self.value(MAP_SPEED)
         return max(move, 2, (self.value(FLIGHT) or 20) - self.hampered) if self.flies else move
 
     @property
@@ -334,6 +387,31 @@ class Kind:
                     shield = max(shield, row[12])
         worn, skin = 0.85 * body + 0.15 * head, self.protection
         return skin + worn * (40 - skin) / 40, shield                   # the thicker the hide, the less mail adds: never over 40
+
+    @cached_property
+    def cover_by_place(self) -> dict[str, int]:
+        """How well each place of the body is covered, hide and armour together, without the shield. The game's table says for every helmet,
+        cuirass, pelt or barding which places it covers; how often a blow meets each is in battle-rules.md."""
+        table, worn, skin = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), dict.fromkeys(BODY_PLACES, 0), self.protection
+        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+            row = _read("12h", table + n * ARMOR + 36) if n > 0 else ()
+            for sort, solid in zip(row[::2], row[1::2]):
+                for place, number in BODY_PLACES.items():
+                    if sort in (number, WHOLE_BODY):
+                        worn[place] = max(worn[place], solid)
+        return {place: int(skin + solid * (40 - skin) / 40) for place, solid in worn.items()}
+
+    @cached_property
+    def tiring(self) -> int:
+        """What a round of its blows tires it: its own encumbrance and that of its armour, and a point for every weapon wielded beside the first.
+        What has none of its own never tires."""
+        own = _read("h", _units() + self.number * UNIT + OWN_BURDEN)[0]
+        weapon, wielded = _start(WEAPON, (1, "Spear"), (2, "Pike")), 0
+        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+            if n > 0:
+                far, bits = _read("h", weapon + n * WEAPON + 56)[0], _read("Q", weapon + n * WEAPON + 64)[0]
+                wielded += far == 0 and not bits >> 27 & 1
+        return own + self.burden + max(0, wielded - 1) if own > 0 else 0
 
     @cached_property
     def guard(self) -> int:
@@ -604,7 +682,15 @@ class Spell:
     effect: int
     amount: int                     # a unit type, damage or something else, depending on the effect
     reach: int                      # a ritual's range in provinces, 0 for the caster's own
-    nations: tuple[int, ...]        # who may research it; empty for everyone
+    nations: tuple[int, ...]        # who may research it, besides those of its regions; empty for everyone, if it has no region either
+    regions: tuple[int, ...]        # parts of the world whose nations may research it, by the game's number
+    barred: tuple[int, ...]         # nations that may not, whatever else holds
+
+    def open_to(self, number: int) -> bool:
+        """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
+        if number in self.barred:
+            return False
+        return not (self.nations or self.regions) or number in self.nations or any(k == REGION and v in self.regions for k, v in nation(number).values)
 
 
 @lru_cache(None)
@@ -621,7 +707,7 @@ def spell(number: int) -> Spell:
     needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p < 10 and n}
     return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
                  effect >= 10000, effect % 1000, _read("q", at + 56)[0],
-                 next((v for k, v in special if k == 700), 0), tuple(v for k, v in special if k == 278))
+                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)))
 
 
 @lru_cache(1)
@@ -705,6 +791,7 @@ class Site:
     home_troops: tuple[int, ...]    # only the nation whose capital it is
     home_commanders: tuple[int, ...]
     throne: int = 0                 # ascension points for whoever claims it; 0 if it is no throne
+    arms: int = 0                   # resources a month
 
 
 @lru_cache(None)
@@ -720,7 +807,7 @@ def site(number: int) -> Site:
     return Site(number, name, PATHS[path] if path < 10 else "", level,
                 {p: sum(has[i + 1]) for i, p in enumerate(PATHS[:9]) if has[i + 1]}, sum(has[659]),
                 tuple(has[11]), tuple(has[12]), tuple(has[29]), tuple(has[30]),
-                sum(has[277]) if has[276] else 0)
+                sum(has[277]) if has[276] else 0, sum(has[14] + has[384]))        # 384 is a mine's
 
 
 @dataclass(frozen=True)
@@ -744,6 +831,21 @@ class Nation:
     def surcharge(self) -> int:
         """How much more mercenaries ask of it than of others, in percent."""
         return sum(v for k, v in self.values if k == 271)
+
+    @property
+    def fort_arms(self) -> int:
+        """By how many hundredths its forts raise the resources of their own land: Ulm's."""
+        return sum(v for k, v in self.values if k == 136)
+
+    @property
+    def cave_arms(self) -> int:
+        """And how much more on top of that in a cave."""
+        return sum(v for k, v in self.values if k == 312)
+
+    @property
+    def temple_holy(self) -> int:
+        """How many holy points each of its temples adds: one in Ind and Piconye."""
+        return sum(v for k, v in self.values if k == 427)
 
     @property
     def lives_on_sacrifice(self) -> bool:

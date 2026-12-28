@@ -10,7 +10,7 @@ GARRISONS = Part("garrisons", "how many stand in a land, from every report about
 
 @GARRISONS.version("narrowed")
 def remember(m: Month) -> None:
-    """Put this month's reports together with what we knew. Leaves `view.averages`, `view.unsure` and `view.counted` for everybody."""
+    """Put this month's reports together with what we knew. Leaves `view.averages`, `view.unsure`, `view.counted` and `view.leaders` for everybody."""
     view, memory = m.view, m.memory
     seen, turn = memory.setdefault("seen", {}), view.orders.turn
     for n, now in view.reports.items():
@@ -30,4 +30,6 @@ def remember(m: Month) -> None:
     known = {int(n): row for n, row in seen.items() if isinstance(row, dict)}
     guess = {n: estimate(row) for n, row in known.items()}
     view.averages, view.unsure = {n: men for n, (men, _) in guess.items()}, {n: off for n, (_, off) in guess.items()}
-    view.counted = {n: {int(k): many for k, many in row["kinds"].items()} for n, row in known.items() if "kinds" in row}
+    met = {n: row for n, row in known.items() if "kinds" in row and row["holder"] == view.holders.get(n, row["holder"])}
+    view.counted = {n: {int(k): many for k, many in row["kinds"].items()} for n, row in met.items()}
+    view.leaders = {n: row["leaders"] for n, row in met.items() if row.get("leaders")}       # with none left it is for follow_up_attack.py

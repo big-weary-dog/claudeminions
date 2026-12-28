@@ -14,7 +14,7 @@ import re
 import struct
 from contextlib import contextmanager
 from copy import copy
-from dataclasses import dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,6 +27,7 @@ UNIT = 173                      # bytes per unit, its number included
 AFTER_NAME = 205                # bytes of a commander after the name
 ORDER, TARGET = 164, 116        # from the end of a commander's name
 SQUADS = 4                      # five squad numbers, -1 for none
+DOMINION = 153                  # likewise from the end of the name: what a god was made with, 0 for anybody else
 SQUAD, KIND, OWNER = 28, 32, 64 # in a unit
 RIDER = 81                      # in a unit: whose horse or crew it is. The two highest numbers stand for nobody
 QUEUE = 28                      # from the end of a province's names: how many units are queued there
@@ -34,9 +35,10 @@ UNREST, DEFENCE = 24, 44        # likewise
 BUILDING = 22                   # from the end of the queue: which fort is going up
 MARK = b"\x4f\x4f" + b"\xff" * 18
 NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
-PRETENDER, GEMS_AFTER_NAME = 630, 3193                      # in the nation's page
+GOD, PRETENDER, GEMS_AFTER_NAME = 10, 630, 3193             # in the nation's page
 GOAL = 48                       # from the school levels: what is being studied
 GROUND = 24                     # from the end of a province's queue: its ground, as the bits of a map file. What the map file said follows 8 later
+COMMANDERS_QUEUED = 10          # in one province; with an eleventh the game stops when it is hosted
 QUEUED = 5                      # places in the research queue, the last one always empty
 END = b"\xff\xff\xff\xff"
 LIST_ENDS = re.compile(rb"(?s)\xff\xff\xff\xff...[\x00-\x7f]")     # the end of a list, and a number that is not below zero, as a commander's is
@@ -222,12 +224,21 @@ def _holder(record: bytes) -> int:
     return struct.unpack_from("<h", record, _names_end(record) + QUEUE + 6)[0]
 
 
+@dataclass(frozen=True)
+class Given:
+    """What the first in a queue has got in earlier months, when there was not enough for all he needs."""
+    arms: int = 0                           # resources
+    points: int = 0                         # places for a commander, recruitment points for a soldier
+    holy: int = 0
+
+
 @dataclass
 class Province:
     number: int
     name: str
     commanders: list[tuple[int, int]]       # what is queued there: (monster type, gold)
     troops: list[tuple[int, int]]
+    begun: tuple[Given, Given] = (Given(), Given())      # the first commander and the first soldier
 
 
 def _queue_spot(record: bytes) -> tuple[int, int]:
@@ -246,7 +257,8 @@ def _read_province(record: bytes) -> Province:
     kinds, costs = struct.unpack_from(f"<{n}h", record, at), struct.unpack_from(f"<{n}h", record, at + 2 * n)
     both = list(zip(kinds, costs))
     name = readable(bytes(c ^ MASK for c in record[4:record.index(MASK, 4)]))
-    return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:])
+    given = struct.unpack_from("<6H", record, at + 4 * n)                # commander and soldier by turns
+    return Province(struct.unpack_from("<I", record)[0], name, both[:heads], both[heads:], (Given(*given[::2]), Given(*given[1::2])))
 
 
 @lru_cache(maxsize=16)
@@ -355,6 +367,12 @@ class OrderFile(Actions):
         struct.pack_into("<h", self.body, who.at + TARGET, target)
         who.target = target
 
+    @property
+    def leaders_land(self) -> int:
+        """The land of our first commander who stands in one: on the first turn, the capital. The dead and a god who still sleeps are
+        in no land, and such a god can be listed first. 0 if nobody stands anywhere."""
+        return next((c.unit.province for c in self.commanders if c.unit.province > 0), 0)
+
     def army(self, who: Commander) -> list[Unit]:
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
         return [u for u in self.units.values() if u.squad in squads]
@@ -392,8 +410,10 @@ class OrderFile(Actions):
         except game_tables.DataError as exc:
             raise OrderError(str(exc)) from None
         bill = sum(c for part in new for _, c in part)
-        self._pay(bill)
         old = self.provinces[province]
+        if commanders and len(old.commanders) + len(commanders) > COMMANDERS_QUEUED:
+            raise OrderError(f"A province can queue {COMMANDERS_QUEUED} commanders at most, and {old.name} has {len(old.commanders)}.")
+        self._pay(bill)
         self._queue(province, old.commanders + new[0], old.troops + new[1])
 
     def _queue(self, province: int, heads: list[tuple[int, int]], bodies: list[tuple[int, int]]) -> None:
@@ -404,8 +424,12 @@ class OrderFile(Actions):
         both = heads + bodies
         entries = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
         after = at + 4 * (len(old.commanders) + len(old.troops))
+        given = [0] * 6                     # goes with whom it was given to, and is lost when somebody else stands first
+        for i, (before, now) in enumerate(((old.commanders, heads), (old.troops, bodies))):
+            if before and now and before[0][0] == now[0][0]:
+                given[i::2] = astuple(old.begun[i])
         self.body[start:stop] = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
-                                 + record[counts + 4:at] + entries + record[after:])
+                                 + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
         self._read()
 
     def line_up(self, province: int, troops: list[int]) -> None:
@@ -518,6 +542,17 @@ class OrderFile(Actions):
     def search(self, who: Commander) -> None:
         """Look for magic sites."""
         self.do(who, SEARCH)
+
+    @property
+    def god_dominion(self) -> int:
+        """The dominion our own god was made with, from his record as a commander. It is there while he is imprisoned, too. A nation without
+        a god counts as 5."""
+        name, number = self._page + PRETENDER, bytes(self.body[self._page + GOD:self._page + GOD + 2])
+        if not any(number):
+            return 5
+        record = number + b"\0\0" + bytes(self.body[name:self.body.index(MASK, name) + 1])
+        at = self.body.find(record, max((u.at for u in self.units.values()), default=name))
+        return self.body[at + len(record) + DOMINION] if at >= 0 else 5
 
     @property
     def gems(self) -> dict[str, int]:

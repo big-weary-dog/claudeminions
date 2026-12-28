@@ -27,9 +27,7 @@ class Range:
         m.view.far = True
 
     def pace(self, team: Team, more: Counter = Counter()) -> travel.Pace:
-        team = list(team)
-        heads = {c.number for c in team}                    # each is in a squad of their own army as well
-        return travel.pace([c.unit.kind for c in team], [*(u.kind for c in team for u in self.m.f.army(c) if u.number not in heads), *more])
+        return travel.pace_of(self.m.f, team, more)
 
     def reach(self, start: int, who: travel.Pace, won: bool = False) -> list[int]:
         """Where an army of this pace, standing in *start*, can be next month. *won*: suppose that *start* is ours by then."""

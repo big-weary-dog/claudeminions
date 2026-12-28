@@ -59,6 +59,18 @@ def test_the_circle_is_taken_from_the_rows_and_from_the_end_of_the_year():
     assert {o.nation: o.top for o in obs.circle(game, 12, None)} == {70: 4, 80: 4}
 
 
+def test_gold_of_soldiers_that_attack_nobody_and_of_those_without_a_commander():
+    trace = [{"nation": 70, "month": m, "parties": [{"why": "attack", "men": 30, "gold": 300}, {"why": "guard", "men": 2, "gold": 100}],
+              "loose": [{"why": "nobody", "men": 40, "gold": 100}]} for m in (2, 3)]
+    report = board.board([_game(s) | {"trace": trace} for s in range(6)], "now")
+    assert _number(report, "idle")["value"] == 0.4 and _number(report, "leaderless")["value"] == 0.2
+    assert "guards a fort" in text.text(report, deep=True)
+    for t in (trace[0]["parties"], trace[0]["loose"], trace[1]["parties"], trace[1]["loose"]):
+        for x in t:
+            del x["gold"]                                       # recorded before the gold was noted
+    assert _number(board.board([_game(1) | {"trace": trace}], "now"), "idle")["shown"] == "-"
+
+
 def test_what_a_record_does_not_hold_is_a_dash():
     report = board.board([_game(s) for s in range(6)], "now")
     assert _number(report, "arms")["value"] is None and _number(report, "arms")["shown"] == "-"

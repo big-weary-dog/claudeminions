@@ -5,6 +5,7 @@ from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
 from . import assign_leaders, hire_mages
+from .march_range import Range
 from .month import Month
 
 
@@ -34,27 +35,48 @@ def queued(m: Month, n: int) -> list[game_tables.Kind]:
 
 
 def room(m: Month, n: int) -> int:
-    """How many more soldiers the captains in this land could lead, with those about to be raised. Those who march off lead nobody here."""
-    return sum(k.leads for k in queued(m, n)) + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
+    """How many more soldiers the captains in this land could lead, with those about to be raised and a freed one called here. Those who march
+    off lead nobody here."""
+    return sum(k.leads for k in queued(m, n)) + m.called[n] + sum(max(0, assign_leaders.room(c) - len(situation.led(m.view, c))) for c in m.f.commanders
                if not game_tables.kind(c.unit.kind).mage and c.unit.province == n and c.order != order_codes.MOVE)
 
 
+def few(m: Month) -> bool:
+    """Whether there are fewer captains than the first half-year wants."""
+    return m.f.turn < 6 and commander_skills.ours(m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
+
+
 def crowd(m: Month, n: int, waiting: int) -> bool:
-    """Whether a fort hires a captain before its next mage: for a crowd without a leader, and until there are as many captains as the first half-year wants."""
-    return waiting >= m.dials.captain_for and room(m, n) < waiting or m.f.turn < 6 and commander_skills.ours(
-        m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
+    """Whether so many wait for a leader in a fort that a captain comes before its next mage."""
+    return waiting >= m.dials.captain_for and room(m, n) < waiting
+
+
+def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
+    """Send a captain whom merge_armies.py freed, if he is here next month and can lead all who wait. Then nobody has to be hired."""
+    go = Range(m)
+    for c in m.f.commanders:
+        if c.number in m.freed - m.moved and c.number != m.memory.get("mason") and not m.f.army(c) and c.unit.province != n:
+            months, step = go.paths(n, [c]).get(c.unit.province, (99, 0))
+            if months <= 1 and room(m, n) + assign_leaders.room(c) >= waiting and m.do({"do": "move", "who": c.number, "to": step}, quiet=True):
+                m.moved.add(c.number)
+                m.called[n] += assign_leaders.room(c)
+                return True
+    return False
 
 
 def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
     """Who we would like to have from here, as (type, gold), whoever is needed most first."""
     f, v, t = m.f, m.view, m.temper
     fort = bool(v.reports[n].fort)
+    if fort and n != v.home and v.home in v.mine and any(game_tables.kind(k).mage for k in can):
+        return [w for w in hire_mages.specialists(m, n, can) if w and game_tables.kind(w[0]).mage]      # new forts are there to train mages
     waiting = assign_leaders.waiting(m, n)
     wants = []
     if fort and m.builder and f.turn > 2:
         wants.append(commander_skills.builder(can))
         m.builder = False
-    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and crowd(m, n, waiting):
+    elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and (
+            few(m) or crowd(m, n, waiting) and not freed_one_comes(m, n, waiting)):
         wants.append(commander_skills.leader(v, n))              # not two months in a row: mages want the place too
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]
@@ -62,18 +84,12 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     return wants + hire_mages.specialists(m, n, can)
 
 
-def taken(queue: list[int], begun: int) -> int:
-    """How many of the month's places a queue takes, by what each in it takes and what was still missing when last month ended. The first in
-    it is then the one who was begun."""
-    return min(sum(queue), begun + sum(queue[1:])) if begun else sum(queue)
-
-
 def commander(m: Month, n: int) -> None:
     """The commanders of a month in a fort or laboratory, mages unless something else is needed more. A month's places are all used: who takes
     more than are left begins now and comes next month, and only what is still missing then is taken there. Whoever else was ordered here,
     by another part or by a person, takes places too."""
-    f, can, begun = m.f, recruitable_units.hiring(m.view, n)["commanders"], m.memory.setdefault("begun", {})
-    free = land_production.places(m.view, n) - taken([game_tables.kind(k).place for k, _ in f.provinces[n].commanders], begun.get(str(n), 0))
+    f, can = m.f, recruitable_units.hiring(m.view, n)["commanders"]
+    free = land_production.free_places(m.view, n)
     while free > 0 and f.gold > 40:
         pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold), None)
         if not pick or not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}}):
@@ -82,4 +98,3 @@ def commander(m: Month, n: int) -> None:
         free -= kind.place
         if kind.leads >= 40 and not kind.mage:
             m.memory.setdefault("led", {})[str(n)] = f.turn
-    begun[str(n)] = max(0, -free)

@@ -6,11 +6,11 @@ from collections.abc import Sequence
 
 from ..dominions import game_tables
 from . import battle_lines
-from .soldier_battle_men import BLOW, Dice, Half, Man, Rules, Spot, Squad
+from .soldier_battle_men import BLOW, DEAD, Body, Dice, Half, Man, Rules, Spot, Squad
 
 LONG, WIDE, ROOM = battle_lines.LONG, battle_lines.WIDE, battle_lines.ROOM
-GO = 16000                          # when those who hold set off
 LOOSED = 30000                      # and when those of them who have met nobody yet take to their bows
+TOLD = 1250                         # how often a squad is told anew whom to go for
 PATIENCE = 1000                     # until somebody in a crowd tries again
 HORSE = 0.25                        # how much the health of a mount counts towards that of its side
 CLOSE = 6                           # squares: from here on everybody picks a foe of their own
@@ -19,8 +19,13 @@ HARD = 14                           # what courage has to beat, dice on both sid
 CHARGE = 4, 9.5
 # with less than half of its health left everybody alone is tested, with less than a quarter the army runs
 HALF, BEATEN = 0.5, 0.25
+ASTRAY = 1.25                       # how far shots stray, by the manual
 WEARY = 100                         # so tired that one falls over
 LONGEST = 60                        # rounds, after which the attacker goes home
+PLACES = 10, 50, 20, 20             # how often in a hundred a blow meets the head, chest, arms and legs,
+FROM_ABOVE = 20, 50, 20, 10         # and when the one who strikes is two sizes larger
+MOUNT_FIRST = {3: 0.25, 4: 0.5}     # so much larger than its rider, a mount is met first so often; 0.75 if larger still
+WARDED = 2                          # who has just warded somebody off does it worse next time
 AROUND = [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
 
 
@@ -91,7 +96,8 @@ class Field:
             if up and s.mixed:
                 s.morale = s.average(up)
             if up and s.morale < 29:
-                if s.tested(len(up)) or half and (len(up) == 1 or s.chief):
+                everybody = self.rules.hearts
+                if s.tested(len(up), DEAD if everybody else 1) or half and (everybody or len(up) == 1 or s.chief):
                     cheer = int(5 * len(up) / len(s.men) + 0.5)
                     if s.morale + cheer + self.dice.gap() < HARD:
                         for m in up:
@@ -120,7 +126,7 @@ class Field:
             if not man.up:                      # an arrow of his own crew fell on him
                 return BLOW
         if body.tramples and man.health[1 if len(man.health) > 1 else 0] > 0 and not stays:
-            waits = squad.order == "hold and attack" and self.now < GO and man.foe is not None
+            waits = squad.order == "hold and attack" and self.now < self.rules.hold and man.foe is not None
             if not waits and (prey := self._beside(man, body.size)):
                 return self._tread(man, prey)
         if man.aloft:
@@ -130,6 +136,8 @@ class Field:
                 self._land(man, foe)        # all of them round the one they set out for, though he be dead by now
                 if not self._beside(man):
                     return BLOW             # who comes down out of reach has spent the round
+                if self.rules.landed and squad.target != "closest":
+                    squad.target, squad.aim = "closest", None
         x, theirs = man.x, self.columns[1 - man.side]
         if (theirs[x] or theirs[x + 1] or theirs[x - 1]) and (near := self._beside(man)):
             foe = near if near.up else None
@@ -137,7 +145,7 @@ class Field:
             return BLOW
         if stays:
             return self._follow(man)
-        if squad.holds and self.now < GO:
+        if squad.holds and self.now < self.rules.hold:
             return PATIENCE
         foe = self._goal(man)
         if foe is None:
@@ -194,8 +202,12 @@ class Field:
         return found[int(self.dice.random.random() * len(found))]
 
     def _goal(self, man: Man) -> Man | None:
-        """The squad goes for one enemy; whoever comes close looks for one of their own."""
+        """The squad goes for one enemy, by the game's rules (*herd*) to the end; by the others whoever comes close looks for one of their own."""
         squad = man.squad
+        if self.rules.herd and not squad.chief:
+            if self.now >= squad.told + TOLD or squad.aim is None or not squad.aim.up:
+                squad.told, squad.aim = self.now, self._pick(squad, next(m for m in squad.men if m.up))
+            return squad.aim
         if squad.aim is None or not squad.aim.up:
             squad.aim = self._pick(squad, man)
         aim = squad.aim
@@ -354,6 +366,8 @@ class Field:
     def _wound(self, man: Man, half: int, hurt: float) -> None:
         led = man.health[0] > 0
         man.health[half] -= max(1, round(hurt))
+        if led and man.health[0] <= 0 and man.body.stands_up and not man.rose:
+            man.health[0], man.rose = man.body.halves[0].health, True
         if 0 < man.health[half] <= 0.8 * man.body.halves[half].health:
             man.squad.hurt += 1
         if led and man.health[0] <= 0 and man.side == 0 and not man.squad.chief:
@@ -363,10 +377,10 @@ class Field:
             man.squad.fell += 1
 
     def _tire(self, man: Man, half: Half) -> None:
-        man.tired += half.burden + self.rules.breath
+        man.tired += half.tiring if self.rules.places else half.burden + self.rules.breath
 
     def _strike(self, man: Man, foe: Man) -> None:
-        gap, chance, press = self.dice.gap, self.dice.random.random, self._pressed(foe)
+        gap, chance, places = self.dice.gap, self.dice.random.random, self.rules.places
         for i, half in enumerate(man.body.halves):
             if man.health[i] <= 0:
                 continue
@@ -375,40 +389,86 @@ class Field:
                     continue
                 strikes = int(arm.pace + chance())
                 for _ in range(strikes):
-                    if not foe.up:
+                    if not (foe.up and man.up and man.health[i] > 0):
                         break
                     j = foe.first()
-                    if len(foe.health) > 1 and foe.health[1] > 0 and chance() < _low(foe.body.halves[1], arm):
+                    if len(foe.health) > 1 and foe.health[1] > 0 and chance() < (
+                            _meets_mount(foe.body, half, arm) if places else _low(foe.body.halves[1], arm)):
                         j = 1
                     other = foe.body.halves[j]
-                    if self._held_off(man, half, arm, foe, other):
+                    if self._held_off(man, i, arm, foe, other):
                         continue
+                    k = j if places else 0
+                    press = self._pressed(foe, k)
+                    foe.pressed[k], foe.since[k] = press + 1, self.now
                     edge = half.attack + arm.attack + self.rules.favour * man.side - man.tired / 20
+                    if places and arm.both and i != 1 and len(man.health) > 1:
+                        edge -= 3                               # both hands on a weapon, and none for the reins
                     edge += press + gap() - other.nimble + foe.tired / 10
                     if foe.tired >= WEARY:
                         edge += 10
-                    press += 1
                     if edge <= 0 or other.ethereal and chance() < 0.75:
                         continue
-                    self._cut(foe, j, other, arm, shield=edge <= other.parry, more=CHARGE[arm.once] if arm.charges and man.fresh else 0)
+                    self._cut(foe, j, other, arm, shield=edge <= other.parry, more=CHARGE[arm.once] if arm.charges and man.fresh else 0,
+                              by=(half.size + _reach(half, arm), man.body.size))
             self._tire(man, half) if i == 0 else None
         man.fresh, man.struck = False, self.now
-        foe.pressed, foe.since = press, self.now
 
-    def _pressed(self, man: Man) -> float:
-        return man.pressed * self.rules.easing ** ((self.now - man.since) / BLOW) if man.pressed else 0.0
+    def _pressed(self, man: Man, half: int) -> float:
+        return self._eased(man.pressed[half], man.since[half])
 
-    def _held_off(self, man: Man, half: Half, arm: game_tables.Arm, foe: Man, other: Half) -> bool:
+    def _eased(self, much: float, since: int) -> float:
+        return much * self.rules.easing ** ((self.now - since) / BLOW) if much else 0.0
+
+    def _held_off(self, man: Man, i: int, arm: game_tables.Arm, foe: Man, other: Half) -> bool:
         """Whether a longer weapon keeps him away: it has to hit, and then he has to lose his nerve."""
-        length = arm.length + (half.size >= 6)
+        half = man.body.halves[i]
+        length = _reach(half, arm)
         longest = max((a for a in other.arms if not a.once), key=lambda a: a.length, default=None)
         if longest is None or foe.tired >= WEARY or longest.length + (other.size >= 6) <= length or man.body.morale >= 30:
             return False
         by = other.attack + longest.attack - half.nimble - foe.tired / 20 + self.dice.gap()
+        if self.rules.places:
+            told = self._eased(foe.warded, foe.warding)
+            foe.warded, foe.warding = told + WARDED, self.now
+            by += man.tired / 10 - told
         longer = longest.length + (other.size >= 6) - length
-        return by > 0 and man.body.morale - longer + self.dice.gap() < 10 + by / 2
+        if by <= 0 or man.body.morale - longer + self.dice.gap() < 10 + by / 2:
+            return by > 0
+        if self.rules.places and longest.damage + self.dice.gap() > half.armour:
+            self._wound(man, i, 1)                              # he comes through, but not unhurt
+        return man.health[i] <= 0
 
-    def _cut(self, foe: Man, j: int, other: Half, arm: game_tables.Arm, shield: bool, more: float = 0) -> None:
+    def _place(self, reach: int, size: int, other: Half) -> int:
+        """Which place of the body a blow meets, of those within reach: the head, chest, arms or legs."""
+        odds = [n if reach >= other.size - low else 0 for low, n in zip((0, 1, 2, 99), FROM_ABOVE if size >= other.size + 2 else PLACES)]
+        return self.dice.random.choices(range(4), odds)[0]
+
+    def _pierce(self, foe: Man, j: int, other: Half, arm: game_tables.Arm, shield: bool, more: float, by: tuple[int, int]) -> None:
+        """A blow or shot that hits, as the manual tells it. *by* is how far up it reaches, and the size of who strikes, or of his mount."""
+        dice, place = self.dice, self._place(*by, other)
+        sort = dice.random.choices(("stab", "cut", "crush", ""), (arm.stabs, arm.cuts, arm.crushes, 1 - arm.stabs - arm.cuts - arm.crushes + 1e-9))[0]
+        blow = arm.damage + more + 0.25 * arm.both + dice.roll()
+        solid = other.covered[place] + (int(other.guard * foe.shield) if shield else 0)
+        solid *= (0 if arm.negates else 0.5 if arm.pierces else 1) - 0.15 * (sort == "stab" and not arm.negates)
+        if shield and other.guard:
+            # a weapon that can cut counts so with every blow, whichever sort was drawn: 1,846 logged hits of weapons that stab and cut
+            force = blow * (1.5 if arm.cuts else 1.25 if arm.crushes else 1) / other.guard
+            if force >= 5 or force >= 3 and foe.shield < 1 and dice.random.random() < 0.25:
+                foe.shield = 0.5
+            elif force >= 3:
+                foe.shield = min(foe.shield, 0.8)
+        luck = dice.roll()
+        if luck <= 2 + (foe.tired >= 50) + (foe.tired >= WEARY):
+            solid *= 0.75                                       # the armour gives way
+        hurt = blow * (1.25 if sort == "crush" and place == 0 else 1) - solid - luck
+        if hurt > 0:
+            hurt *= 1.25 if sort == "cut" else 1
+            self._wound(foe, j, min(hurt, max(1, other.health // 2)) if place > 1 else hurt)
+
+    def _cut(self, foe: Man, j: int, other: Half, arm: game_tables.Arm, shield: bool, more: float = 0, by: tuple[int, int] = (99, 0)) -> None:
+        if self.rules.places:
+            return self._pierce(foe, j, other, arm, shield, more, by)
         part = (0 if arm.negates else 0.5 if arm.pierces else 1) * (1 - 0.15 * arm.stabs)
         hurt = arm.damage + more + 0.25 * arm.both - (other.armour + (other.guard if shield else 0)) * part + self.dice.gap()
         if hurt > 0:
@@ -418,7 +478,7 @@ class Field:
         """It comes down somewhere near, and takes whom it finds there, friend or foe."""
         skill = precision + bow.attack
         skill = max(1, skill + max(0, skill - 10))
-        wide = 0.0 if far <= skill / 2 - 2 else far * self.rules.stray / skill
+        wide = 0.0 if far <= skill / 2 - 2 else far * (ASTRAY if self.rules.places else self.rules.stray) / skill
         for _ in range(max(1, round(bow.pace))):
             at = foe.x, foe.y
             if wide:
@@ -427,11 +487,23 @@ class Field:
             if not here:
                 continue
             whom = self.dice.random.choices(here, [m.body.size for m in here])[0]
-            j = 1 if len(whom.health) > 1 and whom.health[1] > 0 and self.dice.random.random() < 0.6 else whom.first()
+            j = 1 if len(whom.health) > 1 and whom.health[1] > 0 and self.dice.random.random() < (0.5 if self.rules.places else 0.6) else whom.first()
             half = whom.body.halves[j]
             edge = sum(m.body.size for m in here) / 2 + whom.tired / 20 + self.dice.gap()
             if edge > 0 and not (half.ethereal and self.dice.random.random() < 0.75):
                 self._cut(whom, j, half, bow, shield=edge <= 2 * half.parry)
+
+
+def _reach(half: Half, arm: game_tables.Arm) -> int:
+    """How long a weapon is in these hands: giants have longer ones."""
+    return arm.length + (half.size >= 6)
+
+
+def _meets_mount(foe: Body, half: Half, arm: game_tables.Arm) -> float:
+    """How often a blow at somebody mounted meets the mount, by its size, that of the rider, and how far up the weapon reaches."""
+    rider, mount, reach = foe.halves[0].size, foe.halves[1].size, half.size + _reach(half, arm)
+    first = 0 if mount - rider < 3 else MOUNT_FIRST.get(mount - rider, 0.75)
+    return first + (1 - first) * (1 if mount - reach >= 2 else min(1, max(0.1, 0.3 + 0.1 * mount - 0.1 * reach)))
 
 
 def _low(mount: Half, arm: game_tables.Arm) -> float:

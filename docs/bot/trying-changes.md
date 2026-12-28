@@ -10,15 +10,13 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 |---|---|---|
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
 | `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone |
-| `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
-| `follow` | who goes after a garrison whose leaders all fell | **`none`**. `scout`: a lone scout or captain may take the land |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
-| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
-| `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land |
-| `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs |
-| `build` | forts, laboratories, builders, savings | **`circles`** |
+| `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
+| `recruiting` | what all the gold buys, except buildings; the first new fort too, if the gold for it is left over | **`rules`**: land by land |
+| `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs. `none`: nobody; the test games play this unless told otherwise |
+| `build` | forts, laboratories, builders, savings. The first new fort stands [by a date](findings.md#the-first-new-fort-has-a-date), `first_fort` | **`circles`** |
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
@@ -56,11 +54,17 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
 - The first turn of each map, seed and god is made once and kept in `out/starts`. Later battles and events still differ. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
-Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help.
+Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help. Nobody hires mercenaries (`STANDARD` in `measured_game.py`): a company on offer is luck. In 60 Caelum games one version of the buyer had hired in 2 and another in 21, which blurred the comparison.
 
-What he pays for: order, production and growth 3, the climate his nation likes, magic 3, and dominion with what is left. `GODS` in `dominions/pretender.py` has the list and the reasons, and the game says which one a nation can afford. A kept first turn is named after its map and god, so other scales draw new ones.
+He is a middling god, as nobody puts everything into income: order 2, production 2, growth, luck and magic 0, the climate his nation likes, and dominion 6. What is left of his points stays unspent, about what a player would put into paths and a blessing. `--god imprisoned-rich` gives everybody the most income that a player may choose, only to measure what scales are worth. Results with the two are not to be compared as if they were one.
+
+The game's menu lets a scale go 2 steps, 3 where the nation or the form is attuned to it, and only 1 where it is attuned to the other side; `pretender.limits` reads that from the game's data, because the game does not check it in a file. So Phlegra, Pyrène, Shinuyama and Nidavangr have order 1, and so do Abysia and Ashdod because of the forms their gods have. `GODS` in `dominions/pretender.py` has the lists and the reasons, and the game says which one a nation can afford. A kept first turn is named after its map and god, so other scales draw new ones.
+
+A god of your own design goes to `Match.create` as `gods={nation: (number of the form, Build)}`. `Build.paths` holds levels all told, such as `{"earth": 5, "nature": 4}`, and `Build.blessing` the effects by the names in `pretender.blessings()`, which also tells what each needs. `cost` and `bless_points` reckon a build, all but the price of the form. A build without `cold` gets the climate the nation likes, as far as the form allows. Scales, dominion and levels that the menu does not offer are refused before the game starts, and what the game itself refuses is a `MatchError`. An effect that needs level 5 or more in a path works only while the god is awake, by the manual; our staged fights could not settle it, for even an awake god made no clear difference there.
 
 Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 of the saved god, whatever climate a nation likes. For Jotunheim that is five steps off, about a quarter of its income by the manual. Measures from before are not to be compared with later ones, and a search of `tune_bot.py` begun before needs a new `--name`. `--god awake` still plays from the old first turns.
+
+From the evening of 27 December until 28 December the sleeping gods had scales that no player could choose: order, production, growth and magic at 3 were mostly one step too many each, and two where the nation is attuned to the other side, such as order for Abysia. Comparisons of two versions from those games still count, for both had the same gods. Their numbers of lands are flattered and are not to be set beside later ones. On 28 December `imprisoned` was for a few hours the god that is now `imprisoned-rich`, and then became the usual one. So a search of `tune_bot.py` and a half-filled book of staged fights begun before the usual god each need a new start: nothing notices it for the search, and the book is refused if it is from an older stage.
 
 Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
 

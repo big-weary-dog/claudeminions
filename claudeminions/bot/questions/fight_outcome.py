@@ -18,6 +18,7 @@ from . import scouting, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
+LEADERS = 2                 # who leads them, where no battle has shown it. They have 2.9 on average; see docs/bot/findings.md for why it stays
 INDEPENDENTS = 4            # a holder with a higher number is a nation
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 # What "played" makes of a fight: 8,829 attacks on independents, and for nations only 61, so that is a rough guess
@@ -58,9 +59,10 @@ class Foe:
     land: int
     units: float                # how many to expect
     might: float                # by `unit_strength.worth`, and more for what we could not see or have learnt the hard way
-    crowd: float                # as many of them as that strength amounts to
+    crowd: float                # how many the forecast is asked about: as in the fights it learned from, so without our doubt about their number
     share: dict[int, float]     # the types among them, mages left out. Empty if nobody has looked
     ground: Ground = quick_battle.GROUND
+    leaders: int = LEADERS
 
     @classmethod
     def of(cls, view, land: int, unknown: float, glance: float, mage_fear: float, beaten: float | None = None) -> Foe:
@@ -68,28 +70,28 @@ class Foe:
         stronger a mage among them makes them, and *beaten* the health of an army of ours that they beat."""
         now = view.reports.get(land)
         seen = now.scouted if now else None
-        units = view.averages.get(land, seen.units) if seen else unknown
-        met = view.counted.get(land) if seen else None                          # a battle showed us each of them
-        casts = [k for k in met or seen.kinds if game_tables.kind(k).mage] if seen else []
-        kinds = [k for k in met or seen.kinds if k not in casts] if seen else []
+        met = view.counted.get(land)                                            # a battle showed us each of them, scouts or no scouts since
+        looked, types = bool(seen or met), met or (seen.kinds if seen else ())
+        units = view.averages.get(land, seen.units if seen else sum((met or {}).values())) if looked else unknown
+        casts = [k for k in types if game_tables.kind(k).mage]
+        kinds = [k for k in types if k not in casts]
         if kinds and not met and (view.holders.get(land) or 0) <= INDEPENDENTS:
             share = scouting.shares(tuple(seen.kinds))
         else:
             share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
         each = sum(unit_strength.mounted(k) * part for k, part in share.items()) if share else unit_strength.FOE_WORTH
-        foes = plain = units * (UNSEEN if seen else 1) * each
+        foes = plain = units * (UNSEEN if looked else 1) * each
         foes = max(foes, (beaten or 0) * unit_strength.PER_HEALTH)                   # who beat us once is no weaker than they look
-        if seen and beaten is None:
-            foes *= 1 + glance * view.unsure.get(land, 0.3)
         if now and now.throne and view.holders.get(land) == 0:
             foes *= THRONE_GUARD
         if casts:
             foes *= mage_fear
-        return cls(land, units, foes, units * UNSEEN * foes / max(plain, 1), share, ground(view, land))
+        doubt = 1 + glance * view.unsure.get(land, 0.3) if looked and beaten is None else 1
+        return cls(land, units, foes * doubt, units * UNSEEN * foes / max(plain, 1), share, ground(view, land), view.leaders.get(land, LEADERS))
 
     def line(self) -> list[quick_battle.Group]:
-        """They as `clash` wants them, with two leaders."""
-        return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, 2)]
+        """They as `clash` wants them, with their leaders."""
+        return [quick_battle.wild(k, round(self.crowd * share, 1)) for k, share in self.share.items()] + [quick_battle.chief(unit_strength.LEADER, self.leaders)]
 
 
 def by_strength(us: Army, foe: Foe, crowding: float) -> float:

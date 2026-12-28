@@ -59,16 +59,16 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/swappable_parts.py` | (the registry of parts and versions) |
 | `decisions/temperament.py` | What a player is like |
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
-| `decisions/budget.py` | How much each kind of buying may have |
+| `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
-| `decisions/fort_soldiers.py` | Soldiers in forts, and gold left over |
+| `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |
 | `decisions/choose_soldiers.py` | Which soldiers a land raises |
-| `decisions/local_recruits.py` | Soldiers raised among conquered people |
 | `decisions/local_guards.py` | Province defence |
 | `decisions/mercenaries.py` | Which mercenaries to hire |
 | `decisions/building.py` | Forts and laboratories: where, when, who |
 | `decisions/assign_leaders.py` | Who leads whom, and when to hire a captain |
+| `decisions/merge_armies.py` | Which small armies go over to the captain beside them, and so free their own |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
 | `decisions/win_chances.py` | Which forecast to go by |
@@ -110,7 +110,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 
 ## Game
 
-The parts the bot leans on most: `dominions/order_file.py` (order files), `dominions/player_knowledge.py` (the fair view), `dominions/month_view.py`, `dominions/plain_orders.py` (orders as plain objects), `dominions/hosted_game.py` (a game played turn by turn), `dominions/game_tables.py` (units, spells and items from the installed game) and `dominions/fort_types.py`.
+The parts the bot leans on most: `dominions/order_file.py` (order files), `dominions/player_knowledge.py` (the fair view), `dominions/month_view.py`, `dominions/plain_orders.py` (orders as plain objects), `dominions/hosted_game.py` (a game played turn by turn), `dominions/pretender.py` (gods for test games: scales, paths, blessings, prices), `dominions/game_tables.py` (units, spells and items from the installed game) and `dominions/fort_types.py`.
 
 ## Lab
 
@@ -136,4 +136,6 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/paper_campaign_plans.py` | Who goes where in that year |
 | `bot_lab/film_checker.py` | Does a replay film keep the game's rules? |
 
-[Measures](measures.md) come from `claudeminions/bot_lab/part_scores` (each part by itself: `table.py`, `stats.py`, `fights.py`, `odds.py`, `drills.py`, `games.py`, `compare_versions.py`) and `claudeminions/bot_lab/scoreboard` (the whole bot: `board.py`, `lines.py`, `observations.py`, `breakdowns.py`, `certainty.py`, `text.py`, `page.py`).
+[Awake gods](awake-gods.md) says how to get the best out of a god who fights from month 1, and how far the forecast can be trusted for him. The bot does not use one yet.
+
+[Measures](measures.md) come from `claudeminions/bot_lab/part_scores` (each part by itself: `table.py`, `stats.py`, `fights.py`, `odds.py`, `drills.py`, `games.py`, `compare_versions.py`; `said_against_won.py`: for whom the chance is wrong) and `claudeminions/bot_lab/scoreboard` (the whole bot: `board.py`, `lines.py`, `observations.py`, `breakdowns.py`, `certainty.py`, `text.py`, `page.py`).

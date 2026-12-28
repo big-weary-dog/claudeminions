@@ -19,7 +19,7 @@ from claudeminions.battles.battle_recorder import ASK, BUILD, READ, RECORD, Reco
 from claudeminions.battles.recorded_film import _units, attach
 from claudeminions.battles.staged_battles import Fight, Squad, Stage, picture
 from claudeminions.battles.walked_battle import Act, cost, walk
-from claudeminions.bot.questions import recruitable_units
+from claudeminions.bot.questions import land_production, recruitable_units
 from claudeminions.bot.simple_player import Captain
 from claudeminions.bot_lab import film_checker
 from claudeminions.dominions import fort_types, game_tables, month_view, order_codes, order_file as o, special_orders, unit_pictures
@@ -28,8 +28,9 @@ from claudeminions.dominions.install import find_install
 from claudeminions.dominions.month_view import View
 from claudeminions.dominions.monthly_news import HEAD, read_news
 from claudeminions.dominions.order_file import Unit
-from claudeminions.dominions.player_knowledge import GRANTS, Report, look
+from claudeminions.dominions.player_knowledge import GRANTS, Report, _score_table, look
 from claudeminions.dominions.special_orders import masked as hidden
+from claudeminions.map_maker.world import land_value
 
 needs_game = pytest.mark.skipif(find_install() is None, reason="prices and spells are read from the installed game")
 
@@ -38,14 +39,14 @@ def masked(text):
     return bytes(c ^ MASK for c in text.encode("latin-1")) + bytes([MASK])
 
 
-def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0, ground=0):
+def province(number, name, commanders=(), troops=(), owner=60, defence=1, fort=0, faith=60, strength=1, people=500, lab=0, ground=0, given=bytes(12)):
     both = [*commanders, *troops]
     head = struct.pack("<I", number) + masked(name) * 2 + bytes(24)
     head += bytes(2) + struct.pack("<2H", len(commanders), len(troops)) + bytes(2) + struct.pack("<H", 96)
     head += struct.pack("<3h", owner, owner, faith) + bytes([0, lab, 0, fort, defence]) + struct.pack("<6b", -2, -3, 0, 0, 0, 3)
     head += b"\x50\0" + bytes([strength])
     lists = struct.pack(f"<{2 * len(both)}h", *(k for k, _ in both), *(c for _, c in both))
-    rest = bytes(12) + struct.pack("<H", people) + bytes(10) + struct.pack("<I", ground) + bytes(16) + o.MARK + bytes(20)
+    rest = given + struct.pack("<H", people) + bytes(10) + struct.pack("<I", ground) + bytes(16) + o.MARK + bytes(20)
     return head + b"\x63\1\xff\xff" + lists + rest + b"\x1a\x02"
 
 
@@ -102,6 +103,37 @@ def test_damaged_and_foreign_files_are_refused():
         o.OrderFile(bytes(data))
     with pytest.raises(o.OrderError, match="version"):
         o.OrderFile(b"something else entirely")
+
+
+def test_the_dominion_of_our_god_is_read_from_his_record():
+    """He is told by the number in the nation's page. Imprisoned or dead he belongs to no unit in any land. Nobody else's counts."""
+    plain = order_file()[:-2]
+    assert o.OrderFile(order_file()).god_dominion == 5                                          # no god at all
+    god = bytearray(commander(77, "Bari", 0))
+    god[4 + len(masked("Bari")) + o.DOMINION] = 9
+    rival = bytearray(commander(78, "Bari", 0))
+    rival[4 + len(masked("Bari")) + o.DOMINION] = 3
+    body = bytearray(plain.replace(commander(5, "Fallen", 0), commander(5, "Fallen", 0) + bytes(rival) + bytes(god)))
+    struct.pack_into("<H", body, body.index(nation_page(300)[:10]) + o.GOD, 77)
+    f = o.OrderFile(bytes(body) + struct.pack("<H", o.checksum(bytes(body))))
+    assert f.god_dominion == 9
+    f.units = {}                                                                                # while he sleeps we can lose everybody else
+    assert f.god_dominion == 9
+
+
+@pytest.mark.parametrize("god_first", [True, False])
+def test_the_capital_is_not_where_a_sleeping_god_is(god_first):
+    """He is in land -7. The game lists commanders by their numbers, and his is sometimes lower than the captains'. The numbers are
+    those of two first turns of Nidavangr."""
+    god, captain = unit(40, 1561, -7), unit(50, 114, 3)
+    heads = [commander(256 if god_first else 274, "Bari", 40), commander(259 if god_first else 173, "Götvid", 50)]
+    plain = order_file()[:-2].replace(unit(50, 114, 3), god + captain)
+    plain = plain.replace(commander(4, "Götvid", 50) + commander(5, "Fallen", 0), b"".join(heads if god_first else heads[::-1]))
+    f = o.OrderFile(plain + struct.pack("<H", o.checksum(plain)))
+    assert [c.unit.province for c in f.commanders] == ([-7, 3] if god_first else [3, -7])
+    assert f.leaders_land == 3
+    f.commanders = [c for c in f.commanders if c.unit.province < 0]
+    assert f.leaders_land == 0
 
 
 def test_moving_an_army():
@@ -163,16 +195,62 @@ def test_the_god_of_our_test_games_sleeps_and_likes_the_climate_his_nation_likes
 
 
 @needs_game
+def test_our_sleeping_gods_have_only_what_a_player_may_choose():
+    from claudeminions.dominions import pretender
+
+    scales, wrong = ("order", "production", "growth", "luck", "magic", "cold"), []
+    nations = [n for n, row in land_value.nations().items() if row.get("era") == 2 and pretender.forms(n)]
+    assert len(nations) >= 18
+    for n in nations:
+        for form in (None, *pretender.forms(n)):
+            most, least = pretender.limits(n, form), form.value(game_tables.START_DOMINION) if form else 1
+            for b in pretender.builds(n, "imprisoned", form) + pretender.builds(n, "imprisoned-rich", form):
+                over = [s for s in scales if not most[s][0] <= getattr(b, s) <= most[s][1]]
+                if over or not least <= b.dominion <= 10:
+                    wrong.append(f"{game_tables.nation(n).name} as {form.name if form else 'the saved god'}: {', '.join(over) or 'dominion'} in {b}")
+    assert not wrong, "The game's menu would not give a player these gods, so every measure with them is flattered:\n" + "\n".join(wrong[:20])
+
+
+@needs_game
+def test_the_usual_god_is_middling_and_the_rich_one_has_more():
+    from claudeminions.dominions import pretender
+
+    usual, rich = pretender.builds(80, "imprisoned")[0], pretender.builds(80, "imprisoned-rich")[0]
+    assert usual == pretender.Build(6, 2, 2, cold=2, wakes=pretender.IMPRISONED) and usual.growth == usual.luck == usual.magic == 0
+    assert rich.dominion > usual.dominion and rich.growth == rich.magic == 2
+    assert pretender.builds(81, "imprisoned")[0].order == 1                      # Nidavangr is attuned to turmoil: nobody could choose more there
+
+
+@needs_game
+def test_scales_go_further_for_the_attuned_only():
+    from claudeminions.dominions import pretender
+
+    ulm = pretender.limits(60)
+    assert (ulm["production"], ulm["magic"], ulm["order"]) == ((-1, 3), (-3, 1), (-2, 2))
+    assert pretender.limits(71)["cold"] == (-1, 3) and pretender.limits(63)["cold"][0] <= -3        # Caelum likes the cold, Abysia the heat
+    forge = game_tables.kind(1230)                                                                 # attuned to production
+    assert pretender.limits(60, forge)["production"] == (-1, 3)                                     # as his nation is: that does not add up
+    assert pretender.limits(80, forge)["production"] == (-1, 3)
+    decay = SimpleNamespace(abilities={"moreprod": -1})
+    assert pretender.limits(60, decay)["production"] == (-2, 2) and pretender.limits(80, decay)["production"] == (-3, 1)
+
+
+@needs_game
 def test_only_those_who_need_the_cold_ask_for_it():
 
-    def can(nation, cold):
-        here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1, scales={"cold": cold})
-        out = recruitable_units.hiring(SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=3, mine={3}, capital=3), 3)
+    def can(nation, cold, turn=1, home=3):
+        here = SimpleNamespace(fort=3, fort_holder=nation, sites=(), people=0, lab=1, temple=1)
+        view = SimpleNamespace(reports={3: here}, orders=SimpleNamespace(nation=nation), gods={}, home=home, mine={3, home}, chill=lambda n: month_view.chill(cold, 0, turn))
+        out = recruitable_units.hiring(view, 3)
         return out["commanders"].keys() | out["troops"].keys()
 
     assert can(63, -4) == can(63, 0) == can(63, 3) and {81, 119} <= can(63, -4)         # Abysia, whose own land is hot
     picky = {k for k in can(80, 3) if game_tables.kind(k).value(game_tables.COLD_ONLY)}
-    assert can(80, 3) - can(80, -4) == picky
+    assert can(80, 3) - can(80, -4) == picky == {3399, 3400}
+    assert [3400 in can(80, cold, turn) for cold, turn in ((1, 1), (1, 4), (2, 4), (0, 1), (0, 10))] == [True, False, True, False, True]        # spring and autumn count
+    giant = 845                                     # on the fort list of both nations, but the game takes it only where Niefelheim's own site offers it
+    assert giant not in can(80, 3) and giant in can(33, 2) and giant not in can(33, 3, home=4)
+    assert [giant in can(33, cold, turn) for cold, turn in ((2, 4), (3, 4), (1, 10), (1, 1))] == [False, True, True, False]
 
 
 @needs_game
@@ -201,6 +279,46 @@ def test_hiring_is_always_paid_for():
         f.hire(3, [114])
     with pytest.raises(o.OrderError, match="no unit type"):
         f.hire(3, [], [8999])
+
+
+@needs_game
+def test_who_is_hired_now_takes_all_he_needs_also_when_the_orders_are_read_again():
+    f = o.OrderFile(order_file(gold=1000))
+    f.hire(3, [114, 114])
+    again = o.OrderFile(f.data())
+    for orders in (f, again):
+        assert land_production.captains(SimpleNamespace(orders=orders), 3).arms == 2 * game_tables.kind(114).arms
+
+
+@needs_game
+def test_who_waited_takes_only_what_the_game_has_not_given_him_yet():
+    """The game writes down what the first commander and the first soldier have got: resources, places or points, and holy points."""
+    given = struct.pack("<6H", 5, 3, 1, 4, 0, 0)
+    f = o.OrderFile(order_file(gold=1000, commanders=[(114, 95)], given=given))
+    assert f.provinces[3].begun == (o.Given(5, 1, 0), o.Given(3, 4, 0)) and f.facts(3)["population"] == 5000
+    f.hire(3, [114], [67])
+    again = o.OrderFile(f.data())
+    for orders in (f, again):
+        view, man = SimpleNamespace(orders=orders), game_tables.kind(67)
+        assert land_production.captains(view, 3).arms == 2 * game_tables.kind(114).arms - 5
+        assert [(k.arms, k.points) for k in land_production.needs(view, 3)[1]] == [(man.arms - 3, man.points - 4), (man.arms, man.points)]
+    again.unhire(3, [114, 114])
+    assert again.provinces[3].begun == (o.Given(), o.Given(3, 4, 0))            # nobody else gets what was his
+    again.hire(3, [114])
+    assert o.OrderFile(again.data()).provinces[3].begun[0] == o.Given()
+
+
+@needs_game
+def test_a_province_queues_ten_commanders_and_no_more():
+    f = o.OrderFile(order_file(gold=2000))
+    f.hire(3, [114] * 9)
+    f.hire(3, [114])
+    gold = f.gold
+    with pytest.raises(o.OrderError, match="10 commanders at most"):
+        f.hire(3, [114])
+    assert f.gold == gold and len(f.provinces[3].commanders) == 10
+    f.hire(3, [], [67])
+    f.hire(9, [114])
 
 
 def test_defence_is_paid_for_level_by_level():
@@ -906,6 +1024,57 @@ def test_a_build_says_when_the_god_wakes_and_leaves_the_climate_alone_unless_tol
     assert sum(x != y for x, y in zip(usual[:-2], late[:-2])) == sum(x != y for x, y in zip(usual[:-2], cold[:-2])) == 1
 
 
+@needs_game
+def test_what_a_design_costs():
+    """Numbers that the game confirmed: it took gods that cost just the points there are, and refused dearer ones."""
+    from claudeminions.dominions import pretender
+
+    dragon, plain = game_tables.kind(266), pretender.Build(2, 0, 0, cold=0)                     # nature 2, dominion 2, a new path costs 80
+    assert pretender.cost(60, dragon, plain) == 0
+    for change, price in (({"dominion": 8}, 147), ({"order": 1}, 40), ({"luck": -2}, -80), ({"cold": 2}, -80), ({"cold": -3}, -120),
+                          ({"paths": {"nature": 5}}, 48), ({"paths": {"earth": 1}}, 80), ({"paths": {"earth": 4}}, 152)):
+        assert pretender.cost(60, dragon, pretender.replace(plain, **change)) == price, change
+
+
+@needs_game
+def test_what_no_player_could_choose():
+    from claudeminions.dominions import pretender
+
+    assert [pretender.nearest_climate(71, game_tables.kind(form)) for form in (266, 957)] == [3, 2]          # the second form likes heat
+    dragon, plain = game_tables.kind(266), pretender.Build(2, 0, 0, cold=0)                     # nature 2, dominion 2
+    assert not pretender.faults(60, dragon, pretender.replace(plain, paths={"earth": 10}, dominion=10, order=2, wakes=2))
+    for change in ({"cold": -3}, {"order": 3}, {"dominion": 1}, {"dominion": 11}, {"wakes": 3}, {"paths": {"earth": -1}}, {"paths": {"earth": 11}},
+                   {"paths": {"nature": 1}}, {"paths": {"erth": 1}}, {"blessing": ("Bigger",)}):
+        assert len(pretender.faults(60, dragon, pretender.replace(plain, **change))) == 1, change
+
+
+@needs_game
+def test_blessings_and_who_can_pay_for_them():
+    from claudeminions.dominions import pretender
+
+    known, dragon = pretender.blessings(), game_tables.kind(266)
+    assert len(known) == 93 and [b.number for b in known.values()] == list(range(93))
+    assert (known["Larger"].needs, known["Larger"].awake_only) == ({"earth": 4, "nature": 3}, False)
+    assert known["Regeneration"].awake_only and known["Luck"].scales == {"luck": 2} and known["Half Dead"].scales == {"growth": -2}
+    assert known["Winter's Gift"].scales == {"cold": 1} and not known["Increased Morale"].needs
+    build = pretender.Build(2, paths={"nature": 5, "earth": 3})
+    assert [pretender.bless_points(n, dragon, build) for n in (60, 63, 73)] == [6, 7, 9]         # Abysia has one for nothing and Mictlan three
+
+
+@needs_game
+def test_paths_and_a_blessing_go_into_the_file_and_nothing_else_moves():
+    from claudeminions.dominions import hosted_game, pretender
+    if not (seat := hosted_game._seat()):
+        pytest.skip("needs a saved pretender")
+    form, saved, plain = game_tables.kind(266), seat[0].read_bytes(), pretender.Build(5)
+    before = pretender.reseat(saved, 71, form, build=plain)
+    after = pretender.reseat(saved, 71, form, build=pretender.replace(plain, paths={"earth": 4}, blessing=("Larger", "Reinvigoration")))
+    assert len(after) == len(before) + 8 and struct.pack("<4i", 2, 0, 40, 35) in after
+    assert [(x, y) for x, y in zip(before[:-10], after[:-18]) if x != y][:1] == [(0, 4)]            # earth
+    assert repr(plain) == ("Build(dominion=5, order=3, production=3, growth=0, luck=0, magic=0, cold=None, wakes=0)")  # kept first turns are named after it
+    assert "paths={'earth': 4}" in repr(pretender.replace(plain, paths={"earth": 4}))
+
+
 def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     from claudeminions.dominions import hosted_game, pretender
     if not (seat := hosted_game._seat()):
@@ -916,3 +1085,13 @@ def test_a_god_in_another_form_leaves_the_saved_blessing_behind():
     assert plain[at:at + 8] == bytes(8)
     blessed = plain[:at] + struct.pack("<4i", 2, 0, 40, 37) + plain[at + 8:]
     assert pretender.reseat(blessed, 71, form) == plain
+
+
+@pytest.mark.parametrize("lands", [24, 96, 288])
+def test_the_score_table_is_found_on_any_map_when_its_mark_turns_up_again_in_a_fight(lands):
+    """That hid the table in 31 of 2592 recorded turns."""
+    head, mark = bytes(14) + struct.pack("<I", 4), struct.pack("<i", 7761)
+    table = struct.pack("<4i", 1, 4, 500, lands + 1)
+    assert _score_table(head + mark + b"\xff\xff" + table + b"a fight" + mark + b"\xff\xff" + bytes(40)) == (18, 24)
+    assert _score_table(head + mark + b"\xff\xff" + struct.pack("<4i", 1, 3, 500, lands + 1)) == (0, 0)       # of another month
+    assert _score_table(head + mark + bytes(40)) == (0, 0)

@@ -58,7 +58,7 @@ Lands at the start of the month; ± is two standard errors, by start.
 **5. The second fort.** In months 7 to 12 a nation spends about 1,990 gold on buildings on bench and 3,120 on soldiers; on roomy 1,890 and 3,420.
 - bench_b seed 3, Arcoscephale, month 6: 1,000 of 1,288 gold on a building, 97 on soldiers, with 4 lands.
 - roomy_a seed 1, Ulm, month 7: 1,000 of 1,190 gold, 90 on soldiers, with 3 lands.
-- With more than 1,200 gold in hand the bot wants one more fort, whatever `fort_month` and `fort_lands` say. A nation had that much in the month it paid for 90 of 113 forts on bench and 95 of 107 on roomy.
+- With more than 1,200 gold in hand the bot wants one more fort, whatever the settings say. A nation had that much in the month it paid for 90 of 113 forts on bench and 95 of 107 on roomy.
 
 **Lesser: the early pace.** In month 3 the only army goes home for recruits: 0.58 attacks, against 0.85 in month 2. About 0.3 lands, a guess. On bench_b seed 1, Mictlan's 70 men did so in month 3 beside a land they had a 90% chance to take.
 
@@ -103,4 +103,4 @@ Each against today's bot, 12 starts, on MapNuke maps made with our standard sett
 | 2 | `marching=full`: done, it is the usual version now | |
 | 3 | `buyer=party` (removed; see [findings.md](findings.md#versions-tried-and-removed)) | `--win lands=0.7 --keep armies=0.3` |
 | 4 | `groups=choosy` (removed; see [findings.md](findings.md#versions-tried-and-removed)) | `--win lands=0.7 --keep armies=0.3` |
-| 5 | needs a new setting for the 1,200 gold rule in `building.py`, then that at 2,500 with `fort_month=10 fort_lands=12` | `--win lands=0.7 --keep mages=1` |
+| 5 | needs a new setting for the 1,200 gold rule in `building.py`, then that at 2,500 with a later `first_fort` | `--win lands=0.7 --keep mages=1` |

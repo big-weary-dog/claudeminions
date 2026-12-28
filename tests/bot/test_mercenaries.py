@@ -5,8 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import mercenaries
-from claudeminions.bot.decisions.mercenaries import Leftover, Worth
+from claudeminions.bot.decisions.mercenaries import Leftover, Nobody, Worth
+from claudeminions.bot.decisions.temperament import STEWARD, tuned
 from claudeminions.bot.questions import mercenary_value
+from claudeminions.bot_lab import measured_game
 from claudeminions.dominions import game_tables, player_knowledge
 
 try:
@@ -104,6 +106,15 @@ def test_nothing_to_take_and_nobody_is_hired(monkeypatch):
     m = realm(monkeypatch, company(4))
     m.view.holders = {n: 60 for n in (3, 4, 5, 6)}
     assert mercenary_value.arrival(m.view) is None and bids(m) == {}
+
+
+def test_the_test_games_hire_nobody(monkeypatch):
+    temper = tuned(STEWARD, measured_game.STANDARD)
+    assert mercenaries.MERCS.versions[temper.parts["mercenaries"]] is Nobody
+    m = realm(monkeypatch, company(4))
+    Nobody(m).first()
+    Nobody(m).last()
+    assert not m.given
 
 
 def test_better_soldiers_hold_out_more_hope():

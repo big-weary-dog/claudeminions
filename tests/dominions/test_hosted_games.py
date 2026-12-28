@@ -96,11 +96,29 @@ def test_size_and_kind_decide_what_a_soldier_costs():
 
 
 @hosted
+def test_a_nation_gets_the_god_we_designed_or_hears_why_not(world, tmp_path, monkeypatch):
+    from claudeminions.dominions.pretender import Build
+
+    written, reseat = [], hosted_game.pretender.reseat
+    monkeypatch.setattr(hosted_game.pretender, "reseat", lambda *a, **k: written.append(k.get("build") or a[4]) or reseat(*a, **k))
+    build = Build(2, -2, -2, paths={"earth": 5, "nature": 4}, blessing=("Larger",))
+    match = Match.create(tmp_path / "game", world, seats=[60, 57], seed=2, god="imprisoned", gods={60: (266, build)})
+    assert any(c.unit.kind == 266 for c in match.view(60).orders.commanders)
+    assert {b.cold for b in written if b.paths} == {0}                                  # his nation's climate, not the saved god's
+    with pytest.raises(MatchError, match="refused these gods: Ulm: Dragon"):            # one bless point short
+        Match.create(tmp_path / "other", world, seats=[60], gods={60: (266, hosted_game.pretender.replace(build, paths={"earth": 4, "nature": 4}))})
+    with pytest.raises(MatchError, match="order 3, may be .*no path is called erth"):       # the game itself would take these scales
+        Match.create(tmp_path / "third", world, seats=[60], gods={60: (266, Build(2, 3, -2, cold=0, paths={"erth": 4}))})
+    with pytest.raises(MatchError, match="do not play"):
+        Match.create(tmp_path / "third", world, seats=[60], gods={57: (266, build)})
+
+
+@hosted
 def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
     month, home = land_production.means(view, view.home), view.home
-    lot = choose_soldiers.greedy(view, home, view.orders.gold, have=month)
+    lot = choose_soldiers.best_lot(view, home, view.orders.gold, have=month)
     view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
     spare = land_production.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
@@ -137,7 +155,7 @@ def _realm(turn: int, gold: int, lands: int, income: int = 600):
 def test_forts_follow_the_mages_we_want():
     assert building.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
     assert building.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
-    assert building.forts_wanted(_realm(5, 500, 6), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2
+    assert building.forts_wanted(_realm(4, 500, 2), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2                    # to be looked for
     assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
     assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) > building.forts_wanted(_realm(8, 200, 12), 1, 4)
 
@@ -163,11 +181,11 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
 @hosted
 def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
     view = Match.create(tmp_path / "game", world, seats=[61], seed=2).view()
-    lot = choose_soldiers.greedy(view, view.home, view.orders.gold)
+    lot = choose_soldiers.best_lot(view, view.home, view.orders.gold)
     assert sum(n for k, n in lot.items() if game_tables.kind(k).sacred) >= 1
 
 
-def test_more_looks_and_more_soldiers_make_better_odds(monkeypatch):
+def test_more_soldiers_make_better_odds_and_doubt_about_a_report_does_not_change_them(monkeypatch):
     from claudeminions.bot.decisions import march_range
     from claudeminions.bot.questions import travel
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
@@ -175,14 +193,14 @@ def test_more_looks_and_more_soldiers_make_better_odds(monkeypatch):
     seen = SimpleNamespace(units=40, kinds=(28,))
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(unit=SimpleNamespace(kind=34, province=1), men=60)
-    view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={},
+    view = SimpleNamespace(near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={}, leaders={},
                            reports={2: SimpleNamespace(scouted=seen, throne=0, strength=None)}, orders=SimpleNamespace(turn=1, commanders=[], army=lambda c: army(c.men)))
     once = win_chances.targets(Month(view, STEWARD), [who])[0]
     more = wanted(view, [who], once, 2 * once.odds)
     assert 55 <= more <= 65                                                     # twice the odds takes about twice the men
     view.unsure[2] = 0.1
     often = win_chances.targets(Month(view, STEWARD), [who])[0]
-    assert often.odds > once.odds and not wanted(view, [who], often, once.odds)
+    assert often.odds == once.odds                                              # the forecast learned from what scouts said, doubt and all
 
 
 def _told(*news):

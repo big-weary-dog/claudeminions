@@ -1,12 +1,13 @@
 """Battles fought out soldier by soldier, and the search for a better way to stand. No game is started here."""
+import heapq
 import random
 from dataclasses import replace
 
 import pytest
 
-from claudeminions.battles import arrange_army, matchups, soldier_battle
+from claudeminions.battles import arrange_army, matchups, soldier_battle, squad_morale
 from claudeminions.battles.soldier_battle_men import BLOW, GAME, RULES, Dice, Man, Squad as Company, body
-from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, Field
+from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, TOLD, Field, _meets_mount
 from claudeminions.battles.staged_battles import Squad
 from claudeminions.dominions import game_tables
 
@@ -16,6 +17,7 @@ except Exception:                                                               
     pytest.skip("needs Dominions 6", allow_module_level=True)
 
 ARCHER, HEAVY, LEADER = 17, 38, 34
+WILD, TAMER = 139, 296                 # a Barbarian, and one who keeps the undisciplined on a tight rein
 
 
 def plans(theirs, times=300):
@@ -65,6 +67,21 @@ def test_fliers_come_down_around_the_one_they_set_out_for():
         assert max(abs(man.x - foe.x), abs(man.y - foe.y)) == 1
 
 
+@pytest.mark.parametrize("rules, target", [(GAME, "closest"), (RULES, "commanders")])
+def test_fliers_forget_the_commanders_once_they_strike(rules, target):
+    flier = next(k for k in range(1, 4000) if game_tables.kind(k).flies and game_tables.kind(k).leads and not game_tables.kind(k).rides)
+    plan = [((body(flier), 0, "fly and attack", "commanders", False, 0, True), [(10 + i, 10) for i in range(8)]),
+            ((body(HEAVY), 1, "attack", "closest", False, 0, False), [(80, 10 + i) for i in range(5)]),
+            ((body(LEADER), 1, "stay behind troops", "closest", True, 0, False), [(90, 40)])]
+    field = Field(plan, Dice(1), rules)
+    company, scout = field.squads[0], field.squads[0].men[0]
+    assert company.target == "commanders"
+    field._act(scout)
+    field.now = BLOW
+    field._act(scout)
+    assert company.target == target
+
+
 def test_a_few_lose_heart_as_soon_as_one_is_hurt_and_many_do_not():
     squad = Company(body(HEAVY), 0, "attack", "closest", False, 0, False)
     squad.many, squad.hurt = 20, 1
@@ -81,8 +98,9 @@ def test_a_mixed_squad_has_the_mean_courage_of_those_still_there():
     apart, one = (Field(soldier_battle.drawn_up(ours, 1, {HEAVY: 5}, [LEADER], GAME, [0, 0], dice.random, joined), dice, GAME).squads for joined in (None, [7, 7]))
     assert [len(s.men) for s in apart if s.side == 0] == [5, 10, 1] and [len(s.men) for s in one if s.side == 0] == [15, 1]
     squad, = (s for s in one if s.side == 0 and not s.chief)
-    assert squad.many == 15 and squad.average(squad.men) == 10
-    assert squad.average([m for m in squad.men if m.body is body(brave)]) == 14
+    both = squad_morale.morale({brave: 5, timid: 10}, LEADER, ground=soldier_battle.OUR_GROUND)
+    assert squad.many == 15 and squad.average(squad.men) == both
+    assert squad.average([m for m in squad.men if m.body is body(brave)]) == both + 4
 
 
 def test_only_the_first_blow_of_a_lance_does_more():
@@ -91,7 +109,7 @@ def test_only_the_first_blow_of_a_lance_does_more():
                    for side, k in enumerate((rider.number, HEAVY))],
                   Dice(1), RULES)
     seen, (man, foe) = [], (s.men[0] for s in field.squads)
-    field._cut = lambda foe, j, other, arm, shield, more=0: seen.append(more)
+    field._cut = lambda foe, j, other, arm, shield, more=0, by=None: seen.append(more)
     for _ in range(40):
         man.fresh = True
         field._strike(man, foe)
@@ -102,12 +120,103 @@ def test_only_the_first_blow_of_a_lance_does_more():
     assert seen and not any(seen)
 
 
+def duel(one, other, rules=GAME):
+    """Two who stand side by side."""
+    plan = [((body(k), side, "attack", "closest", False, 0, False), [(10 + side, 10)]) for side, k in enumerate((one, other))]
+    field = Field(plan, Dice(1), rules)
+    return field, *(s.men[0] for s in field.squads)
+
+
+def test_a_blow_meets_only_what_is_within_reach():
+    giant, man = body(437).halves[0], body(HEAVY).halves[0]
+    field, *_ = duel(HEAVY, 437)
+    assert giant.size == 6 and {field._place(3 + 1, 3, giant) for _ in range(300)} == {2, 3}       # a mace: the arms and legs
+    assert {field._place(3 + 3, 3, giant) for _ in range(300)} == {0, 1, 2, 3}
+    met = [field._place(9, 6, man) for _ in range(4000)]
+    assert abs(met.count(0) / 4000 - 0.2) < 0.03 and abs(met.count(3) / 4000 - 0.1) < 0.03         # a giant strikes down at men
+
+
+def test_no_blow_at_a_limb_takes_more_than_half_of_the_health(monkeypatch):
+    field, _, foe = duel(HEAVY, HEAVY)
+    whole, half = foe.health[0], foe.body.halves[0]
+    club = replace(half.arms[0], damage=200)
+    monkeypatch.setattr(field, "_place", lambda *a: 3)
+    field._cut(foe, 0, half, club, False)
+    assert foe.health[0] == whole - whole // 2
+    assert foe.up
+    monkeypatch.setattr(field, "_place", lambda *a: 1)
+    field._cut(foe, 0, half, club, False)
+    assert not foe.up
+
+
+def test_a_hard_blow_breaks_a_shield():
+    field, _, foe = duel(HEAVY, 40)
+    half = foe.body.halves[0]
+    field._cut(foe, 0, half, replace(half.arms[0], damage=0), True)
+    assert half.guard == 16 and foe.shield == 1
+    field._cut(foe, 0, half, replace(half.arms[0], damage=200), True)
+    assert foe.shield == 0.5
+
+
+def test_the_longer_the_weapon_the_more_often_it_meets_the_rider():
+    knight, man = body(19), body(HEAVY).halves[0]
+    arm = man.arms[0]
+    odds = [_meets_mount(knight, man, replace(arm, length=n)) for n in range(6)]
+    assert odds == sorted(odds, reverse=True) and odds[0] == 1 and odds[-1] == pytest.approx(0.1)
+
+
+def test_with_half_of_the_army_gone_every_squad_is_tested():
+    def run(half):
+        left = 0
+        for seed in range(60):
+            plan = [((body(HEAVY), 0, "attack", "closest", False, -4, False), [(10, y) for y in range(10)])]
+            field = Field(plan, Dice(seed), GAME)
+            field._nerves(0, half)
+            left += not field.squads[0].men[0].up
+        return left
+    assert run(False) == 0 < run(True) < 60
+
+
+def test_a_soldier_killed_while_warded_off_does_not_strike_on():
+    field, man, foe = duel(HEAVY, HEAVY)
+    man.health[0], struck = 1, []
+    field._held_off = lambda man, *_: field._wound(man, 0, 1) or True
+    field._cut = lambda *a, **k: struck.append(1)
+    field._strike(man, foe)
+    assert not man.up and not struck
+
+
+def test_whoever_of_two_equal_mates_is_warded_off_takes_the_wound_himself():
+    beast = next(k.number for k in map(game_tables.kind, range(1, 3000)) if len(k.crew) > 1)
+    field, man, foe = duel(beast, HEAVY)
+    last = len(man.body.halves) - 1
+    assert man.body.halves[last] is man.body.halves[last - 1]
+    man.health[last - 1] = 0                                    # his mate is dead already
+    whole, half, short = man.health[last], body(HEAVY).halves[0], replace(body(HEAVY).halves[0].arms[0], length=0)
+    pike = half._replace(attack=0, arms=(replace(short, length=1, damage=99, attack=man.body.halves[last].nimble + 4),))
+    man.body, field.dice.gap = man.body._replace(morale=29), lambda: 0      # it hits, he is not afraid, and it goes through his armour
+    dropped = field._held_off(man, last, short, foe, pike)
+    assert man.health[last - 1] == 0 and man.health[last] == whole - 1 and not dropped
+
+
+def test_our_leaders_can_be_named_by_type():
+    def nerves(leaders):
+        plan = soldier_battle.drawn_up([Squad(HEAVY, 5)], leaders, {HEAVY: 5}, [LEADER], GAME, [0], random.Random(1))
+        ours = [who for who, _ in plan if who[1] == 0]
+        return [who[0] for who in ours if who[4]], next(who[5] for who in ours if not who[4])
+    good = max(range(1, 200), key=lambda k: squad_morale.led(k))
+    (plain, usual), (named, same), (better, braver) = nerves(1), nerves([soldier_battle.CAPTAIN]), nerves([good])
+    assert plain == named == [body(soldier_battle.CAPTAIN)] and usual == same
+    assert better == [body(good)] and braver - usual == squad_morale.led(good) - squad_morale.led(soldier_battle.CAPTAIN) > 0
+    assert soldier_battle.judge([Squad(HEAVY, 5)], [good, good], {HEAVY: 5}, [LEADER], 2).rounds > 0
+
+
 def test_harassment_wears_off():
     man = Man(Company(body(HEAVY), 0, "attack", "closest", False, 0, False), (1, 1))
     field = Field([((body(HEAVY), 0, "attack", "closest", False, 0, False), [(1, 1)])], Dice(1), RULES)
-    man.pressed = 4
+    man.pressed[0] = 4
     field.now = BLOW
-    assert field._pressed(man) == 4 * RULES.easing
+    assert field._pressed(man, 0) == 4 * RULES.easing
 
 
 def test_a_changed_way_keeps_everybody_and_asks_no_more_of_the_commanders_than_they_can():
@@ -163,6 +272,50 @@ def test_who_picks_his_own_mark_shoots_at_the_nearest_of_all():
         assert shots == [near if rules.own else far]
 
 
+def test_those_told_to_hold_stand_for_two_rounds_but_the_undisciplined_go_at_once():
+    def seen(kind, leader, until):
+        plan = soldier_battle.drawn_up([Squad(kind, 5, order="hold and attack")], [leader], {HEAVY: 5}, [LEADER], GAME, [0], random.Random(1))
+        field = Field(plan, Dice(1), GAME)
+        start = [m.x for m in field.squads[0].men]
+        while field.queue[0][0] < until:
+            field.now, _, man = heapq.heappop(field.queue)
+            field.count += 1
+            heapq.heappush(field.queue, (field.now + int(field._act(man)), field.count, man))
+        return field, [m.x - x for m, x in zip(field.squads[0].men, start)]
+
+    assert body(WILD).rough and not body(HEAVY).rough
+    assert not any(seen(HEAVY, LEADER, 2 * BLOW)[1]) and all(seen(HEAVY, LEADER, 3 * BLOW)[1])
+    field, gone = seen(WILD, LEADER, BLOW)
+    assert min(gone) > 3 and field.squads[0].order == "attack"
+    assert not any(seen(WILD, TAMER, 2 * BLOW)[1])                  # on a tight rein they hold like the others
+
+
+def test_one_undisciplined_soldier_takes_the_orders_from_his_whole_squad_except_to_fire():
+    def order(kinds, given, joined):
+        ours = [Squad(k, 5, "line", order=given) for k in kinds]
+        plan = soldier_battle.drawn_up(ours, [LEADER], {HEAVY: 5}, [LEADER], GAME, [0] * len(ours), random.Random(1), joined)
+        return [s[2] for s, _ in plan[:len(ours)]]
+
+    assert order([HEAVY, WILD], "hold and attack", [0, 0]) == ["attack", "attack"]
+    assert order([HEAVY, WILD], "hold and attack", [0, 1]) == ["hold and attack", "attack"]
+    for given in ("fire", "fire and keep distance"):
+        assert order([WILD], given, [0]) == [given]
+
+
+def test_a_whole_squad_goes_for_the_enemy_closest_to_its_first_soldier():
+    squads = [((body(HEAVY), side, "attack", "closest", False, 0, False, None), places)
+              for side, places in ((0, [(20, 10), (20, 30)]), (1, [(24, 10), (24, 30)]))]
+    for herd in (True, False):
+        field = Field(squads, Dice(1), replace(GAME, herd=herd))
+        first, last = field.squads[0].men
+        near, far = field.squads[1].men
+        assert field._goal(first) is near
+        if herd:
+            assert field._goal(last) is near
+            first.up, field.now = False, field.now + TOLD           # the next one is the first now
+            assert field._goal(last) is far
+
+
 def test_the_usual_rules_keep_every_type_in_its_own_squad():
     ours = [Squad(HEAVY, 10, "line"), Squad(ARCHER, 10, "line")]
     usual, joined = (soldier_battle.judge(ours, 1, {HEAVY: 15}, [LEADER], 5, joined=j) for j in (None, [0, 0]))
@@ -181,3 +334,14 @@ def test_who_dies_by_an_arrow_of_his_own_crew_does_nothing_more(monkeypatch):
     field._act(man)
     assert not man.up and (40, 25) not in field.grid
     assert beside.health == [h.health for h in body(HEAVY).halves] and (beside.x, beside.y) == (41, 25)
+
+
+@pytest.mark.parametrize("marked, stands", [(False, [False, False]), (True, [True, False])])
+def test_who_has_a_second_life_stands_up_once_with_all_his_health(marked, stands):
+    field, man, _ = duel(HEAVY, ARCHER)
+    man.body, seen = man.body._replace(stands_up=marked), []
+    for _ in stands:
+        if man.up:
+            field._wound(man, 0, 100)
+        seen.append(man.up and man.health == [h.health for h in man.body.halves])
+    assert seen == stands

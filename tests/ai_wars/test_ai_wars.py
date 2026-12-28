@@ -12,7 +12,7 @@ from PIL import Image
 
 from claudeminions.ai_wars import GameLog, Turn, analyse, compare, latin_square, play, ready, play_war, war_replay
 from claudeminions.ai_wars.game_log import Event, Tracker, read_scores
-from claudeminions.ai_wars.save_file import ARENA_GAME, LINKS, MAGIC, OWNED, OWNER, POPULATION, VERSION, SaveError, game_name, read_save
+from claudeminions.ai_wars.save_file import ARENA_GAME, END, LINKS, MAGIC, OWNED, OWNER, POPULATION, SEARCHED, VERSION, SaveError, game_name, read_save
 from claudeminions.dominions import export, run_game
 from claudeminions.map_maker.make_map import forge_one
 from claudeminions.map_maker.world.config import MapConfig
@@ -128,12 +128,13 @@ def test_losing_everything_is_said_once(tracker):
 LINKED = {1: [2, 3], 2: [1, 3], 3: [1, 2, 4], 4: [3]}
 
 
-def make_save(owners, *, queue=None, name=game_name(ARENA_GAME), version=VERSION):
+def make_save(owners, *, queue=None, searches=None, name=game_name(ARENA_GAME), version=VERSION):
     """A made-up file with the same skeleton as a save; not one the game would load."""
     out = bytearray(MAGIC + bytes(4) + struct.pack("<II", version, 7)).ljust(38, b"\0") + name + bytes(200)
     for n, row in LINKED.items():
-        site = struct.pack("<hhh", 0, 1, 0).ljust(OWNER, b"\0") + OWNED[:2] + b"\x34\0"     # a magic site that looks almost like it
+        site = struct.pack("<hhh", 0, 1, 0).ljust(OWNER, b"\0") + OWNED + SEARCHED.pack(50, 0, 1) + END     # a magic site that looks almost like it
         body = struct.pack("<hhh", owners[n], owners[n], -1).ljust(OWNER, b"\0") + OWNED
+        body += b"".join(SEARCHED.pack(*s) for s in (searches or {}).get(n, ())) + END
         body += (queue or {}).get(n, b"") + bytes(12) + struct.pack("<i", 100 * n) + bytes(-POPULATION - 4)
         out += bytes(60) + body + bytes(LINKS) + struct.pack(f"<{len(row)}h", *row) + bytes(80)
     return bytes(out)
@@ -148,6 +149,14 @@ def test_owners_are_read_past_a_build_queue(tmp_path):
     owners = {1: 50, 2: 57, 3: 0, 4: 2}
     got = read_save(put(tmp_path, make_save(owners, queue={1: b"\x0f\0" * 40})), LINKED, {50, 57})
     assert got.turn == 7 and got.owners == {1: 50, 2: 57, 3: 0, 4: 0} and got.population[2] == 2000
+
+
+def test_owners_are_read_where_somebody_searched_for_magic_sites(tmp_path):
+    owners = {1: 50, 2: 57, 3: 57, 4: 0}
+    looked = {2: [(57, 4, 9)], 3: [(50, 0, 2), (50, 9, 1), (57, 4, 9)]}
+    assert read_save(put(tmp_path, make_save(owners, searches=looked)), LINKED, {50, 57}).owners == owners
+    with pytest.raises(SaveError, match="province 2 is unclear"):               # no path has the number 12
+        read_save(put(tmp_path, make_save(owners, searches={2: [(57, 12, 9)]})), LINKED, {50, 57})
 
 
 @pytest.mark.parametrize("change, why", [

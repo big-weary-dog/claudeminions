@@ -22,6 +22,22 @@ The headings below are the table's parts. Each [swappable part](trying-changes.m
 
 The same scores on attacks in recorded games. **The bot's chance** is what the default forecast acts on; the other rows hold the last weights out by enemy or start. The bot only chose attacks it liked, about 90% of them easy, so there is less to foretell and skill is lower than in staged fights. A stated chance that fits here says nothing about [attacks that the bot refused](findings.md#attacks-that-the-bot-refused).
 
+### For whom the chance is wrong
+
+```
+python scripts/score_parts.py --said taught                                what the bot's forecast said of recorded attacks, against what was won
+python scripts/score_parts.py --said known --garrison true --fights 2000   another forecaster, told who really stood there, on so many attacks
+```
+
+An average that fits can hide a type that is always marked down. So this sorts the same attacks by our main type of soldier (the one with most of the gold), the size of our army in heads and in health (beasts and crews included, leaders not), the garrison's main type, nation, nation against garrison, and nation with the chance said.
+
+- Within each, those come first whose gap is greatest **beyond its margin**. The margin is two standard errors by start, and never less than dice would give. `!`: beyond it.
+- Every chance is reckoned anew with today's code, not read from the record. The garrison is, by default, the one scouts let the bot expect. What the bot adds for a throne's guard, or for those who beat it before, is not in it.
+- Under 30 attacks or 5 starts it judges nothing, and only names who is missing. **Read that line too**: a type nobody has fought with is one the forecast knows nothing about.
+- Many lines are looked at, so some are beyond their margin by luck. The table says about how many. One that stands out is a lead, to be tested on other attacks.
+- `taught` learned from the older games. There its gaps are flattered, above all by type and by nation. Attacks played since are the honest test.
+- `FORECASTERS` in `part_scores/said_against_won.py` lists who can be judged; a new forecaster gets a line there.
+
 ## Odds, against nations
 
 Skill, and wins foretold for each one won. There are few such fights.
@@ -105,7 +121,7 @@ It reads runs played with `--trace`. A case is a start: margins are two standard
 | Attacks won, all year and first six months | higher | 90% | on independents |
 | Gold of soldiers lost per land won | lower | | dead of attacks, without mounts and commanders |
 | Commanders lost per nation in the year | lower | | in attack and defence |
-| Idle army-months | lower | | armies of 4 or more that neither attacked, besieged nor guarded |
+| Soldiers' gold in no attack, and without a commander | lower | | once orders are given, all soldiers of the year. Attacks and sieges count as use, guards and marches do not. Runs recorded before the gold was noted show a dash |
 | Forts finished, mages, research | higher | | as month 12 begins |
 | Gold unspent, capital's resources and recruitment points unused | lower | gold 10% `?` | share of the month's |
 | Lands next to the capital that are ours, after 6 and 12 months | higher | | those armies can walk to |

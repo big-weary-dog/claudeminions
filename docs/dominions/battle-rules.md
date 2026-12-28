@@ -32,6 +32,21 @@ value in the log of 63 battles out of 63. Not found yet: where the starting dela
   aside. Bushes seem to take room too. (Not checked.)
 - Speed is what the unit type has, less the burden of all its armour. A rider has the speed of the mount. (Checked on seven types on foot, not on riders.)
 
+## Setting off
+
+The log gives the distance of every squad of the attacker from the enemy it goes for, about every 1,250 ticks. Read from that:
+
+- "Hold and attack" stands still for two rounds, 15,000 ticks, and then goes: half of 527 squads set off within 14,500 to 15,250 by the log, whose
+  ticks are rounded down to a thousand, and the pace of the squad made no difference. A line at x 5 then meets the garrison at about 22,600,
+  against 17,400 when told to attack; at x 14 it is 19,700 against 14,100 (259 armies). What it changes for the fight is in
+  [findings.md](../bot/findings.md).
+- The undisciplined do not hold. They go at once, at their full pace: 75 of 82 such squads, against 52 of 1,783 others. So a few Salamanders or
+  Revelers in an army meet the garrison alone, while the others still stand. The manual says it too: they take no orders and always
+  skirmish, unless the leader has `undisleader`, and one of them in a mixed squad makes the whole squad so. (The formation, the exception and the
+  mixed squad are from the manual, not measured.) Those told to fire do shoot; the simulator lets them keep both orders to fire.
+- Garrisons go at once, at the pace of their type.
+- A squad goes for the enemy closest to its first soldier, and all of it for that one. It is told anew about every 1,250 ticks, in the fight too.
+
 ## A blow
 
 A soldier strikes once in 7,500 ticks, with every weapon at once; claws and the like strike twice. Checked on soldiers who were the only one
@@ -49,6 +64,81 @@ A lance hits harder on each soldier's first blow, whichever round that falls in.
 damage more, a heavy lance (a single charge) about 9.5 more than spears do. An Ice Spear stays the same from round to round. The log shows the
 damage only for blows that land on a shield (`hitunit2: shielddmg`).
 
+## Where a blow lands
+
+From the manual ("Hit locations", "Hitting mounted units", "Limb cap"); the armour of each place is in the game's table of armour, which gives for every
+piece the places it covers (1 head, 2 chest, 3 arms, 4 legs, 6 all of them). `Kind.cover_by_place` reads it.
+
+Each rule says whether it was measured or is only from the manual.
+
+- Chest 50, arms 20, legs 20, head 10 in a hundred. From somebody two sizes larger, or on a mount so much larger: head 20, legs 10. (Manual only: the log does
+  not say where a blow lands.)
+- Size and length of the weapon, 1 more from size 6 on, are its reach. The head needs a reach of the foe's size, the chest 1 less, the arms 2 less.
+  (Manual.) **The logs speak against this limit.** `nextw ..., q N` in the log is the damage of the blow before it. How many of 6,300 such blows did harm, about 3,600
+  of them at men with uneven armour, fits at log-likelihood -2207 with the limit and -2116 without; -2089 if the arms also count with the armour of the chest. Only one
+  row speaks for the limit: the Jotun Spearman, 0.13 of the blows at him did harm and 0.07 are said without it. The simulator still has it.
+- A blow at an arm or leg takes at most half of the full health. (Manual only.)
+- A cut to the head can behead, which kills whatever health is left. (Seen: 7 men died with 5 to 9 health left, all by a Broad Sword.) That it takes half of the
+  full health is a guess that fits them.
+- The armour gives way, and counts a quarter less, on a protection roll of 2; of 3 from 50 fatigue on, of 4 from 100. (Manual only.)
+- A shield hit by 3 times its protection keeps 80%, by 5 times 50%. (Manual; the log shows 16 become 12.) One already
+  damaged breaks 1 time in 4 when it is damaged again. A weapon that can cut does half more damage to shields, a blunt one a quarter, with every blow, even
+  if it can also stab. Measured on 45,438 hits at shields: weapons that stab and cut do 39.9 on average, where half more is 40.3 and a sort drawn for each
+  blow would be 33.6.
+- (Manual, and roughly seen.) At a rider the mount is met with 30 + 10 x its size - 10 x the reach in a hundred, at least 10, always if it is 2 above the reach; and before that
+  25, 50 or 75 in a hundred if it is 3, 4 or 5 sizes above its rider. In the log 27 in a hundred at horses with reach 4, 18 with 6, 3 with 8; the rule says 40, 20, 10.
+- **A rider is harder to hit than his defence says, by about 3.** (Measured. Not in the manual; what rule it is, is not known.) It shows in how many blows meet the shield, which
+  depends on defence and not on armour: 10,354 blows at 14 mounted types in 3,894 logs fit best with 3 more, where 54,717 blows at 35 types on foot, reckoned
+  the same way, fit with none. Longer weapons are not the reason. How crowded a rider is was assumed, not measured: it moves the 3 by a point or so either
+  way. Nor is it the same for all: Horse Tribe Cavalry and Red Guard fit 3 to 4, Black Knights none.
+
+How far this is checked:
+
+- The values are right: hide, armour of each place, own encumbrance and that of armour are the same as in the community's Dom6 Inspector for all 4,066
+  types compared. It too lets what has no encumbrance of its own never tire. The armour of shields agrees with the logs.
+- All rules of a blow together: men on foot lose 0.96 +- 0.05 times the health per blow that they lose in the logs (390 fights, 14,770 blows, only rounds
+  without shots or trampling, before anybody ran).
+- NOT CHECKED: that blows go by place and not by one average. Without the reach limit both fit the damage of single blows equally well (-2089, above), and the losses of
+  whole fights too; only for the most uneven armour (chest 6 or more above the limbs, 35 fights) do places come nearer, 0.99 against 1.10, within the error of
+  0.16. The log does not say where a blow lands.
+- NOT CHECKED: that a round of blows tires by exactly the encumbrance. This is from the manual. The logs do not print fatigue; `battle_recorder.py`
+  reads it (`tired`), but only on Windows, and no recording is kept.
+
+## Rage, poison and trampling
+
+- Who tramples walks over each man in his square 1.6 to 2.4 times a round, and strikes himself about every second round. (Measured, 31 staged duels.)
+- Rage (`berserk`): once wounded, whoever passes a check of his morale against 12 adds the number to strength and attack and loses it in defence. (Manual. With it the
+  kills of Gigantes fit 30 staged fights, without it the game shows 1.25 times the kills reckoned.) It also costs encumbrance; how much is not known.
+- Poison does its damage bit by bit after the blow. (Seen once cleanly: a hoplite of 11 health, hit for 6 by a coral spear, died of exactly 5 more within four rounds.)
+
+## What the simulator keeps to
+
+`soldier_battle.py` under `GAME`. The bot still decides under `RULES`, without what is marked *.
+
+| Rule | In it? |
+|---|---|
+| Attack, defence, parry, fatigue on both, dice | yes |
+| Harassment, for rider and mount apart* | yes; how fast it wears off is a guess, a half each round |
+| Places of the body, reach, limb cap, failing armour, broken shields* | yes. Not: heads carried low, beasts without arms, limbs and heads cut off |
+| Stab, cut, crush; piercing and negating armour; two hands; several weapons | yes. A weapon of several sorts draws one for each blow, but not for what it does to shields* |
+| Who is met, rider or mount* | yes |
+| Two-handed weapons on a mount, -3 attack* | yes |
+| Repel | yes, with the point of damage and the wear on who repels* |
+| Encumbrance of its own and of armour* | yes; before, 1 for everybody and the armour. Mounts share the fatigue of the rider: different |
+| Lances | yes, measured |
+| Fliers sent at the commanders go for the closest enemy once they have landed* | yes, see [Fliers](#fliers) |
+| Attacks of one soldier at several foes | no: all at one |
+| Missiles | yes, landing at once and straying too far*, see [Arrows](#arrows). Before contact they do 0.62 times (0.54 to 0.74) the logged harm. With the time in the air and the limit found in the log it is 1.25 times, but 3.8 times for giants of size 6 where it was 1.26; the cause was not found, so that is left out (pull request 69) |
+| Trampling, displacing of the small by the large | yes; no |
+| Squads tested, the check itself, army below half and a quarter | yes*; before, only those alone and commanders were tested below half |
+| Morale by leader, squads, standard, mounts, ground* | yes, from `squad_morale.py`. Fear, rage, blessings, experience: no |
+| Slaves and province defence count for less of the army's health | no |
+| Those who run | vanish at once; really they flee past the foe with -4 defence |
+| Fallen riders | the mount is gone; really some fight on, and riders who lose their mount are hurt by the fall |
+| Marching and arriving* | yes, see [Setting off](#setting-off). In the round of contact still 27 blows a fight where the log has 19, mostly by fliers (49 for 29; on foot and mounted 23 for 17). In the next four rounds 30, 29, 22, 16 for 30, 29, 24, 20 (302 fights) |
+| Fear, awe, berserk, regeneration, poison and other effects, area weapons, magic weapons on the ethereal, formation fighters, skilled riders | no |
+| Spells | no |
+
 ## Fliers
 
 - Told to fly and attack, they take off at once and first land and strike at about tick 7,600 to 8,500, whatever the distance or formation.
@@ -58,6 +148,10 @@ damage only for blows that land on a shield (`hitunit2: shielddmg`).
   Then they wait 250 to 500 ticks. (From 12 recorded fights.)
 - Only about half to two thirds strike in the round they land, the rest in the next. Why is not settled; probably those in the outer ring,
   or whose target is already dead, have used up the round.
+- Once they have landed and strike, the order is gone, and with it the commanders: the log says "Removing flyatt order", and from then on they go for the
+  closest enemy. In 163 of 168 logged fights with fliers the order was dropped, in 134 of them within 2,000 ticks of their first blow. Of 640 searches
+  for a new foe after that, 25 ended at a commander. So they do not fly on to the next one, and a garrison with a chief left fights on.
+  Seen only for fliers sent at the commanders. The simulator takes the same for other targets, and for a whole mixed squad once one flier has landed: not checked.
 - Garrison soldiers turn on fliers that have landed.
 
 ## Independent commanders
@@ -65,6 +159,7 @@ damage only for blows that land on a shield (`hitunit2: shielddmg`).
 - All start at (76, 25), the middle of their side, with their soldiers round them. (From recordings.)
 - They first step at about tick 2,000 to 2,900, then follow their advancing soldiers at an ordinary pace, just behind or among a squad,
   reaching about 68 to 73 along the field by tick 7,000 to 8,000. Casters stay where they started.
+- How often blows and arrows reach commanders and wound them: see [findings.md](../bot/findings.md#a-commander-can-fall-in-the-forecast).
 
 ## Crewed mounts
 
@@ -107,7 +202,7 @@ it was right for 100 of our 108 squads (99 before Moose Riders were put right), 
 | Sparse line, skirmish | -1, but not with `skirmisher` | measured. How a squad counts in which only some have it: unknown |
 | Line, double line, box, `formationfighter` | nothing | measured |
 | `undisciplined` | nothing by itself, and nothing to the others in a mixed squad, 1 or 8 of 16. The manual says -1 for a mixed one; the log does not show it | measured |
-| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on 12 types: Barbarians and tribes; the reason is a guess |
+| Garrisons of undisciplined independents | -1, as if they stood in skirmish | measured on 12 types: Barbarians and tribes; the manual says that the undisciplined always do |
 | Undisciplined troops take no orders and no formation, unless the leader has `undisleader` | not a matter of M | manual |
 | `bodyguard` | its value while told to guard the commander, otherwise nothing | measured |
 | Undead beside the living, demons beside others | -1 | measured. `tolerateund` prevents it: manual |
@@ -148,10 +243,14 @@ From 14,595 logged shots, at about 25 foes.
   as soon as somebody is in reach, until nothing is left. On "hold and attack" nobody throws while they hold or walk; from about tick 30,000,
   twice the time they hold, those who have met nobody yet are given the order to fire (13 javelins a fight from 20 men, or none if the foe was
   there before). Why at that tick is not known; the logs show it, the manual does not say. Garrisons with javelins act as if told to fire.
-- "Hold and attack" holds until about tick 14,300, two rounds. A line at x 5 then meets the garrison at about 22,600, against 17,400 when told to
-  attack; at x 14 it is 19,700 against 14,100 (averages of 259 armies). What it changes for the fight is in [findings.md](../bot/findings.md).
 - Everybody who shoots takes the enemy nearest to him, not one of the squad that his own squad goes for (C'tis: 186 shots a fight at the
   Runners in front; 175 when reckoned so, 81 when the whole squad aims at one squad).
+- A missile strays at most 1.25 squares times distance / precision (above 10 precision counts double), each way. Mostly it is less: at targets of
+  one single unit the usual deviation is 0.46 of that limit (31 volleys), about what two dice give (0.41). The simulator takes the limit for the
+  usual deviation.
+- It is in the air for a while: 5% of a round from weapons that reach up to 10 squares, 10% from those that reach 11 to 15, 25% from 21 squares
+  on (nothing seen in between). It comes down where the target stood when it was shot, not where it has gone since (449 logged groups of shots).
+- In the log the horse of a mounted archer repeats each shot of its rider as "fired 0". That is no missile.
 - An arrow that lands does about the damage that weapon and protection say on paper.
 - Ranges come from the game's weapon table: Long Bow 45, Crossbow 40, Short Bow 35, Sling 30, Blow Pipe 8.
 

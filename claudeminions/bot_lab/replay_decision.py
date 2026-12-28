@@ -82,7 +82,7 @@ def play(world: Path, seed: int, at: list[int], after: int, change: dict, usual:
     rows, sides, course = [], [], {}
     who = measured_game.nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="fork_", ignore_cleanup_errors=True) as place:
-        main = Line(measured_game.begin(world, seed, Path(place) / "game"), {n: Bot(tuned(STEWARD, usual or {}), seed + n, {}) for n in who})
+        main = Line(measured_game.begin(world, seed, Path(place) / "game"), {n: Bot(tuned(STEWARD, measured_game.STANDARD | (usual or {})), seed + n, {}) for n in who})
         try:
             while main.month < max(at) + after:
                 month = max(main.month, 1)

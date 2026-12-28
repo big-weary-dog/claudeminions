@@ -109,10 +109,12 @@ class Match:
     @classmethod
     def create(cls, folder: str | Path, map_dir: str | Path, seats: list[int] | None = None, level: str = "normal",
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
-               bots: list[str | None] | None = None, seed: int = 0, god: str | None = None, diplomacy: bool = True) -> "Match":
+               bots: list[str | None] | None = None, seed: int = 0, god: str | None = None, diplomacy: bool = True,
+               gods: dict[int, tuple[int, pretender.Build]] | None = None) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
         computer players take the other starts, except where *bots* names a temperament from decisions/temperament.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
         The nation whose god you saved keeps that god, and the others get an awake one. With *god*, a name from `pretender.GODS`, all seats get that one.
+        *gods* gives nations a god of your own design, as (number of his form, build), whatever the others get. Without a `cold` of his own he has the climate his nation likes, as far as his form allows. One that no player could have is a MatchError.
         Without *diplomacy* there is no peace to end first: whoever meets fights."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
@@ -136,7 +138,12 @@ class Match:
         starts = Ground.read(source).starts
         if len(seats) > starts:
             raise MatchError(f"The map has room for {starts} players.")
-        mine, offers = file.read_bytes(), {n: pretender.Offer(n, not god and n == own, god or "awake") for n in seats}
+        if strangers := set(gods or {}) - set(seats):
+            raise MatchError(f"There are gods for nations that do not play: {', '.join(map(str, sorted(strangers)))}.")
+        gods = {n: (form, pretender.replace(build, cold=pretender.nearest_climate(n, game_tables.kind(form))) if build.cold is None else build) for n, (form, build) in (gods or {}).items()}
+        if wrong := [f"{game_tables.nation(n).name}: {fault}" for n, (form, build) in gods.items() for fault in pretender.faults(n, game_tables.kind(form), build)]:
+            raise MatchError(f"No player could choose these gods: {'; '.join(wrong)}.")
+        mine, offers = file.read_bytes(), {n: pretender.Offer(n, not god and n == own, god or "awake") for n in seats if n not in gods}
         foes = [n for n, row in sorted(land_value.nations().items())
                 if row.get("era") == era and row.get("home", "land") == "land" and n not in seats][:starts - len(seats)]
         minds = {}
@@ -156,7 +163,8 @@ class Match:
             save.mkdir()
             asked = not all(o.settled for o in offers.values())
             for n in seats:
-                (save / pretender.file_name(n)).write_bytes(offers[n].god(mine, names.get(n, "")))
+                (save / pretender.file_name(n)).write_bytes(
+                    pretender.reseat(mine, n, game_tables.kind(gods[n][0]), build=gods[n][1]) if n in gods else offers[n].god(mine, names.get(n, "")))
             args = ["-d", "-d", "--nomods", "--era", str(era), "--mapfile", f"{source.name}.map",
                     *[a for n in foes for a in (f"--{AI_LEVELS[level]}", str(n))], "--nonewai",
                     *(["--conqall"] if goal == "conquest" else []), *(["--scoregraphs"] if scores else []), *([] if diplomacy else ["--nodiplo"])]
@@ -167,6 +175,9 @@ class Match:
             # the game names a nation whose god breaks its rules: offer it another god
             bad = [n for n in seats if re.search(re.escape(game_tables.nation(n).name) + r" has a God that is too powerful", run.text)
                    or re.search(rf"FG bad m \d+ \(player {n},", run.text)]
+            if refused := [f"{game_tables.nation(n).name}: {game_tables.kind(gods[n][0]).name}, {gods[n][1]}" for n in bad if n in gods]:
+                raise MatchError(f"The game refused these gods: {'; '.join(refused)}. They cost too much, their magic does not pay for their blessing, "
+                                 "or the nation may not have that form.")
             if not bad and not asked:
                 pretender.remember(list(offers.values()))
                 match = cls(folder, {"map": source.name, "seats": people, "level": level, "goal": goal, "rivals": foes, "bots": minds})
@@ -175,7 +186,7 @@ class Match:
                 if missing:
                     raise MatchError(f"The game made no turn for {', '.join(missing)}.")
                 # everyone's first commanders stand in the capital
-                match.about["homes"] = {str(n): match.view(n).orders.commanders[0].unit.province for n in seats}
+                match.about["homes"] = {str(n): match.view(n).orders.leaders_land for n in seats}
                 match._remember()
                 return match
             shutil.rmtree(save)                              # made by us a moment ago

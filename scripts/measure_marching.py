@@ -153,7 +153,7 @@ def march(view, rng: random.Random, crossing: bool = False) -> list[dict]:
             sort = rng.choice(idle).kind
             orders.assign(c, [u for u in idle if u.kind == sort][:2])
         kinds = [c.unit.kind, *{u.kind for u in orders.army(c) if u.number != c.number}]
-        who = travel.pace(kinds[:1], kinds[1:])
+        who = travel.pace_of(orders, [c])
         free = replace(lands, mine=set(view.links)) if rng.random() < 0.15 else lands       # also try to walk through lands of others
         ways = travel.reach(free, here, replace(who, points=who.points + FAR))
         if crossing:
@@ -164,7 +164,7 @@ def march(view, rng: random.Random, crossing: bool = False) -> list[dict]:
             continue
         goals.add(goal)
         orders.order(c, order_codes.MOVE, goal)
-        sent.append({"nation": orders.nation, "who": c.number, "kinds": kinds, "from": here, "to": goal})
+        sent.append({"nation": orders.nation, "who": c.number, "kinds": kinds, "most": orders.march(c), "from": here, "to": goal})
     return sent
 
 
@@ -197,8 +197,9 @@ def came(c: dict) -> bool | None:
 
 
 def pace(c: dict) -> travel.Pace:
-    """Of the army in a record. The records of seeds 1 to 5 count the commander among the soldiers as well, so their type is left out there."""
-    return travel.pace(c["kinds"][:1], [k for k in c["kinds"][1:] if k != c["kinds"][0]])
+    """Of the army in a record. The records of seeds 1 to 5 count the commander among the soldiers as well, so their type is left out there.
+    What age and wounds leave of the commander's pace is only in records made since that is known."""
+    return travel.pace(c["kinds"][:1], [k for k in c["kinds"][1:] if k != c["kinds"][0]], c.get("most", 1000))
 
 
 def check(args) -> None:

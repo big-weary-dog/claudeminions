@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import learn_from_battles
+from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import garrisons
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
@@ -61,6 +62,19 @@ def test_who_beat_us_is_counted_less_the_dead_and_those_who_ran():
     assert garrisons.report(row, 0, 10, 50, 5)["kinds"] and "kinds" not in garrisons.report(row, 0, 80, 50, 5)      # until reports say otherwise
     fight.winner = 60
     assert garrisons.met(fight) is None
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+def test_a_garrison_we_counted_is_not_guessed_from_our_defeat():
+    """The strength of our lost army says something only about those whom the battle did not show."""
+    units = [SimpleNamespace(kind=40, number=n, owner=0) for n in range(10)]
+    fight = SimpleNamespace(province=7, sides=(60, 0), winner=0, attacker=60, defender=0, certain=True, units=units, leaders=[], rounds=[], ran=Counter())
+    memory = {"sent": {"7": 9000}, "guard": {"7": 5000}}
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    assert "7" not in memory["guard"] and memory["seen"]["7"]["kinds"] == {"40": 10}
+    fight.certain = False
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    assert memory["guard"]["7"] > 1000 and "7" not in memory["seen"]
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")

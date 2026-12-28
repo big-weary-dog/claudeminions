@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production, recruitable_units
+from claudeminions.bot.questions import commander_skills, land_production, mage_value, recruitable_units, travel
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -21,7 +21,7 @@ def realm(*people, idle=None, nation=52):
     why_not = lambda c, what: "" if what == order_codes.PREACH and game_tables.kind(c.unit.kind).priest else "no"             # noqa: E731
     soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18, rider=0)
                 for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
-    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {})
+    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {}, march=lambda c: 1000)
     mine = {1, 2, 3, 4, 5}
     reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
     return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, borders={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
@@ -34,6 +34,82 @@ def test_a_captain_who_can_hide_is_no_scout(nation, captain):
     assert kind.stealthy and kind.leads >= 40
     view = realm(someone(1, captain, 4), nation=nation)
     assert idle_commanders.household(view, {}) == []                    # and so _errands sends them for soldiers
+
+
+def test_a_sleeping_god_and_the_dead_do_not_count():
+    """The turn file lists both in land -7."""
+    god, mage = next(k.number for k in game_tables.kinds() if k.name == "Teotl of the Sky"), 42
+    view = realm(someone(1, god, -7), someone(2, mage, 1), someone(3, mage, -7))
+    view.orders.levels = lambda c: {"fire": 1} if c.unit.kind == god else {"astral": 2}
+    for n in view.reports.values():
+        n.lab = False
+    assert commander_skills.ours(view, lambda k: k.mage) == 1 and mage_value.reach(view) == {"astral": 2}
+    view.orders.commanders[0].unit.province = 1                         # he wakes up
+    assert commander_skills.ours(view, lambda k: k.mage) == 2 and mage_value.reach(view) == {"astral": 2, "fire": 1}
+
+
+def test_soldiers_go_to_the_better_captain_and_not_to_the_bigger_army():
+    commander, herse, men = 35, 437, {1: 6, 2: 0, 3: 9, 4: 0}
+    view = realm(someone(1, commander, 4), someone(2, herse, 4), someone(3, herse, 5), someone(4, herse, 5), idle={4: 10, 5: 10}, nation=80)
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * men[c.number]
+    assert [a["who"] for a in assign_leaders.muster(view)] == [2, 3]                             # among equals the bigger army is filled up
+
+
+def test_health_counts_for_a_captain_and_so_does_how_many_he_can_take():
+    """A Wolf Lord leads 100 and a Herse 50, but has a third of his health."""
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    assert [a["who"] for a in assign_leaders.muster(view)] == [2]
+    assert commander_skills.wins(herse, ((giant, 10),)) < commander_skills.wins(wolf_lord, ((giant, 15),))
+
+
+def test_a_second_army_is_worth_more_than_filling_up_a_nearly_full_one():
+    wolf_lord, herse, giant = 508, 437, 278
+    view = realm(someone(1, wolf_lord, 4), someone(2, herse, 4), idle={4: 15}, nation=80)
+    for u in view.orders.units.values():
+        u.kind = giant
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * (45 if c.number == 2 else 0)
+    assert [a["who"] for a in assign_leaders.muster(view)] == [1]
+    wins = lambda captain, many: commander_skills.wins(captain, ((giant, many),))                                               # noqa: E731
+    assert wins(herse, 45) + wins(wolf_lord, 15) > wins(herse, 50) + wins(wolf_lord, 10)
+
+
+def test_a_captain_takes_all_that_he_can_lead():
+    general = 418
+    assert game_tables.kind(general).leads == 100
+    people = [someone(n, general, 4) for n in (1, 2)]
+    assert len(assign_leaders.muster(realm(*people, idle={4: 100}, nation=71))) == 1
+    assert len(assign_leaders.muster(realm(*people, idle={4: 101}, nation=71))) == 2
+
+
+def test_soldiers_who_fly_go_to_a_captain_who_flies():
+    commander, tempest, warrior, militia = 36, 1287, 131, 30
+    view = realm(someone(1, commander, 4), someone(2, tempest, 4), idle={4: 20}, nation=71)
+    assert commander_skills.wins(commander, ((warrior, 20),)) > commander_skills.wins(tempest, ((warrior, 20),))
+    for kind, first in ((warrior, 2), (militia, 1)):                                            # men on foot get the one in better armour
+        for u in view.orders.units.values():
+            u.kind = kind
+        assert [a["who"] for a in assign_leaders.muster(view)] == [first]
+
+
+def test_a_fast_captain_on_foot_does_not_keep_up_with_flyers():
+    rider, iceclad = 46, 132
+    assert game_tables.kind(rider).march(True) > game_tables.kind(iceclad).march()               # but no mountain or river stops them
+    assert not travel.keeps_up(rider, [iceclad]) and travel.keeps_up(418, [iceclad]) and travel.keeps_up(rider, [iceclad, 30]) and travel.keeps_up(rider, [])
+
+
+def test_a_captain_slowed_by_age_does_not_get_the_soldiers_he_would_hold_up():
+    captain, warrior = 1287, 131
+    view = realm(someone(1, captain, 4), someone(2, captain, 4), idle={4: 20}, nation=71)
+    for u in view.orders.units.values():
+        u.kind = warrior
+    goes, needed = game_tables.kind(captain).march(True), game_tables.kind(warrior).march()
+    assert goes >= needed
+    for slow in (1, 2):
+        view.orders.march = lambda c: needed - 2 if c.number == slow else goes
+        assert [a["who"] for a in assign_leaders.muster(view)][0] == 3 - slow
 
 
 @pytest.mark.parametrize("nation, captain", [(80, 437), (69, 792), (76, 883), (70, 1398)])
@@ -151,6 +227,24 @@ def test_gods_mages_those_who_hide_the_builder_and_those_whom_a_person_leads_or_
     view.orders.turn, view.gods = 1, {80: "No. 1"}
     prophets_and_thrones.first(SimpleNamespace(f=view.orders, view=view, memory={"mason": 6}, moved=set(), taken={5}, apart={4}, do=given.append))
     assert given == []
+
+
+@pytest.mark.parametrize("fallen", [[], [someone(1, 437, -7)]])
+def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
+    """The turn file goes on listing some of the dead, in no land, and others not. A second one who dies is mourned as long."""
+    from claudeminions.bot.decisions import prophets_and_thrones
+    view, memory = realm(someone(1, 437, 2), someone(2, 437, 1)), {"prophet": 1}
+    assert prophets_and_thrones.vacant(view, {}) and not prophets_and_thrones.vacant(view, memory)
+    view.orders.commanders[:1] = fallen
+    free = []
+    for view.orders.turn in range(8, 15):
+        free.append(prophets_and_thrones.vacant(view, memory))
+    assert free == [False] * 5 + [True] * 2
+    memory["prophet"] = 2
+    second = view.orders.commanders.pop()                               # who dies in the month he is named
+    assert not prophets_and_thrones.vacant(view, memory) and memory["prophet_died"] == [2, 14]
+    view.orders.commanders.append(second)                               # or has come back
+    assert not prophets_and_thrones.vacant(view, memory) and "prophet_died" not in memory
 
 
 def test_whoever_marches_off_leads_nobody_here():

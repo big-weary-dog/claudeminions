@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Iterator
 
-from ..bot.decisions import research, win_chances
+from ..bot.decisions import prophets_and_thrones, research, win_chances
 from ..bot.decisions.month import Month
 from ..bot.questions import commander_skills, fight_outcome, situation, unit_strength
 from ..dominions import game_tables
@@ -153,7 +153,7 @@ def _calling(tale, dice) -> Iterator:
 @_maker
 def _prophet(tale, dice) -> Iterator:
     f = tale.view.orders
-    if f.turn < 2 or tale.mind.get("prophet") in {c.number for c in f.commanders}:
+    if f.turn < 2 or not prophets_and_thrones.vacant(tale.view, tale.mind):
         return
     fit = [c for c in _captains(tale) if not game_tables.kind(c.unit.kind).mage]
     fit = sorted(fit, key=lambda c: (bool(f.levels(c).get("holy")), len(f.army(c)), c.number))

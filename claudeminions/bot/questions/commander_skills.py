@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import Callable
 
+from ...battles import quick_battle
+from ...battles.battle_forecast import TAUGHT
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from . import recruitable_units, situation, unit_strength
+from . import attack_odds, recruitable_units, situation, travel, unit_strength
+from .scouting import makeups
 
 FULL_SQUAD = 80
 CAPTAIN = 40                # who leads this many is a captain
@@ -29,9 +33,19 @@ def scouting(kind: game_tables.Kind) -> bool:
     return kind.stealthy and not kind.mage and not kind.assassin and kind.leads < CAPTAIN
 
 
+@lru_cache(10_000)
+def wins(captain: int, men: tuple[tuple[int, float], ...]) -> float:
+    """The chance that soldiers, as ((type, how many), ...), take a land nobody has scouted under this captain. It is the forecast
+    that chooses the attacks: he may fall, by his health, armour and courage, and then they run, and who leads more gives them heart."""
+    army = quick_battle.drawn(dict(men), {captain: 1})
+    return attack_odds.chance(army, makeups(()), sum(n for _, n in men) + 1, TAUGHT).win
+
+
 def brings_home(kind: game_tables.Kind) -> float:
     """The chance that a party wins with this captain, all else equal. If he dies they run, and armour is what keeps him alive, though more than
-    20 did no better. Who can lead 100 gives them heart. From 4,519 staged fights with 26 captains: docs/bot/findings.md."""
+    20 did no better. Who can lead 100 gives them heart. From 4,519 staged fights with 26 captains: docs/bot/findings.md.
+    Only for hiring, everything else asks `wins`. Hiring by `wins` waits on the branch fix/hire-captain-by-forecast: the forecast has captains
+    fall half as often as they do, so it would hire cheap ones that lost far more of the staged fights."""
     return 1 / (1 + math.exp(0.27 - 0.044 * min(kind.arms, 20) - 0.0126 * min(kind.leads, 100)))
 
 
@@ -43,15 +57,14 @@ def leader(view, province: int, purse: float | None = None) -> tuple[int, int] |
     purse = view.orders.gold if purse is None else purse
     can = {k: price for k, price in can.items() if price <= purse} or can
     men = {u.kind for u in situation.idle_troops(view, province)} | {k for k, _ in view.orders.provinces[province].troops}
-    pace = min((game_tables.kind(k).march() for k in men), default=0)
-    quick = {k: price for k, price in can.items() if game_tables.kind(k).march(True) >= pace}
+    quick = {k: price for k, price in can.items() if travel.keeps_up(k, men)}
     return max((quick or can).items(), key=lambda x: (WON * brings_home(k := game_tables.kind(x[0])) + PLACE * min(k.leads, FULL_SQUAD) - x[1], -x[0]), default=None)
 
 
 def ours(view, test: Callable[[game_tables.Kind], bool]) -> int:
-    """How many of our commanders are like that, with those who wait to be raised."""
+    """How many of our commanders are like that, with those who wait to be raised. A god counts from the month he is awake."""
     f = view.orders
-    return sum(bool(test(game_tables.kind(k))) for k in (*(c.unit.kind for c in f.commanders), *(k for p in f.provinces.values() for k, _ in p.commanders)))
+    return sum(bool(test(game_tables.kind(k))) for k in (*(c.unit.kind for c in situation.present(view)), *(k for p in f.provinces.values() for k, _ in p.commanders)))
 
 
 def spies(view) -> int:

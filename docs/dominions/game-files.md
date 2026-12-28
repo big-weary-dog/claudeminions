@@ -5,7 +5,7 @@ Checked against Dominions 6 version 6.40 on Windows.
 ## Running the game without a window
 
 The game has a text-only mode. `claudeminions/dominions/run_game.py` runs it in a throwaway folder with its own settings,
-saves and maps, and only stops processes it started. Your real game folder is only read.
+saves and maps, and only stops processes it started. On Linux the game also ends when the program that runs it is killed. Your real game folder is only read.
 
 It needs two things from you, once:
 

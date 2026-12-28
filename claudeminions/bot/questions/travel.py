@@ -59,18 +59,36 @@ def around(view, mine: set[int] | None = None) -> Lands:
     return Lands(view.links, view.terrain, view.borders, view.mine if mine is None else mine, view.orders.turn, view.blocked, cold)
 
 
-def pace(leaders: Iterable[int], troops: Iterable[int] = ()) -> Pace:
+def pace(leaders: Iterable[int], troops: Iterable[int] = (), most: int = 1000) -> Pace:
     """The pace of an army: the unit types of its commanders, and those of the soldiers. The game lists a mount as a soldier of its own; it
-    goes with its rider."""
+    goes with its rider. *most*: no more points than this."""
     heads, rest = [game_tables.kind(k) for k in set(leaders)], [game_tables.kind(k) for k in set(troops)]
     mounts = {k.rides.number for k in heads + rest if k.rides}
     rest = [k for k in rest if k.number not in mounts]
     feet = [k.rides or k for k in heads + rest]
-    points = min([k.march(True) for k in heads] + [k.march() for k in rest])
+    points = min([most] + [k.march(True) for k in heads] + [k.march() for k in rest])
     skills = SKILLS.intersection(*(k.flags for k in feet))
     if all(k.stealthy for k in heads + rest):      # riders hide by their own skill, whatever they sit on
         skills |= {STEALTHY}
     return Pace(points, skills, all(WET & set(k.flags) for k in feet))
+
+
+def pace_of(orders, team: Iterable, more: Iterable[int] = ()) -> Pace:
+    """The pace of these very commanders, whom age and wounds may slow, with everyone under them and *more* soldiers by type."""
+    team = list(team)
+    heads = {c.number for c in team}                        # each is in a squad of their own army as well
+    troops = [u.kind for c in team for u in orders.army(c) if u.number not in heads]
+    return pace([c.unit.kind for c in team], [*troops, *more], min((orders.march(c) for c in team), default=1000))
+
+
+def keeps_up(captain: int, men: Iterable[int], most: int = 1000) -> bool:
+    """Whether soldiers of these types get as far under this captain as they would alone: he marches as fast, and flies if all of them do.
+    `march` alone does not say it, for only flyers cross mountains and rivers, and at a lower cost.
+    *most*: how far this very captain goes, whom age or wounds may slow; without it, as far as his type."""
+    if not (men := set(men)):
+        return True
+    alone, led = pace((), men), pace((captain,), men, most)
+    return led.points >= alone.points and (FLIES in led.skills or FLIES not in alone.skills)
 
 
 def chill(lands: Lands, land: int) -> int:

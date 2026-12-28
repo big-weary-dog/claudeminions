@@ -65,11 +65,76 @@ def test_the_dead_are_missing_in_the_next_fight(realm):
     assert tired.win > 0.7 and sum(g for _, g in tired.then) / tired.worth < 0.75 * sum(g for _, g in fresh.then) / fresh.worth
 
 
-def test_two_armies_do_not_count_on_the_same_land(realm):
-    then = lambda *lands: tuple((n, 50.0) for n in lands)                                                      # noqa: E731
-    play = lambda land, who, after: choose_attacks.Play(land, 1, frozenset({who}), 0, 2, 100, then=after)                 # noqa: E731
-    assert choose_attacks.altogether((play(2, 0, then(4)), play(3, 1, then(4)))) == 250
-    assert choose_attacks.altogether((play(2, 0, then(3)), play(3, 1, ()))) == 200
+def later(plays):
+    """The gold that these plays add up to beside their own lands."""
+    return choose_attacks.altogether(tuple(plays)) - sum(p.worth for p in plays)
+
+
+def crossroads(monkeypatch, guards, *ends):
+    """Every land beside our own leads to 9, and that to nowhere."""
+    for n in ends:
+        monkeypatch.setitem(LINKS, n, (1, 9))
+    monkeypatch.setitem(LINKS, 1, ends)
+    monkeypatch.setitem(LINKS, 9, ())
+    guards |= {n: 20 for n in (*ends, 9)}
+
+
+def alone_now(plays, land, who):
+    return next(p for p in plays if p.land == land and p.party == {who} and not p.months)
+
+
+@pytest.fixture
+def wide(realm, monkeypatch):
+    view, guards = realm
+    crossroads(monkeypatch, guards, 2, 3, 4)
+    view.reports = {n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}
+    return view
+
+
+@pytest.mark.parametrize("many", (2, 3))
+def test_armies_do_not_count_on_the_same_land(wide, many):
+    """All of them lead on to 9. It counts once, also if two meet there and a third goes by itself, or if those at home join one of them."""
+    plays = options(wide, [party(n, 90) for n in range(4)])
+    chosen = [alone_now(plays, land, who) for land, who in ((2, 0), (3, 1), (4, 2))][:many]
+    one = sum(gold for _, gold in chosen[0].then)
+    assert [n for n, _ in chosen[0].then][:1] == [9] and one > 0
+    assert later(chosen) < 1.3 * one
+
+
+@pytest.mark.parametrize("first", (True, False))
+def test_a_play_that_is_not_ours_counts_for_its_own_land_only(wide, first):
+    """`follow_up_attack.scout` adds plays of parties that the look-ahead never saw. Two others still count 9 only once beside them."""
+    plays = options(wide, [party(1, 90), party(2, 90)])
+    ours, lone = [alone_now(plays, 2, 0), alone_now(plays, 3, 1)], choose_attacks.Play(4, 1, frozenset({7}), 0, 2, 100)
+    assert later([lone, *ours] if first else [*ours, lone]) == pytest.approx(later(ours))
+
+
+def plan(view, parties):
+    return {(p.land, p.party, p.months) for p in choose_attacks.best(options(view, parties))}
+
+
+def test_two_armies_take_two_lands_and_meet_again(realm, monkeypatch):
+    """Each wins its own land now, and only both together the strong one behind. One army of both would leave a land for that."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 2, (1, 4))
+    monkeypatch.setitem(LINKS, 4, (2, 3, 5))
+    guards |= {4: 60}
+    armies = [party(1, 40), party(2, 40)]
+    two = {p.land: p for p in options(view, armies) if len(p.party) == 1 and not p.months and (p.land, *p.party) in {(2, 0), (3, 1)}}
+    assert choose_attacks.altogether(tuple(two.values())) > sum(p.total for p in two.values()) + 50
+    assert {land for land, _, _ in plan(view, armies)} == {2, 3}
+
+
+def test_an_army_that_attacks_now_is_met_by_those_who_stay(realm, monkeypatch):
+    """The captain at home has nobody to lead but next month's recruits, and the first army cannot take the land behind without them."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 1, (2, 3, 4))
+    guards |= {2: 200, 3: 25, 4: 50, 5: 200}
+    home = [party(2, 0), choose_attacks.Party((), 1, Counter({7: 40}))]
+    now = next(p for p in options(view, [party(1, 40), *home]) if p.land == 3 and p.party == {0} and not p.months)
+    assert choose_attacks.altogether((now,)) > now.total + 50
+    nobody = next(p for p in options(view, [party(1, 40), home[1]]) if p.land == 3 and p.party == {0} and not p.months)
+    assert choose_attacks.altogether((nobody,)) == pytest.approx(nobody.total)                # recruits without a captain meet nobody
 
 
 def test_those_who_met_for_a_hard_fight_part_afterwards(realm, monkeypatch):
@@ -91,3 +156,17 @@ def test_a_campaign_is_not_put_off_for_a_few_recruits(realm):
 def test_others_plan_as_before(realm):
     view, _ = realm
     assert all(not p.then and p.total == p.worth for p in choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful"})), [party(1, 60)], lambda t: 600))
+
+
+def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkeypatch):
+    """The plan names the place and the parties, and they go there or stay: nobody else may march them away."""
+    view, guards = realm
+    monkeypatch.setitem(LINKS, 1, (2, 3, 4))
+    guards |= {2: 200, 3: 25, 4: 50, 5: 200}
+    parties = [party(1, 40), party(2, 0), choose_attacks.Party((), 1, Counter({7: 40}))]
+    now = next(p for p in options(view, parties) if p.land == 3 and p.party == {0} and not p.months)
+    then, m = choose_attacks.later((now,)), Month(view, STEWARD)
+    assert (then.land, then.place, then.party) == (4, 1, {1, 2})
+    choose_attacks.gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])
+    assert m.moved == {2} and not m.given
+    assert m.awaited == {1: 4} and m.memory["massing"][:3] == [4, 1, 40]              # so the recruits are picked for that land

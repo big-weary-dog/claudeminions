@@ -20,7 +20,7 @@ TREASURY, TREASURY_SIZE, BIDS, BID_LANDS, COMPANIES = 30, 250, 590, 610, 10     
 STAY = -2                       # instead of a land, in a bid for a company that works for us
 MESSAGES_END = 9                        # from the end of the file to the end of the message list
 FIRST_LEVEL, EACH_LEVEL = 50, 15
-WOUNDS, EXPERIENCE = 4, 40               # in a unit
+WOUNDS, EXPERIENCE, AGE = 4, 40, 62       # in a unit
 
 
 def masked(text: str) -> bytes:
@@ -53,6 +53,12 @@ class Actions:
     def afflictions(self, unit) -> list[str]:
         wounds, = struct.unpack_from("<Q", self.body, unit.at + WOUNDS)
         return [name for bit, name in order_codes.AFFLICTIONS.items() if wounds >> bit & 1]
+
+    def march(self, who) -> int:
+        """How far this very commander goes in a month: old age and wounds slow it."""
+        kind, wounds = game_tables.kind(who.unit.kind), self.afflictions(who.unit)
+        age, = struct.unpack_from("<h", self.body, who.unit.at + AGE)
+        return kind.march(True, kind.ageing(age, self.levels(who)), next((w for w in ("crippled", "limp") if w in wounds), ""))
 
     def levels(self, who) -> dict[str, int]:
         """The commander's own magic, with what they got at random or by empowering."""
@@ -171,7 +177,7 @@ class Actions:
     def spells(self) -> list[game_tables.Spell]:
         """Every spell this nation has learned."""
         known = self.research
-        return [s for s in game_tables.spells() if s.school and (not s.nations or self.nation in s.nations)
+        return [s for s in game_tables.spells() if s.school and s.open_to(self.nation)
                 and known.get(s.school, 0) >= s.level]
 
     def _spell(self, number: int, who) -> game_tables.Spell:

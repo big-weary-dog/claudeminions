@@ -71,7 +71,8 @@ def row(win: float, lost: float) -> tuple[float, float]:
 
 
 def single_use(kind: int) -> bool:
-    """Gladiators go home after one battle, won or lost. In recorded games 34 were hired, 34 were there the month after, and none after that."""
+    """Gladiators go home after one battle. In 216 recorded games 3,641 of the 4,755 who lived through a won attack were gone the month after,
+    but only 4 of the 93 who lived through a lost one."""
     return "singlebattle" in game_tables.kind(kind).abilities
 
 

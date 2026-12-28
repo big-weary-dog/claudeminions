@@ -1,8 +1,10 @@
 """One month as the parts of the bot share it: what we see, who we are, what we remember, and the only place that gives orders."""
 from __future__ import annotations
 
+import pickle
 import random
 from collections import Counter
+from copy import copy, deepcopy
 
 from ...dominions import order_codes, plain_orders
 from ..questions import unit_strength
@@ -26,13 +28,18 @@ class Month:
         # as it goes
         self.coming: Counter = Counter()                                # room for soldiers that comes marching: {land: how many}
         self.moved = set(taken) | self.on_site                                    # commanders who have their orders
+        self.freed: set[int] = set()                                    # captains whose soldiers went to another: see merge_armies.py
+        self.called: Counter = Counter()                                # room that they bring to a fort instead of a hired captain: {land: how many}
         self.given: list[dict] = []                                     # the orders, as they were given
         self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
+        self.awaited: dict[int, int] = {}                               # where next month's recruits are waited for -> the land they are to attack
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
+        self.due = 0                                                    # the part of it that is for a building with a date: soldiers wait for that
+        self.unspent = ""                                               # why there is gold left, from raise_soldiers.py
         self.builder = False                                            # whether to hire somebody who can build
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
         # for whoever wants to know why: see soldier_trace.py
@@ -41,6 +48,12 @@ class Month:
         self.tried: list = []                                           # every `choose_attacks.Play` it weighed,
         self.chosen: list = []                                          # and those that it carried out
         self.promised: dict[str, float] = {}                            # part -> the gold that its choice should add to doing as usual
+
+    def rehearsal(self) -> Month:
+        """The same month to try orders on. Nothing done to it changes this one: not the orders, the gold, the memory or the dice."""
+        view = copy(self.view)
+        view.orders = pickle.loads(pickle.dumps(self.f))                # many times faster than deepcopy
+        return deepcopy(self, {id(self.view): view, id(self.f): view.orders, id(self.temper): self.temper, id(self.dials): self.dials, id(self.reaches): self.reaches})
 
     @property
     def guard(self) -> dict[str, float]:
