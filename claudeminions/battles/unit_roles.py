@@ -38,6 +38,9 @@ FEWEST = {"shoot": 4, "ride": 4, "fly": 8, "trample": 2}                # any fe
 EASY = {200: 5, 150: 4, 100: 3, 50: 2}
 MOST = 3                        # squads for those who go for the commanders: a fourth won no more, in 2 x 222 staged fights
 LEAST = 5                       # men in each: as few did well, and four or fewer run sooner
+# Independents whose commander stands in front of them, 4 squares forward, where all others stand behind their men: the two sorts of Barbarians.
+# Read from the starts of the battles of 120 games. More squads of fliers find no more commanders there (docs/bot/findings.md, "Flyers in several squads").
+LED_FROM_THE_FRONT = frozenset((139, 140))
 
 
 @lru_cache(None)

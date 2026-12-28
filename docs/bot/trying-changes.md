@@ -10,11 +10,10 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 |---|---|---|
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
 | `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone |
-| `credit` | what our formation adds to the odds | **`none`**. `squads`: more for many flyers, meant for `formation=shared` |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
-| `formation` | squads, places and orders | **`sorted`**: one squad for each role. `shared`: flyers at the commanders go in up to 3 squads |
+| `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
 | `recruiting` | what all the gold buys, except buildings | **`rules`**: land by land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs. `none`: nobody; the test games play this unless told otherwise |
 | `build` | forts, laboratories, builders, savings | **`circles`** |
