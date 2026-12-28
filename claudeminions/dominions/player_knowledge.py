@@ -192,11 +192,12 @@ class Score:
 
 def _score_table(b: bytes) -> tuple[int, int]:
     """Where the mark before the score table stands, and where the table starts. (0, 0) if there is none. Fights are told further down in the
-    file, and the same bytes can turn up in them, so we ask for the start of the table as well."""
-    mark = len(b)
+    file, and the same bytes can turn up in them, so we ask for the start of the table as well: 1, the month, 500 and the number of lands
+    on the map plus one. The last differs from map to map, so it is not asked for."""
+    mark, month = len(b), b[14:18]
     while (mark := b.rfind(struct.pack("<i", 7761), 0, mark)) >= 0:
         at = b.find(b"\xff\xff", mark + 4) + 2         # after the last table of treaties
-        if at >= 6 and b[at:at + 4] + b[at + 8:at + 16] == struct.pack("<3i", 1, 500, 289):
+        if at >= 6 and b[at:at + 12] == struct.pack("<i4si", 1, month, 500):
             return mark, at
     return 0, 0
 
