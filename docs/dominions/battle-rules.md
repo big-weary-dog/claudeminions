@@ -106,6 +106,7 @@ How far this is checked:
 | Repel | yes, with the point of damage and the wear on who repels* |
 | Encumbrance of its own and of armour* | yes; before, 1 for everybody and the armour. Mounts share the fatigue of the rider: different |
 | Lances | yes, measured |
+| Fliers sent at the commanders go for the closest enemy once they have landed* | yes, see [Fliers](#fliers) |
 | Attacks of one soldier at several foes | no: all at one |
 | Missiles | yes, spread by the manual*. About 1.7 times too many die of them: not settled |
 | Trampling, displacing of the small by the large | yes; no |
@@ -127,6 +128,9 @@ How far this is checked:
   Then they wait 250 to 500 ticks. (From 12 recorded fights.)
 - Only about half to two thirds strike in the round they land, the rest in the next. Why is not settled; probably those in the outer ring,
   or whose target is already dead, have used up the round.
+- Once they have landed and strike, the order is gone, and with it the commanders: the log says "Removing flyatt order", and from then on they go for the
+  closest enemy. In 163 of 168 logged fights with fliers the order was dropped, in 134 of them within 2,000 ticks of their first blow. Of 640 searches
+  for a new foe after that, 25 ended at a commander. So they do not fly on to the next one, and a garrison with a chief left fights on.
 - Garrison soldiers turn on fliers that have landed.
 
 ## Independent commanders
