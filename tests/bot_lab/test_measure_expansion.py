@@ -186,7 +186,7 @@ class Eager:
     (0, ["cut"], 6, 7),                                 # the first game of the 7th start was running when the rule stopped the rest
 ])
 def test_ab_begins_no_games_once_it_is_hopeless(tmp_path, monkeypatch, capsys, gain, more, after, played):
-    def one_game(world, seed, months, sides, traced):
+    def one_game(world, seed, months, sides, traced, god):
         if "broken" in more and seed == 2:
             raise OSError("no room")
         curves = {n: [1, 5 + (gain if settings else 0)] if settings or "wiped out" not in more or n != measured_game.LEADERS[0] else [5] for n, settings in sides.items()}
@@ -197,7 +197,7 @@ def test_ab_begins_no_games_once_it_is_hopeless(tmp_path, monkeypatch, capsys, g
     monkeypatch.setattr(measure_expansion, "versus", lambda tags: None)
     monkeypatch.setattr(measured_game, "nations", lambda world, seed: list(measured_game.LEADERS[:2]))
     monkeypatch.setattr(measured_game, "play", one_game)
-    args = N(a=[], b=[("plan", "careful")], tag="t", win=("top", 1.0), keep=[], maps=[tmp_path], seeds=range(1, 13), months=1, trace=False,
+    args = N(a=[], b=[("plan", "careful")], tag="t", win=("top", 1.0), keep=[], maps=[tmp_path], seeds=range(1, 13), months=1, trace=False, god="imprisoned",
              workers=1, play_all="--play-all" in more)
     measure_expansion.ab(args)
     kept = json.loads((tmp_path / "t_b.json").read_text())
