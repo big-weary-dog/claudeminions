@@ -56,7 +56,7 @@ class Captain:
                 self.refused[a, b] = f.turn
         self.sent = {}
         if not self.home:                                   # everyone starts in the capital
-            self.home = f.commanders[0].unit.province
+            self.home = f.leaders_land
         plan = [s for s in ("Construction", "Evocation", "Alteration", "Conjuration") if f.research[s] < 9]
         if plan:
             f.study(*plan)

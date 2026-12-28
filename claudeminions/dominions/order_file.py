@@ -367,6 +367,12 @@ class OrderFile(Actions):
         struct.pack_into("<h", self.body, who.at + TARGET, target)
         who.target = target
 
+    @property
+    def leaders_land(self) -> int:
+        """The land of our first commander who stands in one: on the first turn, the capital. The dead and a god who still sleeps are
+        in no land, and such a god can be listed first. 0 if nobody stands anywhere."""
+        return next((c.unit.province for c in self.commanders if c.unit.province > 0), 0)
+
     def army(self, who: Commander) -> list[Unit]:
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
         return [u for u in self.units.values() if u.squad in squads]

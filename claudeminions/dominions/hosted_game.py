@@ -186,7 +186,7 @@ class Match:
                 if missing:
                     raise MatchError(f"The game made no turn for {', '.join(missing)}.")
                 # everyone's first commanders stand in the capital
-                match.about["homes"] = {str(n): match.view(n).orders.commanders[0].unit.province for n in seats}
+                match.about["homes"] = {str(n): match.view(n).orders.leaders_land for n in seats}
                 match._remember()
                 return match
             shutil.rmtree(save)                              # made by us a moment ago
