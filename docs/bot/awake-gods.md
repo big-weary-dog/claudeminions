@@ -11,7 +11,8 @@ The god is given. Which valuable lands does he open that the army must leave, ho
 - **Barbarians kill gods.** Alone 5 of 6 kinds never won and the Dracolich died in 13 of 16. Even behind 40 men only the Dracolich beat them in more than half of the fights.
 - **A weak body does not belong in the front line.** The Titan of the Forge never won alone and died every time. In front of 40 men he adds 13 ± 12 wins in 100 and dies in 42. Early spells keep him alive, but win no more fights.
 - **He needs no rest for his health**, which is full again a month later. Lasting wounds are what add up.
-- **The bot's forecast puts garrisons in the right order, but states far too low a chance for a god alone** (Dracolich: 1% stated, 84% won).
+- **The learned forecast can tell which lands a god alone would win**, though it states the Dragon and the Serpent too low. [Numbers](#can-the-bot-tell-beforehand).
+- **Ironskin and Body Ethereal make the Serpent (51 to 98 won in 100) and the Solar Eagle (5 to 75) gods who go alone**, but our research gets there only in month 12. [Spells on himself](#spells-on-himself).
 
 ## What to do with which god
 
@@ -106,6 +107,22 @@ Without a god Caelum had 5 lands by then and Jotunheim 7.
 
 Tried only on the old stage (below), 13 to 16 fights each, with small or mixed differences: the god in line with the men or far behind them, holding two rounds. Worse or no better there: waiting at the back alone, going for archers or commanders, flying at the commanders.
 
+## Spells on himself
+
+**Ironskin with Body Ethereal or Regeneration turns the Serpent, the Bull and the Eagle into gods who go alone.** 3,960 fights of 29 December, no men, 55 garrisons of all seven kinds for each cell. Every god had dominion 6 and the paths for the spells, and cast them first. In 100 fights, won with the god alive / died, ± up to 14:
+
+| God alone | No spell | Stoneskin | Ironskin | Ethereal | Ironskin, Ethereal | Ironskin, Regeneration | All three |
+|---|---|---|---|---|---|---|---|
+| Solar Serpent | 51/40 | 73/18 | 76/20 | 91/7 | 98/2 | 84/13 | 98/2 |
+| Solar Eagle | 5/89 | 13/53 | 38/16 | 31/33 | 75/5 | 78/7 | 100/0 |
+| Great White Bull | 18/80 | 22/76 | 49/47 | 22/69 | 49/38 | 89/9 | 82/13 |
+| Titan of the Forge | 0/100 | 0/96 | 0/95 | 0/95 | 7/84 | 4/91 | 24/73 |
+
+- Personal Barkskin and Mirror Image helped nobody. Personal Mistform: Bull 42, Eagle 31. Personal Regeneration by itself: Serpent 65, Bull 27, Eagle 15.
+- **The Dracolich and the Fire Dragon hardly ever cast**, though they had the paths and the script. Why is not known. So these spells are not judged for them.
+- **What it takes.** Ironskin (earth 1) and Body Ethereal (astral 1) are both Alteration 3; the two paths cost a god who has neither 160 design points. Stoneskin is Alteration 2, Personal Regeneration (nature 2) Enchantment 2.
+- **They come late.** In 63 games of the bot, had all its research gone there, Alteration 2 would have been known in month 9 (median), Alteration 3 in month 12, and Ironskin with Regeneration within the year in 7 games only.
+
 ## Can the bot tell beforehand?
 
 `battle_forecast.KNOWN`, told the exact garrison, 112 fights a cell. *Order* is how often it gives the higher chance to the won one of two fights; a coin does 50.
@@ -125,7 +142,9 @@ Tried only on the old stage (below), 13 to 16 fights each, with small or mixed d
 - **Elephants with 40 men in front** come out right on average, but for the wrong god: the Dracolich wins all (33 stated), the Eagle 12 (36).
 - `soldier_battle.py`, which fights soldier by soldier, is no better: Dracolich alone about 1% stated, and it gives nearly every fight against elephants up for lost.
 
-To send gods, the bot would need a forecast that reads invulnerability, healing and hide for a single body, the half-back line-up, and a price on the god's death. None of this is built.
+**The forecast learned from staged fights tells far better.** Told the exact garrison, on the 55 fights of each lone god without spells: Dracolich won 82, stated 80; Fire Dragon 60, 28; Solar Serpent 51, 15; Great White Bull 18, 24; Solar Eagle 5, 4; Titan 0, 0. It puts the fights in the right order in 86 to 96 of 100 pairs. The Dragon and the Serpent are stated too low, and it knows nothing of spells he casts on himself.
+
+To send gods, the bot still needs him in its attack plan, the half-back line-up, and a price on his death. None of this is built.
 
 ## Where the numbers come from
 
