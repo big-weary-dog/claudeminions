@@ -74,6 +74,7 @@ def test_horses_do_not_wait_for_a_leader():
     assert types(situation.idle_troops(view, 3)) == {KNIGHT: 2, SPEARMAN: 1}
     worth = (2 * game_tables.gold(KNIGHT) + game_tables.gold(SPEARMAN)) // 10                 # so many Warriors of 10 gold
     assert leaderless_soldiers.crowds(view, worth) == {3: worth} and leaderless_soldiers.crowds(view, worth + 1) == {}
+    assert leaderless_soldiers.worth(view, 3, led=2) == worth // 3 and leaderless_soldiers.worth(view, 3, led=40) == 0     # room is in heads, not in gold
 
 
 def test_forty_knights_and_their_horses_go_with_one_commander():

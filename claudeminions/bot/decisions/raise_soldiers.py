@@ -127,7 +127,7 @@ def purchase(m: Month, lands: list[Land], purse: int) -> list[Lot]:
     prices = {k.number: price for land in lands for k, price in zip(land.offer.kinds, land.offer.prices)}
     ours, head = army_future.force(m.view), army_future.chief(m.view)
     lines = army_future.foes(m.view, m.dials, ours, head)
-    best, most, half = [Lot() for _ in lands], army_future.lands(ours, head, lines), dict(ours)
+    best, most, half = [Lot() for _ in lands], -1.0, dict(ours)
     for _ in range(ROUNDS):
         rate(lands, army_future.each(half, prices, head, lines, prices))
         lots = share_out(lands, purse)

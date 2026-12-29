@@ -24,7 +24,7 @@ def test_an_even_fight_is_one_and_more_men_help_in_proportion():
 
 
 def test_shields_and_mail_are_worth_more_against_arrows_than_against_great_swords():
-    lead = lambda foe: matchups.merit(HEAVY, {foe: 30}) / matchups.merit(MILITIA, {foe: 30})          # noqa: E731
+    lead = lambda foe: matchups.value(HEAVY, {foe: 30}) / matchups.value(MILITIA, {foe: 30})          # noqa: E731
     assert lead(ARCHER) > 1.15 * lead(BARBARIAN)
     shot, cut = matchups.deals(ARCHER, HEAVY) / matchups.deals(ARCHER, BARBARIAN), matchups.deals(BARBARIAN, HEAVY) / matchups.deals(BARBARIAN, MILITIA)
     assert shot < 0.3 and cut > 0.5
@@ -32,7 +32,7 @@ def test_shields_and_mail_are_worth_more_against_arrows_than_against_great_sword
 
 def test_archers_are_worth_more_against_barbarians_than_against_armour_and_shields():
     def against(foe):
-        return matchups.merit(ARCHER, {foe: 1}) / matchups.merit(HEAVY, {foe: 1})
+        return matchups.value(ARCHER, {foe: 1}) / matchups.value(HEAVY, {foe: 1})
     assert against(BARBARIAN) > 1.15 * against(HEAVY)
 
 
@@ -64,7 +64,6 @@ def test_a_lance_is_used_once_and_a_javelin_twice():
 def test_the_horse_counts_too():
     horse = game_tables.kind(KNIGHT).value(game_tables.MOUNT)
     assert matchups.riders({KNIGHT: 5}) == {KNIGHT: 5, horse: 5}
-    assert matchups.merit(KNIGHT, {MILITIA: 10}) > matchups.value(KNIGHT, {MILITIA: 10})
 
 
 def test_what_fights_have_taught_corrects_what_scouts_see():

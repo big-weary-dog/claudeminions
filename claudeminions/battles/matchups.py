@@ -191,11 +191,6 @@ def _with(rider: int) -> tuple[int, ...]:
     return tuple(x.number for x in ((k.rides,) if k.rides else ()) + k.crew)
 
 
-def merit(kind: int, foes: Army, w: Weights = WEIGHTS) -> float:
-    """What hiring one of these adds against such enemies, horse included."""
-    return sum(n * value(k, foes, w) for k, n in riders({kind: 1}).items())
-
-
 def margin(ours: Army, theirs: Army, w: Weights = WEIGHTS) -> float:
     """How many times as many as an even fight takes we bring. 1.5 is half as many again."""
     return odds(ours, theirs, w) ** (1 / (1 + w.swarm))

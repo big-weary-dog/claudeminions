@@ -73,15 +73,17 @@ def waiting(m: Month, n: int) -> int:
     return max(0, here - m.coming[n]) + queue + soon
 
 
-def pairs(go: Range, heads: list[Commander], waiting: dict[int, int], hire: Callable[[int], bool]) -> list[tuple[Commander, int, int]]:
+def pairs(go: Range, heads: list[Commander], waiting: dict[int, int], hire: Callable[[int], bool],
+          left: Callable[[int, int], int]) -> list[tuple[Commander, int, int]]:
     """Who goes where, and how many months that takes. Whoever is a month away is there as soon as a captain hired on the spot,
-    and costs nothing. Where one can be hired, nobody comes from farther away. The nearest go first, then to the biggest crowds."""
-    left, out, idle = dict(waiting), [], {c.number: c for c in heads}
+    and costs nothing. Where one can be hired, nobody comes from farther away. The nearest go first, then to the biggest crowds. *left* says
+    how big the crowd in a land still is once so many of its soldiers have a leader."""
+    led, out, idle = Counter(), [], {c.number: c for c in heads}
     walks = sorted((way[c.unit.province][0], -waiting[n], n, c.number)
                    for n in waiting for c in heads if c.unit.province in (way := go.paths(n, [c])))
     for months, _, n, who in walks:
-        if months and who in idle and left[n] >= FEW and (months == 1 or not hire(n)):
-            left[n] -= room(idle[who])
+        if months and who in idle and left(n, led[n]) >= FEW and (months == 1 or not hire(n)):
+            led[n] += room(idle[who])
             out.append((idle.pop(who), n, months))
     return out
 
@@ -89,7 +91,7 @@ def pairs(go: Range, heads: list[Commander], waiting: dict[int, int], hire: Call
 def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Commander], int] = room) -> tuple[list[dict], Counter]:
     """Orders for the captains who go, and room for how many soldiers arrives where next month."""
     orders, coming = [], Counter()
-    for c, n, months in pairs(go, free(view, moved, mason), crowds(view, FEW), lambda n: bool(affordable(view, n))):
+    for c, n, months in pairs(go, free(view, moved, mason), crowds(view, FEW), lambda n: bool(affordable(view, n)), lambda n, led: worth(view, n, led)):
         orders.append({"do": "move", "who": c.number, "to": go.paths(n, [c])[c.unit.province][1]})
         coming[n] += size(c) if months == 1 else 0
     return orders, coming
@@ -98,8 +100,8 @@ def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Comm
 def hires(view, coming: Counter) -> list[dict]:
     """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `hire_commanders.commander` sees to it."""
     out, purse = [], view.orders.gold
-    for n, many in crowds(view, FEW).items():
-        if not view.reports[n].fort and many - coming[n] >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
+    for n in crowds(view, FEW):
+        if not view.reports[n].fort and worth(view, n, coming[n]) >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
             purse -= pick[1]
             out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
     return out

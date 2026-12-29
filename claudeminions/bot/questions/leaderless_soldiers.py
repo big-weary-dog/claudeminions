@@ -10,9 +10,11 @@ def room(c: Commander) -> int:
     return min(game_tables.kind(c.unit.kind).leads, commander_skills.FULL_SQUAD)
 
 
-def worth(view, n: int) -> int:
-    """The soldiers without a leader in a land, counted as Warriors of 10 gold: two Mammoths are no smaller an army than 24 of those."""
-    return sum(game_tables.gold(u.kind) for u in situation.idle_troops(view, n) if not u.rider) // 10
+def worth(view, n: int, led: int = 0) -> int:
+    """The soldiers without a leader in a land, counted as Warriors of 10 gold: two Mammoths are no smaller an army than 24 of those. *led* of
+    them, by heads, will have a leader and count no more."""
+    golds = [game_tables.gold(u.kind) for u in situation.idle_troops(view, n) if not u.rider]
+    return int(sum(golds) * max(0, len(golds) - led) / max(1, len(golds))) // 10
 
 
 def crowds(view, few: int) -> dict[int, int]:
