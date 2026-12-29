@@ -733,6 +733,16 @@ Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
 - **Armies of a kind have to be staged on purpose.** Armies that share an ability closed about a third of the gap (80%), armies drawn from one nation's soldiers no more of it. What closed most of the rest were armies that the bot had built, in other numbers, against random garrisons (`fight_collection.built`): random mixtures are seldom that well balanced. In games kept apart from this it said 85% for Caelum, and refought on the stage 90% were won (log loss 0.206, `taught` 0.274).
 - It is still a little too careful there: of what it calls 85 to 95%, 62 of 62 were won.
 - Mages of ours count only as commanders, for none has fought on the stage. Armies of nations are left to `taught`.
+- **Lands that nobody has scouted were taken for a handful of men.** The first 65 games counted 27 men there where 63 stand on average, and Caelum lost 0.5 ± 1.1 lands and 0.8 ± 0.3 mages. Now the average runs over all garrisons that may stand anywhere, and 24 more of them are known.
+
+**It is usual now**, though it wins no land that can be shown. Whole games against `taught`, the same starts, month 13, ± is 95%:
+
+| | Starts | Lands | Mages | Attacks lost a game |
+|---|---|---|---|---|
+| Caelum | 48 | 19.9 → 20.5 (+0.6 ± 1.1) | -0.2 ± 0.3 | 2.1 → 1.5 |
+| 17 other nations | 51 | 18.2 → 18.4 (+0.2 ± 1.2) | -0.33 ± 0.31 | 2.1 → 2.5 |
+
+Of attacks promised 80 to 90%, the other nations won 84% (said 86), at 90 to 95% 89 (said 93), above that 96 (said 98). Two weak spots there: what it calls less than 70% wins less often than it says (62 → 54, 36 → 18, few fights), and in months 11 and 12 it said 91 to 92% with the garrison known and 86 to 87% were won. In the first 17 of these starts that gap was 12 to 13 points; the cause is not known.
 
 ## Two doubts
 

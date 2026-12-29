@@ -39,7 +39,7 @@ class Foe(fight_outcome.Foe):
         return super().of(m.view, land, dials.unknown, dials.glance, dials.mage_fear, m.guard.get(str(land)))
 
 
-FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks", usual="taught")
+FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks", usual="learned")
 
 
 def _asks(by: Forecast):
