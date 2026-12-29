@@ -65,6 +65,16 @@ def test_the_dead_are_missing_in_the_next_fight(realm):
     assert tired.win > 0.7 and sum(g for _, g in tired.then) / tired.worth < 0.75 * sum(g for _, g in fresh.then) / fresh.worth
 
 
+def test_a_short_plan_risks_no_more_than_a_long_one(realm):
+    """The dead cost a plan what they would have won after its end, and a short one sees less of that itself."""
+    view, _ = realm
+    dials = Month(view, STEWARD).dials
+    assert dials.mourned(0) == dials.blood > dials.mourned(1) > dials.mourned(3) and dials.mourned(-1) == dials.blood
+    bold = lambda ahead, men, **more: bool(options(view, [party(1, men)], lambda t: 100, ahead=ahead, **more))               # noqa: E731
+    fewest = {n: next(men for men in range(1, 100) if bold(n, men)) for n in (1, 2, 4)}
+    assert fewest[1] >= fewest[2] >= fewest[4]                          # whom they dare to attack with
+
+
 def later(plays):
     """The gold that these plays add up to beside their own lands."""
     return choose_attacks.altogether(tuple(plays)) - sum(p.worth for p in plays)

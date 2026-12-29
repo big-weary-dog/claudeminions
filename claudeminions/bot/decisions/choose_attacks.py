@@ -106,8 +106,9 @@ PLAN = Part("plan", "what the armies could do: the lands each party can take alo
 
 
 @PLAN.version("together")
-def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target], float]) -> list[Play]:
-    """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch."""
+def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target], float], ahead: int = 0) -> list[Play]:
+    """Everything worth doing. *worth_of* says what a land is worth in gold, 0 for one we must not touch. *ahead* is how many months the caller
+    looks forward, for that decides what the dead cost: see `Dials.mourned`."""
     view, dials, go, out = m.view, m.dials, Range(m), {}
     prices = [price(view, p) for p in parties]
     might = [unit_strength.army(view, list(p.team)) for p in parties]
@@ -118,7 +119,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
         for t in found:
             land, nation = worth_of(t), (t.holder or 0) > 4
             odds = dared(m, t)
-            worth = t.curve.gain(odds, men, land, cost, dials.blood, nation) / (months + 1)
+            worth = t.curve.gain(odds, men, land, cost, dials.mourned(ahead - months - 1), nation) / (months + 1)
             key = t.land, frozenset(group)
             m.tried.append(play := Play(t.land, meet or t.land, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
             if land and worth > 0 and (key not in out or worth > out[key].worth):
@@ -144,10 +145,10 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
 
 
 @PLAN.version("careful")
-def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target], float]) -> list[Play]:
+def careful(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target], float], ahead: int = 0) -> list[Play]:
     """Up to month `early` only attacks won with a chance of at least `sure`, as FORECAST sees it. Of 236 with a chance below 0.7 in the first
     three months, two in five were won, and hardly any had a better land next door: these soldiers wait for the next recruits."""
-    return [p for p in plays(m, parties, worth_of) if p.win >= m.dials.sure or m.f.turn + p.months > m.dials.early]
+    return [p for p in plays(m, parties, worth_of, ahead) if p.win >= m.dials.sure or m.f.turn + p.months > m.dials.early]
 
 
 def later(chosen: tuple[Play, ...]) -> Later:

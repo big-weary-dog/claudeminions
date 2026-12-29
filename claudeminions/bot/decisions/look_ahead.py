@@ -48,13 +48,13 @@ class Band:
             self.known[land] = (gold, choose_attacks.dared(m, t), t.curve, (t.holder or 0) > 4) if gold else None
         return self.known[land]
 
-    def fight(self, land: int, share: float) -> tuple[float, float, float] | None:
-        """(gold it brings, chance to win, share of the army left after winning) with this *share* of the army still alive."""
+    def fight(self, land: int, share: float, months: int) -> tuple[float, float, float] | None:
+        """(gold it brings, chance to win, share of the army left after winning) with this *share* of the army still alive, *months* before the plan ends."""
         if not (known := self.against(land)):
             return None
         gold, odds, curve, nation = known
         odds, men = odds * share, self.men * share
-        return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.blood, nation), curve.chance(odds, nation, men),
+        return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.mourned(months), nation), curve.chance(odds, nation, men),
                 share * (1 - curve.toll(odds)))
 
     def near(self, land: int) -> list[int]:
@@ -67,7 +67,7 @@ class Band:
         """The best way on from *land*: what it adds, and its steps. *sure* is how much a gold piece won there counts for now."""
         if months <= 0 or sure < 0.05:
             return 0.0, ()
-        ways = [(n, *f) for n in self.near(land) if n not in been and (f := self.fight(n, share)) and f[0] > 0]
+        ways = [(n, *f) for n in self.near(land) if n not in been and (f := self.fight(n, share, months - 1)) and f[0] > 0]
         best: tuple[float, Steps] = 0.0, ()
         for n, gain, win, left in sorted(ways, key=lambda w: -w[1])[:BRANCH]:
             after, steps = self.onward(n, left, sure * win * self.road.m.dials.patience, months - 1, been | {n})
@@ -99,7 +99,7 @@ class Road:
 
     def start(self, p: choose_attacks.Play) -> tuple[float, float, int]:
         """What is left of its armies once they won there, how much a gold piece won after that counts for now, and the months that remain."""
-        d, (_, win, left) = self.m.dials, self.band(p.party).fight(p.land, 1.0) or (0, 0, 0)
+        d, (_, win, left) = self.m.dials, self.band(p.party).fight(p.land, 1.0, self.m.dials.ahead - p.months - 1) or (0, 0, 0)
         return left, win * d.patience / (p.months + 1), d.ahead - p.months - 1
 
     def alone(self, p: choose_attacks.Play, taken: frozenset[int]) -> tuple[float, Steps]:
@@ -129,7 +129,7 @@ class Road:
             band, mine, theirs, (left, counts, months) = self.band(p.party | others), self.band(p.party), self.band(others), self.start(p)
             share, counts = (left * mine.cost + alive * theirs.cost) / max(1, band.cost), counts * sure
             lands = set(mine.near(p.land)) & set(theirs.near(place)) - taken if months > 0 else ()
-            fights = [(n, *f) for n in sorted(lands) if (f := band.fight(n, share)) and f[0] > 0]
+            fights = [(n, *f) for n in sorted(lands) if (f := band.fight(n, share, months - 1)) and f[0] > 0]
             self.ways[key] = 0.0, ()
             for n, gain, win, rest in fights:
                 more, steps = band.onward(n, rest, counts * win * self.m.dials.patience, months - 1, taken | {n})
@@ -178,4 +178,4 @@ class Road:
 def ahead(m: Month, parties: list[choose_attacks.Party], worth_of: Callable[[win_chances.Target], float]) -> list[choose_attacks.Play]:
     """What `careful` allows, each with the lands that its armies could go on to take, and with fewer soldiers after every fight."""
     road = Road(m, parties, worth_of)
-    return sorted((road.further(p) for p in choose_attacks.careful(m, parties, worth_of)), key=lambda p: (-p.total, p.land, sorted(p.party)))
+    return sorted((road.further(p) for p in choose_attacks.careful(m, parties, worth_of, m.dials.ahead)), key=lambda p: (-p.total, p.land, sorted(p.party)))
