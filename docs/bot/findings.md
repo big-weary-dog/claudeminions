@@ -917,6 +917,7 @@ Checked in two games against the host's own file, on all 1,281 inexact reports.
 
 - The percentage in a report is a margin: 50 from next door, 30 with a scout inside, 10 with a spy. The truth was always within it, anywhere in it. There is no steady bias.
 - Independents change in 3 of 100 months, mostly by fighting.
+- **Illusionists hide a garrison.** Each takes 25 off the number, and the game then says the land is free from enemy units. All 18 independent lands reported empty in 90 games held 3 to 37 men; the bot attacked 16 of them and lost 14. Now an independent land that looks empty counts as unseen, and what a battle there showed is kept.
 - Reports narrow the number: 12 soldiers off after one instead of 17, and 5 instead of 9 after six or more.
 - A land beside ours is reported every month without a scout.
 - A battle shows everyone: after 28 attacks beaten off, 25 counts were exact and three too high by one to three.

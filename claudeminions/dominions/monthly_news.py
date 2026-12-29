@@ -32,7 +32,8 @@ class News:
 
 @dataclass
 class Sighting:
-    """Enemy units in a province, as our scouts there report them. The game rounds and blurs the numbers itself."""
+    """Enemy units in a province, as our scouts there report them. The game rounds and blurs the numbers itself. It takes 25 off for each
+    Illusionist among them, below zero as well, and tells the player that nobody is there."""
     province: int
     accuracy: int               # percent
     units: int
@@ -92,5 +93,5 @@ def sightings(news: list[News]) -> dict[int, Sighting]:
     for n in news:
         if n.sort == SCOUTING:
             where, sure, units, first, _, _, _, second = n.values
-            out[where] = Sighting(where, sure, units, tuple(k for k in (first, second) if k > 0 and units), n.text)
+            out[where] = Sighting(where, sure, max(units, 0), tuple(k for k in (first, second) if k > 0 and units > 0), n.text)
     return out
