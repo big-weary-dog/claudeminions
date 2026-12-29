@@ -55,7 +55,7 @@ def added(m: Month, parties: list[choose_attacks.Party], options: list[choose_at
             now, there = m.view.reports[land], p.land == land            # who hides in the land already has the shortest way
             t = win_chances.Target(land, 0, ODDS, KNOWN.curve, m.view.holders.get(land), True, bool(now.throne))
             gold = worth_of(t)
-            worth = WIN * gold - (1 - WIN) * choose_attacks.price(m.view, p) * m.dials.blood - (late / 2 if there else late)
+            worth = WIN * gold - (1 - WIN) * choose_attacks.price(m.view, p) * m.dials.mourned(m.dials.ahead - 1) - (late / 2 if there else late)
             if gold and worth > 0:
                 out.append(choose_attacks.Play(land, p.land, frozenset({i}), 0, ODDS, worth, WIN, gold))
     m.tried += out
