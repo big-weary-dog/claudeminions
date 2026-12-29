@@ -8,8 +8,8 @@ and what is unknown is None, never 0.
 
 - `types`: a row for each type of soldier of a side, each commander, and each sort of mount or crew, whose `rider_of` is the row of those in the
   saddle. `health` is what all of them had at the start, None for those who came later. Province defence is in no turn file and has the usual health of its type.
-- `deeds`: what one row did to another with one weapon or spell. `by` is None for poison, burning and exhaustion. `damage` is health really taken;
-  `wasted` is what hit harder than the victim had health left. Blows that missed name no weapon: `how` is "" where the type has several.
+- `deeds`: what one row did to another with one weapon or spell. `by` is None for poison, burning, exhaustion and mindless troops that dissolve. `damage` is health really taken;
+  `wasted` is what hit harder than the victim had health left. Whoever healed can lose more than `health`. Blows that missed name no weapon: `how` is "" where the type has several.
   The blows of a volley are arrows shot at that type. They can hit others, so hits can be more than blows.
 - `casts`: `effect` is what sort of spell it is, "" for the rarer sorts, and `targets` are those it hit or who resisted it. The game tells nothing about
   whom a blessing or a curse reached. `at` is the square it was aimed at.
@@ -33,10 +33,11 @@ TRAMPLED = re.compile(r"(.+?) (?:trampled|tried to trample) (.+?) (?:for|who eva
 MISSED = re.compile(r"(.+?) missed (.+)")
 STOPPED = re.compile(r"(?P<who>.+?)'s attack with (?P<arm>.+) (?:was repelled by|had no effect)")
 SUFFERED = re.compile(r"(?:(?P<whom>.+?) took )?(?P<n>\d+) points? of damage from (?:the |excessive )?(?P<how>.+)")
+DISSOLVED = re.compile(r"(?P<whom>.+?) dissolved due to")    # mindless troops whose leader is gone
 CAST = re.compile(r"(.+) casts (.+)")
 AIMED = re.compile(r"castspell: cnr-?\d+ spl-?\d+ \((.+)\) vis-?\d+ x(-?\d+) y(-?\d+)")
 MISSILES = "missiles"
-UNEXPLAINED = 0.05                      # of the dead whose health the blows may leave open, before the damage counts as not sure
+UNEXPLAINED = 0.05                      # of the dead whom the blows may leave open, before kills or damage count as not sure
 # What a spell does, by the game's number for it. Only the common ones.
 EFFECTS = {**dict.fromkeys((2, 73, 109, 134), "damage"), **dict.fromkeys((1, 21, 43, 126), "summons"), **dict.fromkeys((10, 23), "strengthens"), **dict.fromkeys((4, 97), "frightens"),
            **dict.fromkeys((28, 29), "takes over"), 3: "tires", 7: "poisons", 11: "weakens", 13: "heals", 17: "heartens", 66: "paralyses", 67: "weakens", 81: "whole field", 103: "drains", 128: "stuns"}
@@ -79,7 +80,7 @@ def _from_blows(b: Battle, t: _Types, rows: list, dead: dict[int, tuple]) -> dic
     for line in b.lines:
         if m := AIMED.match(line):
             aimed[m[1]].append([int(m[2]), int(m[3])])
-    hits, arms, misses = [], defaultdict(set), []
+    hits, arms, misses, dissolved = [], defaultdict(set), [], set()
     targets: dict[int, dict] = defaultdict(dict)                # place of a cast -> row of a type -> what it did to them
     by_cast: dict[int, int] = {}                                # place of a hit -> place of its cast
 
@@ -113,6 +114,8 @@ def _from_blows(b: Battle, t: _Types, rows: list, dead: dict[int, tuple]) -> dic
                 book.add(at, t.unit(who), t.unit(to), m["arm"], "melee", blows=1)
         elif m := MISSED.match(text):
             misses.append((at, t.unit(who, m[1]), t.unit(to, m[2])))
+        elif DISSOLVED.match(text):
+            dissolved.add(to)
         elif m := SUFFERED.search(text):
             hits.append(Hit(i, -1, to, m["how"], "other", 0 if "false" in text else int(m["n"]), at))
     for at, by, to in misses:
@@ -128,15 +131,16 @@ def _from_blows(b: Battle, t: _Types, rows: list, dead: dict[int, tuple]) -> dic
         for (by, to), n in pairs.items():
             known = arms[by, "shot"]
             book.add(at, by, to, next(iter(known)) if len(known) == 1 else MISSILES, "shot", blows=n)
-    loose = 0
+    unknown = short = 0                                         # dead whom nothing killed, and dead who lost less health than they had
     suffered = defaultdict(list)
     for h in hits:
         suffered[h.to].append(h)
     for n, blows in suffered.items():
         to, left = t.unit(n), t.health(n)
-        fatal = _fatal(blows, rows, left) if n in dead else None
-        if n in dead and left is not None and sum(h.taken for h in blows) < left - 1:
-            loose += 1
+        fatal = _fatal(blows, rows, left) if n in dead and n not in dissolved else None
+        if fatal and n in t.units and sum(h.taken for h in blows) < left - 1:       # of others only the usual health is known, and elementals shrink
+            short += 1
+            unknown += "(target was killed)" not in rows[fatal.row][4]
         for h in blows:
             real = h.taken if n not in dead or left is None else min(h.taken, max(0, left))     # who lives may have healed in between, so all of it counts
             if left is not None:
@@ -150,13 +154,15 @@ def _from_blows(b: Battle, t: _Types, rows: list, dead: dict[int, tuple]) -> dic
                 one["damage"] += real
                 one["kills"] += h is fatal
     for n, (at, name, *_) in dead.items():
-        if n not in suffered:                                   # whatever killed it left no line
-            loose += 1
+        if n in dissolved:
+            book.add(at, None, t.unit(n, name), "dissolved", "other", kills=1)
+        elif n not in suffered:                                 # whatever killed it left no line
+            unknown, short = unknown + 1, short + 1
             book.add(at, None, t.unit(n, name), "", "other", kills=1)
     for i, c in enumerate(casts):
         c["targets"] = list(targets[i].values())
-    whole = b.blows["whole"] and loose <= max(1, UNEXPLAINED * len(dead))
-    return {**book.told(), "casts": casts, "sure": {"kills": whole, "blows": whole, "hits": whole, "damage": whole}}
+    whole, some = b.blows["whole"], max(1, UNEXPLAINED * len(dead))
+    return {**book.told(), "casts": casts, "sure": {"kills": whole and unknown <= some, "blows": whole, "hits": whole, "damage": whole and short <= some}}
 
 
 def _fatal(blows: list[Hit], rows: list, health: int | None) -> Hit:
@@ -250,7 +256,7 @@ class _Types:
                     self.fought[one][b.owner.get(other, "")] += 1
             elif m := STOPPED.match(text):
                 self.names.setdefault(who, m["who"])
-            elif (m := SUFFERED.match(text)) and m["whom"]:
+            elif (m := SUFFERED.match(text) or DISSOLVED.match(text)) and m["whom"]:
                 self.names.setdefault(whom if whom >= 0 else who, m["whom"])
         for u in sorted(b.units, key=lambda u: (u.number not in self.chiefs, bool(u.rider))):
             row = self.rows[self.unit(u.number)]

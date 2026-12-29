@@ -106,6 +106,11 @@ def test_deaths_that_the_blows_do_not_explain_make_them_unsure():
     assert sum(d["kills"] for d in book["deeds"]) == 2 and not book["sure"]["damage"]
 
 
+def test_mindless_troops_dissolve():
+    book, deeds = told(battle([r if "trampled" not in r[4] else [1, 12, -1, 3, "Archer dissolved due to mindless unit breaking"] for r in ROWS_SEEN]))
+    assert deeds[None, "Archer", "dissolved"]["kills"] == 1 and all(book["sure"].values())
+
+
 def test_each_battle_gets_its_own_blows():
     first, second = battle(None), battle(None)
     second.owner, second.rounds = {500: 60}, []
