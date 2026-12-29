@@ -5,9 +5,9 @@ that wins anyhow needs a second army more than more of the same. So the whole fo
 fights month after month, and those who die in a fight are missing in the next. The forecast of the war plan says who wins, and the fight played
 through who dies (battles/quick_battle.py).
 
-    lines = foes(view, dials, men)
+    lines = foes(view, dials, men, chief)
     lands(men, chief, lines)                    # {type: number} -> lands that these men win
-    each(men, {131, 132}, chief, lines)         # -> {131: 0.009, 132: 0.02}: what one more of each adds
+    each(men, {131, 132}, chief, lines, prices)         # -> {131: 0.009, 132: 0.02}: what one more of each adds
 """
 from __future__ import annotations
 
