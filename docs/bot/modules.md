@@ -103,7 +103,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |
-| `battles/battle_recorder.py` | Where every soldier stood, recorded from the running game |
+| `battles/battle_recorder.py` | Recorded from the running game: on Windows where every soldier stood, on Linux every blow |
+| `battles/battle_ledger.py` | Who did how much to whom in a battle, and what the spells did. Hits and damage are known only where the blows were recorded, so on Linux; elsewhere `sure` is false |
 | `battles/recorded_film.py` | A film from a recording |
 | `battles/walked_battle.py` | A film worked out from the log |
 | `battles/battle_film.py` | A battle as steps, blows and falls |
