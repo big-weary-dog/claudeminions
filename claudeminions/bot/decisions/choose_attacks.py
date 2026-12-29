@@ -80,6 +80,12 @@ def nearest(near: list[int]) -> set[tuple[int, ...]]:
     return {tuple(near[:n]) for n in range(1, len(near) + 1)} | {(i,) for i in near}
 
 
+def groups(parties: list[Party], near: list[int]) -> set[tuple[int, ...]]:
+    """The `nearest` with those whose captain is still to come and without them. They may be slow and take somebody's place among the nearest, so
+    whatever was possible without them has to stay possible."""
+    return nearest(near) | nearest([i for i in near if not parties[i].to_come])
+
+
 def led(go, team: list[Commander], more: Counter, meet: int, fetch: int) -> int:
     """Months until the recruits of next month in *fetch* are at *meet*: they go no faster than the leaders who wait for them there."""
     heads = [c for c in team if c.unit.province == fetch]
@@ -133,7 +139,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
     for meet in sorted(meets):
         steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))
-        for group in sorted({with_leaders(parties, group, meet) for group in nearest(near)}):
+        for group in sorted({with_leaders(parties, group, meet) for group in groups(parties, near)}):
             team = [c for i in group for c in parties[i].team]
             if not team:
                 continue

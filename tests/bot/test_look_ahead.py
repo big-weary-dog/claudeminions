@@ -197,3 +197,14 @@ def test_the_plan_sends_word_that_it_wants_the_captain(realm):
     m = Month(view, STEWARD)
     choose_attacks.gather(m, 2, 1, [waiting])
     assert m.awaited == {1} and not m.given and not m.moved
+
+
+def test_whatever_was_possible_without_the_soldiers_who_wait_stays_possible(realm):
+    view, _ = realm
+    armies = [party(1, 30), party(2, 25), choose_attacks.Party((), 1, Counter({7: 20}))]
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 40}), to_come=True)
+    plays = lambda parties: {(p.land, p.meet, p.months, p.party): p.worth for p in options(view, parties)}                      # noqa: E731
+    before, after = plays(armies), plays([*armies, waiting])
+    assert before.items() <= after.items() and len(after) > len(before)
+    value = lambda parties: choose_attacks.altogether(tuple(choose_attacks.best(options(view, parties))))                       # noqa: E731
+    assert value([*armies, waiting]) >= value(armies)
