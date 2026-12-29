@@ -139,9 +139,9 @@ def test_an_order_file_lists_horses_and_crews_but_an_army_has_them_once():
 
     from claudeminions.bot.questions import fight_outcome, unit_strength
     whole = matchups.riders({419: 6, KNIGHT: 4, MILITIA: 10})
-    captain = SimpleNamespace(unit=SimpleNamespace(kind=44))                                        # a Mounted Commander, whose horse is listed too
+    captain = SimpleNamespace(name="Tom", unit=SimpleNamespace(kind=44))                                        # a Mounted Commander, whose horse is listed too
     units = [SimpleNamespace(kind=k) for k, n in whole.items() for _ in range(n)] + [SimpleNamespace(kind=game_tables.kind(44).rides.number)]
-    view = SimpleNamespace(orders=SimpleNamespace(army=lambda c: units))
+    view = SimpleNamespace(orders=SimpleNamespace(nation=5, army=lambda c: units), gods={})
     assert unit_strength.soldiers(view, [captain]) == Counter({419: 6, KNIGHT: 4, MILITIA: 10})
     us = fight_outcome.Army.of(view, [captain])
     assert {g.kind: g.count for g in us.line} == {419: 6, KNIGHT: 4, MILITIA: 10, 44: 1}
@@ -153,8 +153,8 @@ def test_men_are_counted_without_horses_and_with_the_archers_on_a_mammoth():
 
     from claudeminions.bot.questions import fight_outcome, unit_strength
     units = [SimpleNamespace(kind=k) for k, n in matchups.riders({419: 6, KNIGHT: 4, MILITIA: 10}).items() for _ in range(n)]
-    team = [SimpleNamespace(unit=SimpleNamespace(kind=34))]
-    view = SimpleNamespace(orders=SimpleNamespace(army=lambda c: units))
+    team = [SimpleNamespace(name="Tom", unit=SimpleNamespace(kind=34))]
+    view = SimpleNamespace(orders=SimpleNamespace(nation=5, army=lambda c: units), gods={})
     assert unit_strength.men(view, team) == 3 * 6 + 4 + 10 and unit_strength.men(view, team, Counter({KNIGHT: 5})) == 37
     assert fight_outcome.Army.of(view, team).men == unit_strength.men(view, team) + 1
     assert fight_outcome.wanted(view, team, SimpleNamespace(odds=1.0), 2.0) == 20             # as many riders and men on foot as there are

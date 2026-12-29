@@ -234,7 +234,7 @@ def war(m: Month) -> None:
     army_moves.WATCH(m)
     m.mark("guard")
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
-    if (god := fighting_god.awake(v)) and god.number not in m.moved and not any(god in t for t in teams):
+    if (god := fighting_god.awake(v)) and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
         teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)

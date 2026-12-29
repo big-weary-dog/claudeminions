@@ -751,7 +751,7 @@ Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a ga
 
 ### An awake god belongs in the attack plan first
 
-A god is a mage too, and orders for magic came before the attack plan, so he spent every second month searching the land he had just taken. With the plan first and magic only when it has nothing for him, the Fire Dragon took 24.5 lands by month 13 instead of 22.4 (17 starts, +2.1 ± 2.2), and he fought 9 to 10 times instead of 6. Against staying at home: Dragon +5.6 ± 2.5, Golden Lion +14.6 ± 3.1, mages the same within the error. All of it in [awake-gods.md](awake-gods.md#a-whole-year-with-the-god-in-the-attack-plan).
+A god is a mage too, and orders for magic came before the attack plan, so he spent every second month searching the land he had just taken. With the plan first and magic only when it has nothing for him, the Fire Dragon took 24.7 lands by month 13 instead of 22.6 (18 starts, +2.1 ± 2.0), and he fought 9 to 10 times instead of 6. Against staying at home: Dragon +5.9 ± 2.4, Golden Lion +14.6 ± 3.1, mages the same within the error. All of it in [awake-gods.md](awake-gods.md#a-whole-year-with-the-god-in-the-attack-plan).
 
 ## Two doubts
 

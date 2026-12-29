@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import army_moves, choose_attacks, idle_commanders, magic
-from claudeminions.bot.questions import fighting_god, unit_strength
+from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
 from claudeminions.dominions import game_tables
 
 LION, CAPTAIN = 2958, 34
@@ -32,6 +32,19 @@ def test_he_is_a_soldier_in_front_and_a_captain_is_not(realm, monkeypatch):
     view, god, captain = realm
     monkeypatch.setattr(unit_strength.matchups, "dismounted", lambda bodies: bodies)
     assert unit_strength.soldiers(view, [god, captain]) == {LION: 1, 40: 2}
+
+
+def test_he_is_counted_once():
+    view = SimpleNamespace(orders=SimpleNamespace(nation=5, army=lambda c: []), gods={5: "Leo"})
+    alone = SimpleNamespace(name="Leo", unit=SimpleNamespace(kind=LION))
+    us = fight_outcome.Army.of(view, [alone])
+    assert us.men == 1 and {g.kind: g.count for g in us.line} == {LION: 1}
+
+
+def test_a_god_who_cannot_walk_is_no_fighter(realm, monkeypatch):
+    view, god, _ = realm
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(map_move=0))
+    assert not fighting_god.fights(view, god) and fighting_god.awake(view) is None
 
 
 def test_his_death_costs_more_than_a_captains(realm):
@@ -64,6 +77,26 @@ def test_he_casts_on_himself_and_then_attacks(realm, monkeypatch):
     known = [SimpleNamespace(name=n, number=i) for i, n in enumerate(("Personal Stoneskin", "Personal Ironskin", "Fire Shield", "Body Ethereal"))]
     monkeypatch.setattr(fighting_god, "castable", lambda view, god: known)
     assert fighting_god.spells(view, god) == [3, 1]                     # the better skin replaces the other
-    told = []
-    army_moves.arrange(SimpleNamespace(view=view, do=lambda *orders, quiet: told.extend(orders)), god)
-    assert [(o["do"], o.get("order"), o.get("steps")) for o in told] == [("battle place", "attack", None), ("battle script", None, [3, 1])]
+    told, his = [], [("battle place", "attack", None), ("battle script", None, [3, 1])]
+    m = SimpleNamespace(view=view, f=view.orders, do=lambda *orders, quiet: told.extend(orders))
+    army_moves.arrange(m, god)
+    assert [(o["do"], o.get("order"), o.get("steps")) for o in told] == his
+
+    told.clear()                                                        # men whom somebody gave him get their orders as well
+    view.orders.army = lambda c: [SimpleNamespace(kind=40)] * 2
+    monkeypatch.setattr(army_moves.formations, "FORMATION", lambda m, c, land: [{"do": "arrange"}])
+    army_moves.arrange(m, god)
+    assert [(o["do"], o.get("order"), o.get("steps")) for o in told] == [("arrange", None, None), *his]
+
+
+def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch):
+    view, god, _ = realm
+    asked = []
+    monkeypatch.setattr(choose_attacks, "besiege", lambda m, team: asked.append(team) or True)
+    monkeypatch.setattr(choose_attacks.commander_skills, "armies", lambda view, least: [])
+    monkeypatch.setattr(choose_attacks.army_moves, "errand", lambda m: None)
+    monkeypatch.setattr(choose_attacks.army_moves, "WATCH", lambda m: None)
+    monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
+    with pytest.raises(KeyError):
+        choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None))
+    assert asked == [[god]]

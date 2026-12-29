@@ -1,7 +1,7 @@
 """Our god as a fighter, once he is awake.
 
-    fights(view, who)      # whether this commander is our god: a forecast counts him as a soldier in front, not as a leader behind
-    awake(view)            # him, if he stands in one of our lands and can walk, else None
+    fights(view, who)      # whether this commander is our god and can walk: a forecast counts him as a soldier in front, not as a leader behind
+    awake(view)            # him, if he stands in one of our lands, else None
     spells(view, god)      # what he casts on himself before he goes in, by number
 """
 from __future__ import annotations
@@ -15,11 +15,11 @@ ON_HIMSELF = ("Body Ethereal", "Personal Ironskin", "Personal Stoneskin", "Perso
 
 
 def fights(view, who: Commander) -> bool:
-    return who.name == view.gods.get(view.orders.nation)
+    return who.name == view.gods.get(view.orders.nation) and game_tables.kind(who.unit.kind).map_move >= pretender.MOVES
 
 
 def awake(view) -> Commander | None:
-    return next((c for c in view.orders.commanders if c.unit.province in view.mine and fights(view, c) and game_tables.kind(c.unit.kind).map_move >= pretender.MOVES), None)
+    return next((c for c in view.orders.commanders if c.unit.province in view.mine and fights(view, c)), None)
 
 
 def spells(view, god: Commander) -> list[int]:

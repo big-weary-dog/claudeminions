@@ -11,11 +11,12 @@ from .swappable_parts import Part
 
 
 def arrange(m: Month, c: Commander, land: int = 0) -> None:
-    if fighting_god.fights(m.view, c):
+    if not (god := fighting_god.fights(m.view, c)) or m.f.army(c):
+        m.do(*formations.FORMATION(m, c, land), quiet=True)
+    if god:                                                         # in front of his men, if he has any
         steps = fighting_god.spells(m.view, c)
-        return m.do({"do": "battle place", "who": c.number, "order": "attack", "target": "closest", "x": 0 if steps else 19},
-                    {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
-    m.do(*formations.FORMATION(m, c, land), quiet=True)
+        m.do({"do": "battle place", "who": c.number, "order": "attack", "target": "closest", "x": 0 if steps else 19},
+             {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
 
 
 def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
