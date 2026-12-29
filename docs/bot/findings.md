@@ -883,6 +883,33 @@ Gains in log-likelihood on starts held out, ± two standard errors:
 - Rules of the manual in the quick forecast, refitted each time. Fatigue from encumbrance at three strengths: at best +0.0004 ± 0.0009. Harassment at three strengths, the morale test under half strength (taken since, [together with commanders who can fall](#a-commander-can-fall-in-the-forecast)), squads of four or fewer, leadership, mixed squads, mounts, the cap on damage to limbs, shots that hit a neighbour: each within its margin. Fatigue and harassment together: +0.0007 ± 0.0015. All at once: +0.0003 ± 0.0020, and worse with the true garrison (-0.0027 ± 0.0017).
 - Not tried: pursuit of the routed.
 
+### Captains without soldiers count for next month's recruits
+
+The game lets a captain without soldiers lead the recruits of the next month. The attack plan did not know it. On recorded turns the plan now expects more, most in month 2, and in six real games the captain did take the men and march. In whole games it brings nothing that can be told: 72 pairs, seeds 204 and 205.
+
+| | Without | With | Difference |
+|---|---|---|---|
+| Lands, month 7 | 5.8 | 5.8 | 0.0 ± 0.3 |
+| Lands, month 13 | 14.2 | 14.1 | -0.1 ± 0.7 |
+| Mages, month 15 | 12.5 | 12.6 | +0.1 ± 0.4 |
+| Attacks lost by month 12 | 1.4 | 1.3 | -0.1 ± 0.4 |
+
+It stays because it is how the game works, and the plan would be wrong without it. The side with it also has the better mage, which changes Man only.
+
+### Ten lists of purchases compared, and dropped
+
+The idea was to rehearse up to ten whole lists of a month's purchases and buy the one the attack plan expects most from. On recorded turns of 36 nation-games (18 nations, seed 204) the best of eight mixes of soldiers, picked afterwards, was hardly better than what the bot bought:
+
+| Month | 2 | 3 | 4 | 5 | 6 | 7 | 9 |
+|---|---|---|---|---|---|---|---|
+| Gold the plan expects more, on average | 38 | 18 | 18 | 14 | 16 | 22 | 28 |
+| Turns of 36 that are better by over 100 | 4 | 1 | 1 | 0 | 3 | 3 | 4 |
+
+- "Light" alone was 7 to 123 gold worse every month, "many and cheap" 13 to 146 worse in all months but the ninth. The plan does tell mixes apart, so the small gain counts.
+- **One captain more pays at home, not in conquered lands.** There he paid in none of 114 lots. At home he paid by over 100 gold in 52 of 143, but in none of the 52 was a place free after the month's mages.
+- **Fetched when he is needed, he comes too late:** the gain falls from 405 gold to 98 if the soldiers wait a month for him.
+- All of this is forecast, nothing was fought. The forecast overrates knights and archers, so "light is worse" is its opinion and no fact. It is worth another look once that is mended.
+
 ## Garrisons: estimate against truth
 
 Checked in two games against the host's own file, on all 1,281 inexact reports.
@@ -921,7 +948,7 @@ Level and slope of the chance were fitted again on the same 5,182 attacks, one c
 
 ### Next month's recruits, where they are really raised
 
-A fault against the rules, put right without a trial of land. The war plan counted recruits only in the capital, bought for 0.6 of the income, whatever gold there was. But the bot raises soldiers in every fort and in conquered lands too. Now it tries its own buying on a copy of the month (`recruiting.next_month`) and counts who can be equipped in time, land by land. All lands share the one purse, so no gold is spent twice, and gold kept for a building stays kept. The setting `levy` is gone.
+A fault against the rules, put right without a trial of land. The war plan counted recruits only in the capital, bought for 0.6 of the income, whatever gold there was. But the bot raises soldiers in every fort and in conquered lands too. Now it tries its own buying on a copy of the month (`recruiting.rehearsed`) and counts who can be equipped in time, land by land. All lands share the one purse, so no gold is spent twice, and gold kept for a building stays kept. The setting `levy` is gone.
 
 Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 

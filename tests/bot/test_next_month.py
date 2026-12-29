@@ -49,19 +49,19 @@ def test_trying_leaves_no_trace(looks):
         m = look()
         before = trace(m)
         assert m.view.orders is m.f
-        recruiting.next_month(m)
+        recruiting.ready(recruiting.rehearsed(m))
         assert trace(m) == before and m.view.orders is m.f
 
 
 def test_it_says_what_would_be_bought(looks):
     """The same gold and the same dice, so the same soldiers: nothing is spent twice, for the real buying has one purse for all lands."""
-    said = [recruiting.next_month(m := look()) == raised(m) for look in looks]
+    said = [recruiting.ready(recruiting.rehearsed(m := look())) == raised(m) for look in looks]
     assert len(said) > 5 and all(said)
 
 
 def test_recruits_come_from_more_lands_than_the_capital(looks):
     months = [look() for look in looks]
-    assert any(set(recruiting.next_month(m)) - {m.view.home} for m in months)
+    assert any(set(recruiting.ready(recruiting.rehearsed(m))) - {m.view.home} for m in months)
 
 
 def test_gold_kept_for_a_building_is_not_counted_as_soldiers(looks):
@@ -70,7 +70,7 @@ def test_gold_kept_for_a_building_is_not_counted_as_soldiers(looks):
     for look in looks:
         free, saving = look(), look()
         saving.saving = saving.f.gold
-        lots = recruiting.next_month(saving)
+        lots = recruiting.ready(recruiting.rehearsed(saving))
         assert lots == raised(saving)
-        less += cost(lots) < cost(recruiting.next_month(free))
+        less += cost(lots) < cost(recruiting.ready(recruiting.rehearsed(free)))
     assert less

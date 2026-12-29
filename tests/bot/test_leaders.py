@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production, mage_value, recruitable_units, travel
+from claudeminions.bot.decisions import assign_leaders, choose_attacks, idle_commanders
+from claudeminions.bot.questions import commander_skills, land_production, leaderless_soldiers, mage_value, recruitable_units, travel
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -250,3 +250,31 @@ def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]
+
+
+def test_idle_captains_lead_the_recruits_of_their_land():
+    """A captain takes what he has room for, whoever has most room first. The rest wait for somebody to come, and nobody is counted twice."""
+    commander, wolf_lord = 35, 508
+    small, big = someone(1, commander, 1), someone(2, wolf_lord, 1)
+    rooms = leaderless_soldiers.room(small), leaderless_soldiers.room(big)
+    assert rooms[1] >= rooms[0]
+    few, = choose_attacks.recruits(1, Counter({18: 5}), [small, big])
+    assert (few.team, few.recruits, few.late) == ((big,), Counter({18: 5}), 1)
+    many, rest = choose_attacks.recruits(1, Counter({18: sum(rooms), 19: 7}), [small, big])
+    assert (many.team, many.recruits) == ((big, small), Counter({18: sum(rooms)}))
+    assert (rest.team, rest.recruits, rest.land) == ((), Counter({19: 7}), 1)
+    alone, = choose_attacks.recruits(1, Counter({18: 5}), [])
+    assert (alone.team, alone.recruits) == ((), Counter({18: 5}))
+
+
+def test_who_is_wanted_elsewhere_waits_for_no_recruits(monkeypatch):
+    """Not the builder, not whoever has orders or goes his own way, nobody with soldiers, no god, and nobody from another land."""
+    captain, scout = 35, 42
+    view = realm(*(someone(n, captain, 1) for n in range(1, 7)), someone(7, captain, 2), someone(8, scout, 1), nation=80)
+    view.gods = {80: "No. 5"}
+    view.orders.army = lambda c: [SimpleNamespace(rider=0)] * (c.number == 4)
+    m = SimpleNamespace(view=view, moved={1}, apart={2: "alone"}, temper=SimpleNamespace(split=False))
+    monkeypatch.setattr(choose_attacks.building, "mason", lambda m: 3)
+    party, = choose_attacks.gathered(m, [], {1: Counter({18: 5})})
+    assert [c.number for c in party.team] == [6]
+    assert choose_attacks.gathered(m, [], {}) == []
