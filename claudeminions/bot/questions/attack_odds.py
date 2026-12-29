@@ -1,6 +1,7 @@
 """How likely do we win against whoever scouts let us expect, what does it cost, and is it the scouting or the battle that leaves us in doubt?
 
     c = chance(ours, scouting.possible(k), men)         # Chance(win=0.71, lost=0.24, scouting=0.03, battle=0.17)
+    reckoned(ours, scouting.possible(k), men)            # the same for the bot, as odds and a curve
     another(ours, k, men)                               # what one more month's report would change, before we have it
 
 Two things can go wrong, and they are kept apart. Who stands there is the business of questions/scouting.py, which knows no armies. Who wins once both
@@ -11,11 +12,12 @@ look can take away, and what the dice of the battle would still leave if we knew
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from typing import NamedTuple
 
-from ...battles import quick_battle
-from ...battles.battle_forecast import KNOWN, Curve, Forecast
-from . import scouting, unscouted_lands
+from ...battles import learned_fight, quick_battle
+from ...battles.battle_forecast import BEATEN, KNOWN, MEN, TAUGHT, Curve, Forecast
+from . import scouting
 
 
 class Chance(NamedTuple):
@@ -44,11 +46,37 @@ def mixed(lot: Sequence[tuple[float, float, float]]) -> Chance:
     return Chance(win, sum(x * w for _, x, w in lot), sum((p - win) ** 2 * w for p, _, w in lot), sum(p * (1 - p) * w for p, _, w in lot))
 
 
-def spread(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, by: Forecast = KNOWN,
-           ground: quick_battle.Ground = quick_battle.GROUND) -> tuple[float, Curve]:
-    """The same as odds and a curve, for a bot that asks both."""
-    odds = [by.odds(ours, g.line(), ground) for g in lot]
-    return unscouted_lands.averaged(by.curve, odds, sum(g.units for g in lot) / len(lot), men)
+@dataclass(frozen=True)
+class Reckoned(Curve):
+    """What an attack brings against each of several garrisons, as learned_fight.py says. *at* are the odds that stand for its chance: a careful bot
+    asks about lower ones, and then every fight counts as that much harder."""
+    at: float = 1.0
+    fights: tuple[learned_fight.Said, ...] = ()
+    units: float = 0            # how many stand there on average
+
+    def fought(self, odds: float, nation: bool = False) -> list[tuple[float, float]]:
+        """The chance against each, and the share that dies if we win."""
+        harder = self.at / max(odds * (self.nations if nation else 1), 1e-9)
+        return [(1 / (1 + (1 / f.win - 1) * harder ** self.steep), min(BEATEN, f.dead * harder ** self.ease)) for f in self.fights]
+
+    def chance(self, odds: float, nation: bool = False, men: float = MEN) -> float:
+        return sum(p for p, _ in self.fought(odds, nation)) / len(self.fights)
+
+    def losses(self, odds: float, nation: bool = False, men: float = MEN) -> float:
+        return sum(p * dead + (1 - p) * BEATEN for p, dead in self.fought(odds, nation)) / len(self.fights)
+
+    def toll(self, odds: float) -> float:
+        """The dead of a fight we win, where the fights we are likelier to win count for more."""
+        each = self.fought(odds)
+        return sum(p * dead for p, dead in each) / sum(p for p, _ in each)
+
+
+def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float) -> tuple[float, Reckoned]:
+    """The odds that `TAUGHT` would have to give for the same chance, so that every dial means what it did, and the curve that goes with them."""
+    fights, like = learned_fight.LEARNED.fights(ours, [g.line() for g in lot]), TAUGHT.curve
+    win = sum(f.win for f in fights) / len(fights)
+    at = like.even / (max(men, 1) / MEN) ** like.few * (win / (1 - win)) ** (1 / like.steep)
+    return at, Reckoned(**asdict(like), at=at, fights=tuple(fights), units=sum(g.units for g in lot) / len(lot))
 
 
 def another(ours: quick_battle.Force, k: scouting.Known, men: float, by: Forecast = KNOWN) -> Another:

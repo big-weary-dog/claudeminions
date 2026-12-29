@@ -718,6 +718,22 @@ So it is right on average and too often wrong for a single pair, as today's fore
 - **Withdrawn: that giants kill men with shields twice as often as the rules say.** 30 fights with one thing changed at a time showed two causes: rage was missing (Gigantes),
   and the other pair had been picked as the worst and was mostly chance (Hirdman against Temple Guard, 24 kills in 93 new strikes, said 0.24 a strike).
 
+### A forecast learned from staged fights
+
+`battles/learned_fight.py` was taught with 23,569 match-ups that the game fought (34,186 fights), and judged once on 5,882 more that nothing had learned from:
+
+| | log loss | typical miss, in points | says 90% or more, wins | says 50 to 59%, wins |
+|---|---|---|---|---|
+| `taught` | 0.530 | 24.3 | 90% | 52% |
+| `learned` | 0.382 | 16.3 | 96% | 53% |
+
+Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
+
+- **What it has never seen it gets wrong, although all tests on the stage look good.** Taught with random armies, it said 76% for 1,014 attacks of Caelum in recorded games, and 90% were won. 88% of those armies were nearly all flyers, often with mammoths, and of 7,378 staged ones only 541 were, 21 of them with tramplers. The stage itself is right: 1,013 of these attacks, fought again there, won 87%, and 90% in the game.
+- **Armies of a kind have to be staged on purpose.** Armies that share an ability closed about half of the gap, armies drawn from one nation's soldiers no more of it. What closed most of the rest were armies that the bot had built, in other numbers, against random garrisons (`fight_collection.built`): random mixtures are seldom that well balanced. In games kept apart from this it said 85% for Caelum, and refought on the stage 90% were won (log loss 0.206, `taught` 0.274).
+- It is still a little too careful there: of what it calls 85 to 95%, 62 of 62 were won.
+- Mages of ours count only as commanders, for none has fought on the stage. Armies of nations are left to `taught`.
+
 ## Two doubts
 
 Who stands there, and who wins if we know that, are separate questions.

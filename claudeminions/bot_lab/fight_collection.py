@@ -4,12 +4,14 @@
     list(random_battles.spar(Path("out/Forge_Test"), lot, book, times=10))
 
 The groups: soldiers with our bot's orders, the same against garrisons with casters, any order at all, one type against one other so that a single
-ability tells, and gods, who are commanders that fight in front.
+ability tells, and gods, who are commanders that fight in front. Books of their own hold armies that share an ability (`shared`), that one nation could
+hire (`national`) and that the bot led in games (`built`).
 """
 from __future__ import annotations
 
 import math
 import random
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import lru_cache
 
@@ -21,7 +23,11 @@ from .random_battles import CAPTAIN, GOLD, LEADS, MOST, NATIONS, UNEVEN, WET, Bo
 SPEARMAN = 38                   # for nations without foot soldiers
 TRAITS = ("fear", "awe", "berserk", "regeneration", "invulnerable", "ethereal", "extralives", "tramples", "lance", "flies", "shoots", "undisciplined",
           "poisonarmor", "poisoncloud", "fireshield", "heat", "cold", "unsurr", "formationfighter")     # abilities that one type against another is staged for
+WAYS = "flies", "tramples", "shoots", "lance"     # those that change how a whole army fights, half of the armies share one of them
 DUEL_HEALTH = 60, 500           # health that such a type brings in all
+HEALTHS = 100, 170, 280, 450, 700, 1100, 1700, 2600      # and a whole army of several types
+STRANGERS = 0.25                # so many types of such an army are strangers to the others
+OTHER_NUMBERS = 0.3, 1.4         # so many times as many of a type as the bot had
 BIGGEST = 200                   # health from which it is no soldier but a lord of its kind
 
 
@@ -79,6 +85,52 @@ def duel(dice: random.Random) -> Bout:
     return Bout(army.squads, 1, foe.troops, foe.chiefs, army.leaders, 0, f"one type: {trait}")
 
 
+def shared(dice: random.Random) -> Bout:
+    """Types that mostly share an ability, against a garrison. Armies of one nation are like that, and types drawn at random never are."""
+    trait = _some_trait(dice)
+    return _mixed(dice, bearers(trait), bearers(_some_trait(dice)), f"shared ability: {trait}")
+
+
+def national(dice: random.Random) -> Bout:
+    """Soldiers of one nation, and now and then some who are hired from independents."""
+    return _mixed(dice, dice.choice(list(_led().values())), _locals(), "one nation")
+
+
+def built(dice: random.Random, men: dict[int, int], captains: Sequence[int]) -> Bout:
+    """An army that the bot led in a game, with some more or fewer of each type, against any garrison but its own. Random armies are seldom as
+    well mixed as these. The garrison has to be random: the bot's own choice says what today's forecast likes."""
+    foe = dice.choice([g for g in army_drills.garrisons() if g.troops])
+    many = {k: n for k, n in ((k, min(MOST, round(n * dice.uniform(*OTHER_NUMBERS)))) for k, n in men.items()) if n} or men
+    army = forecast_check.drawn_up(many, captains)
+    return Bout(tuple(s for s in army.squads if s.count), len(captains), tuple(foe.troops), tuple(foe.chiefs), tuple(captains), 0, "built by the bot")
+
+
+@lru_cache(None)
+def _locals() -> tuple[int, ...]:
+    return tuple(sorted({k for g in army_drills.garrisons() for k, _ in g.troops if game_tables.gold(k) > 0}))
+
+
+def _mixed(dice: random.Random, alike: Sequence[int], others: Sequence[int], group: str) -> Bout:
+    """Two to five types, with more fights that we would think of than hopeless ones."""
+    foe = dice.choice([g for g in army_drills.garrisons() if g.troops])
+    kinds = {dice.choice(others if dice.random() < STRANGERS else alike) for _ in range(dice.randint(2, 5))}
+    parts = {k: dice.expovariate(1) for k in kinds}
+    armies = [_led_by_plain({k: max(1, min(MOST, round(health * p / sum(parts.values()) / game_tables.kind(k).endures))) for k, p in parts.items()})
+              for health in HEALTHS]
+    goal = math.sqrt(dice.random())
+    army = min(armies, key=lambda a: abs(forecast_check.said(a, foe) - goal))
+    return Bout(tuple(s for s in army.squads if s.count), len(army.leaders), tuple(foe.troops), tuple(foe.chiefs), army.leaders, 0, group)
+
+
+def _some_trait(dice: random.Random) -> str:
+    return dice.choice(WAYS if dice.random() < 0.5 else TRAITS)
+
+
+def _led_by_plain(men: dict[int, int]) -> army_drills.Army:
+    many = next(n for n in range(1, 99) if sum(men.values()) <= n * (LEADS - len(men)))
+    return forecast_check.drawn_up(men, (CAPTAIN,) * many)
+
+
 @lru_cache(None)
 def gods() -> tuple[int, ...]:
     """The forms of gods who can walk to a neighbour."""
@@ -101,3 +153,8 @@ GROUPS = {"plain garrisons": plain, "garrisons with casters": casters, "any orde
 def collection(dice: random.Random, each: int) -> list[Bout]:
     """So many of every group, in turn, so that a part of them is as evenly spread as all."""
     return [make(dice) for _ in range(each) for make in GROUPS.values()]
+
+
+def armies(dice: random.Random, many: int, make: Callable[[random.Random], Bout]) -> list[Bout]:
+    """A book of its own beside `collection`, of `shared` or `national`."""
+    return [make(dice) for _ in range(many)]

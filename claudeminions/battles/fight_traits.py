@@ -1,0 +1,130 @@
+"""What a fight looks like in numbers: sums over every pair of types that meet, and no names.
+
+    numbers(ours, theirs)           # as many as NAMES, or None if one side has no soldiers
+
+Each type stays itself until the last step. What a type does to another comes from the game's own tables (matchups.py): how much health it takes in a
+round, how much of it with arrows or underfoot, and for how many rounds it stands there itself. Only these results are added up, so ten giants
+nobody can hurt do not become twenty half-giants. `learned_fight.py` was taught with these numbers, so a change here means teaching it again.
+"""
+from __future__ import annotations
+
+import math
+from collections import Counter
+from collections.abc import Callable
+from functools import lru_cache
+from typing import NamedTuple
+
+from ..dominions import game_tables
+from . import matchups, quick_battle, unit_roles
+
+HERO = 30                       # courage of those who never run
+FAINT, BRAVE = 8, 14            # squads with less than the first run early, those with as much as the second late
+HARMLESS = 0.03                 # of an enemy killed in a round: whoever does less does nothing
+ROOM = 1.5                      # so many stand around a man, and one more for each point of his size
+GIFTS = "fear", "awe", "regeneration", "berserk", "invulnerable", "poisoncloud", "fireshield", "undisciplined"
+HOW = "melee", "lance", "thrown", "shot", "trod"
+AGAINST = "men", "health", "kills", *HOW, "stands", "strikes", "hero", "harmless", "usually stands"      # compared between the two sides too
+BODY = ("nerve", "least nerve", "fearless", "size", "flies", "shoots", "largest", "ethereal", "stands up", "magic", "heat or cold", *GIFTS,
+        "strongest magic")
+HEART = "courage", "least courage", "faint", "brave", "squads"
+LEADERS = "leaders", "leaders' health"
+CASTERS = "mages", "leaders' magic"         # of garrisons only: no mage of ours has fought on the stage yet
+SIDE = *AGAINST, *BODY, *HEART, *LEADERS
+NAMES = ("matchup", *(f"ours: {x}" for x in SIDE), *(f"theirs: {x}" for x in (*SIDE, *CASTERS)), *(f"balance: {x}" for x in AGAINST))
+
+
+class Pair(NamedTuple):
+    """One of a type against one of another, for a round."""
+    kills: float                # how many of them, by all means together
+    harm: float                 # health, never more than he has
+    how: tuple[float, ...]      # health by each way in HOW
+
+
+@lru_cache(None)
+def pair(who: int, whom: int) -> Pair:
+    w = matchups.WEIGHTS
+    blows = sum(a.pace for a in game_tables.kind(who).arsenal if not a.far)
+    does, has = matchups.deals(who, whom), game_tables.kind(whom).endures
+    return Pair(min(has * max(1, blows), does) / has, min(has, does), matchups._blows(who, whom, w.both, w.press))
+
+
+@lru_cache(None)
+def body(kind: int) -> tuple[float, ...]:
+    """What of BODY is averaged over an army, in that order without the three that are not."""
+    k = game_tables.kind(kind)
+    nerve = min(HERO, k.morale)
+    return (nerve / 10, float(nerve >= HERO), float(k.size), float(bool(k.flies)), float(matchups.shoots(kind)), float(matchups.ETHEREAL in k.flags),
+            float(k.stands_up), float(bool(k.magic)), float(bool({matchups.HEAT, matchups.CHILL} & k.flags)),
+            *(float(k.abilities.get(gift, 0) > 0) for gift in GIFTS))
+
+
+@lru_cache(None)
+def magic(kind: int) -> float:
+    return sum(game_tables.kind(kind).levels.values()) / 5
+
+
+def _soldiers(side: quick_battle.Force) -> dict[int, float]:
+    out: Counter = Counter()
+    for g in side:
+        if not g.chief and g.count > 0:
+            out[g.kind] += g.count
+    return matchups.riders(out)
+
+
+def _against(us: dict[int, float], them: dict[int, float]) -> list[float]:
+    log, men, foes = math.log, sum(us.values()), sum(them.values())
+    theirs = max(1.0, sum(n * game_tables.kind(k).endures for k, n in them.items()))
+    how, kills, harmless, each = [0.0] * len(HOW), 0.0, 0.0, []
+    for k, n in us.items():
+        does = takes = 0.0
+        for foe, m in them.items():
+            share, there = m / foes, pair(k, foe)
+            does, takes = does + share * there.kills, takes + share * pair(foe, k).harm
+            how = [a + n * share * b for a, b in zip(how, there.how)]
+        kills, harmless = kills + n * does, harmless + n * (does < HARMLESS)
+        around = min(foes, ROOM + game_tables.kind(k).size)
+        each.append((game_tables.kind(k).endures / max(0.02, takes) / max(0.5, around), does, n))
+    stands, strikes, _ = max(each)
+    return [log(1 + men), log(1 + sum(n * game_tables.kind(k).endures for k, n in us.items())), log(0.01 + kills / max(1, foes)),
+            *(log(0.003 + x / theirs) for x in how), log(0.01 + stands), log(0.01 + strikes), log(1 + 1.5 * stands * strikes), harmless / men,
+            sum(n * log(0.02 + rounds) for rounds, _, n in each) / men]
+
+
+def _body(us: dict[int, float]) -> list[float]:
+    men = sum(us.values())
+    nerve, fearless, size, flies, shoots, ethereal, *rest = (sum(n * x for x, n in zip(column, us.values())) / men for column in zip(*map(body, us)))
+    kinds = [game_tables.kind(k) for k in us]
+    return [nerve, min(min(HERO, k.morale) for k in kinds) / 10, fearless, size, flies, shoots, max(k.endures for k in kinds) / 50, ethereal, *rest,
+            max(map(magic, us))]
+
+
+def _heart(side: quick_battle.Force, defending: bool) -> list[float]:
+    """The courage that squads have under these leaders and beside these comrades (squad_morale.py)."""
+    brave = quick_battle.morale(side, quick_battle.GROUND, defending)
+    each = [(min(HERO, brave[g.kind, False]), g.count) for g in side if not g.chief and g.count > 0]
+    men = sum(n for _, n in each)
+
+    def share(which: Callable[[float], bool]) -> float:
+        return sum(n for x, n in each if which(x)) / men
+    return [sum(x * n for x, n in each) / men / 10, min(x for x, _ in each) / 10, share(lambda x: x < FAINT), share(lambda x: x >= BRAVE), len(each) / 4]
+
+
+def _leaders(side: quick_battle.Force) -> list[float]:
+    heads = [g for g in side if g.chief]
+    return [math.log(1 + sum(g.count for g in heads)), math.log(1 + sum(g.count * game_tables.kind(g.kind).endures for g in heads))]
+
+
+def _casters(side: quick_battle.Force) -> list[float]:
+    heads = [g for g in side if g.chief]
+    return [sum(g.count for g in heads if game_tables.kind(g.kind).mage), max((magic(g.kind) for g in heads), default=0.0)]
+
+
+def numbers(ours: quick_battle.Force, theirs: quick_battle.Force) -> list[float] | None:
+    """Ours attack independents in a land with our dominion."""
+    a, b = _soldiers(ours), _soldiers(theirs)
+    if not a or not b:
+        return None
+    counted = {k: n * unit_roles.counts(k) for k, n in a.items()}
+    we, they = _against(a, b), _against(b, a)
+    return [math.log(max(0.01, matchups.margin(counted, b))), *we, *_body(a), *_heart(ours, False), *_leaders(ours),
+            *they, *_body(b), *_heart(theirs, True), *_leaders(theirs), *_casters(theirs), *(x - y for x, y in zip(we, they))]

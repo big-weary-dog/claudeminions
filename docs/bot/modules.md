@@ -92,6 +92,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | Module | Answers |
 |---|---|
 | `battles/battle_forecast.py` | Who wins, and at what cost? The one entry for forecasts |
+| `battles/learned_fight.py` | The same, learned from thousands of staged fights: who wins, and what a won fight costs |
+| `battles/fight_traits.py` | What does a fight look like in numbers, each type kept apart? |
 | `battles/matchups.py` | How does one army fare against another? |
 | `battles/quick_battle.py` | The same, played round by round with averages |
 | `battles/squad_morale.py` | What morale does a squad fight with, under this leader? |
