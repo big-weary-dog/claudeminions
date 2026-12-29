@@ -8,6 +8,7 @@ from functools import lru_cache
 from ...battles import matchups, quick_battle, unit_roles
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
+from . import fighting_god
 
 LEADER = 34                 # a plain Commander, for leaders that scouts do not describe
 FOE_WORTH = 36              # what one ordinary enemy unit counts for, on the scale of `worth`
@@ -53,8 +54,8 @@ def army(view, team: list[Commander]) -> float:
 
 def soldiers(view, team: list[Commander]) -> Counter:
     """Their soldiers by type, riders counted once: an order file lists horses and crews as units of their own, those of the leaders too."""
-    heads = Counter(c.unit.kind for c in team)
-    return Counter(matchups.dismounted(heads + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
+    heads = Counter(c.unit.kind for c in team if not fighting_god.fights(view, c))
+    return Counter(matchups.dismounted(Counter(c.unit.kind for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
 
 
 def men(view, team: list[Commander], more: Counter = Counter()) -> int:
@@ -66,5 +67,5 @@ def men(view, team: list[Commander], more: Counter = Counter()) -> int:
 def bodies(view, team: list[Commander]) -> dict[int, float]:
     """Everyone in this army by type, horses too. Those whose orders win fights by themselves count for more."""
     men = soldiers(view, team)
-    heads = Counter(c.unit.kind for c in team)
+    heads = Counter(c.unit.kind for c in team if not fighting_god.fights(view, c))
     return matchups.riders({k: heads[k] + men[k] * unit_roles.counts(k) for k in men.keys() | heads.keys()})

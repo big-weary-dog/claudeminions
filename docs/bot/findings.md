@@ -749,6 +749,10 @@ Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a ga
 
 **Said against won**, attacks promised 70% or more in months 11 and 12: Caelum 95% and 97%, the others 93% and 94%. Before it heard of dominion and of garrison mages, it said 93% for the others and 86% were won. From 50 to 95% it is now a little too careful: the others won 74% of what it calls 50 to 70% (said 62).
 
+### An awake god belongs in the attack plan first
+
+A god is a mage too, and orders for magic came before the attack plan, so he spent every second month searching the land he had just taken. With the plan first and magic only when it has nothing for him, the Fire Dragon took 24.7 lands by month 13 instead of 22.6 (18 starts, +2.1 ± 2.0), and he fought 9 to 10 times instead of 6. Against staying at home: Dragon +5.9 ± 2.4, Golden Lion +14.7 ± 3.3, mages the same within the error. All of it in [awake-gods.md](awake-gods.md#a-whole-year-with-the-god-in-the-attack-plan).
+
 ## Two doubts
 
 Who stands there, and who wins if we know that, are separate questions.

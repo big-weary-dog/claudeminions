@@ -15,7 +15,7 @@ from typing import Callable, NamedTuple
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, unit_strength
+from ..questions import commander_skills, fighting_god, unit_strength
 from . import army_moves, assign_leaders, follow_up_attack, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
@@ -71,8 +71,8 @@ def dared(m: Month, t: win_chances.Target) -> float:
 
 def price(view, party: Party) -> float:
     """What they cost in gold, which is what we stand to lose."""
-    return sum(game_tables.gold(c.unit.kind, True) + sum(game_tables.gold(u.kind) for u in view.orders.army(c)) for c in party.team) + sum(
-        game_tables.gold(k) * n for k, n in party.recruits.items())
+    heads = sum(fighting_god.PRICE if fighting_god.fights(view, c) else game_tables.gold(c.unit.kind, True) for c in party.team)
+    return heads + sum(game_tables.gold(u.kind) for c in party.team for u in view.orders.army(c)) + sum(game_tables.gold(k) * n for k, n in party.recruits.items())
 
 
 def nearest(near: list[int]) -> set[tuple[int, ...]]:
@@ -203,7 +203,7 @@ def carry_out(m: Month, p: Play, parties: list[Party]) -> None:
     m.claimed.add(p.land)
     team = [c for x in parties for c in x.team]
     if not p.months:
-        return (army_moves.attack if any(m.f.army(c) for c in team) else army_moves.slip)(m, team, p.land)
+        return (army_moves.attack if any(m.f.army(c) or fighting_god.fights(m.view, c) for c in team) else army_moves.slip)(m, team, p.land)
     gather(m, p.land, p.meet, parties)
 
 
@@ -234,6 +234,8 @@ def war(m: Month) -> None:
     army_moves.WATCH(m)
     m.mark("guard")
     teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
+    if (god := fighting_god.awake(v)) and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
+        teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
     parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
