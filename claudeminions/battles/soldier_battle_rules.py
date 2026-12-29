@@ -17,7 +17,7 @@ CLOSE = 6                           # squares: from here on everybody picks a fo
 HARD = 14                           # what courage has to beat, dice on both sides
 # what the first blow of a lance does on top: one that is kept, and one for a single charge; from 2,000 logged fights
 CHARGE = 4, 9.5
-# with less than half of its health left everybody alone is tested, with less than a quarter the army runs
+# with less than half of its health left every squad has a worry more, with less than a quarter the army runs
 HALF, BEATEN = 0.5, 0.25
 ASTRAY = 1.25                       # how far shots stray, by the manual
 WEARY = 100                         # so tired that one falls over
@@ -25,6 +25,8 @@ LONGEST = 60                        # rounds, after which the attacker goes home
 PLACES = 10, 50, 20, 20             # how often in a hundred a blow meets the head, chest, arms and legs,
 FROM_ABOVE = 20, 50, 20, 10         # and when the one who strikes is two sizes larger
 MOUNT_FIRST = {3: 0.25, 4: 0.5}     # so much larger than its rider, a mount is met first so often; 0.75 if larger still
+RUNNING = 4                         # so much worse is the defence of who runs
+PURSUIT = 12                        # rounds in which a beaten army of ours is followed
 WARDED = 2                          # who has just warded somebody off does it worse next time
 AROUND = [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
 
@@ -60,29 +62,42 @@ class Field:
 
     def run(self) -> tuple[bool, int, bool]:
         """Whether the first side wins, after how many rounds, and whether it ran for want of a leader."""
-        queue = self.queue
         for n in range(1, LONGEST):
-            end = n * BLOW
-            while queue and queue[0][0] < end:
-                self.now, _, man = heapq.heappop(queue)
-                if man.up:
-                    self.count += 1
-                    heapq.heappush(queue, (self.now + max(10, int(self._act(man))), self.count, man))
+            self._round(n)
             for side in (1, 0):
                 share = self._health(side) / self.whole[side]
                 self._nerves(side, share < HALF)
                 share = self._health(side) / self.whole[side]
-                led = any(m.up for s in self.squads if s.side == side and s.chief for m in s.men)
+                led = any(m.up and not m.runs for s in self.squads if s.side == side and s.chief for m in s.men)
                 if share < BEATEN or not led:
+                    if side == 0 and self.rules.flight:
+                        self._pursued(n)
                     return side == 1, n, side == 0 and share >= HALF * 0.5 and not led
         return False, LONGEST, False
+
+    def _round(self, n: int) -> None:
+        queue, end = self.queue, n * BLOW
+        while queue and queue[0][0] < end:
+            self.now, _, man = heapq.heappop(queue)
+            if man.up:
+                self.count += 1
+                heapq.heappush(queue, (self.now + max(10, int(self._act(man))), self.count, man))
+
+    def _pursued(self, n: int) -> None:
+        """Our army has run in round *n*: who of them gets away?"""
+        men = [m for s in self.squads if s.side == 0 for m in s.men if m.up]
+        for m in men:
+            m.runs = True
+        for more in range(1, PURSUIT):
+            if any(m.up for m in men):
+                self._round(n + more)
 
     def _health(self, side: int) -> float:
         total = 0.0
         for s in self.squads:
             if s.side == side:
                 for m in s.men:
-                    if m.up:
+                    if m.up and not m.runs:
                         for i, h in enumerate(m.health):
                             if h > 0:
                                 total += h * HORSE if i == 1 else h
@@ -92,16 +107,17 @@ class Field:
         for s in self.squads:
             if s.side != side:
                 continue
-            up = [m for m in s.men if m.up]
+            up = [m for m in s.men if m.up and not m.runs]
             if up and s.mixed:
                 s.morale = s.average(up)
             if up and s.morale < 29:
-                everybody = self.rules.hearts
-                if s.tested(len(up), DEAD if everybody else 1) or half and (everybody or len(up) == 1 or s.chief):
+                if s.tested(len(up), DEAD, half) if self.rules.hearts else s.tested(len(up)) or half and (len(up) == 1 or s.chief):
                     cheer = int(5 * len(up) / len(s.men) + 0.5)
                     if s.morale + cheer + self.dice.gap() < HARD:
                         for m in up:
-                            self._leave(m)
+                            m.runs = self.rules.flight
+                            if not m.runs:
+                                self._leave(m)
                         up = []
             s.fell, s.hurt = 0, 0
 
@@ -117,6 +133,8 @@ class Field:
 
     def _act(self, man: Man) -> float:
         body, squad = man.body, man.squad
+        if man.runs:
+            return self._run_away(man)
         if man.tired >= WEARY:
             man.tired -= 5
             return BLOW
@@ -163,16 +181,24 @@ class Field:
             return BLOW
         return self._walk(man, foe)
 
+    def _run_away(self, man: Man) -> float:
+        """Back to the edge that he came from, and off the field."""
+        edge = LONG - 1 if man.side else 0
+        if man.x == edge:
+            self._leave(man)
+            return BLOW
+        return self._walk(man, Spot(edge, man.y))
+
     def _follow(self, man: Man) -> float:
         """A commander keeps right behind one squad of his own. One who casts spells stays where he is."""
         squad = man.squad
         if squad.behind is None and not squad.body.casts:
-            own = [s for s in self.squads if s.side == man.side and not s.chief and any(m.up for m in s.men)]
+            own = [s for s in self.squads if s.side == man.side and not s.chief and any(m.up and not m.runs for m in s.men)]
             squad.behind = own[int(self.dice.random.random() * len(own))] if own else None
         many = across = 0
         back, last = (1, -1) if man.side else (-1, LONG)
         for m in squad.behind.men if squad.behind else ():
-            if m.up:
+            if m.up and not m.runs:
                 many, across = many + 1, across + m.y
                 if (m.x - last) * back > 0:
                     last = m.x
@@ -404,7 +430,7 @@ class Field:
                     edge = half.attack + arm.attack + self.rules.favour * man.side - man.tired / 20
                     if places and arm.both and i != 1 and len(man.health) > 1:
                         edge -= 3                               # both hands on a weapon, and none for the reins
-                    edge += press + gap() - other.nimble + foe.tired / 10
+                    edge += press + gap() - other.nimble + foe.tired / 10 + RUNNING * foe.runs
                     if foe.tired >= WEARY:
                         edge += 10
                     if edge <= 0 or other.ethereal and chance() < 0.75:

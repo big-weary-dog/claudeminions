@@ -9,7 +9,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | Part | Decides | Versions |
 |---|---|---|
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
-| `forecast` | odds, chance to win and cost of a fight | **`taught`**: rules plus lessons from recorded fights. `raw`: rules alone |
+| `forecast` | odds, chance to win and cost of a fight | **`learned`**: [learned from staged fights](findings.md#a-forecast-learned-from-staged-fights), averaged over every garrison that the reports allow. `taught`: rules plus lessons from recorded fights. `raw`: rules alone |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |

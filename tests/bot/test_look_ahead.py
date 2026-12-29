@@ -24,7 +24,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    monkeypatch.setitem(win_chances.FORECAST.versions, "taught", lambda m, us, foe: win_chances.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
+    monkeypatch.setitem(win_chances.FORECAST.versions, "learned", lambda m, us, foe: win_chances.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
     view = SimpleNamespace(mine={1}, home=1, near=LINKS.get, borders={}, holders={}, treaties={},
                            reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)},
                            orders=SimpleNamespace(turn=6, commanders=[], army=lambda c: [SimpleNamespace(kind=7)] * c.men))

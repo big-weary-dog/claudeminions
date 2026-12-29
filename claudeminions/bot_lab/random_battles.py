@@ -4,6 +4,9 @@
     spar(Path("out/Forge_Test"), lot, book, times=2)
     for s in read(book): print(s.bout, s.won)       # Sparred
 
+A row of the book says who fell in which round, when commanders fell, and what each type did to each other, so that a rule can be checked and
+not only the winner. `fight_collection.py` draws fights that part the causes.
+
 A forecast that was fitted to armies we would send may know nothing about others. The bot tries out all sorts of armies in its head, so
 it has to be right about those as well. Each fight is fought more than once: how often it ends the same way says how much can be foretold.
 """
@@ -19,7 +22,7 @@ from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from ..battles import matchups, quick_battle, staged_battles
+from ..battles import battle_ledger, matchups, quick_battle, staged_battles
 from ..battles.staged_battles import LEFT, Fight, Squad, Stage
 from ..dominions import game_tables, order_codes
 from . import army_drills
@@ -43,9 +46,13 @@ class Bout:
     leaders: int
     theirs: tuple[tuple[int, int], ...]             # type and number
     chiefs: tuple[int, ...]
+    captains: tuple[int, ...] = ()                  # the types of ours who lead, in place of so many plain ones
+    front: int = 0                                  # so many of them, the last ones, fight in front
+    group: str = "any orders"
 
     def fight(self) -> Fight:
-        return Fight(list(self.ours), [Squad(k, n) for k, n in self.theirs], wild=True, chiefs=list(self.chiefs), leaders=self.leaders)
+        return Fight(list(self.ours), [Squad(k, n) for k, n in self.theirs], wild=True, chiefs=list(self.chiefs), leaders=self.leaders,
+                     captains=list(self.captains), front=self.front)
 
     def sides(self) -> tuple[list[quick_battle.Group], list[quick_battle.Group]]:
         """As the fight model wants them."""
@@ -59,6 +66,7 @@ class Sparred:
     bout: Bout
     won: bool
     kept: float                 # the share of our gold that lived
+    dominion: bool = True      # whether the land had ours
 
 
 def forces(squads: Sequence[Squad], leaders: int) -> list[quick_battle.Group]:
@@ -73,7 +81,7 @@ def soldiers(nation: int) -> tuple[int, ...]:
     return tuple(k for k in every if game_tables.gold(k) > 0 and not WET & set(game_tables.kind(k).abilities))
 
 
-def _basket(dice: random.Random, gold: float, pool: Sequence[int]) -> dict[int, int]:
+def basket(dice: random.Random, gold: float, pool: Sequence[int]) -> dict[int, int]:
     """One to four types, and the gold split between them by chance."""
     kinds = dice.sample(list(pool), min(len(pool), dice.choice((1, 2, 2, 3, 3, 4))))
     parts = [dice.expovariate(1) for _ in kinds]
@@ -95,12 +103,12 @@ def draw(dice: random.Random, many: int) -> list[Bout]:
             theirs, chiefs = tuple(g.troops), tuple(g.chiefs)
         else:
             gold = math.exp(dice.uniform(*map(math.log, GOLD)))
-            theirs = tuple(_basket(dice, gold, soldiers(dice.choice(NATIONS))).items())
+            theirs = tuple(basket(dice, gold, soldiers(dice.choice(NATIONS))).items())
             chiefs = (CAPTAIN,) * dice.randint(1, 3)
         worth = sum(game_tables.gold(k) * n for k, n in theirs)
         gold = min(GOLD[1] * 1.5, max(GOLD[0] / 2, worth * math.exp(dice.gauss(0, UNEVEN))))
         ours = []
-        for kind, n in _basket(dice, gold, soldiers(dice.choice(NATIONS))).items():
+        for kind, n in basket(dice, gold, soldiers(dice.choice(NATIONS))).items():
             parts = (n,) if n < 12 or n <= LEADS and dice.random() < 0.7 else (n // 2, n - n // 2)
             ours += [_drawn_up(dice, kind, p) for p in parts]
         out.append(Bout(tuple(ours), _enough(ours, dice.choice((1, 1, 2, 3))), theirs, chiefs))
@@ -114,14 +122,15 @@ def _enough(squads: Sequence[Squad], leaders: int) -> int:
     return next(n for n in range(leaders, leaders + len(squads) + 1) if led(n))
 
 
-def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers: int = 3) -> Iterator[int]:
-    """Fight whatever is not in the *book* yet, and say after every month how many are done. Logs are kept beside the book."""
+def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers: int = 3, dominion: bool = True) -> Iterator[int]:
+    """Fight whatever is not in the *book* yet, and say after every month how many are done. Logs are kept beside the book. *dominion*: whether the lands
+    have ours; a book holds only one of the two."""
     logs = book.with_suffix("")
     logs.mkdir(parents=True, exist_ok=True)
     places = logs / f"{world.name}.places"
-    stage = Stage(world, exact=False, pairs=json.loads(places.read_text("utf-8")) if places.exists() else None)
+    stage = Stage(world, exact=False, pairs=json.loads(places.read_text("utf-8")) if places.exists() else None, dominion=dominion)
     places.write_text(json.dumps(stage.pairs), "utf-8")
-    staged_battles.same_stage(_rows(book))
+    staged_battles.same_stage(_rows(book), dominion)
     done = {(r["number"], r["time"]) for r in _rows(book)}
     jobs = [(i, t) for t in range(times) for i in range(len(bouts)) if (i, t) not in done]
     staged_battles.AT_ONCE, count = workers, 0
@@ -132,8 +141,15 @@ def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers
                     continue
                 (i, t), b = jobs[at], result.battle
                 fell = [(name, side, n) for (name, side), n in b.fallen().items()]
+                heads = {c.unit.number for c in b.leaders}
+                falls = [Counter(f"{b.owner.get(who, '') or b.whose(name, who)}{'/chief' if who in heads else ''}/{name}" for name, who, *_ in q.deaths) for q in b.rounds]
+                told = battle_ledger.ledger(b)
+                name = {x["id"]: (x["side"], x["name"], bool(x["commander"])) for x in told["types"]}
+                deeds = [[*name.get(d["by"], ("", "", False)), *name[d["to"]], d["how"], d["means"], d["blows"], d["hits"], d["damage"], d["kills"]] for d in told["deeds"]]
+                casts = Counter(f"{name[c['by']][0]}/{c['spell']}" for c in told["casts"])
                 out.write(json.dumps({"number": i, "time": t, "bout": asdict(bouts[i]), "won": b.winner == LEFT, **staged_battles.mark(stage.dominion),
-                                      "start": {s: dict(c) for s, c in b.start.items()}, "fell": fell}) + "\n")
+                                      "start": {s: dict(c) for s, c in b.start.items()}, "fell": fell, "falls": falls,
+                                      "ran": [q.routed for q in b.rounds], "deeds": deeds, "casts": casts, "sure": told["sure"]["damage"]}) + "\n")
                 with gzip.open(logs / f"{i}_{t}.gz", "wt", encoding="utf-8") as z:
                     z.write("\n".join(b.lines))
                 count += 1
@@ -161,9 +177,9 @@ def read(book: Path) -> list[Sparred]:
     for r in _rows(book):
         b = r["bout"]
         ours = _came([Squad(**s) for s in b["ours"]], r["start"].get("attacker", {}))
-        bout = Bout(ours, b["leaders"], tuple(map(tuple, b["theirs"])), tuple(b["chiefs"]))
+        bout = Bout(ours, b["leaders"], tuple(map(tuple, b["theirs"])), tuple(b["chiefs"]), tuple(b.get("captains", ())), b.get("front", 0), b.get("group", ""))
         price = {game_tables.kind(s.kind).name: game_tables.gold(s.kind) for s in bout.ours}
         whole = sum(n * price.get(name, 0) for name, n in r["start"].get("attacker", {}).items())
         dead = sum(n * price.get(name, 0) for name, side, n in r["fell"] if side == "attacker")
-        out.append(Sparred(r["number"], bout, r["won"], 1 - dead / whole if whole else 0.0))
+        out.append(Sparred(r["number"], bout, r["won"], 1 - dead / whole if whole else 0.0, r["dominion"]))
     return out

@@ -11,6 +11,9 @@ from dataclasses import dataclass, fields
 
 @dataclass(frozen=True)
 class Dials:
+    """The usual forecast, `learned`, knows from staged fights what doubt, few men and mages do to an attack on independents. There `unseen_care`,
+    `crowding`, `glance`, `mage_fear` and `play` change nothing. They still count against nations and in the other forecasts; `glance` and
+    `mage_fear` also where the buyer looks ahead (questions/army_future.py)."""
     unseen_care: float = 1.25       # how much better the odds must be where no scout has looked
     crowding: float = 0.5           # how much a handful of soldiers suffers from being surrounded
     glance: float = 0.35            # how much of our doubt about a garrison is added to its strength, where scouts named no soldiers and no forecast can be asked

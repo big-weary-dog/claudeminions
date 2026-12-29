@@ -31,6 +31,7 @@ STEPS = 80                      # numbers looked at between the lowest and the h
 PARTS = 15                      # so many garrisons stand for all. With 3 make-ups in 5 sizes each, half of the doubt was missing
 STRIDE = 7                      # the next make-up goes with the size so many further on, so that neither comes in the order of the other
 WITHIN = 0.45                   # how far garrisons with the same two names stray from their middle, as a logarithm: a little less than all of them do
+ILLUSIONS = 297, 3624           # Illusionists make them anew for every fight. They are no part of a garrison, though records of fights count them
 NEXT_DOOR = 50                  # the margin of nearly all reports, in percent
 RARE = 0.05                     # types that make up less than this on average are left out of `shares`: forecasts take as long as there are types
 FIRST = 0.58                    # of those named, how many are of the first type, where no such garrison was ever met
@@ -72,6 +73,16 @@ def told(reports: Iterable[tuple[int, int]], names: Sequence[str] = ()) -> Known
     return Known(row["low"], row["high"], row["looks"], tuple(names), margin) if row else Known(names=tuple(names))
 
 
+def hidden() -> tuple[Garrison, ...]:
+    """For an independent land that looks empty to its neighbours. Somebody always stands there, so Illusionists hide them."""
+    return _met(())
+
+
+def met() -> tuple[Garrison, ...]:
+    """Every garrison we know of."""
+    return tuple(g for row in _book().values() for g in row["garrisons"]) + anybody()
+
+
 def remembered(row: dict, kinds: Sequence[int]) -> Known:
     """From what `decisions/remembered_garrisons.py` keeps about a land."""
     many = tuple((int(k), n) for k, n in row.get("kinds", {}).items())
@@ -92,7 +103,7 @@ def sizes(k: Known) -> tuple[tuple[float, float], ...]:
 
     Close to the lowest and the highest only a lucky rounding would have given the reports we got. Leaving that out, as `garrisons.between` does,
     puts the middle too low, and the more so the more reports there are."""
-    middle, spread = usual(k.names), WITHIN if k.names else garrisons.SPREAD
+    middle, spread = usual(k.names) if k.names or k.looks else garrisons.USUAL, WITHIN if k.names else garrisons.SPREAD
     if k.looks and k.high - k.low < 0.5:
         return (((k.low + k.high) / 2, 1.0),)
     low, high = (k.low, k.high) if k.looks else (middle * math.exp(-3 * spread), middle * math.exp(3 * spread))
@@ -133,13 +144,24 @@ def usual(names: tuple[str, ...]) -> float:
 
 
 def makeups(names: tuple[str, ...]) -> tuple[Garrison, ...]:
-    """Garrisons with these two names as recorded fights met them, all equally likely. Without a name: the twelve of questions/unscouted_lands.py."""
+    """Garrisons with these two names as recorded fights met them, all equally likely. Those of whom a scout could name nobody are few and small."""
     if met := _met(names):
         return met
     if not names:
-        return tuple(Garrison(tuple((k, chiefs.count(k)) for k in sorted(set(chiefs))), troops) for chiefs, troops in unscouted_lands.garrisons())
+        return anybody()
     kinds = [k for n in names if (k := _numbers().get(n))]
     return (Garrison(((unit_strength.LEADER, 2),), tuple(zip(kinds, (FIRST, 1 - FIRST) if len(kinds) > 1 else (1.0,)))),)
+
+
+def standing(lot: Iterable[tuple[int, float]]) -> tuple[tuple[int, float], ...]:
+    """Without those who are conjured anew for every fight."""
+    return tuple((k, n) for k, n in lot if k not in ILLUSIONS)
+
+
+@lru_cache(None)
+def anybody() -> tuple[Garrison, ...]:
+    """Those of questions/unscouted_lands.py, for a land where nobody has looked."""
+    return tuple(Garrison(tuple((k, chiefs.count(k)) for k in sorted(set(chiefs))), standing(troops)) for chiefs, troops in unscouted_lands.garrisons())
 
 
 @lru_cache(None)
@@ -176,10 +198,10 @@ def possible(k: Known, parts: int = PARTS) -> tuple[Garrison, ...]:
     """Garrisons, all equally likely, that stand for everything that could be there."""
     if k.counted:
         heads = {c for g in makeups(k.names) for c, _ in g.chiefs}
-        chiefs = tuple(x for x in k.counted if x[0] in heads and x[1] <= 6)     # more than six of a type are troops
+        chiefs = tuple(x for x in k.counted if (x[0] in heads or game_tables.kind(x[0]).mage) and x[1] <= 6)     # more than six of a type are troops
         return (Garrison(chiefs, tuple(x for x in k.counted if x not in chiefs) or k.counted),)
     if not k.looks and not k.names:
-        return makeups(())                                                  # nobody looked: they stand for all as they are
+        return anybody()                                                    # they stand for all as they are
     many, looks = few(sizes(k), parts), makeups(k.names)
     return tuple(sized(looks[i * len(looks) // parts], many[(i * STRIDE + 3) % parts]) for i in range(parts))
 
@@ -209,7 +231,5 @@ def use(rows: list[dict]) -> None:
 
 
 def book(rows: list[dict]) -> dict[tuple[str, ...], dict]:
-    def pairs(x):
-        return tuple((k, n) for k, n in x)
-    return {tuple(r["names"]): {"size": r["size"], "garrisons": tuple(Garrison(pairs(g["chiefs"]), pairs(g["troops"])) for g in r["garrisons"])}
+    return {tuple(r["names"]): {"size": r["size"], "garrisons": tuple(Garrison(standing(g["chiefs"]), standing(g["troops"])) for g in r["garrisons"])}
             for r in rows}

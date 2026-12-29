@@ -28,8 +28,8 @@ def test_the_same_dice_draw_the_same_bouts():
 
 def test_a_book_tells_who_came_and_what_was_kept(tmp_path):
     name, squad = game_tables.kind(38).name, vars(Squad(38, 20))
-    row = {"number": 3, "time": 0, "bout": {"ours": [squad], "leaders": 1, "theirs": [[17, 5]], "chiefs": [34]}, "won": True,
+    row = {"number": 3, "time": 0, "bout": {"ours": [squad], "leaders": 1, "theirs": [[17, 5]], "chiefs": [34]}, "won": True, "dominion": False,
            "start": {"attacker": {name: 16}}, "fell": [[name, "attacker", 4], [name, "defender", 9]]}
     (tmp_path / "book.jsonl").write_text(json.dumps(row) + "\n")
     met, = random_battles.read(tmp_path / "book.jsonl")
-    assert met.won and met.kept == 0.75 and met.bout.ours[0].count == 16
+    assert met.won and not met.dominion and met.kept == 0.75 and met.bout.ours[0].count == 16

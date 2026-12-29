@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from ...battles.battle_forecast import FORECASTS, Curve, Forecast
 from ...dominions.order_file import Commander
-from ..questions import fight_outcome
+from ..questions import attack_odds, fight_outcome, scouting
 from ..questions.fight_outcome import Army
 from .march_range import Range
 from .month import Month
@@ -39,7 +39,7 @@ class Foe(fight_outcome.Foe):
         return super().of(m.view, land, dials.unknown, dials.glance, dials.mage_fear, m.guard.get(str(land)))
 
 
-FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks", usual="taught")
+FORECAST = Part("forecast", "the odds of an army against whoever stands in a land, how often such odds win, and what they cost", scores="Odds, real attacks", usual="learned")
 
 
 def _asks(by: Forecast):
@@ -54,9 +54,30 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
     FORECAST.version(_name)(_asks(_by))
 
 
+@FORECAST.version("learned")
+def learned(m: Month, us: Army, foe: Foe) -> Guess:
+    """The average over all garrisons that the reports allow, or over those that may stand anywhere, each fight as learned_fight.py knows it.
+    There is no dial for doubt. It has seen no armies of nations, so those are left to `taught`."""
+    now, row = m.view.reports.get(foe.land), m.memory.get("seen", {}).get(str(foe.land))
+    if foe.ground.nation:
+        return _asks(FORECASTS["taught"])(m, us, foe)
+    beaten = m.guard.get(str(foe.land))
+    plain = fight_outcome.Foe.of(m.view, foe.land, m.dials.unknown, 0, 1, beaten)
+    times = max(1.0, plain.crowd / max(1, plain.units * fight_outcome.UNSEEN))     # more on a throne, or if they beat us once
+    known = scouting.remembered(row, now.scouted.kinds if now and now.scouted else row.get("named", ())) if isinstance(row, dict) else scouting.Known()
+    looks_empty = known == scouting.Known() and bool(now) and "border" in now.seen and m.view.orders.turn > 1     # nothing is reported in the first turn
+    asked = m.__dict__.setdefault("fights learned", {})                             # a month asks about the same army and land many times
+    key = tuple(us.line), us.men, known, looks_empty, round(times, 2), foe.ground
+    if key not in asked:
+        there = scouting.hidden() if looks_empty else scouting.possible(known)
+        lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in there]
+        asked[key] = Guess(*attack_odds.reckoned(us.line, lot, us.men, foe.ground))
+    return asked[key]
+
+
 def care(m: Month, t: Target) -> float:
-    """How much better the odds must be because nobody has looked."""
-    return 1 if t.sure else m.dials.unseen_care
+    """How much better the odds must be because nobody has looked. Odds averaged over who may be there have that in them already."""
+    return 1 if t.sure or isinstance(t.curve, attack_odds.Reckoned) else m.dials.unseen_care
 
 
 def open_to_us(m: Month, land: int) -> bool:

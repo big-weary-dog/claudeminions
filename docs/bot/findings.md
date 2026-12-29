@@ -718,6 +718,37 @@ So it is right on average and too often wrong for a single pair, as today's fore
 - **Withdrawn: that giants kill men with shields twice as often as the rules say.** 30 fights with one thing changed at a time showed two causes: rage was missing (Gigantes),
   and the other pair had been picked as the worst and was mostly chance (Hirdman against Temple Guard, 24 kills in 93 new strikes, said 0.24 a strike).
 
+### A forecast learned from staged fights
+
+`battles/learned_fight.py` is taught with 35,585 match-ups that the game fought. An earlier teaching, with 23,569, was judged once on 5,882 more that nothing had learned from:
+
+| | log loss | typical miss, in points | says 90% or more, wins | says 50 to 59%, wins |
+|---|---|---|---|---|
+| `taught` | 0.530 | 24.3 | 90% | 52% |
+| `learned` | 0.382 | 16.3 | 96% | 53% |
+
+Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
+
+- **What it has never seen it gets wrong, although all tests on the stage look good.** Taught with random armies, it said 76% for 1,014 attacks of Caelum in recorded games, and 90% were won. 88% of those armies were nearly all flyers, often with mammoths, and of 7,378 staged ones only 541 were, 21 of them with tramplers. The stage itself is right: 1,013 of these attacks, fought again there, won 87%, and 90% in the game.
+- **Armies of a kind have to be staged on purpose.** Armies that share an ability closed about a third of the gap (80%), armies drawn from one nation's soldiers no more of it. What closed most of the rest were armies that the bot had built, in other numbers, against random garrisons (`fight_collection.built`): random mixtures are seldom that well balanced. In games kept apart from this it said 85% for Caelum, and refought on the stage 90% were won (log loss 0.206, `taught` 0.274).
+- It is still a little too careful there: of what it calls 85 to 95%, 62 of 62 were won.
+- **Five dials no longer do anything against independents:** `unseen_care`, `crowding`, `glance`, `mage_fear` and `play`. What they stood for is in the staged fights.
+- **Dominion and mages of the garrison** came with the last 8,000 match-ups: every type of garrison mage, half of them without our dominion. On the unseen fifth of these the forecast said 64% with our dominion and 61% without, and 63% and 60% were won; the earlier teaching said 76% and 78% (log loss 0.29 and 0.28 instead of 0.55 and 0.62).
+- **Not solved: Bolivar.** Independent heroes with rich magic of their own, such as Bolivar Wise with Grisman at Bolivar's Tower of Reflections, are taken for common mages: 81 to 83% said, 11% won in 28 attacks. The other garrisons in 4,018 attacks: 90 to 91% said and won.
+- Mages of ours count only as commanders, for none has fought on the stage. Armies of nations are left to `taught`.
+- **Lands that nobody has scouted were taken for a handful of men.** The first 65 games counted 27 men there where 63 stand on average, and Caelum lost 0.5 ± 1.1 lands and 0.8 ± 0.3 mages. Now the average runs over all garrisons that may stand anywhere, and the table of them has 24 instead of 12, all new.
+
+**It is usual now**, though it wins no land that can be shown. Whole games against `taught`, the same starts, month 13, ± is 95%:
+
+| | Starts | Lands | Mages | Attacks lost a game |
+|---|---|---|---|---|
+| Caelum | 48 | 19.9 → 20.2 (+0.4 ± 1.3) | 0.0 ± 0.3 | 2.1 → 0.9 |
+| 17 other nations | 51 | 18.2 → 18.3 (+0.1 ± 1.1) | -0.3 ± 0.4 | 2.1 → 1.6 |
+
+Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a game instead of 205.
+
+**Said against won**, attacks promised 70% or more in months 11 and 12: Caelum 95% and 97%, the others 93% and 94%. Before it heard of dominion and of garrison mages, it said 93% for the others and 86% were won. From 50 to 95% it is now a little too careful: the others won 74% of what it calls 50 to 70% (said 62).
+
 ## Two doubts
 
 Who stands there, and who wins if we know that, are separate questions.

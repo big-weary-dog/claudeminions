@@ -92,6 +92,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | Module | Answers |
 |---|---|
 | `battles/battle_forecast.py` | Who wins, and at what cost? The one entry for forecasts |
+| `battles/learned_fight.py` | The same, learned from thousands of staged fights: who wins, and what a won fight costs |
+| `battles/fight_traits.py` | What does a fight look like in numbers, each type kept apart? |
 | `battles/matchups.py` | How does one army fare against another? |
 | `battles/quick_battle.py` | The same, played round by round with averages |
 | `battles/squad_morale.py` | What morale does a squad fight with, under this leader? |
@@ -129,6 +131,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/find_blunders.py` | Known blunders in such a game |
 | `bot_lab/army_drills.py` | Armies tried in many staged battles |
 | `bot_lab/random_battles.py` | Random armies, to test forecasts on the unforeseen |
+| `bot_lab/fight_collection.py` | Which fights part the causes of a wrong forecast, and which armies does the bot really weigh? |
 | `bot_lab/forecast_check.py` | Is the stated chance right, from easy fights to hard ones? |
 | `bot_lab/dominion_of_lands.py` | Which lands had our dominion, among those attacked and those refused? From saved turns |
 | `bot_lab/real_armies.py` | Is the bot's chance right for its own mixed armies, on attacks it made and on those it refused? |

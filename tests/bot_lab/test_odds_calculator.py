@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from claudeminions.battles.battle_forecast import FORECASTS, KNOWN, TAUGHT
+from claudeminions.battles.battle_forecast import BEATEN, FORECASTS, KNOWN, TAUGHT
+from claudeminions.battles.learned_fight import LEARNED
 from claudeminions.bot.questions import attack_odds, garrisons, scouting
 from claudeminions.bot_lab import army_drills, learn_odds, odds_calculator
 
@@ -51,11 +52,14 @@ def test_the_two_doubts_add_up_to_all_of_it():
     assert c.scouting + c.battle == pytest.approx(c.win * (1 - c.win))
 
 
-def test_the_bot_s_odds_and_curve_say_the_same_as_the_calculator():
+def test_the_bot_s_odds_and_curve_say_what_the_learned_fights_say():
     lot = scouting.possible(scouting.told([(60, 50)], NAMES))
-    known, (value, curve) = attack_odds.chance(OURS.line, lot, 40), attack_odds.spread(OURS.line, lot, 40)
-    assert curve.chance(value, men=40) == pytest.approx(known.win, abs=1e-6)
-    assert curve.losses(value, men=40) == pytest.approx(known.lost, abs=1e-6)
+    at, curve = attack_odds.reckoned(OURS.line, lot, 40)
+    fights = LEARNED.fights(OURS.line, [g.line() for g in lot])
+    assert curve.chance(at, men=40) == pytest.approx(sum(f.win for f in fights) / len(fights))
+    assert curve.losses(at, men=40) == pytest.approx(sum(f.win * min(BEATEN, f.dead) + (1 - f.win) * BEATEN for f in fights) / len(fights))
+    assert TAUGHT.curve.chance(at, men=40) == pytest.approx(curve.chance(at, men=40))           # so the dials mean what they did
+    assert curve.chance(at / 1.5) < curve.chance(at) and curve.losses(at / 1.5) > curve.losses(at) and curve.toll(at / 1.5) > curve.toll(at)
 
 
 @pytest.mark.parametrize("reports", [[(60, 50)], [(60, 50)] * 3, [(60, 10)], [(47, 0)]])
