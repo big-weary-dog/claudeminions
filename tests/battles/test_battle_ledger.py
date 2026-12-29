@@ -228,6 +228,8 @@ def test_the_blows_of_a_real_fight_explain_every_death(tmp_path, monkeypatch):
     fight = Fight([Squad(65, 20, "line"), Squad(150, 3)], [Squad(17, 25, "line"), Squad(30, 20, "line")])
     result, = Stage(Path("out/Forge_Test"), tmp_path, exact=False).fight([fight])
     b = result.battle
+    file, = tmp_path.rglob("blows_*.json.gz")                   # beside the hosting log, as others find it
+    battle_ledger.attach([b], Blows.load(file))
     book = ledger(b)
     dead = {n for r in b.rounds for name, n, *_ in r.deaths if not SCENERY.search(name)}
     assert all(book["sure"].values()) and book["winner"] == b.winner
