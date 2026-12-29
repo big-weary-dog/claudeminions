@@ -182,6 +182,40 @@ def test_the_reader_sees_a_longer_battle_begin():
     assert texts(reader) == [["Battle starting in A", "one"], ["Battle starting in B", "two", "three", "four"]]
 
 
+def test_two_battles_in_one_province_stay_apart():
+    memory, reader = Memory(), BlowReader(0, "")
+    memory.write("Battle starting in A", "one", "two")
+    reader.look(memory)
+    memory.reset()
+    memory.write("Battle starting in A", "three", "four", "five", "six")
+    reader.look(memory)
+    reader._next()
+    assert texts(reader) == [["Battle starting in A", "one", "two"], ["Battle starting in A", "three", "four", "five", "six"]]
+
+
+def test_a_reader_that_fails_says_so(monkeypatch, tmp_path):
+    memory, reader = Memory(), BlowReader(0, "")
+    memory.write("Battle starting in A", "one")
+    monkeypatch.setattr(reader, "_base", lambda: 0)
+    monkeypatch.setattr(battle_recorder.os, "open", lambda *_: 0)
+    monkeypatch.setattr(battle_recorder.os, "close", lambda _: None)
+    monkeypatch.setattr(battle_recorder.os, "pread", lambda file, size, at: memory(at, size) if reader.blows.looks < 2 else 1 / 0)
+    reader._run()
+    reader.blows.save(tmp_path / "blows")
+    kept = Blows.load(tmp_path / "blows")
+    assert "zero" in kept.error and [b["whole"] for b in kept.battles] == [False]
+
+
+def test_a_name_that_several_monsters_share_is_left_open(monkeypatch):
+    kinds = [SimpleNamespace(number=n, name=name, health=health) for n, name, health in
+             ((1, "Soulless", 15), (2, "Soulless", 45), (3, "Guard", 10), (4, "Guard", 10), (5, "Archer", 9), (104, "Archer", 10), (6, "Wolf", 7))]
+    monkeypatch.setattr(battle_ledger.game_tables, "kinds", lambda: kinds)
+    battle_ledger._alike.cache_clear()
+    t = battle_ledger._Types(battle(), [])
+    assert [(t.kind(n), battle_ledger._health(n, t.kind(n))) for n in ("Soulless", "Guard", "Archer", "Wolf")] == [(None, None), (None, 10), (104, 10), (6, 7)]
+    battle_ledger._alike.cache_clear()
+
+
 def test_the_reader_follows_a_full_table():
     memory, reader, n = Memory(), BlowReader(0, ""), 0
     memory.write("Battle starting in A", *(f"blow {k}" for k in range(FULL - 60)))

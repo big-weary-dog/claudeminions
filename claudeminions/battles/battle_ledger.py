@@ -7,7 +7,8 @@ Without them only the hosting log is left. It counts blows and deaths by the nam
 and what is unknown is None, never 0.
 
 - `types`: a row for each type of soldier of a side, each commander, and each sort of mount or crew, whose `rider_of` is the row of those in the
-  saddle. `health` is what all of them had at the start, None for those who came later. Province defence is in no turn file and has the usual health of its type.
+  saddle. `health` is what all of them had at the start, None for those who came later. Province defence is in no turn file and has the usual health of its type. `kind` is None where several monsters share
+  the name and nothing tells which it is.
 - `deeds`: what one row did to another with one weapon or spell. `by` is None for poison, burning, exhaustion and mindless troops that dissolve. `damage` is health really taken;
   `wasted` is what hit harder than the victim had health left. Whoever healed can lose more than `health`. Blows that missed name no weapon: `how` is "" where the type has several.
   The blows of a volley are arrows shot at that type. They can hit others, so hits can be more than blows.
@@ -263,9 +264,9 @@ class _Types:
             row["start"] += 1
             row["health"] = (row["health"] or 0) + u.health
         for name, n in b.guards.items():
-            row = self.rows[self._row(RIGHT, name, _kind(name))]
+            row = self.rows[self._row(RIGHT, name, self.kind(name))]
             row["start"] += n
-            each = _health(row["kind"])
+            each = _health(name, row["kind"])
             row["health"] = None if each is None else (row["health"] or 0) + n * each
 
     def _row(self, side: str, name: str, kind: int | None, chief: str = "", rider_of: int | None = None) -> int:
@@ -284,7 +285,7 @@ class _Types:
                 self.of[n] = self._row(side, called(u.kind), u.kind, self.chiefs.get(n, ""), rider)
             else:
                 name = self.names.get(n) or name or "somebody"
-                self.of[n] = self._row(self.b.whose(name, n) or self._against(n), name, _kind(name))
+                self.of[n] = self._row(self.b.whose(name, n) or self._against(n), name, self.kind(name))
         return self.of[n]
 
     def _against(self, n: int) -> str:
@@ -293,7 +294,16 @@ class _Types:
         return "" if met[LEFT] == met[RIGHT] else RIGHT if met[LEFT] > met[RIGHT] else LEFT
 
     def health(self, n: int) -> int | None:
-        return self.units[n].health if n in self.units else _health(self.rows[self.unit(n)]["kind"])
+        if n in self.units:
+            return self.units[n].health
+        row = self.rows[self.unit(n)]
+        return _health(row["name"], row["kind"])
+
+    def kind(self, name: str) -> int | None:
+        """Several monsters can share a name. Then it is the one that a unit in the turn file is, if there is just one such, else nobody knows."""
+        listed = {u.kind for u in self.units.values() if called(u.kind) == name}
+        found = listed or {k for k, _ in _alike(name)}
+        return next(iter(found)) if len(found) == 1 else None
 
     def named(self, name: str, foe: str = "") -> int:
         """The row the hosting log means by a name, "Amazon" or "Cyca the Jade Priestess". Where both sides have one it is no friend of side *foe*."""
@@ -301,7 +311,7 @@ class _Types:
                  or [r for r in self.rows if r["commander"] and (name.startswith(f"{r['commander']} the ") or name in (r["commander"], r["name"]))]
                  or [r for r in self.rows if name.endswith(f" on {r['name']}")])
         found = [r for r in found if r["side"] != foe] or found
-        return max(found, key=lambda r: r["start"])["id"] if found else self._row(self.b.whose(name), name, _kind(name))
+        return max(found, key=lambda r: r["start"])["id"] if found else self._row(self.b.whose(name), name, self.kind(name))
 
     def mount(self, rider: int) -> int:
         """The row of what those of a row ride: the one with the most health, where there is a crew too."""
@@ -328,20 +338,19 @@ class _Types:
 
 
 @lru_cache(None)
-def _kind(name: str) -> int | None:
+def _alike(name: str) -> tuple[tuple[int, int], ...]:
+    """Number and health of every monster with a name."""
     plain = name.split(" the ", 1)[-1]
     try:
-        return next((k.number for k in game_tables.kinds() if k.name == plain), None)
+        return tuple((k.number, k.health) for k in game_tables.kinds() if k.name == plain)
     except (LookupError, OSError, ValueError):
-        return None
+        return ()
 
 
-@lru_cache(None)
-def _health(kind: int | None) -> int | None:
-    try:
-        return game_tables.kind(kind).health if kind else None
-    except (LookupError, OSError, ValueError):
-        return None
+def _health(name: str, kind: int | None) -> int | None:
+    """The usual health of a monster; None where those who share its name differ in it and *kind* does not tell which it is."""
+    found = {health for number, health in _alike(name) if kind in (None, number)}
+    return found.pop() if len(found) == 1 else None
 
 
 @lru_cache(None)

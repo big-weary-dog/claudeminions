@@ -21,6 +21,7 @@ import struct
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
@@ -94,19 +95,20 @@ class Blows:
     """The game's own log of each battle. A row is [round, who, whom, level, text]: numbers of units, -1 for nobody, and the level of detail
     at which the game's viewer shows it, 1 to 4. Of the dice (4) only spells that were resisted are kept.
 
-    A file has the same as JSON, packed with gzip: {"build": ..., "battles": [{"whole": true, "rows": [[2, 4394, 4373, 3, "Archer hit ..."], ...]}, ...]}.
-    A battle that is not whole has lost some of its first rows, or some in between."""
+    A file has the same as JSON, packed with gzip: {"build": ..., "error": "", "battles": [{"whole": true, "rows": [[2, 4394, 4373, 3, "Archer hit ..."], ...]}, ...]}.
+    A battle that is not whole has lost some of its rows. *error* is what stopped the reading, if anything did."""
     battles: list[dict] = field(default_factory=list)
     looks: int = 0
     error: str = ""
 
     def save(self, file: Path) -> None:
-        if self.battles:
-            file.write_bytes(gzip.compress(json.dumps({"build": BUILD, "battles": self.battles}, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0))
+        if self.battles or self.error:
+            file.write_bytes(gzip.compress(json.dumps({"build": BUILD, "error": self.error, "battles": self.battles}, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0))
 
     @classmethod
     def load(cls, file: Path) -> Blows:
-        return cls(json.loads(gzip.decompress(Path(file).read_bytes()))["battles"])
+        told = json.loads(gzip.decompress(Path(file).read_bytes()))
+        return cls(told["battles"], error=told["error"])
 
 
 def watching(seen: list, blows: list | None = None, films: bool = True) -> Callable[[int], AbstractContextManager]:
@@ -158,7 +160,7 @@ class BlowReader:
             finally:
                 os.close(file)
         except Exception as e:                                  # the game goes on without us
-            self.blows.error = str(e)
+            self.blows.error, self.whole = str(e) or repr(e), False
         self._next()
 
     def _base(self) -> int:
@@ -198,7 +200,7 @@ class BlowReader:
         if last < first:
             return
         new = self._rows(read, first, last)
-        if not same and first < len(self.rows) and new and self.rows[first][1:] != new[0][1:]:
+        if not same and new and self._another(self.rows[first:], new):
             self._next()                                        # another battle, already longer than the one before
             if first:
                 new = self._rows(read, 0, last)
@@ -207,6 +209,14 @@ class BlowReader:
             row[0] = old[0]
         self.rows[first:] = new
         self.last = last
+
+    @staticmethod
+    def _another(old: list[list], new: list[list]) -> bool:
+        """Whether *new* is of another battle. Two in the same province begin alike, but then hardly any other row of the old one is left."""
+        if not old or old[0][1:] != new[0][1:]:
+            return bool(old)
+        rest = Counter(tuple(r[1:]) for r in old[1:])
+        return 2 * (rest & Counter(tuple(r[1:]) for r in new[1:])).total() < rest.total()
 
     def _take_full(self, read: Callable, last: int) -> None:
         """The table is full and moves up by ten rows again and again: find ours in it by what they say."""
