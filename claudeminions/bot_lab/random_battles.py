@@ -66,6 +66,7 @@ class Sparred:
     bout: Bout
     won: bool
     kept: float                 # the share of our gold that lived
+    dominion: bool = True      # whether the land had ours
 
 
 def forces(squads: Sequence[Squad], leaders: int) -> list[quick_battle.Group]:
@@ -121,14 +122,15 @@ def _enough(squads: Sequence[Squad], leaders: int) -> int:
     return next(n for n in range(leaders, leaders + len(squads) + 1) if led(n))
 
 
-def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers: int = 3) -> Iterator[int]:
-    """Fight whatever is not in the *book* yet, and say after every month how many are done. Logs are kept beside the book."""
+def spar(world: Path, bouts: Sequence[Bout], book: Path, times: int = 1, workers: int = 3, dominion: bool = True) -> Iterator[int]:
+    """Fight whatever is not in the *book* yet, and say after every month how many are done. Logs are kept beside the book. *dominion*: whether the lands
+    have ours; a book holds only one of the two."""
     logs = book.with_suffix("")
     logs.mkdir(parents=True, exist_ok=True)
     places = logs / f"{world.name}.places"
-    stage = Stage(world, exact=False, pairs=json.loads(places.read_text("utf-8")) if places.exists() else None)
+    stage = Stage(world, exact=False, pairs=json.loads(places.read_text("utf-8")) if places.exists() else None, dominion=dominion)
     places.write_text(json.dumps(stage.pairs), "utf-8")
-    staged_battles.same_stage(_rows(book))
+    staged_battles.same_stage(_rows(book), dominion)
     done = {(r["number"], r["time"]) for r in _rows(book)}
     jobs = [(i, t) for t in range(times) for i in range(len(bouts)) if (i, t) not in done]
     staged_battles.AT_ONCE, count = workers, 0
@@ -179,5 +181,5 @@ def read(book: Path) -> list[Sparred]:
         price = {game_tables.kind(s.kind).name: game_tables.gold(s.kind) for s in bout.ours}
         whole = sum(n * price.get(name, 0) for name, n in r["start"].get("attacker", {}).items())
         dead = sum(n * price.get(name, 0) for name, side, n in r["fell"] if side == "attacker")
-        out.append(Sparred(r["number"], bout, r["won"], 1 - dead / whole if whole else 0.0))
+        out.append(Sparred(r["number"], bout, r["won"], 1 - dead / whole if whole else 0.0, r["dominion"]))
     return out

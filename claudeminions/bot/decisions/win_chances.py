@@ -64,12 +64,14 @@ def learned(m: Month, us: Army, foe: Foe) -> Guess:
     beaten = m.guard.get(str(foe.land))
     plain = fight_outcome.Foe.of(m.view, foe.land, m.dials.unknown, 0, 1, beaten)
     times = max(1.0, plain.crowd / max(1, plain.units * fight_outcome.UNSEEN))     # more on a throne, or if they beat us once
-    known = scouting.remembered(row, now.scouted.kinds if now and now.scouted else ()) if isinstance(row, dict) else scouting.Known()
+    known = scouting.remembered(row, now.scouted.kinds if now and now.scouted else row.get("named", ())) if isinstance(row, dict) else scouting.Known()
+    looks_empty = known == scouting.Known() and bool(now) and "border" in now.seen and m.view.orders.turn > 1     # nothing is reported in the first turn
     asked = m.__dict__.setdefault("fights learned", {})                             # a month asks about the same army and land many times
-    key = tuple(us.line), us.men, known, round(times, 2)
+    key = tuple(us.line), us.men, known, looks_empty, round(times, 2), foe.ground
     if key not in asked:
-        lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in scouting.possible(known)]
-        asked[key] = Guess(*attack_odds.reckoned(us.line, lot, us.men))
+        there = scouting.hidden() if looks_empty else scouting.possible(known)
+        lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in there]
+        asked[key] = Guess(*attack_odds.reckoned(us.line, lot, us.men, foe.ground))
     return asked[key]
 
 

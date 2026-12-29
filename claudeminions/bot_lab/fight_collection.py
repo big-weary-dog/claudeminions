@@ -5,7 +5,7 @@
 
 The groups: soldiers with our bot's orders, the same against garrisons with casters, any order at all, one type against one other so that a single
 ability tells, and gods, who are commanders that fight in front. Books of their own hold armies that share an ability (`shared`), that one nation could
-hire (`national`) and that the bot led in games (`built`).
+hire (`national`) and that the bot led in games (`built`), or stand against every type of mage that leads independents (`mages`).
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from dataclasses import replace
 from functools import lru_cache
 
 from ..battles import matchups, staged_battles, unit_roles
+from ..bot.questions import scouting
 from ..dominions import game_tables, pretender
 from . import army_drills, forecast_check
 from .random_battles import CAPTAIN, GOLD, LEADS, MOST, NATIONS, UNEVEN, WET, Bout, basket, draw, soldiers
@@ -62,6 +63,25 @@ def plain(dice: random.Random) -> Bout:
 
 def casters(dice: random.Random) -> Bout:
     return _against(dice, dice.choice([g for g in army_drills.garrisons() if g.troops and forecast_check.casters(g)]), "garrisons with casters")
+
+
+@lru_cache(None)
+def _with_mages() -> dict[int, tuple[army_drills.Garrison, ...]]:
+    """Each type of mage that leads independents -> the garrisons met with one."""
+    out: dict[int, list] = {}
+    for g in scouting.met():
+        whole = army_drills.Garrison(tuple(k for k, n in g.chiefs for _ in range(round(n))), tuple((k, round(n)) for k, n in g.troops))
+        for k in {k for k in whole.chiefs if game_tables.kind(k).mage and not WET & set(game_tables.kind(k).abilities)}:
+            out.setdefault(k, []).append(whole)
+    return {k: tuple(lot) for k, lot in sorted(out.items())}
+
+
+def mages(dice: random.Random) -> Bout:
+    """Every type of mage equally often, however rare. Half of the garrisons are whole, the others lost most of their soldiers or all, as after a fight."""
+    foe = dice.choice(_with_mages()[dice.choice(list(_with_mages()))])
+    bout, left = _against(dice, foe, "rare mages"), dice.choice((1, 1, 1, dice.uniform(0.05, 0.5), dice.uniform(0.05, 0.5), 0))
+    there = sorted(((k, n) for k, many in foe.troops if (n := round(many * left))), key=lambda x: -x[1])
+    return replace(bout, theirs=tuple(there[:staged_battles.HEAD * len(foe.chiefs)]))      # the stage's leaders have room for so many types
 
 
 @lru_cache(None)

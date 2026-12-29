@@ -71,9 +71,9 @@ class Reckoned(Curve):
         return sum(p * dead for p, dead in each) / sum(p for p, _ in each)
 
 
-def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float) -> tuple[float, Reckoned]:
+def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, ground: quick_battle.Ground = quick_battle.GROUND) -> tuple[float, Reckoned]:
     """The odds that `TAUGHT` would have to give for the same chance, so that every dial means what it did, and the curve that goes with them."""
-    fights, like = learned_fight.LEARNED.fights(ours, [g.line() for g in lot]), TAUGHT.curve
+    fights, like = learned_fight.LEARNED.fights(ours, [g.line() for g in lot], ground), TAUGHT.curve
     win = sum(f.win for f in fights) / len(fights)
     at = like.even / (max(men, 1) / MEN) ** like.few * (win / (1 - win)) ** (1 / like.steep)
     return at, Reckoned(**asdict(like), at=at, fights=tuple(fights), units=sum(g.units for g in lot) / len(lot))

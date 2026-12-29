@@ -4,7 +4,7 @@ import pytest
 
 from claudeminions.battles import fight_traits
 from claudeminions.battles.learned_fight import LEARNED, LearnedFight, Outdated
-from claudeminions.battles.quick_battle import chief, drawn, wild
+from claudeminions.battles.quick_battle import Ground, chief, drawn, wild
 from claudeminions.dominions.install import find_install
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -42,3 +42,14 @@ def test_nets_taught_with_other_numbers_are_refused(tmp_path):
         np.savez(tmp_path / "old.npz", **{**d, "names": d["names"][::-1]})
     with pytest.raises(Outdated):
         LearnedFight(tmp_path / "old.npz").fight(army(5), GARRISON)
+
+
+def test_a_land_without_our_dominion_is_harder_to_take():
+    fight = army(30), [wild(286, 3), wild(287, 25)]
+    here, there = (LEARNED.fight(*fight, Ground(dominion=d)).win for d in (1, -1))
+    assert here > there
+
+
+def test_mages_without_soldiers_still_fight():
+    """An Illusionist conjures an army at the start of every fight."""
+    assert LEARNED.fight(army(8), [chief(341)]).win < 0.9

@@ -57,15 +57,15 @@ class LearnedFight:
         out[:, 0] = np.clip(out[:, 0], SURE, 1 - SURE)
         return out
 
-    def fights(self, ours: quick_battle.Force, lot: Sequence[quick_battle.Force]) -> list[Said]:
+    def fights(self, ours: quick_battle.Force, lot: Sequence[quick_battle.Force], ground: quick_battle.Ground = quick_battle.GROUND) -> list[Said]:
         """Against each of these garrisons. With nobody to fight we win, and with no soldiers we do not."""
-        rows = [fight_traits.numbers(ours, theirs) for theirs in lot]
+        rows = [fight_traits.numbers(ours, theirs, ground) for theirs in lot]
         said = iter(self.read([r for r in rows if r]).tolist()) if any(rows) else iter(())
         nobody = Said(1 - SURE, 0.0) if any(not g.chief and g.count > 0 for g in ours) else Said(SURE, 1.0)
         return [Said(*next(said)) if r else nobody for r in rows]
 
-    def fight(self, ours: quick_battle.Force, theirs: quick_battle.Force) -> Said:
-        return self.fights(ours, [theirs])[0]
+    def fight(self, ours: quick_battle.Force, theirs: quick_battle.Force, ground: quick_battle.Ground = quick_battle.GROUND) -> Said:
+        return self.fights(ours, [theirs], ground)[0]
 
 
 def _rises(x: np.ndarray) -> np.ndarray:

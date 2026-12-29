@@ -1,6 +1,6 @@
 """What a fight looks like in numbers: sums over every pair of types that meet, and no names.
 
-    numbers(ours, theirs)           # as many as NAMES, or None if one side has no soldiers
+    numbers(ours, theirs, ground)   # as many as NAMES, or None if one side has no soldiers
 
 Each type stays itself until the last step. What a type does to another comes from the game's own tables (matchups.py): how much health it takes in a
 round, how much of it with arrows or underfoot, and for how many rounds it stands there itself. Only these results are added up, so ten giants
@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -28,9 +29,10 @@ BODY = ("nerve", "least nerve", "fearless", "size", "flies", "shoots", "largest"
         "strongest magic")
 HEART = "courage", "least courage", "faint", "brave", "squads"
 LEADERS = "leaders", "leaders' health"
-CASTERS = "mages", "leaders' magic"         # of garrisons only: no mage of ours has fought on the stage yet
+PATHS = "fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood"
+CASTERS = "mages", "leaders' magic", *PATHS        # of garrisons only: no mage of ours has fought on the stage yet
 SIDE = *AGAINST, *BODY, *HEART, *LEADERS
-NAMES = ("matchup", *(f"ours: {x}" for x in SIDE), *(f"theirs: {x}" for x in (*SIDE, *CASTERS)), *(f"balance: {x}" for x in AGAINST))
+NAMES = ("matchup", "our dominion", *(f"ours: {x}" for x in SIDE), *(f"theirs: {x}" for x in (*SIDE, *CASTERS)), *(f"balance: {x}" for x in AGAINST))
 
 
 class Pair(NamedTuple):
@@ -98,9 +100,9 @@ def _body(us: dict[int, float]) -> list[float]:
             max(map(magic, us))]
 
 
-def _heart(side: quick_battle.Force, defending: bool) -> list[float]:
+def _heart(side: quick_battle.Force, ground: quick_battle.Ground, defending: bool) -> list[float]:
     """The courage that squads have under these leaders and beside these comrades (squad_morale.py)."""
-    brave = quick_battle.morale(side, quick_battle.GROUND, defending)
+    brave = quick_battle.morale(side, ground, defending)
     each = [(min(HERO, brave[g.kind, False]), g.count) for g in side if not g.chief and g.count > 0]
     men = sum(n for _, n in each)
 
@@ -116,15 +118,18 @@ def _leaders(side: quick_battle.Force) -> list[float]:
 
 def _casters(side: quick_battle.Force) -> list[float]:
     heads = [g for g in side if g.chief]
-    return [sum(g.count for g in heads if game_tables.kind(g.kind).mage), max((magic(g.kind) for g in heads), default=0.0)]
+    return [sum(g.count for g in heads if game_tables.kind(g.kind).mage), max((magic(g.kind) for g in heads), default=0.0),
+            *(sum(g.count * game_tables.kind(g.kind).levels.get(path, 0) for g in heads) / 5 for path in PATHS)]
 
 
-def numbers(ours: quick_battle.Force, theirs: quick_battle.Force) -> list[float] | None:
-    """Ours attack independents in a land with our dominion."""
+def numbers(ours: quick_battle.Force, theirs: quick_battle.Force, ground: quick_battle.Ground = quick_battle.GROUND) -> list[float] | None:
+    """Ours attack independents. *ground* says whose dominion the land has, which moves the courage of both."""
+    if not _soldiers(theirs):                   # mages alone still conjure and fight
+        theirs = [*theirs, *(replace(g, chief=False) for g in theirs if g.chief and game_tables.kind(g.kind).mage)]
     a, b = _soldiers(ours), _soldiers(theirs)
     if not a or not b:
         return None
     counted = {k: n * unit_roles.counts(k) for k, n in a.items()}
     we, they = _against(a, b), _against(b, a)
-    return [math.log(max(0.01, matchups.margin(counted, b))), *we, *_body(a), *_heart(ours, False), *_leaders(ours),
-            *they, *_body(b), *_heart(theirs, True), *_leaders(theirs), *_casters(theirs), *(x - y for x, y in zip(we, they))]
+    return [math.log(max(0.01, matchups.margin(counted, b))), float(ground.dominion > 0), *we, *_body(a), *_heart(ours, ground, False), *_leaders(ours),
+            *they, *_body(b), *_heart(theirs, ground, True), *_leaders(theirs), *_casters(theirs), *(x - y for x, y in zip(we, they))]

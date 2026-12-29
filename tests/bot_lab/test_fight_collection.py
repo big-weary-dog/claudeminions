@@ -2,6 +2,7 @@
 import random
 
 from claudeminions.bot_lab import fight_collection, random_battles
+from claudeminions.dominions import game_tables
 
 
 def test_an_army_mostly_has_the_ability_it_is_drawn_for() -> None:
@@ -30,3 +31,10 @@ def test_a_built_army_keeps_its_types_and_captains() -> None:
     b = fight_collection.built(random.Random(4), {38: 30, 40: 10}, (34, 34))
     assert {s.kind for s in b.ours} <= {38, 40} and b.captains == (34, 34)
     assert sum(s.count for s in b.ours) <= 1.4 * 40 + 1
+
+
+def test_every_garrison_with_mages_has_one_and_can_be_staged() -> None:
+    dice = random.Random(5)
+    lot = [fight_collection.mages(dice) for _ in range(300)]
+    assert all(any(game_tables.kind(k).mage for k in b.chiefs) and b.fight() for b in lot)
+    assert any(not b.theirs for b in lot)

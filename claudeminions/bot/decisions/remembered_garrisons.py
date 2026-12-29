@@ -26,7 +26,7 @@ def remember(m: Month) -> None:
             guard[str(n)] *= 0.85                       # a lost battle counts for less every month that scouts look again
             if guard[str(n)] < 100:
                 del guard[str(n)]
-        seen[str(n)] = report(old, now.holder, now.scouted.units, now.scouted.accuracy, turn)
+        seen[str(n)] = report(old, now.holder, now.scouted.units, now.scouted.accuracy, turn) | {"named": list(now.scouted.kinds)}
     known = {int(n): row for n, row in seen.items() if isinstance(row, dict)}
     guess = {n: estimate(row) for n, row in known.items()}
     view.averages, view.unsure = {n: men for n, (men, _) in guess.items()}, {n: off for n, (_, off) in guess.items()}

@@ -44,3 +44,13 @@ def test_a_land_nobody_looked_at_is_not_one_where_scouts_could_name_nobody():
     assert 50 < sum(g.units for g in nobody_looked) / len(nobody_looked) < 80
     middle = sum(x * chance for x, chance in scouting.sizes(scouting.Known()))
     assert 45 < middle < 80
+
+
+def test_a_counted_mage_leads_and_what_illusionists_conjure_is_no_garrison():
+    there, = scouting.possible(scouting.Known(counted=((341, 2), (286, 3))))
+    assert (341, 2) in there.chiefs and there.troops == ((286, 3),)
+    assert not {k for g in scouting.met() for k, _ in g.troops} & set(scouting.ILLUSIONS)
+
+
+def test_somebody_who_hides_stands_in_a_land_that_looks_empty():
+    assert scouting.hidden() and all(any(game_tables.kind(k).mage for k, _ in g.chiefs) for g in scouting.hidden())
