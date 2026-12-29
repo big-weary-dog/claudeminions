@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -21,10 +22,14 @@ HERO = 30                       # courage of those who never run
 FAINT, BRAVE = 8, 14            # squads with less than the first run early, those with as much as the second late
 HARMLESS = 0.03                 # of an enemy killed in a round: whoever does less does nothing
 ROOM = 1.5                      # so many stand around a man, and one more for each point of his size
+MOST_PRESSED = 8                # defence lost to a crowd counts no further
+LEAST = 0.02                    # health that anybody takes in a round
 GIFTS = "fear", "awe", "regeneration", "berserk", "invulnerable", "poisoncloud", "fireshield", "undisciplined"
+STATES = "misty", "lucky"
+STRONG = 20                     # as much of a gift as counts
 HOW = "melee", "lance", "thrown", "shot", "trod"
 AGAINST = "men", "health", "kills", *HOW, "stands", "strikes", "hero", "harmless", "usually stands"      # compared between the two sides too
-BODY = ("nerve", "least nerve", "fearless", "size", "flies", "shoots", "largest", "ethereal", "stands up", "magic", "heat or cold", *GIFTS,
+BODY = ("nerve", "least nerve", "fearless", "size", "flies", "shoots", "largest", "ethereal", "stands up", "magic", "heat or cold", *GIFTS, *STATES,
         "strongest magic")
 HEART = "courage", "least courage", "faint", "brave", "squads"
 LEADERS = "leaders", "leaders' health"
@@ -42,11 +47,20 @@ class Pair(NamedTuple):
 
 
 @lru_cache(None)
-def pair(who: int, whom: int) -> Pair:
-    w = matchups.WEIGHTS
+def pair(who: int, whom: int, crowd: int = 1) -> Pair:
+    """*crowd* is how many stand around the one who is hit: with each more his defence is worse."""
+    w = replace(matchups.WEIGHTS, press=min(MOST_PRESSED, max(1, crowd - 1)))
     blows = sum(a.pace for a in game_tables.kind(who).arsenal if not a.far)
-    does, has = matchups.deals(who, whom), game_tables.kind(whom).endures
-    return Pair(min(has * max(1, blows), does) / has, min(has, does), matchups._blows(who, whom, w.both, w.press))
+    how = matchups._blows(who, whom, w.both, w.press, "wounds" if game_tables.kind(whom).misty else "harm", places=True)
+    melee, lance, thrown, shot, trod = how
+    does = max(LEAST, melee + w.trample * trod + w.charge * lance + w.thrown * thrown + w.shot * shot)
+    has = game_tables.kind(whom).endures
+    return Pair(min(has * max(1, blows), does) / has, min(has, does), how)
+
+
+def crowd(kind: int, his: float, foes: float) -> int:
+    """How many stand around one of these, of *his* side against so many foes."""
+    return round(min(max(1.0, foes / his), ROOM + game_tables.kind(kind).size))
 
 
 @lru_cache(None)
@@ -56,7 +70,7 @@ def body(kind: int) -> tuple[float, ...]:
     nerve = min(HERO, k.morale)
     return (nerve / 10, float(nerve >= HERO), float(k.size), float(bool(k.flies)), float(matchups.shoots(kind)), float(matchups.ETHEREAL in k.flags),
             float(k.stands_up), float(bool(k.magic)), float(bool({matchups.HEAT, matchups.CHILL} & k.flags)),
-            *(float(k.abilities.get(gift, 0) > 0) for gift in GIFTS))
+            *(min(STRONG, max(0, k.abilities.get(gift, 0))) / 10 for gift in GIFTS), *(float(getattr(k, state)) for state in STATES))
 
 
 @lru_cache(None)
@@ -79,12 +93,14 @@ def _against(us: dict[int, float], them: dict[int, float]) -> list[float]:
     for k, n in us.items():
         does = takes = 0.0
         for foe, m in them.items():
-            share, there = m / foes, pair(k, foe)
-            does, takes = does + share * there.kills, takes + share * pair(foe, k).harm
+            share, there = m / foes, pair(k, foe, crowd(foe, foes, men))
+            does, takes = does + share * there.kills, takes + share * pair(foe, k, crowd(k, men, foes)).harm
             how = [a + n * share * b for a, b in zip(how, there.how)]
         kills, harmless = kills + n * does, harmless + n * (does < HARMLESS)
         around = min(foes, ROOM + game_tables.kind(k).size)
-        each.append((game_tables.kind(k).endures / max(0.02, takes) / max(0.5, around), does, n))
+        hurt = max(LEAST, takes) * max(0.5, around)                    # by all who reach him; of that he regrows a share of his health
+        hurt = max(LEAST, hurt - game_tables.kind(k).value(game_tables.REGENERATES) / 100 * game_tables.kind(k).health)
+        each.append((game_tables.kind(k).endures / hurt, does, n))
     stands, strikes, _ = max(each)
     return [log(1 + men), log(1 + sum(n * game_tables.kind(k).endures for k, n in us.items())), log(0.01 + kills / max(1, foes)),
             *(log(0.003 + x / theirs) for x in how), log(0.01 + stands), log(0.01 + strikes), log(1 + 1.5 * stands * strikes), harmless / men,

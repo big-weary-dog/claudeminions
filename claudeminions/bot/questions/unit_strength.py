@@ -49,13 +49,13 @@ def mounted(kind: int) -> float:
 
 
 def army(view, team: list[Commander]) -> float:
-    return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(c.unit.kind) for c in team)
+    return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(fighting_god.stands(view, c)) for c in team)
 
 
 def soldiers(view, team: list[Commander]) -> Counter:
     """Their soldiers by type, riders counted once: an order file lists horses and crews as units of their own, those of the leaders too."""
     heads = Counter(c.unit.kind for c in team if not fighting_god.fights(view, c))
-    return Counter(matchups.dismounted(Counter(c.unit.kind for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
+    return Counter(matchups.dismounted(Counter(fighting_god.stands(view, c) for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
 
 
 def men(view, team: list[Commander], more: Counter = Counter()) -> int:

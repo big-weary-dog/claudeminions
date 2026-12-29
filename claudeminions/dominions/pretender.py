@@ -64,6 +64,8 @@ class Blessing:
     name: str
     needs: dict[str, int] = field(hash=False)       # levels in paths; their sum is the price in bless points
     scales: dict[str, int] = field(hash=False)      # what our scale has to be at least, or at most where it is below zero
+    gives: tuple[tuple[int, int], ...] = ()         # abilities and how much of each, as in a unit type's own list
+    marks: tuple[int, int] = (0, 0)                 # the states it puts them into (as_he_stands.py)
 
     @property
     def awake_only(self) -> bool:
@@ -145,8 +147,16 @@ def blessings() -> dict[str, Blessing]:
                 break
             scale, sign = sides[side]
             scales[scale] = steps * (-sign if scale == "cold" else sign)               # cold is the game's bad side, and above zero here
-        out[name] = Blessing(len(out), name, {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p >= 0 and n > 0}, scales)
+        out[name] = Blessing(len(out), name, {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p >= 0 and n > 0}, scales,
+                             tuple(game_tables._pairs(at + 56)), game_tables._read("2Q", at + 40))
     return out
+
+
+@lru_cache(None)
+def named(numbers: tuple[int, ...]) -> tuple[str, ...]:
+    """The names of blessings that a file gives by number."""
+    names = {b.number: name for name, b in blessings().items()}
+    return tuple(names[n] for n in numbers if n in names)
 
 
 def bless_points(nation: int, form: game_tables.Kind, build: Build) -> int:

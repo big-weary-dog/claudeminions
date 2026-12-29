@@ -4,11 +4,13 @@
     python scripts/learn_fights.py out/a.jsonl out/b.jsonl --write      and writes claudeminions/battles/learned/fights.npz
     python scripts/learn_fights.py out/a.jsonl out/b.jsonl --final      judges the written file on every fifth match-up, which nothing else ever reads
 
-Books come from `random_battles.spar` with the fights of bot_lab/fight_collection.py. Needs torch, which the bot does not: `pip install torch`.
+Books come from `random_battles.spar` with the fights of bot_lab/fight_collection.py. A book called gods*.jsonl holds gods who went alone, a line
+for each fight: {"kind", "items", "spells", "blessings", "health", "troops": {type: how many}, "chiefs": {type: how many}, "won"}. Needs torch, which the bot does not: `pip install torch`.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import multiprocessing
 import os
@@ -26,6 +28,7 @@ from claudeminions.battles import fight_traits, quick_battle  # noqa: E402
 from claudeminions.battles.battle_forecast import KNOWN  # noqa: E402
 from claudeminions.battles.learned_fight import FAR, FILE, LEARNED, LearnedFight  # noqa: E402
 from claudeminions.bot_lab.random_battles import CAPTAIN, Bout, read  # noqa: E402
+from claudeminions.dominions.as_he_stands import as_he_stands  # noqa: E402
 
 FOLDS, NETS, ROUNDS, BATCH = 5, 5, 60, 128
 WIDE, NARROW = 64, 32
@@ -49,8 +52,24 @@ def forces(b: Bout) -> tuple[list[quick_battle.Group], list[quick_battle.Group]]
     return ours, b.sides()[1]
 
 
+def _gods(book: Path, last: bool) -> list[tuple]:
+    """The same for gods who went alone. All fights of one form are held back or none."""
+    rows, forms = [], {}
+    for line in book.read_text("utf-8").splitlines():
+        r = json.loads(line)
+        if held_back(forms.setdefault(r["kind"], len(forms)) * 5) != last:
+            continue
+        him = as_he_stands(r["kind"], r["items"], r["spells"], r["blessings"], health=r["health"])
+        ours = [quick_battle.troops(him, 1, 5)]
+        theirs = [quick_battle.wild(int(k), n) for k, n in r["troops"].items()] + [quick_battle.chief(int(k), n) for k, n in r["chiefs"].items()]
+        rows.append((fight_traits.numbers(ours, theirs, quick_battle.GROUND), float(r["won"]), 1, "any god", KNOWN(ours, theirs, quick_battle.GROUND).win, math.nan))
+    return rows
+
+
 def _fights(book: Path, last: bool) -> list[tuple]:
     """The numbers of each match-up, the share won, how often it was fought, its group, what the taught rules say, and the share of gold that died in wins."""
+    if book.name.startswith("gods"):
+        return _gods(book, last)
     rows, met = [], {}
     for s in read(book):
         if held_back(s.number) == last:
@@ -135,6 +154,13 @@ def judge(name: str, said: np.ndarray, won: np.ndarray, times: np.ndarray, group
                                              for t in range(10) if (tenth == t).any()))
 
 
+def judged(name: str, said: np.ndarray, won: np.ndarray, times: np.ndarray, group: np.ndarray) -> None:
+    """All together, and gods who go alone by themselves."""
+    judge(name, said, won, times, group)
+    if (gods := group == "any god").any():
+        judge("  any god alone", said[gods], won[gods], times[gods], group[gods])
+
+
 def main() -> None:
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("books", type=Path, nargs="+")
@@ -144,9 +170,9 @@ def main() -> None:
     a = ask.parse_args()
     x, won, times, group, rules, dead = fights(a.books, a.final, a.workers)
     print(f"{len(won)} match-ups, {times.sum()} fights")
-    judge("rules, taught", rules, won, times, group)
+    judged("rules, taught", rules, won, times, group)
     if a.final:
-        judge("learned", LEARNED.read(x)[:, 0], won, times, group)
+        judged("learned", LEARNED.read(x)[:, 0], won, times, group)
         return
     fold, said = np.random.default_rng(1).permutation(len(won)) % FOLDS, np.zeros((len(won), 2))
     for f, d in enumerate(learn([(x[fold != f], won[fold != f], times[fold != f], dead[fold != f]) for f in range(FOLDS)], NETS, a.workers)):
@@ -154,7 +180,7 @@ def main() -> None:
         np.savez(trial, **d)
         said[fold == f] = LearnedFight(trial).read(x[fold == f])
         trial.unlink()
-    judge("learned, folds", said[:, 0], won, times, group)
+    judged("learned, folds", said[:, 0], won, times, group)
     some = np.isfinite(dead)
     tenth = np.minimum(9, (said[:, 1] * 10).astype(int))
     print("    gold that dies in a won fight, said -> real  " + "  ".join(f"{10 * t}+: {100 * dead[some & (tenth == t)].mean():.0f} ({(some & (tenth == t)).sum()})"

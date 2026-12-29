@@ -94,6 +94,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 |---|---|
 | `battles/battle_forecast.py` | Who wins, and at what cost? The one entry for forecasts |
 | `battles/learned_fight.py` | The same, learned from thousands of staged fights: who wins, and what a won fight costs |
+| `dominions/as_he_stands.py` | What is somebody like as he stands there, with what he wears, the spells he casts on himself and his blessings? |
 | `battles/fight_traits.py` | What does a fight look like in numbers, each type kept apart? |
 | `battles/matchups.py` | How does one army fare against another? |
 | `battles/quick_battle.py` | The same, played round by round with averages |

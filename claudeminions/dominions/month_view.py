@@ -10,7 +10,7 @@ from pathlib import Path
 from . import order_file as o
 from .constants import CAVE, FOREST
 from .monthly_news import read_news
-from .player_knowledge import companies, enchantments, gods, hall_of_fame, look, scores, treaties
+from .player_knowledge import blessings, companies, enchantments, gods, hall_of_fame, look, scores, treaties
 
 PASS, RIVER, WALL = 1, 2, 4                                 # kinds of border in a map file, as bits
 WARM, COLD = (3, 4, 5), (9, 10, 11)                         # the turns, counted within a year of twelve, that are a degree warmer or colder
@@ -42,7 +42,7 @@ def ways(start: int, near: Callable[[int], list[int]], mine: set[int]) -> dict[i
 @lru_cache(maxsize=16)
 def _shown(data: bytes) -> tuple:
     """What does not change while orders are given. A turn is looked at many times before it ends."""
-    return companies(data), enchantments(data), treaties(data), gods(data), hall_of_fame(data), scores(data)
+    return companies(data), enchantments(data), treaties(data), gods(data), hall_of_fame(data), scores(data), blessings(data)
 
 
 class View:
@@ -61,7 +61,7 @@ class View:
         self.terrain = (terrain or {}) | {n: (terrain or {}).get(n, 0) >> 32 << 32 | r.ground for n, r in self.reports.items() if r.ground is not None}
         self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
         # the scores are month by month, and the rivals' only if the game shows them
-        self.companies, self.enchantments, self.treaties, self.gods, self.fame, self.scores = deepcopy(_shown(data))
+        self.companies, self.enchantments, self.treaties, self.gods, self.fame, self.scores, self.blessings = deepcopy(_shown(data))
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}
         self.mine = set(self.orders.provinces)
         self.silent: set[int] = set()                       # sorts of priests the game has not let preach; from `Match`

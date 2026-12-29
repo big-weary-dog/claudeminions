@@ -47,9 +47,12 @@ MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 2
 AGEING = ((3, 6), (2, 5), (1.6, 4), (1.4, 3), (1.2, 2), (1, 1))     # this many times the age it lives to -> how many times old age counts
 OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
+ITEM_WEAPON, ITEM_ARMOR = 44, 46            # in an item: the weapon or the armour it is
 SLOT_BITS = {"hand": range(1, 9), "missile weapon": range(9, 13), "helmet": range(13, 16), "armor": range(16, 17),
              "boots": range(17, 18), "misc": range(18, 24)}
 DEFAULT_SLOTS = 2 | 4 | 1 << 9 | 1 << 13 | 1 << 16 | 1 << 17 | 1 << 18 | 1 << 19
+CHANGED = 100_000                       # from here on the numbers belong to types that `changed` made
+_CHANGED: list[Kind] = []
 FORGE_BONUS, REBATE, COST_1, COST_2, NO_FORGE_BONUS = 453, 574, 1400, 1401, 1402
 
 
@@ -214,6 +217,39 @@ class Kind:
     flags: frozenset = field(repr=False)
     values: tuple = field(repr=False)
     magic: tuple = ()                           # (path, level) and (mask of paths, chance)
+    base: int = 0                               # the type in the game's table, for one that `changed` made
+    items: tuple[int, ...] = ()                 # what such a one wears
+    fortified: bool = False                     # whether a blessing halves what every weapon does to him
+    misty: bool = False                         # whether every wound takes a single point of health
+    lucky: bool = False                         # whether three deadly blows in four miss
+    quick: bool = False                         # whether he strikes twice where others strike once
+
+    @property
+    def row(self) -> int:
+        """Where the game's table has it."""
+        return _units() + (self.base or self.number) * UNIT
+
+    @cached_property
+    def weapon_rows(self) -> tuple[int, ...]:
+        """The weapons in its hands and of its body, by number. A weapon of its items takes the place of those it was born holding, a bow only that
+        of its own bow."""
+        table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
+        bits = lambda n: _read("Q", table + n * WEAPON + 64)[0]                    # noqa: E731
+        far = lambda n: _read("h", table + n * WEAPON + 56)[0] != 0                 # noqa: E731
+        given = [(item(i).slot, n) for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_WEAPON)[0]) > 0]
+        bow, sword = (any(slot.endswith(sort) for slot, _ in given) for sort in ("missile weapon", "handed weapon"))
+        shield = any(item(i).slot == "shield" for i in self.items)
+        own = [n for n in _read("10h", self.row + WEAPONS_AT) if n > 0]
+        kept = [n for n in own if bits(n) >> 27 & 1 or not (bow if far(n) else sword or shield and bits(n) & 2)]       # a shield leaves no hand for a pike
+        return tuple(kept + [n for _, n in given])
+
+    @cached_property
+    def armour_rows(self) -> tuple[int, ...]:
+        """What it wears, by number. A piece among its items takes the place of its own of that sort."""
+        own = [n for n in _read("5h", self.row + ARMOR_AT) if n > 0]
+        given = [n for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_ARMOR)[0]) > 0]
+        sort = lambda n: _read("h", _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")) + n * ARMOR + ARMOR_BURDEN + 2)[0]       # noqa: E731
+        return tuple([n for n in own if sort(n) not in {sort(g) for g in given}] + given)
 
     def value(self, key: int, default: int = 0) -> int:
         return next((v for k, v in self.values if k == key), default)
@@ -236,20 +272,20 @@ class Kind:
     @property
     def weapons(self) -> list[str]:
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
-        ids = _read("10h", _units() + self.number * UNIT + WEAPONS_AT)
+        ids = self.weapon_rows
         return [name for n in ids if n > 0 and (name := _text(table + n * WEAPON))]
 
     @property
     def armour(self) -> list[str]:
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
-        ids = _read("5h", _units() + self.number * UNIT + ARMOR_AT)
+        ids = self.armour_rows
         return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
 
     @property
     def burden(self) -> int:
         """What its armour weighs it down by."""
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
-        return sum(_read("h", table + n * ARMOR + ARMOR_BURDEN)[0] for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT) if n > 0)
+        return sum(_read("h", table + n * ARMOR + ARMOR_BURDEN)[0] for n in self.armour_rows if n > 0)
 
     @property
     def rides(self) -> Kind | None:
@@ -276,8 +312,8 @@ class Kind:
         of the armour's own; magic makes it a point lighter. Shields and helmets do not count, and what never tires feels only half."""
         if self.value(UNHAMPERED):
             return 0
-        table, at, total = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), _units() + self.number * UNIT, 0
-        for row in (table + n * ARMOR for n in _read("5h", at + ARMOR_AT) if n > 0):
+        table, at, total = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), self.row, 0
+        for row in (table + n * ARMOR for n in self.armour_rows if n > 0):
             weight, sort = _read("2h", row + ARMOR_BURDEN)
             special = dict(zip(_read("4i", row + 72), _read("4i", row + 88)))
             if sort in (5, 9):                                              # as in SLOTS
@@ -345,9 +381,9 @@ class Kind:
         """Resources it takes to equip one, with mount and crew. Gear is dearer for the big and cheaper for the small: measured by
         hosting, a size 6 giant pays double and a size 2 dog two thirds."""
         weapon, armour = _start(WEAPON, (1, "Spear"), (2, "Pike")), _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
-        at = _units() + self.number * UNIT
-        gear = sum(_read("h", weapon + n * WEAPON + WEAPON_ARMS)[0] for n in _read("10h", at + WEAPONS_AT) if n > 0) \
-            + sum(_read("h", armour + n * ARMOR + ARMOR_ARMS)[0] for n in _read("5h", at + ARMOR_AT) if n > 0)
+        at = self.row
+        gear = sum(_read("h", weapon + n * WEAPON + WEAPON_ARMS)[0] for n in self.weapon_rows if n > 0) \
+            + sum(_read("h", armour + n * ARMOR + ARMOR_ARMS)[0] for n in self.armour_rows if n > 0)
         mount = self.value(MOUNT)
         fit = (self.abilities.get("ressize") or self.size) / 3
         return max(1, int(self.resources + gear * fit) + (kind(mount).arms if mount > 0 and mount != self.number else 0) + sum(k.arms for k in self.crew))
@@ -360,7 +396,7 @@ class Kind:
         average. An ordinary soldier takes 9. The game goes by how dear one is for its kind, so a 7 gold slave takes 3
         and a 15 gold guard 20, while a giant is dear anyway and takes 17.
         """
-        base = _read("i", _units() + self.number * UNIT + 868)[0]
+        base = _read("i", self.row + 868)[0]
         if 0 < base < 1000:
             cost = float(base)
         else:
@@ -376,7 +412,7 @@ class Kind:
     def cover(self) -> tuple[float, int]:
         """How well its armour covers it on average, and what its shield adds to not being hit."""
         table, body, head, shield = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), 0.0, 0, 0
-        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+        for n in self.armour_rows:
             if n > 0:
                 sort, *row = _read("16h", table + n * ARMOR + 36)       # body: chest, then arms and legs with a number before each
                 if sort == 2:
@@ -393,7 +429,7 @@ class Kind:
         """How well each place of the body is covered, hide and armour together, without the shield. The game's table says for every helmet,
         cuirass, pelt or barding which places it covers; how often a blow meets each is in battle-rules.md."""
         table, worn, skin = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield")), dict.fromkeys(BODY_PLACES, 0), self.protection
-        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+        for n in self.armour_rows:
             row = _read("12h", table + n * ARMOR + 36) if n > 0 else ()
             for sort, solid in zip(row[::2], row[1::2]):
                 for place, number in BODY_PLACES.items():
@@ -405,9 +441,9 @@ class Kind:
     def tiring(self) -> int:
         """What a round of its blows tires it: its own encumbrance and that of its armour, and a point for every weapon wielded beside the first.
         What has none of its own never tires."""
-        own = _read("h", _units() + self.number * UNIT + OWN_BURDEN)[0]
+        own = _read("h", self.row + OWN_BURDEN)[0]
         weapon, wielded = _start(WEAPON, (1, "Spear"), (2, "Pike")), 0
-        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+        for n in self.weapon_rows:
             if n > 0:
                 far, bits = _read("h", weapon + n * WEAPON + 56)[0], _read("Q", weapon + n * WEAPON + 64)[0]
                 wielded += far == 0 and not bits >> 27 & 1
@@ -417,14 +453,14 @@ class Kind:
     def guard(self) -> int:
         """The armour of its shield, which counts only for a blow that lands on the shield."""
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
-        rows = [_read("2h", table + n * ARMOR + 36) for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT) if n > 0]
+        rows = [_read("2h", table + n * ARMOR + 36) for n in self.armour_rows if n > 0]
         return max((solid for sort, solid in rows if sort == 5), default=0)
 
     @property
     def blows(self) -> tuple[int, int]:
         """Damage of all its strikes together, and of its best shot."""
         table, strikes, shot = _start(WEAPON, (1, "Spear"), (2, "Pike")), 0, 0
-        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+        for n in self.weapon_rows:
             if n > 0:
                 row = _read("11h", table + n * WEAPON + 36)
                 if row[10] > 0:                                         # it has a range
@@ -437,7 +473,7 @@ class Kind:
     def arsenal(self) -> tuple[Arm, ...]:
         """Each weapon it carries, with what it does in these hands."""
         table, out, held = _start(WEAPON, (1, "Spear"), (2, "Pike")), [], []
-        for n in _read("10h", _units() + self.number * UNIT + WEAPONS_AT):
+        for n in self.weapon_rows:
             if n > 0:
                 at = table + n * WEAPON
                 row = _read("15h", at + 36)
@@ -454,6 +490,8 @@ class Kind:
         if sum(held) > 1:                                               # two weapons get in each other's way, by how long they are
             hinder = max(0, sum(a.length for a, h in zip(out, held) if h) - self.abilities.get("ambidextrous", 0))
             out = [replace(a, attack=a.attack - hinder) if h else a for a, h in zip(out, held)]
+        if self.quick:
+            out = [replace(a, pace=2 * a.pace) if not a.far and not a.once else a for a in out]
         return tuple(out)
 
     @cached_property
@@ -461,7 +499,7 @@ class Kind:
         """Its defence with everything it wears and holds, but not what a shield stops."""
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
         worn = 0
-        for n in _read("5h", _units() + self.number * UNIT + ARMOR_AT):
+        for n in self.armour_rows:
             if n > 0:
                 row = _read("14h", table + n * ARMOR + 36)
                 worn += 0 if row[0] == 5 else row[13]
@@ -560,6 +598,8 @@ class Kind:
 
 @lru_cache(None)
 def kind(number: int) -> Kind:
+    if number >= CHANGED:
+        return _CHANGED[number - CHANGED]
     at = _units() + number * UNIT
     name = _text(at)
     if not 0 < number < 9000 or not name or name == "end":
@@ -570,6 +610,14 @@ def kind(number: int) -> Kind:
                 _read("h", at + 862)[0], _read("h", at + 864)[0], _read("i", at + 868)[0] % 1000,
                 frozenset(r * 16 + b for r in range(6) for b in range(16) if rows[r] >> b & 1),
                 tuple(_pairs(at + 64)), tuple(_magic().get(number, ())))
+
+
+@lru_cache(None)
+def changed(number: int, items: tuple[int, ...] = (), **now) -> int:
+    """The number of a type that is this one as it stands there: with these items, and with other values such as health or protection. It works
+    wherever a type's number does, so nobody else has to know. The same change gives the same number."""
+    _CHANGED.append(replace(kind(number), number=CHANGED + len(_CHANGED), base=kind(number).base or number, items=kind(number).items + items, **now))
+    return _CHANGED[-1].number
 
 
 @lru_cache(1)
@@ -756,9 +804,13 @@ class Item:
 ITEM_GEMS = {1: 5, 2: 10, 3: 15, 4: 25, 5: 40, 6: 60, 7: 80, 8: 100, 9: 120}
 
 
+def _items() -> int:
+    return _start(ITEM, (1, "Fire Sword"), (2, "Ice Sword"), (49, "Fire Brand"))
+
+
 @lru_cache(None)
 def item(number: int) -> Item:
-    at = _start(ITEM, (1, "Fire Sword"), (2, "Ice Sword"), (49, "Fire Brand")) + number * ITEM
+    at = _items() + number * ITEM
     name = _text(at)
     if number <= 0 or not name or name == "end":
         raise DataError(f"There is no item {number}.")

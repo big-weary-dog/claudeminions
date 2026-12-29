@@ -720,14 +720,14 @@ So it is right on average and too often wrong for a single pair, as today's fore
 
 ### A forecast learned from staged fights
 
-`battles/learned_fight.py` is taught with 35,585 match-ups that the game fought. An earlier teaching, with 23,569, was judged once on 5,882 more that nothing had learned from:
+`battles/learned_fight.py` is taught with 37,489 match-ups that the game fought, 1,904 of them of [lone gods](#any-god-not-a-list-of-gods), and was judged on 9,347 more that nothing had learned from, 447 of them of lone gods:
 
 | | log loss | typical miss, in points | says 90% or more, wins | says 50 to 59%, wins |
 |---|---|---|---|---|
-| `taught` | 0.530 | 24.3 | 90% | 52% |
-| `learned` | 0.382 | 16.3 | 96% | 53% |
+| `taught` | 0.529 | 24.3 | 90% | 50% |
+| `learned` | 0.371 | 16.0 | 96% | 54% |
 
-Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
+Where `taught` said less than 10%, 14% were won, where `learned` did, 3%.
 
 - **What it has never seen it gets wrong, although all tests on the stage look good.** Taught with random armies, it said 76% for 1,014 attacks of Caelum in recorded games, and 90% were won. 88% of those armies were nearly all flyers, often with mammoths, and of 7,378 staged ones only 541 were, 21 of them with tramplers. The stage itself is right: 1,013 of these attacks, fought again there, won 87%, and 90% in the game.
 - **Armies of a kind have to be staged on purpose.** Armies that share an ability closed about a third of the gap (80%), armies drawn from one nation's soldiers no more of it. What closed most of the rest were armies that the bot had built, in other numbers, against random garrisons (`fight_collection.built`): random mixtures are seldom that well balanced. In games kept apart from this it said 85% for Caelum, and refought on the stage 90% were won (log loss 0.206, `taught` 0.274).
@@ -748,6 +748,25 @@ Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
 Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a game instead of 205.
 
 **Said against won**, attacks promised 70% or more in months 11 and 12: Caelum 95% and 97%, the others 93% and 94%. Before it heard of dominion and of garrison mages, it said 93% for the others and 86% were won. From 50 to 95% it is now a little too careful: the others won 74% of what it calls 50 to 70% (said 62).
+
+### Any god, not a list of gods
+
+The forecast is told what a unit is like where it stands, not its name (`dominions/as_he_stands.py`): its type, what it wears, its health, the spells it casts on itself and its blessings. All 93 blessings are in the game's table as abilities with amounts and as marks for states, and spells share these marks.
+What a mark does stands in the game's help: Stoneskin gives 10 points of natural protection up to 15, Ironskin 13 up to 20, Barkskin 7 up to 10.
+
+2,351 fights were staged with 193 forms of gods, their paths, blessings, arms and spells all drawn by lot, each alone against a garrison as they come. Judged on **forms that the net had never seen**, by the Brier score (always saying the average: 0.237):
+
+| | Brier | said | won |
+|---|---|---|---|
+| no god in the teaching | 0.144 | 37% | 39% |
+| gods in the teaching | 0.128 | 37% | 39% |
+| and a weaker shape goes on in the stronger, fear and awe count by their strength | 0.113 | 39% | 39% |
+
+- **A frail wise man may be a dragon.** When the shape with less health dies, he goes on in the other: Great Sages with 10 points of health won 85 of 100 fights, and the forecast said 6.
+- **A crowd lowers a lone giant's defence, and bare arms are found under a good cuirass.** Both are in the traits now. Ordinary fights are judged as well as before: log loss 0.365 with the old traits and with the new, on the same folds.
+- **Said against won, lone gods of forms never taught** (fights): 0 to 9 said, 3% won (202); 10s, 8 (39); 20s, 26 (35); 30s, 32 (22); 40s, 43 (23); 50s, 60 (15); 60s, 56 (18); 70s, 81 (21); 80s, 70 (20); 90 and up, 90 (52). So a promise of 90% is kept, one of 80% perhaps not quite.
+- **Our own blessings stand in the turn file**, before the god's name in the list of gods, not in his record in the order file. Seen in three games over four months.
+- **Still wrong:** the gods "of the Underworld" and the beasts Ghost Moose and Great Stag win more than it says, Ghost King, Bitch Queen and Bolon-ti-ku less. 8 to 19 fights each, causes not found. Mirror Image and blessings of weapons change nothing in the forecast.
 
 ### An awake god belongs in the attack plan first
 
