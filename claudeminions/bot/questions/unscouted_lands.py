@@ -2,8 +2,8 @@
 
 Independent garrisons differ a lot, in number and in kind. The chance to win such a land is the average of the chances against all that could
 stand there, which is not the chance against the average one: the surer we are of beating the average, the more the strong ones pull it down.
-unseen.json holds 12 garrisons as recorded games met them, chosen so that their average is that of thousands, and says where
-they came from. Terrain is left out: no record says where each was met.
+unscouted_lands.json holds 24 garrisons, chosen so that armies fare against them on average as against thousands, and says where
+they came from. Terrain is left out.
 """
 from __future__ import annotations
 

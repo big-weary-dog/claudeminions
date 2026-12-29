@@ -92,7 +92,7 @@ def sizes(k: Known) -> tuple[tuple[float, float], ...]:
 
     Close to the lowest and the highest only a lucky rounding would have given the reports we got. Leaving that out, as `garrisons.between` does,
     puts the middle too low, and the more so the more reports there are."""
-    middle, spread = usual(k.names), WITHIN if k.names else garrisons.SPREAD
+    middle, spread = usual(k.names) if k.names or k.looks else garrisons.USUAL, WITHIN if k.names else garrisons.SPREAD
     if k.looks and k.high - k.low < 0.5:
         return (((k.low + k.high) / 2, 1.0),)
     low, high = (k.low, k.high) if k.looks else (middle * math.exp(-3 * spread), middle * math.exp(3 * spread))
@@ -133,13 +133,19 @@ def usual(names: tuple[str, ...]) -> float:
 
 
 def makeups(names: tuple[str, ...]) -> tuple[Garrison, ...]:
-    """Garrisons with these two names as recorded fights met them, all equally likely. Without a name: the twelve of questions/unscouted_lands.py."""
+    """Garrisons with these two names as recorded fights met them, all equally likely. Those of whom a scout could name nobody are few and small."""
     if met := _met(names):
         return met
     if not names:
-        return tuple(Garrison(tuple((k, chiefs.count(k)) for k in sorted(set(chiefs))), troops) for chiefs, troops in unscouted_lands.garrisons())
+        return anybody()
     kinds = [k for n in names if (k := _numbers().get(n))]
     return (Garrison(((unit_strength.LEADER, 2),), tuple(zip(kinds, (FIRST, 1 - FIRST) if len(kinds) > 1 else (1.0,)))),)
+
+
+@lru_cache(None)
+def anybody() -> tuple[Garrison, ...]:
+    """Those of questions/unscouted_lands.py, for a land where nobody has looked."""
+    return tuple(Garrison(tuple((k, chiefs.count(k)) for k in sorted(set(chiefs))), troops) for chiefs, troops in unscouted_lands.garrisons())
 
 
 @lru_cache(None)
@@ -179,7 +185,7 @@ def possible(k: Known, parts: int = PARTS) -> tuple[Garrison, ...]:
         chiefs = tuple(x for x in k.counted if x[0] in heads and x[1] <= 6)     # more than six of a type are troops
         return (Garrison(chiefs, tuple(x for x in k.counted if x not in chiefs) or k.counted),)
     if not k.looks and not k.names:
-        return makeups(())                                                  # nobody looked: they stand for all as they are
+        return anybody()                                                    # they stand for all as they are
     many, looks = few(sizes(k), parts), makeups(k.names)
     return tuple(sized(looks[i * len(looks) // parts], many[(i * STRIDE + 3) % parts]) for i in range(parts))
 

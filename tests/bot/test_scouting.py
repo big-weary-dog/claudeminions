@@ -35,3 +35,12 @@ def test_types_that_were_never_met_together_make_equal_parts():
 def test_nothing_is_said_of_soldiers_where_only_a_mage_was_named():
     mage = next(k.number for k in game_tables.kinds() if k.mage)
     assert scouting.shares((mage,)) == {}
+
+
+def test_a_land_nobody_looked_at_is_not_one_where_scouts_could_name_nobody():
+    """The second kind are a few rare small garrisons, and the bot once took every unscouted land for one of them."""
+    nobody_looked = scouting.possible(scouting.Known())
+    assert nobody_looked == scouting.anybody()
+    assert 50 < sum(g.units for g in nobody_looked) / len(nobody_looked) < 80
+    middle = sum(x * chance for x, chance in scouting.sizes(scouting.Known()))
+    assert 45 < middle < 80
