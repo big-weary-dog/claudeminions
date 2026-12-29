@@ -165,16 +165,21 @@ const SIDES = ["attacker", "defender"];
 const enemies = (b) => b.sides.attacker.nation === game().nation ? SIDES : [...SIDES].reverse();       // our side first
 const sideName = (b, side) => nation(b.sides[side].nation);
 const add = (list, value) => list.reduce((n, x) => n + (value(x) || 0), 0);
+const beside = (t) => t.rider_of !== null;                           // a mount or crew, which goes with its rider
 const typeName = (t) => t.commander || t.name;
-const typeNote = (t) => t.commander ? t.name : t.guard ? "province defence" : t.beside ? "mount or crew" : t.start ? "" : "came in the battle, or a leader without a name in the log";
+const typeNote = (t) => t.commander ? t.name : t.guard ? `${t.guard < t.start ? `${t.guard} of them ` : ""}province defence` : beside(t) ? "mount or crew" : t.start ? "" : "came in the battle, or a leader without a name in the log";
 const face = (t, act) => t.kind ? h("button", { class: "troop tiny", title: t.name, onclick: act }, h("span", { class: "pic" }, picture(t.kind))) : "";
 const outcome = (b) => b.winner === null ? "Nobody won" : `${nation(b.winner)} won`;
 const battleLand = (b) => b.land ? place(b.land) : "A place the log does not name";
 const HOW = { missiles: "arrows and other missiles", "": "not known how" };
+const byWhom = (b, d) => d.by !== null ? typeName(b.types[d.by]) : HOW[d.how] ?? d.how;
+const sum = (rows, key) => rows.some((d) => d[key] !== null) || !rows.length ? add(rows, (d) => d[key]) : null;       // nothing when nobody knows
+const column = (b, title, key, value = (x) => x[key]) => ({ title: b.sure[key] ? title : `${title}, about`, number: 1, value, show: (x) => value(x) === null ? "?" : h("span", { class: value(x) ? "" : "none" }, number(value(x))) });
+const measured = (b) => b.deeds.some((d) => d.damage !== null);
 
 function numbers(b, side) {                                         // of one army: went in, died, fled, killed. Riders count once
-  const own = b.types.filter((t) => t.side === side), men = own.filter((t) => !t.beside), ids = new Set(own.map((t) => t.id));
-  const foes = new Set(b.types.filter((t) => t.side !== side && !t.beside).map((t) => t.id));
+  const own = b.types.filter((t) => t.side === side), men = own.filter((t) => !beside(t)), ids = new Set(own.map((t) => t.id));
+  const foes = new Set(b.types.filter((t) => t.side !== side && !beside(t)).map((t) => t.id));
   return { start: add(men, (t) => t.start), died: add(men, (t) => t.died), fled: add(men, (t) => t.fled), kills: add(b.deeds.filter((d) => ids.has(d.by) && foes.has(d.to)), (d) => d.kills) };
 }
 function score(b) {
@@ -184,25 +189,45 @@ function score(b) {
 }
 const inShort = (b) => h("div", {}, h("p", {}, h("b", {}, outcome(b)), ` after ${b.rounds} rounds`), score(b), h("button", { class: "open", onclick: () => go({ battle: now.battles.indexOf(b) + 1, show: 0, card: 0 }) }, "See the battle"));
 
-function most(b, rows, who, few = 2) {                             // "Militia 8, Archer 3": the first few with the most kills
-  const sum = new Map();
-  for (const d of rows) if (d.kills) sum.set(d[who], (sum.get(d[who]) || 0) + d.kills);
-  const all = [...sum].sort((x, y) => y[1] - x[1]);
-  return all.slice(0, few).map(([id, n]) => `${id === null ? "not known" : typeName(b.types[id])} ${n}`).join(", ") + (all.length > few ? ` and ${all.length - few} more` : "");
+function most(b, rows, few = 2) {                                  // "Militia 8, Archer 3": the first few with the most kills
+  const by = new Map();
+  for (const d of rows) if (d.kills) by.set(byWhom(b, d), (by.get(byWhom(b, d)) || 0) + d.kills);
+  const all = [...by].sort((x, y) => y[1] - x[1]);
+  return all.slice(0, few).map(([name, n]) => `${name} ${n}`).join(", ") + (all.length > few ? ` and ${all.length - few} more` : "");
 }
 const orders = (s) => `${s.order === "none" ? "No orders" : big(s.order)}${s.target !== "none" ? `, ${s.target}` : ""}`;
 
 function army(b, side) {
-  const rows = b.types.filter((t) => t.side === side && (t.start || t.died || b.deeds.some((d) => d.by === t.id && d.kills))).map((t) => ({ t, k: t.kind ? card(t.kind, Boolean(t.commander)) : {}, kills: add(b.deeds.filter((d) => d.by === t.id), (d) => d.kills),
+  const rows = b.types.filter((t) => t.side === side && (t.start || t.died || b.deeds.some((d) => d.by === t.id && d.kills))).map((t) => ({ t, k: t.kind ? card(t.kind, Boolean(t.commander)) : {}, did: b.deeds.filter((d) => d.by === t.id),
     by: b.deeds.filter((d) => d.to === t.id), told: [...new Set(b.squads.filter((s) => s.chief === t.id || s.men.some(([id]) => id === t.id)).map((s) => orders(s)))], go: () => go({ card: `fight.${t.id}` }) }));
-  rows.sort((x, y) => Boolean(x.t.commander) - Boolean(y.t.commander) || x.t.beside - y.t.beside || y.t.start - x.t.start);
+  rows.sort((x, y) => Boolean(x.t.commander) - Boolean(y.t.commander) || beside(x.t) - beside(y.t) || y.t.start - x.t.start);
   const stat = (title, key) => ({ title, number: 1, value: (x) => x.k[key] });
   return h("section", { class: "army" }, h("h3", {}, h("span", {}, sideName(b, side), " ", h("small", {}, side))), table([
     { title: "Who", value: (x) => rows.indexOf(x), show: (x) => h("span", { class: "who-is" }, face(x.t), h("span", {}, typeName(x.t), typeNote(x.t) && h("small", {}, typeNote(x.t)))) },
     { title: "Went in", number: 1, value: (x) => x.t.start, show: (x) => x.t.start || "" }, { title: "Died", number: 1, value: (x) => x.t.died, show: (x) => h("span", { class: x.t.died ? "out" : "none" }, x.t.died) },
-    { title: "Fled", number: 1, value: (x) => x.t.fled, show: (x) => h("span", { class: x.t.fled ? "" : "none" }, x.t.fled) }, { title: "Killed", number: 1, value: (x) => x.kills, show: (x) => h("span", { class: x.kills ? "in" : "none" }, x.kills) },
-    { title: "Died to", value: (x) => most(b, x.by, "by") }, stat("Health", "health"), stat("Prot.", "protection"), stat("Att.", "attack"), stat("Def.", "defence"),
-    { title: "Weapons", value: (x) => (x.k.weapons || []).map((w) => w.name).join(", ") }, { title: "Orders", value: (x) => x.told.join("; "), show: (x) => x.told.map((o) => h("div", {}, o)) }], rows));
+    { title: "Fled", number: 1, value: (x) => x.t.fled, show: (x) => h("span", { class: x.t.fled ? "" : "none" }, x.t.fled) }, column(b, "Killed", "kills", (x) => sum(x.did, "kills")),
+    measured(b) && column(b, "Damage done", "damage", (x) => sum(x.did, "damage")), measured(b) && column(b, "Damage taken", "damage", (x) => sum(x.by, "damage")), { title: "Died to", value: (x) => most(b, x.by) }, stat("Health", "health"), stat("Prot.", "protection"), stat("Att.", "attack"), stat("Def.", "defence"),
+    { title: "Weapons", value: (x) => (x.k.weapons || []).map((w) => w.name).join(", ") }, { title: "Orders", value: (x) => x.told.join("; "), show: (x) => x.told.map((o) => h("div", {}, o)) }].filter(Boolean), rows));
+}
+function against(b, side) {                                         // type against type: the damage, and how many it killed
+  const what = measured(b) ? "damage" : "kills", hurt = b.deeds.filter((d) => d.by !== null && b.types[d.by].side === side && b.types[d.to].side !== side && (d[what] || d.kills));
+  const order = (key) => [...new Set(hurt.map((d) => d[key]))].map((id) => ({ t: b.types[id], n: sum(hurt.filter((d) => d[key] === id), what) })).sort((x, y) => y.n - x.n).map((x) => x.t);
+  const foes = order("to");
+  if (!hurt.length) return "";
+  return h("section", { class: "army" }, h("h4", {}, `What ${sideName(b, side)} did`), table([{ title: "Who", value: (x) => typeName(x.t), show: (x) => h("span", { class: "who-is" }, face(x.t), typeName(x.t)) },
+    ...foes.map((f) => { const to = (x, key) => sum(x.did.filter((d) => d.to === f.id), key);
+      return { title: typeName(f), number: 1, value: (x) => to(x, what), show: (x) => { const n = to(x, what), dead = to(x, "kills"); return !n && !dead ? "" : what === "kills" ? n : [number(n), dead ? h("small", { class: "in" }, ` ${dead} killed`) : ""]; } }; })],
+    order("by").map((t) => ({ t, did: hurt.filter((d) => d.by === t.id), go: () => go({ card: `fight.${t.id}` }) })), 1));
+}
+function spells(b, casts, who = true) {                             // each spell of each caster, and what it did
+  const by = new Map();
+  for (const c of casts) by.set(`${c.by} ${c.spell}`, [...(by.get(`${c.by} ${c.spell}`) || []), c]);
+  const rows = [...by.values()].map((all) => ({ all, t: b.types[all[0].by], hit: all.some((c) => c.targets?.length) || all[0].effect === "damage", go: who ? () => go({ card: `fight.${all[0].by}` }) : undefined }));
+  const told = casts.some((c) => c.targets), all = (x, key) => x.hit ? add(x.all, (c) => add(c.targets || [], (t) => t[key])) : -1;
+  const did = (title, key) => ({ title, number: 1, value: (x) => all(x, key), show: (x) => x.hit ? number(all(x, key)) : "" });
+  return table([who && { title: "Who", value: (x) => typeName(x.t), show: (x) => h("span", { class: "who-is" }, face(x.t), h("span", {}, typeName(x.t), h("small", {}, sideName(b, x.t.side)))) },
+    { title: "Spell", value: (x) => x.all[0].spell, show: (x) => h("span", { class: "who-is" }, h("span", {}, x.all[0].spell, h("small", {}, x.all[0].effect))) }, { title: "Cast", number: 1, value: (x) => x.all.length },
+    { title: "In rounds", value: (x) => [...new Set(x.all.map((c) => c.round))].join(", ") }, ...(told ? [did("Hits", "count"), did("Resisted", "resisted"), did("Damage", "damage"), did("Killed", "kills")] : [])].filter(Boolean), rows, who ? 2 : 1);
 }
 
 function field(b) {                                                 // the field from above, as both armies were told to stand
@@ -225,10 +250,11 @@ function lineup(b, side) {
 }
 function rounds(b) {
   const names = (list, side) => list.filter(([id]) => b.types[id].side === side).map(([id, n]) => `${n} ${typeName(b.types[id])}`).join(", "), sides = enemies(b), count = (r, side) => add(r.died.filter(([id]) => b.types[id].side === side), (d) => d[1]);
-  const left = (r, side) => r.health[SIDES.indexOf(side)], cast = (r) => r.casts.map(([id, spell, n]) => `${typeName(b.types[id])}: ${spell}${n > 1 ? ` ×${n}` : ""}`);
+  const left = (r, side) => r.health[SIDES.indexOf(side)], broke = (r) => r.broke.map(([name, n]) => `${n} ${name}`).join(", ");
+  const cast = (r) => { const by = new Map(); for (const c of b.casts) if (c.round === r.round) { const what = `${typeName(b.types[c.by])}: ${c.spell}`; by.set(what, (by.get(what) || 0) + 1); } return [...by].map(([what, n]) => n > 1 ? `${what} ×${n}` : what); };
   return h("div", { class: "scroll" }, h("table", { class: "by-round" }, h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Round"), sides.map((s) => [h("th", { class: "n", title: "Hit points of the whole army when the round begins" }, `${sideName(b, s)}: health`), h("th", {}, "Died")]), h("th", {}, "Spells"), h("th", { title: "Of which types a squad lost its courage" }, "Squads that broke"))),
-    h("tbody", {}, b.by_round.filter((r) => r.died.length || r.casts.length || r.broke.length || r.routed.length || r.round < 2).map((r) => h("tr", {}, h("td", { class: "n" }, r.round), sides.map((s) => [h("td", { class: "n" }, left(r, s) === null ? "" : number(left(r, s))), h("td", {}, count(r, s) ? [r.died.filter(([id]) => b.types[id].side === s).length > 1 ? h("b", { class: "out" }, `${count(r, s)}: `) : "", names(r.died, s)] : "")]),
-      h("td", {}, cast(r).map((c) => h("div", {}, c))), h("td", {}, names(r.broke, sides[0]), r.broke.length ? " " : "", names(r.broke, sides[1]), r.routed.map((s) => h("div", { class: "out" }, `${b.sides[s] ? sideName(b, s) : s} fled the field`))))))));
+    h("tbody", {}, b.by_round.filter((r) => r.died.length || cast(r).length || r.broke.length || r.routed.length || r.round < 2).map((r) => h("tr", {}, h("td", { class: "n" }, r.round), sides.map((s) => [h("td", { class: "n" }, left(r, s) === null ? "" : number(left(r, s))), h("td", {}, count(r, s) ? [r.died.filter(([id]) => b.types[id].side === s).length > 1 ? h("b", { class: "out" }, `${count(r, s)}: `) : "", names(r.died, s)] : "")]),
+      h("td", {}, cast(r).map((c) => h("div", {}, c))), h("td", {}, broke(r), r.routed.map((s) => h("div", { class: "out" }, `${b.sides[s] ? sideName(b, s) : s} fled the field`))))))));
 }
 let staged = "";                                                    // the battle that stands on the stage: it keeps its place while the page is drawn again
 function replay(b) {
@@ -247,21 +273,22 @@ function replay(b) {
   return box;
 }
 function fight(b) {
-  return [score(b), replay(b), enemies(b).map((side) => army(b, side)), h("p", { class: "quiet" }, "Click a row to see whom they fought. “Died to” is what the game's log says of the last blow before each death."),
+  return [score(b), replay(b), enemies(b).map((side) => army(b, side)), h("p", { class: "quiet" }, `Click a row to see whom they fought and with what.${measured(b) ? "" : " Nobody recorded the blows of this battle: hits and damage are not known, and who killed whom only nearly."}`),
+    h("h3", {}, measured(b) ? "Damage by type" : "Kills by type"), enemies(b).map((side) => against(b, side)), b.casts.length ? [h("h3", {}, "Spells"), spells(b, b.casts)] : "",
     h("h3", {}, "How they stood"), field(b), h("div", { class: "columns lineup" }, enemies(b).map((side) => lineup(b, side))), h("h3", {}, "Round by round"), rounds(b)];
 }
 function deeds(b, t) {                                              // what one type did to each other, and they to it
-  const all = b.deeds.filter((d) => d.blows || d.kills), told = (key) => all.some((d) => d[key] !== null);
+  const all = b.deeds.filter((d) => d.blows || d.hits || d.kills), told = (key) => all.some((d) => d[key] !== null);
   const list = (rows, other) => {
-    const n = (title, key) => told(key) && { title, number: 1, value: (d) => d[key], show: (d) => d[key] ?? "?" };
-    return rows.length ? table([{ title: other === "to" ? "Whom" : "Who", value: (d) => d[other] === null ? "Not known" : typeName(b.types[d[other]]), show: (d) => { const o = b.types[d[other]]; return o ? h("span", { class: "who-is" }, face(o), h("span", {}, typeName(o), o.side === t.side ? h("small", {}, "own side") : "")) : "Not known"; } },
-      { title: "With", value: (d) => HOW[d.how] ?? d.how }, n("Blows or shots", "blows"), n("Hits", "hits"), n("Damage", "damage"), { title: "Killed", number: 1, value: (d) => d.kills }].filter(Boolean), rows.map((d) => ({ ...d, go: d[other] === null ? undefined : () => go({ card: `fight.${d[other]}` }) })), 2 + (told("blows") ? 1 : 0) + (told("hits") ? 1 : 0) + (told("damage") ? 1 : 0)) : h("p", { class: "quiet" }, "Nothing that the log tells.");
+    const n = (title, key) => told(key) && { ...column(b, title, key), show: (d) => d[key] ?? (d.means === "melee" || d.means === "shot" ? "?" : "") };
+    return rows.length ? table([{ title: other === "to" ? "Whom" : "Who", value: (d) => d[other] === null ? "Nobody" : typeName(b.types[d[other]]), show: (d) => { const o = b.types[d[other]]; return o ? h("span", { class: "who-is" }, face(o), h("span", {}, typeName(o), o.side === t.side ? h("small", {}, "own side") : "")) : d.how ? "Nobody" : "Not known"; } },
+      { title: "With", value: (d) => d.how === "" && d.by !== null ? "a weapon the game does not name" : HOW[d.how] ?? d.how }, n("Blows or shots", "blows"), n("Hits", "hits"), n("Damage", "damage"), column(b, "Killed", "kills")].filter(Boolean), rows.map((d) => ({ ...d, go: d[other] === null ? undefined : () => go({ card: `fight.${d[other]}` }) })), 2 + (told("blows") ? 1 : 0) + (told("hits") ? 1 : 0) + (told("damage") ? 1 : 0)) : h("p", { class: "quiet" }, "Nothing that the log tells.");
   };
-  const did = all.filter((d) => d.by === t.id), took = all.filter((d) => d.to === t.id);
+  const did = all.filter((d) => d.by === t.id), took = all.filter((d) => d.to === t.id), cast = b.casts.filter((c) => c.by === t.id);
   return [heading(typeName(t), `${typeNote(t) ? `${big(typeNote(t))} · ` : ""}${sideName(b, t.side)}`, "card"),
     h("div", { class: "score" }, h("div", { class: "counts" }, [[t.start, "went in"], [t.died, "died"], [t.fled, "fled"], [add(did, (d) => d.kills), "killed"]].map(([n, word]) => h("div", {}, h("b", {}, n), h("span", {}, word))))),
     t.kind ? h("button", { class: "open", onclick: () => go({ card: `kind.${t.kind}${t.commander ? "c" : ""}` }) }, "Weapons, armour and abilities") : "",
-    h("h3", {}, "What they did"), list(did, "to"), h("h3", {}, "What was done to them"), list(took, "by")];
+    h("h3", {}, "What they did"), list(did, "to"), cast.length ? [h("h3", {}, "Their spells"), spells(b, cast, false)] : "", h("h3", {}, "What was done to them"), list(took, "by")];
 }
 
 // cards

@@ -47,12 +47,12 @@ def _kinds(data, found: set[tuple[int, bool]]) -> None:
     found |= {(row[0], part == "commanders") for now in lands if "raise" in now for part in ("commanders", "troops") for row in now["raise"][part]}
     found |= {(row["kind"], row["what"] == "commanders") for row in data["gold"]["spent"] if "kind" in row}
     for b in data["battles"]:
-        found |= {(t["kind"], bool(t["commander"])) for t in b["types"]}
+        found |= {(t["kind"], bool(t["commander"])) for t in b["types"] if t["kind"]}
 
 
 def _in_short(b: dict) -> dict:
     """A battle's line in the list of all battles. Mounts and crews count with their riders."""
-    many = {side: [sum(t[what] for t in b["types"] if t["side"] == side and not t["beside"]) for what in ("start", "died")] for side in b["sides"]}
+    many = {side: [sum(t[what] for t in b["types"] if t["side"] == side and t["rider_of"] is None) for what in ("start", "died")] for side in b["sides"]}
     return {"land": b["land"], "winner": b["winner"], "sides": {side: {**who, "men": many[side][0], "died": many[side][1]} for side, who in b["sides"].items()}}
 
 

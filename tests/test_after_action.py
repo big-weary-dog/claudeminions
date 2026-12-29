@@ -8,6 +8,7 @@ import pytest
 
 from claudeminions.after_action import battle_data, month_data, pages, recruits
 from claudeminions.after_action.recording import Recording
+from claudeminions.battles import battle_ledger
 from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.questions import land_production
 from claudeminions.dominions import game_tables
@@ -55,36 +56,28 @@ def test_a_run_that_breaks_off_leaves_the_old_pages(tmp_path):
     assert [f.name for f in tmp_path.iterdir()] == ["report"] and (tmp_path / "report" / "data" / "game.js").read_text() == "old"
 
 
-def fight(lines, strikes=(), shots=(), deaths=()):
-    """A battle of two Peltasts and a Charioteer against two Militia, of one round."""
-    units = [Some(number=n, kind=kind, owner=owner, squad=1, rider=0, health=10) for n, kind, owner in ((1, 201, 50), (2, 201, 50), (3, 200, 50), (4, 31, 0), (5, 31, 0))]
-    return Battle(9, "", 50, 0, winner=50, units=units, lines=list(lines), rounds=[Round(1, strikes=Counter(strikes), shots=Counter(shots), deaths=list(deaths))])
+def fight(strikes=(), deaths=(), blows=None):
+    """A battle of two Peltasts and a Charioteer with a horse against two Militia and one more of the province defence, of one round."""
+    units = [Some(number=n, kind=kind, owner=owner, squad=1, rider=rider, health=10) for n, kind, owner, rider in ((1, 201, 50, 0), (2, 201, 50, 0), (3, 200, 50, 0), (6, 199, 50, 3), (4, 31, 0, 0), (5, 31, 0, 0))]
+    return Battle(9, "", 50, 0, winner=50, units=units, guards=Counter({"Militia": 1}), rounds=[Round(1, strikes=Counter(strikes), deaths=list(deaths))], blows=blows)
 
 
 @pytest.fixture
 def names(monkeypatch):
-    monkeypatch.setattr(battle_data, "called", {201: "Peltast", 200: "Charioteer", 31: "Militia"}.get)
-    monkeypatch.setattr(battle_data, "_arms", lambda kind: frozenset())
+    for module in (battle_data, battle_ledger):
+        monkeypatch.setattr(module, "called", {201: "Peltast", 200: "Charioteer", 199: "Horse", 31: "Militia"}.get)
 
 
-def killers(b):
-    told = battle_data.battle(b"", b)
-    name = lambda i: None if i is None else told["types"][i]["name"]                                 # noqa: E731
-    return {(name(d["by"]), name(d["to"]), d["how"]): d["kills"] for d in told["deeds"] if d["kills"]}
+def test_every_soldier_stands_in_one_squad_and_the_guards_beside_them(names):
+    told = battle_data.battle(b"", fight())
+    types = {t["name"]: t for t in told["types"]}
+    assert {name: (t["start"], t["guard"]) for name, t in types.items()} == {"Peltast": (2, 0), "Charioteer": (1, 0), "Horse": (1, 0), "Militia": (3, 1)}
+    assert [sorted((told["types"][i]["name"], n) for i, n in s["men"]) for s in told["squads"]] == [[("Charioteer", 1), ("Peltast", 2)], [("Militia", 2)], [("Militia", 1)]]
 
 
-def test_whoever_is_trampled_was_killed_by_the_trampler(names):
-    lines = ["realbatmelee Militia strikes Charioteer with Spear (reach 1)", "Charioteer trampling square with Militia (60,25)", "trampunit 0: Militia",
-             "expirebattleenches Militia (unr 4, hp -4, lnr 33 [-1,-1])", "trampleonestep: Charioteer got delay 2375"]
-    assert killers(fight(lines, {("Militia", "Charioteer", "Spear"): 1}, deaths=[("Militia", 4, "Militia", "Spear")])) == {("Charioteer", "Militia", "Trampling"): 1}
-
-
-def test_a_blow_at_the_enemy_kills_nobody_of_the_own_side(names):
-    assert killers(fight([], {("Militia", "Peltast", "Spear"): 1}, deaths=[("Militia", 4, "Militia", "Spear")])) == {(None, "Militia", ""): 1}
-
-
-def test_arrows_can_kill_the_own_side(names):
-    assert killers(fight([], shots={("Peltast", "Militia"): 3}, deaths=[("Peltast", 1, "Peltast", "missiles")])) == {("Peltast", "Peltast", "missiles"): 1}
+def test_the_dead_of_a_round_are_those_the_ledger_counts(names):
+    told = battle_data.battle(b"", fight({("Peltast", "Militia", "Spear"): 1}, [("Militia", 4, "Peltast", "Spear")]))
+    assert [(told["types"][i]["name"], n) for i, n in told["by_round"][0]["died"]] == [("Militia", 1)]
 
 
 def followed(monkeypatch, months, dead=(), due=()):
@@ -173,8 +166,8 @@ def test_the_dead_of_a_battle_add_up(game, months):
         for t in types:
             assert t["died"] == sum(d["kills"] for d in told["deeds"] if d["to"] == t["id"]) == sum(n for r in told["by_round"] for who, n in r["died"] if who == t["id"])
             assert not t["start"] or t["died"] + t["fled"] <= t["start"]
-            assert sum(n for s in told["squads"] for who, n in s["men"] if who == t["id"]) == (0 if t["commander"] or t["beside"] else t["start"])
-        assert all(d["damage"] is None and d["hits"] is None for d in told["deeds"])            # not known is not none
+            assert sum(n for s in told["squads"] for who, n in s["men"] if who == t["id"]) == (0 if t["commander"] or t["rider_of"] is not None else t["start"])
+        assert b.blows or all(d["damage"] is None and d["hits"] is None for d in told["deeds"])       # not known is not none
 
 
 def test_everybody_who_was_bought_is_followed(game):
