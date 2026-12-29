@@ -165,16 +165,17 @@ def test_the_longer_the_weapon_the_more_often_it_meets_the_rider():
     assert odds == sorted(odds, reverse=True) and odds[0] == 1 and odds[-1] == pytest.approx(0.1)
 
 
-def test_with_half_of_the_army_gone_every_squad_is_tested():
-    def run(half):
+def test_with_half_of_the_army_gone_small_squads_are_tested():
+    def run(half, many):
         left = 0
         for seed in range(60):
-            plan = [((body(HEAVY), 0, "attack", "closest", False, -4, False), [(10, y) for y in range(10)])]
+            plan = [((body(HEAVY), 0, "attack", "closest", False, -4, False), [(10, y) for y in range(many)])]
             field = Field(plan, Dice(seed), GAME)
             field._nerves(0, half)
-            left += not field.squads[0].men[0].up
+            left += field.squads[0].men[0].runs
         return left
-    assert run(False) == 0 < run(True) < 60
+    assert run(False, 2) == 0 < run(True, 2) < 60
+    assert run(True, 10) == 0
 
 
 def test_a_soldier_killed_while_warded_off_does_not_strike_on():

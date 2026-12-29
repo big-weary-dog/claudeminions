@@ -85,7 +85,7 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
             posts = [garrison_lines.post(kind, n, chief) for kind, n in own]
             for (kind, n), p in zip(own, posts):
                 nerve = squad_morale.morale({kind: n}, chief, len(own), garrison=True, ground=THEIR_GROUND) - body(kind).morale
-                add(kind, n, 1, RIGHT - p.squad, y, p.formation, "attack" if p.order == "none" else p.order, "closest", False, nerve)
+                add(kind, n, 1, RIGHT - p.squad, y, p.formation, p.order if p.order != "none" else "fire" if body(kind).bows else "attack", "closest", False, nerve)
             add(chief, 1, 1, RIGHT - (posts[0].chief if posts else 0), y, "box", "stay behind troops", "closest", True, THEIR_GROUND)
         theirs, chiefs = {}, ()
     for i, (kind, n) in enumerate(sorted(theirs.items())):
