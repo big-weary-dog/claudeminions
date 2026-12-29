@@ -732,8 +732,9 @@ Where `taught` said less than 10%, 16% were won, where `learned` did, 3%.
 - **What it has never seen it gets wrong, although all tests on the stage look good.** Taught with random armies, it said 76% for 1,014 attacks of Caelum in recorded games, and 90% were won. 88% of those armies were nearly all flyers, often with mammoths, and of 7,378 staged ones only 541 were, 21 of them with tramplers. The stage itself is right: 1,013 of these attacks, fought again there, won 87%, and 90% in the game.
 - **Armies of a kind have to be staged on purpose.** Armies that share an ability closed about a third of the gap (80%), armies drawn from one nation's soldiers no more of it. What closed most of the rest were armies that the bot had built, in other numbers, against random garrisons (`fight_collection.built`): random mixtures are seldom that well balanced. In games kept apart from this it said 85% for Caelum, and refought on the stage 90% were won (log loss 0.206, `taught` 0.274).
 - It is still a little too careful there: of what it calls 85 to 95%, 62 of 62 were won.
+- **Five dials no longer do anything against independents:** `unseen_care`, `crowding`, `glance`, `mage_fear` and `play`. What they stood for is in the staged fights.
 - Mages of ours count only as commanders, for none has fought on the stage. Armies of nations are left to `taught`.
-- **Lands that nobody has scouted were taken for a handful of men.** The first 65 games counted 27 men there where 63 stand on average, and Caelum lost 0.5 ± 1.1 lands and 0.8 ± 0.3 mages. Now the average runs over all garrisons that may stand anywhere, and 24 more of them are known.
+- **Lands that nobody has scouted were taken for a handful of men.** The first 65 games counted 27 men there where 63 stand on average, and Caelum lost 0.5 ± 1.1 lands and 0.8 ± 0.3 mages. Now the average runs over all garrisons that may stand anywhere, and the table of them has 24 instead of 12, all new.
 
 **It is usual now**, though it wins no land that can be shown. Whole games against `taught`, the same starts, month 13, ± is 95%:
 

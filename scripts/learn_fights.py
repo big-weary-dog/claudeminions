@@ -32,7 +32,7 @@ WIDE, NARROW = 64, 32
 DOUBT = 2                       # a match-up fought n times counts for n / (n + DOUBT)
 COST = 5                        # a wrong guess at the dead counts so much next to a wrong guess at the winner
 SHOWN = ("plain garrisons", "garrisons with casters", "any orders", "one type", "god with men", "god alone", "shared ability", "one nation",
-         "built by the bot")
+         "built by the bot", "rare mages")
 
 
 def held_back(number: int) -> bool:
@@ -59,10 +59,11 @@ def fights(books: list[Path], last: bool) -> tuple[np.ndarray, ...]:
                 met.setdefault(s.number, []).append(s)
         for lot in met.values():
             ours, theirs = forces(lot[0].bout)
-            x = fight_traits.numbers(ours, theirs)
+            ground = quick_battle.Ground(dominion=int(lot[0].dominion))
+            x = fight_traits.numbers(ours, theirs, ground)
             if x:
                 won = [s for s in lot if s.won]
-                rows.append((x, len(won) / len(lot), len(lot), lot[0].bout.group.split(":")[0], KNOWN(ours, theirs).win,
+                rows.append((x, len(won) / len(lot), len(lot), lot[0].bout.group.split(":")[0], KNOWN(ours, theirs, ground).win,
                              sum(1 - s.kept for s in won) / len(won) if won and lot[0].bout.ours else math.nan))
     x, won, times, group, rules, dead = zip(*rows)
     return np.array(x, np.float32), np.array(won, np.float32), np.array(times), np.array(group), np.array(rules), np.array(dead)
