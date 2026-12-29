@@ -16,7 +16,7 @@ from claudeminions.bot.bot_player import Bot, cast
 from claudeminions.bot.decisions import assign_leaders, building, raise_soldiers, remembered_garrisons, research, win_chances
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, tuned
-from claudeminions.bot.questions import buildings, land_production, options, report, situation, unit_strength
+from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
 from claudeminions.bot.questions.fight_outcome import wanted
 from claudeminions.dominions import game_tables, hosted_game, order_codes, plain_orders
 from claudeminions.dominions.hosted_game import Match, MatchError
@@ -122,7 +122,9 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     lot = view.orders.provinces[home].troops
     spare = land_production.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
-    assert len(lot) >= 5
+    # The game rolls the land's resources anew each time: three knights and a crossbowman, or a dozen men, can both be right.
+    can = [game_tables.kind(k) for k in raise_soldiers.useful(recruitable_units.hiring(view, home)["troops"])]
+    assert lot and not [k.name for k in can if k.arms <= spare.arms and k.points <= spare.points and k.holy <= spare.holy]
     match.save(view)
     match.host()
     assert len(match.view().orders.provinces[home].troops) <= 1                 # they have come; with nothing to spare, the last can be a month late
