@@ -119,7 +119,9 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | Module | Answers |
 |---|---|
 | `after_action/recording.py` | A recorded game: each month as its player saw it, and with the orders given |
-| `after_action/month_data.py` | One recorded month as data: gold, lands, armies, messages, battles |
+| `after_action/month_data.py` | One recorded month as data: gold, lands, armies, messages |
+| `after_action/battle_data.py` | One battle as data: both armies as they were set up, who died, and who killed whom with what |
+| `after_action/recruits.py` | Everybody who was bought, by type and month, and how many of them are still alive |
 | `after_action/unit_card.py` | Everything on the card of a unit type |
 | `after_action/pages.py` | The folder with pages, data and pictures |
 

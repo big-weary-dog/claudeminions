@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from ..battles import battle_log
 from ..bot.questions import land_production, situation
 from ..dominions import constants, game_tables, order_codes, order_file
+from . import battle_data
 from .recording import Recording
 
 GROUND = ((constants.SEA, "sea"), (constants.DEEP, "deep"), (constants.CAVE, "cave"), (constants.MOUNTAINS, "mountains"), (constants.HIGHLAND, "highland"),
@@ -40,7 +40,7 @@ def month(game: Recording, i: int) -> dict:
     out = {"month": f.turn, "over": over, "home": view.home, "gold": gold(game, i), "gems": {p: n for p, n in begins.orders.gems.items() if n},
            "research": {"levels": f.research, "plan": f.study_plan}, "treasury": [game_tables.item(n).name for n in f.treasury],
            "lands": {n: land(view, n, after) for n in known(view)}, "commanders": [commander(view, c) for c in f.commanders], "loose": loose(view),
-           "messages": messages(begins), "battles": [battle(view, b) for b in (game.months[i - 1].get("battles", []) if i else [])]}
+           "messages": messages(begins), "battles": [battle_data.battle(record["turn"], b) for b in (game.months[i - 1].get("battles", []) if i else [])]}
     if "truth" in record:
         out["truth"] = {n: sorted(kinds.items(), key=lambda x: -x[1]) for n, kinds in record["truth"].items()}
     return out
@@ -212,33 +212,6 @@ def messages(view) -> list[dict]:
         out.append({"sort": situation.SORTS.get(n.sort, ""), "title": title, "text": text, "land": place(n), **({"effects": did} if did else {}),
                     **({"from": n.sender} if n.sender > 0 else {})})
     return out
-
-
-def battle(view, b) -> dict:
-    """Who met whom: of each type how many stood there at the start and how many died. The province's own defence is in no turn file, so
-    its types have only the names from the log."""
-    everybody, sides = {u.number: u for u in b.units}, {}
-    # the dead by side and by who they were: a leader's number, a type and whether it carries or serves another, or only a name
-    leaders, dead = {c.unit.number: c.name for c in b.leaders}, Counter()
-    for r in b.rounds:
-        for name, number, *_ in r.deaths:
-            if not battle_log.SCENERY.search(name):
-                known = everybody.get(number)
-                dead[(b.whose(name, number), number if number in leaders else (known.kind, bool(known.rider)) if known else name)] += 1
-    for side, nation in (("attacker", b.attacker), ("defender", b.defender)):
-        men = [u for u in situation.counted(b.units) if u.owner == nation]
-        rows = Counter(u.kind for u in men if u.number not in leaders)
-        guards = b.guards if side == "defender" else {}
-        heads = [u for u in men if u.number in leaders]
-        beside = Counter(u.kind for u in b.units if u.owner == nation and u.rider and u.number not in leaders)      # mounts and crews
-        told = {(side, k) for k in [*((k, False) for k in rows), *((k, True) for k in beside), *guards, *(u.number for u in heads)]}
-        sides[side] = {"nation": nation, "men": len(men) + sum(guards.values()), "died": b.lost(side),
-                       "types": [[k, n, dead[side, (k, False)]] for k, n in rows.most_common()], "beside": [[k, n, dead[side, (k, True)]] for k, n in beside.most_common()],
-                       "guards": [[name, n, dead[side, name]] for name, n in guards.items()],
-                       "leaders": [[leaders[u.number], u.kind, dead[side, u.number]] for u in heads],
-                       "others": [[game_tables.kind(k[0]).name if isinstance(k, tuple) else leaders.get(k, k), n] for (whose, k), n in dead.items()
-                                  if whose == side and (whose, k) not in told]}
-    return {"land": b.province, "winner": b.winner, "rounds": len(b.rounds), "sides": sides}
 
 
 def nations(view) -> dict[int, dict]:

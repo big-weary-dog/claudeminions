@@ -75,8 +75,9 @@ const theatre = (() => {
     return true;
   }
 
-  // all pictures of one battle on one sheet
-  const picture = (kind, pose) => new Promise((done) => { if (!kind) return done(null); const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = `/unit/${kind}/${pose}.png`; });
+  // all pictures of one battle on one sheet; pages without our server set theatre.source to say where theirs come from
+  let source = (kind, pose) => `/unit/${kind}/${pose}.png`;
+  const picture = (kind, pose) => new Promise((done) => { if (!kind) return done(null); const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = source(kind, pose); });
   async function sheet(types) {
     const all = await Promise.all(types.flatMap((t) => [picture(t.kind, 0), picture(t.kind, 1)]));
     const SIZE = 2048, c = h("canvas", { width: SIZE, height: SIZE }), g = c.getContext("2d");
@@ -384,5 +385,5 @@ const theatre = (() => {
   new ResizeObserver(paint).observe(stage);
   document.addEventListener("fullscreenchange", paint);
   const spots = (t) => men.map((m) => (t >= m.dead ? null : where(m, t)));      // for checking that nobody jumps
-  return { element, show, play, pause, round, paint, spots };
+  return { element, show, play, pause, round, paint, spots, set source(from) { source = from; } };
 })();

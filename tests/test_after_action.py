@@ -6,8 +6,9 @@ from types import SimpleNamespace as Some
 
 import pytest
 
-from claudeminions.after_action import month_data, pages
+from claudeminions.after_action import battle_data, month_data, pages, recruits
 from claudeminions.after_action.recording import Recording
+from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.questions import land_production
 from claudeminions.dominions import game_tables
 
@@ -52,6 +53,38 @@ def test_a_run_that_breaks_off_leaves_the_old_pages(tmp_path):
     with pytest.raises(AttributeError):
         pages.write(None, tmp_path / "report")
     assert [f.name for f in tmp_path.iterdir()] == ["report"] and (tmp_path / "report" / "data" / "game.js").read_text() == "old"
+
+
+def fight(lines, strikes=(), shots=(), deaths=()):
+    """A battle of two Peltasts and a Charioteer against two Militia, of one round."""
+    units = [Some(number=n, kind=kind, owner=owner, squad=1, rider=0, health=10) for n, kind, owner in ((1, 201, 50), (2, 201, 50), (3, 200, 50), (4, 31, 0), (5, 31, 0))]
+    return Battle(9, "", 50, 0, winner=50, units=units, lines=list(lines), rounds=[Round(1, strikes=Counter(strikes), shots=Counter(shots), deaths=list(deaths))])
+
+
+@pytest.fixture
+def names(monkeypatch):
+    monkeypatch.setattr(battle_data, "called", {201: "Peltast", 200: "Charioteer", 31: "Militia"}.get)
+    monkeypatch.setattr(battle_data, "_arms", lambda kind: frozenset())
+
+
+def killers(b):
+    told = battle_data.battle(b"", b)
+    name = lambda i: None if i is None else told["types"][i]["name"]                                 # noqa: E731
+    return {(name(d["by"]), name(d["to"]), d["how"]): d["kills"] for d in told["deeds"] if d["kills"]}
+
+
+def test_whoever_is_trampled_was_killed_by_the_trampler(names):
+    lines = ["realbatmelee Militia strikes Charioteer with Spear (reach 1)", "Charioteer trampling square with Militia (60,25)", "trampunit 0: Militia",
+             "expirebattleenches Militia (unr 4, hp -4, lnr 33 [-1,-1])", "trampleonestep: Charioteer got delay 2375"]
+    assert killers(fight(lines, {("Militia", "Charioteer", "Spear"): 1}, deaths=[("Militia", 4, "Militia", "Spear")])) == {("Charioteer", "Militia", "Trampling"): 1}
+
+
+def test_a_blow_at_the_enemy_kills_nobody_of_the_own_side(names):
+    assert killers(fight([], {("Militia", "Peltast", "Spear"): 1}, deaths=[("Militia", 4, "Militia", "Spear")])) == {(None, "Militia", ""): 1}
+
+
+def test_arrows_can_kill_the_own_side(names):
+    assert killers(fight([], shots={("Peltast", "Militia"): 3}, deaths=[("Peltast", 1, "Peltast", "missiles")])) == {("Peltast", "Peltast", "missiles"): 1}
 
 
 # with a recording
@@ -103,12 +136,39 @@ def test_each_land_has_the_points_and_the_queue_of_the_turn_file(game, months):
                 assert all(soon >= 0 and later >= 0 for _, soon, later in r[part])
 
 
-def test_the_dead_of_a_battle_add_up(months):
-    sides = [side for shown in months for b in shown["battles"] for side in b["sides"].values()]
-    assert sides
-    for side in sides:
-        assert sum(n for _, n, _ in side["types"] + side["guards"]) + len(side["leaders"]) == side["men"]
-        assert sum(row[-1] for part in ("types", "beside", "guards", "leaders", "others") for row in side[part]) == side["died"]
+def test_the_dead_of_a_battle_add_up(game, months):
+    pairs = [(b, told) for i, shown in enumerate(months) if i for b, told in zip(game.months[i - 1]["battles"], shown["battles"], strict=True)]
+    assert pairs
+    for b, told in pairs:
+        types = told["types"]
+        assert [t["id"] for t in types] == list(range(len(types)))
+        for side in told["sides"]:
+            assert sum(t["died"] for t in types if t["side"] == side) == b.lost(side)
+        for t in types:
+            assert t["died"] == sum(d["kills"] for d in told["deeds"] if d["to"] == t["id"]) == sum(n for r in told["by_round"] for who, n in r["died"] if who == t["id"])
+            assert not t["start"] or t["died"] + t["fled"] <= t["start"]
+            assert sum(n for s in told["squads"] for who, n in s["men"] if who == t["id"]) == (0 if t["commander"] or t["beside"] else t["start"])
+        assert all(d["damage"] is None and d["hits"] is None for d in told["deeds"])            # not known is not none
+
+
+def test_everybody_who_was_bought_is_followed(game):
+    rows = recruits.follow(game)
+    for i in range(len(game.months)):
+        f = game.seen(i).orders
+        there = Counter(u.kind for u in f.units.values() if u.owner == f.nation and not u.rider)
+        alive, bought = Counter(), Counter()
+        for r in rows:
+            if r["since"] <= i:
+                alive[r["kind"]] += r["alive"][i - r["since"]]
+                assert r["alive"][i - r["since"]] + r["fallen"][i - r["since"]] <= r["count"]
+            if r["since"] == i and r["from"] == "bought":
+                bought[r["kind"], r["chief"]] += r["count"]
+        assert +alive == there
+        if i:
+            due = Counter()
+            for (_, kind, chief), n in recruits._due(game, i).items():
+                due[kind, chief] += n
+            assert bought == +due
 
 
 def test_the_pages_have_a_picture_and_a_card_for_everybody(game, tmp_path):
