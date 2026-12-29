@@ -87,6 +87,32 @@ def test_arrows_can_kill_the_own_side(names):
     assert killers(fight([], shots={("Peltast", "Militia"): 3}, deaths=[("Peltast", 1, "Peltast", "missiles")])) == {("Peltast", "Peltast", "missiles"): 1}
 
 
+def followed(monkeypatch, months, dead=(), due=()):
+    """*months*: unit number -> (type, experience) for each month; *dead* die in battle before the last month, *due* are the types its queue promised."""
+    seen = [Some(orders=Some(nation=50, commanders=[], experience=lambda u: u.learnt, units={n: Some(number=n, kind=k, learnt=x, owner=50, province=1, rider=0) for n, (k, x) in m.items()})) for m in months]
+    battles = [Some(rounds=[Some(deaths=[("", n, "", "") for n in dead])])]
+    game = Some(seen=lambda i: seen[i], months=[{"month": i + 1, "battles": battles if i == len(months) - 2 else []} for i in range(len(months))])
+    monkeypatch.setattr(recruits, "_due", lambda g, i: Counter({(1, k, False): 1 for k in due}) if i == len(months) - 1 else Counter())
+    monkeypatch.setattr(recruits.game_tables, "gold", lambda kind, chief: 10)
+    return [(r["from"], r["kind"], r["alive"], r["fallen"]) for r in recruits.follow(game)]
+
+
+def test_a_recruit_with_the_number_of_a_dead_soldier_is_new(monkeypatch):
+    assert followed(monkeypatch, [{7: (201, 0)}, {7: (201, 0)}], dead=[7], due=[201]) == [("start", 201, [1, 0], [0, 1]), ("bought", 201, [1], [0])]
+
+
+def test_whoever_comes_back_from_death_is_no_recruit(monkeypatch):
+    assert followed(monkeypatch, [{7: (201, 5)}, {7: (201, 9)}], dead=[7]) == [("start", 201, [1, 1], [0, 0])]
+
+
+def test_a_summoned_one_with_the_number_of_a_dead_soldier_has_joined(monkeypatch):
+    assert followed(monkeypatch, [{7: (201, 0)}, {7: (202, 0)}], dead=[7]) == [("start", 201, [1, 0], [0, 1]), ("joined", 202, [1], [0])]
+
+
+def test_whoever_changes_shape_stays_the_same(monkeypatch):
+    assert followed(monkeypatch, [{7: (201, 5)}, {7: (202, 6)}]) == [("start", 201, [1, 1], [0, 0])]
+
+
 # with a recording
 
 @pytest.fixture(scope="module")

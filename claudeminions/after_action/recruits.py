@@ -3,8 +3,9 @@
     follow(recording)       # one row for each type and month they were recruited in
 
 A turn file has no date of recruiting, and the game gives the number of a dead soldier to the next recruit at once. So a unit counts as new if its
-number was not there a month ago, or belonged to somebody who died since, was of another type or had more experience. Those whom the queues do not
-explain came without being bought: "joined".
+number was not there a month ago, or belonged to somebody with more experience or to a dead one of another type. If a dead one of the same type had
+it, or a living one of another, the queues decide: a recruit who was due is new, else the same one is back from death or has another shape. Whoever
+is new and was not due came without being bought: "joined".
 """
 from __future__ import annotations
 
@@ -24,14 +25,19 @@ def follow(game: Recording) -> list[dict]:
         heads = {c.unit.number for c in f.commanders}
         now = {u.number: (u.kind, f.experience(u), u.province) for u in f.units.values() if u.owner == f.nation and not u.rider}
         dead = {number for b in (game.months[i - 1].get("battles", []) if i else []) for r in b.rounds for _, number, *_ in r.deaths}
-        fallen = Counter(belongs[n] for n in dead if n in belongs)
-        new = [n for n, (kind, learnt, _) in now.items() if n not in before or n in dead or kind != before[n][0] or learnt < before[n][1]]
-        belongs = {n: row for n, row in belongs.items() if n in now and n not in new}
         due = _due(game, i) if i else Counter()
-        for n in new:
+        sure = {n for n, (kind, learnt, _) in now.items() if n not in before or learnt < before[n][1] or n in dead and kind != before[n][0]}
+        new: dict[int, str] = {}
+        for n in sorted(now, key=lambda n: n not in sure):          # those surely new take their places in the queues first
             kind, _, land = now[n]
-            how = "start" if not i else "bought" if due[land, kind, n in heads] > 0 else "joined"
-            due[land, kind, n in heads] -= 1
+            wanted = due[land, kind, n in heads] > 0
+            if n in sure or wanted and (n in dead or kind != before[n][0]):
+                due[land, kind, n in heads] -= wanted
+                new[n] = "start" if not i else "bought" if wanted else "joined"
+        fallen = Counter(belongs[n] for n in dead if n in belongs and (n not in now or n in new))
+        belongs = {n: row for n, row in belongs.items() if n in now and n not in new}
+        for n, how in new.items():
+            kind = now[n][0]
             key = belongs[n] = kind, n in heads, max(0, i - 1), how
             row = rows.setdefault(key, {"kind": kind, "chief": n in heads, "month": game.months[max(0, i - 1)]["month"], "from": how, "count": 0, "since": i,
                                         "gold": game_tables.gold(kind, n in heads) if how == "bought" else 0, "alive": [], "fallen": []})

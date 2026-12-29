@@ -322,7 +322,7 @@ const PAGES = {
   },
   messages() {
     const told = now.messages.filter((m) => m.sort !== "scouting"), seen = now.messages.filter((m) => m.sort === "scouting");
-    const one = (m) => h("li", { class: `${m.sort.replace(" ", "-")} ${m.land ? "leads" : ""}`, onclick: m.land && (() => { const n = m.sort === "battle" ? now.battles.findIndex((b) => b.land === m.land) + 1 : 0; if (n) go({ battle: n, show: 0 }); else toLand(m.land); }) }, h("b", {}, m.from ? `${nation(m.from)}: ` : "", m.title), m.text ? h("p", {}, m.text) : "", (m.effects || []).map((e) => h("span", { class: "effect" }, e)));
+    const one = (m) => h("li", { class: `${m.sort.replace(" ", "-")} ${m.land ? "leads" : ""}`, onclick: m.land && (() => { const here = (list) => list.filter((x) => x.land === m.land), b = here(now.battles)[Math.max(0, here(told.filter((x) => x.sort === "battle")).indexOf(m))]; if (m.sort === "battle" && b) go({ battle: now.battles.indexOf(b) + 1, show: 0 }); else toLand(m.land); }) }, h("b", {}, m.from ? `${nation(m.from)}: ` : "", m.title), m.text ? h("p", {}, m.text) : "", (m.effects || []).map((e) => h("span", { class: "effect" }, e)));
     return ["Messages", `Month ${now.month}`, h("ul", { class: "messages" }, told.map(one)), seen.length ? h("details", {}, h("summary", {}, `Reports of the scouts (${seen.length})`), h("ul", { class: "messages" }, seen.map((m) => one({ ...m, title: landName(m.land), text: m.title })))) : ""];
   },
   lands() {
@@ -419,7 +419,7 @@ async function begin() {
 }
 
 addEventListener("keydown", (e) => {
-  if (e.target.matches("select, input") || e.ctrlKey || e.metaKey || e.altKey || !now) return;
+  if (e.defaultPrevented || e.target.matches("select, input") || e.ctrlKey || e.metaKey || e.altKey || !now) return;
   const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], next = by && game().months[game().months.indexOf(now.month) + by];
   if (next) { e.preventDefault(); turn(next); }
   if (e.key === "Escape") { const top = ["card", "battle", "show", "land"].find((k) => at[k]); if (top) go({ [top]: 0 }); }
