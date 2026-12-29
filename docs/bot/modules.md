@@ -50,6 +50,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/scouting.py` | Given the reports, who may stand there? |
 | `questions/unscouted_lands.py` | Who may stand in a land nobody has looked at? |
 | `questions/fight_outcome.py` | Who wins against them, and at what cost? |
+| `questions/fighting_god.py` | Is our god awake, what may his death cost, and what does he cast on himself in a fight? |
 | `questions/attack_odds.py` | How likely do we win, and why are we unsure? |
 
 ## Decisions
@@ -142,6 +143,6 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/paper_campaign_plans.py` | Who goes where in that year |
 | `bot_lab/film_checker.py` | Does a replay film keep the game's rules? |
 
-[Awake gods](awake-gods.md) says how to get the best out of a god who fights from month 1, and how far the forecast can be trusted for him. The bot does not use one yet.
+[Awake gods](awake-gods.md) says how to get the best out of a god who fights from month 1, and how far the forecast can be trusted for him. The bot sends him out as a party of his own.
 
 [Measures](measures.md) come from `claudeminions/bot_lab/part_scores` (each part by itself: `table.py`, `stats.py`, `fights.py`, `odds.py`, `drills.py`, `games.py`, `compare_versions.py`; `said_against_won.py`: for whom the chance is wrong) and `claudeminions/bot_lab/scoreboard` (the whole bot: `board.py`, `lines.py`, `observations.py`, `breakdowns.py`, `certainty.py`, `text.py`, `page.py`).

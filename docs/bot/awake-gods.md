@@ -1,8 +1,11 @@
 # Awake gods: how to get the best out of the one you have
 
-The god is given. Which valuable lands does he open that the army must leave, how is he played, and what kills him? Measured on 28 December 2026 in the installed game: single fights in month 1, and whole games of six months. The bot does not do any of this yet: its gods stay at home.
+The god is given. Which valuable lands does he open that the army must leave, how is he played, and what kills him? Measured on 28 December 2026 in the installed game: single fights in month 1, and whole games of six months. Since 29 December the bot sends its awake god itself: see [whole years](#a-whole-year-with-the-god-in-the-attack-plan).
 
 ## In short
+
+- **The Golden Lion alone is worth about 15 lands in the first year, the Fire Dragon about 6**, with the god in the bot's attack plan. The Lion beats 95 of 100 ordinary garrisons by himself. [Whole years](#a-whole-year-with-the-god-in-the-attack-plan).
+- **The single fights below are mostly against the hardest garrisons.** Against garrisons as they come, a strong god wins far more often. [Ordinary garrisons](#ordinary-garrisons).
 
 - **A god who can hardly be hurt opens the lands our armies leave**: knights, heavy horsemen, elephants, rich lands, trolls. The Dracolich won 98 of 100 such fights (75 against trolls, all the others), the Fire Dragon 70 alone and 94 with men. 40 heavy foot by themselves won 31, a nation's starting army 20.
 - **Over six months the Fire Dragon is worth about three more lands, the Earth Serpent one to two, a frail god with the army none.** The Dragon ended with 3.3 more lands for Caelum and 2.9 for Jotunheim than when he stayed at home, and died in 15 of 96 games; the Serpent died in 50. See [six months in a row](#six-months-in-a-row).
@@ -107,6 +110,35 @@ Without a god Caelum had 5 lands by then and Jotunheim 7.
 
 Tried only on the old stage (below), 13 to 16 fights each, with small or mixed differences: the god in line with the men or far behind them, holding two rounds. Worse or no better there: waiting at the back alone, going for archers or commanders, flying at the commanders.
 
+## Ordinary garrisons
+
+150 garrisons drawn as they come within two steps of home, a quarter of them hard, month 1, dominion 6, no men and no spells. In 100 fights, won with the god alive / died:
+
+| God alone | All | Hard ones | Barbarians (12) |
+|---|---|---|---|
+| Golden Lion (152 health, armour 13) | 95/4 | 92/8 | 50/42 |
+| Golden Lion, dominion 9 | 97/1 | 95/0 | 83/8 |
+| Dracolich | 91/7 | 81/11 | 17/67 |
+| Fire Dragon | 77/17 | 65/30 | 0/100 |
+| Solar Serpent | 69/23 | 43/43 | 8/83 |
+| Great White Bull | 49/49 | 30/70 | 0/100 |
+
+With 20 heavy foot the Lion wins 99. Of our 18 test nations only Machaka and three others (56, 63, 75) may have him.
+
+The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 91/87, Fire Dragon 77/48, Serpent 69/42, Bull 50/57.
+
+## A whole year with the god in the attack plan
+
+`questions/fighting_god.py`: he is a party of his own in the plan, counts as a soldier in front, and his death costs 500 gold, which is a guess. The same bot and god, sent out or left at home, the same starts, nobody hostile near. Month 13, ± is 95%:
+
+| God | Starts | Lands | Mages | His fights a game | Won, said | Died in |
+|---|---|---|---|---|---|---|
+| Golden Lion | 14 | 16.6 → 31.1 (**+14.6 ± 3.1**) | -0.3 ± 0.4 | 10.6 | 99, 90 | 2 games |
+| Fire Dragon | 17 | 18.8 → 24.5 (**+5.6 ± 2.5**) | -0.2 ± 0.7 | 9.6 | 97, 86 | 4 games |
+
+- A seat has 24 lands of its own on these maps. What goes beyond that, a rival would usually hold.
+- **Site searching used to take every second month of his.** Orders for magic were given before the attack plan, and a god is a mage: each land he had just taken he then searched. With the plan first the Dragon fights 9 times a year instead of 6.
+
 ## Spells on himself
 
 **Two spells turn three gods into gods who go alone: the Serpent with Ironskin and Body Ethereal, the Eagle with Ironskin and either Body Ethereal or Regeneration, the Bull only with Ironskin and Regeneration.** 3,960 fights of 29 December, no men, 55 garrisons of all seven kinds for each cell. Every god had dominion 6 and the paths for the spells, and cast them first. In 100 fights, won with the god alive / died, ± up to 14:
@@ -144,7 +176,7 @@ Tried only on the old stage (below), 13 to 16 fights each, with small or mixed d
 
 **The forecast the bot uses now, learned from staged fights, tells far better.** Told the exact garrison, on the 55 fights of each lone god without spells: Dracolich won 82, stated 80; Fire Dragon 60, 28; Solar Serpent 51, 15; Great White Bull 18, 24; Solar Eagle 5, 4; Titan 0, 0. It puts the fights in the right order in 86 to 96 of 100 pairs. The Dragon and the Serpent are stated too low, and it knows nothing of spells he casts on himself.
 
-To send gods, the bot still needs him in its attack plan, the half-back line-up, and a price on his death. None of this is built.
+Not built: keeping half of the men back when he goes with an army.
 
 ## Where the numbers come from
 

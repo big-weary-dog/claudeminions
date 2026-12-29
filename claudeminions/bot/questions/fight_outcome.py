@@ -14,7 +14,7 @@ from ...battles.battle_forecast import Curve, Forecast
 from ...battles.quick_battle import Ground
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from . import scouting, unit_strength
+from . import fighting_god, scouting, unit_strength
 
 UNSEEN = 1.2                # attack as if they were this many times stronger. Reports are right on average; see garrisons.py
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
@@ -38,7 +38,7 @@ class Army:
         """These commanders with their soldiers, and *more* if you like."""
         bodies = Counter(unit_strength.bodies(view, team))
         bodies.update(matchups.riders({k: n * unit_roles.counts(k) for k, n in more.items()}))
-        line = quick_battle.drawn(unit_strength.soldiers(view, team) + more, Counter(c.unit.kind for c in team))
+        line = quick_battle.drawn(unit_strength.soldiers(view, team) + more, Counter(c.unit.kind for c in team if not fighting_god.fights(view, c)))
         return cls(unit_strength.army(view, team) + sum(unit_strength.mounted(k) * n for k, n in more.items()), bodies, line, unit_strength.men(view, team, more) + len(team))
 
 

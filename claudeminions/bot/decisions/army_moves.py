@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, fight_outcome, situation, unit_strength
+from ..questions import commander_skills, fight_outcome, fighting_god, situation, unit_strength
 from . import formations, research, win_chances
 from .march_range import Range
 from .month import Month
@@ -11,6 +11,10 @@ from .swappable_parts import Part
 
 
 def arrange(m: Month, c: Commander, land: int = 0) -> None:
+    if fighting_god.fights(m.view, c):
+        steps = fighting_god.spells(m.view, c)
+        return m.do({"do": "battle place", "who": c.number, "order": "attack", "target": "closest", "x": 0 if steps else 19},
+                    {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
     m.do(*formations.FORMATION(m, c, land), quiet=True)
 
 

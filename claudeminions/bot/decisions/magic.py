@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import options, situation
+from ..questions import fighting_god, options, situation
 from . import research
 from .month import Month
 from .swappable_parts import Part
@@ -65,25 +65,31 @@ MAGIC = Part("magic", "rituals, forging and the search for magic sites", keeps=(
 
 @MAGIC.version("eager")
 def magic(m: Month) -> None:
+    """Everyone's `works`, but not a god's who may go to war: the attack plan has him first, and `errands` lets him work if it needs him nowhere."""
+    fighter = fighting_god.awake(m.view)
+    for c in m.f.commanders:
+        if c is not fighter:
+            works(m, c)
+
+
+def works(m: Month, c: Commander) -> None:
     """Sometimes a summoning, else an item or a ritual in the laboratory, else a look around for magic sites."""
-    f, v = m.f, m.view
-    for c in f.commanders:
-        here = c.unit.province
-        if c.number in m.moved or f.army(c) or here not in v.mine or set(f.levels(c)) <= {"holy"}:
-            continue
-        if m.chance(m.temper.casts) and not f.why_not(c, order_codes.CAST):
-            known = next((r["spells"] for r in options.commander_options(v, c)["can"] if r["do"] == "cast"), [])
-            calls = [s for s in known if s["reach"] == 0 and game_tables.spell(s["id"]).effect in research.SUMMONS]
-            if calls:
-                best = m.dice.choice(sorted(calls, key=lambda s: -game_tables.spell(s["id"]).level)[:3])
-                if m.do({"do": "cast", "who": c.number, "spell": best["id"]}):
-                    m.moved.add(c.number)
-                    continue
-        if v.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
-            m.moved.add(c.number)
-            continue
-        looked = m.memory.setdefault("searched", {})
-        if looked.get(str(here), 0) < 1 and m.chance(0.5):
-            if m.do({"do": "search", "who": c.number}, quiet=True):
-                looked[str(here)] = looked.get(str(here), 0) + 1
+    f, v, here = m.f, m.view, c.unit.province
+    if c.number in m.moved or f.army(c) or here not in v.mine or set(f.levels(c)) <= {"holy"}:
+        return
+    if m.chance(m.temper.casts) and not f.why_not(c, order_codes.CAST):
+        known = next((r["spells"] for r in options.commander_options(v, c)["can"] if r["do"] == "cast"), [])
+        calls = [s for s in known if s["reach"] == 0 and game_tables.spell(s["id"]).effect in research.SUMMONS]
+        if calls:
+            best = m.dice.choice(sorted(calls, key=lambda s: -game_tables.spell(s["id"]).level)[:3])
+            if m.do({"do": "cast", "who": c.number, "spell": best["id"]}):
                 m.moved.add(c.number)
+                return
+    if v.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
+        m.moved.add(c.number)
+        return
+    looked = m.memory.setdefault("searched", {})
+    if looked.get(str(here), 0) < 1 and m.chance(0.5):
+        if m.do({"do": "search", "who": c.number}, quiet=True):
+            looked[str(here)] = looked.get(str(here), 0) + 1
+            m.moved.add(c.number)
