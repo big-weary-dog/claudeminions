@@ -16,6 +16,7 @@ from .swappable_parts import Part
 
 FAR = 99                        # months: there is no way
 NEAR = 5                        # places looked at when a builder is hired among conquered people
+YEAR = 12                       # months
 AHEAD = 8                       # so many months before the first new fort stands we look for its place and builder: 5 it is built, 3 to get there
 
 
@@ -26,7 +27,8 @@ def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> in
     most = max(1, eager, mages // 2) + int(land_production.income(view) // 400)
     turn, lands = view.orders.turn, len(view.mine)
     early = int(turn >= dials.first_fort - AHEAD)           # the first months belong to the armies that win land
-    return 1 + min(most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
+    most_now = 1 if turn <= YEAR else turn                  # in the first year one new fort: the rest of the gold wins more as soldiers
+    return 1 + min(most_now, most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
 
 
 def time_left(m: Month) -> int | None:
@@ -124,7 +126,7 @@ def next_lab(m: Month) -> int | None:
         cost = f.bill(site, LAB)
         if v.reports[site].building and not v.reports[site].fort or training_place(v, site):
             continue                                    # see `with_the_fort`
-        if not v.reports[site].fort and (m.due or f.turn < 6 or extra > f.turn // 7 or f.gold < cost + 150
+        if not v.reports[site].fort and (m.due or f.turn <= YEAR or extra > f.turn // 7 or f.gold < cost + 150
                                          or len(forts(v)) < 2 and f.gold < fort_price(f.nation) + cost):
             continue                                    # the second fort comes before shamans
         return site

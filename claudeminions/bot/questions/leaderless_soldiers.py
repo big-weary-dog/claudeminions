@@ -10,9 +10,14 @@ def room(c: Commander) -> int:
     return min(game_tables.kind(c.unit.kind).leads, commander_skills.FULL_SQUAD)
 
 
+def worth(view, n: int) -> int:
+    """The soldiers without a leader in a land, counted as Warriors of 10 gold: two Mammoths are no smaller an army than 24 of those."""
+    return sum(game_tables.gold(u.kind) for u in situation.idle_troops(view, n) if not u.rider) // 10
+
+
 def crowds(view, few: int) -> dict[int, int]:
-    """Soldiers without a leader, where there are at least *few*: {land: how many}."""
-    return {n: many for n in sorted(view.mine) if (many := len(situation.idle_troops(view, n))) >= few}
+    """Soldiers without a leader, where they are `worth` at least *few*: {land: how much}."""
+    return {n: many for n in sorted(view.mine) if (many := worth(view, n)) >= few}
 
 
 def free(view, moved: set[int], mason: int = 0) -> list[Commander]:

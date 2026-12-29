@@ -14,12 +14,11 @@ from .temperament import STEWARD, Temper
 class Month:
     """Parts read all of this. They change only the lines under "as it goes", and their own keys of *memory* (`Part.keeps`)."""
 
-    def __init__(self, view, temper: Temper = STEWARD, memory: dict | None = None, seed: int = 0, nerve: float | None = None, elite: float | None = None,
+    def __init__(self, view, temper: Temper = STEWARD, memory: dict | None = None, seed: int = 0, nerve: float | None = None,
                  taken: set[int] = frozenset(), apart: set[int] = frozenset()):
         self.view, self.f = view, view.orders
         self.temper, self.dials, self.seed = temper, temper.dials, seed
         self.nerve = temper.nerve if nerve is None else nerve           # a little different for each bot of one temper
-        self.elite = temper.elite if elite is None else elite
         self.memory = {} if memory is None else memory                  # kept between months, so everything in it has to fit into JSON
         self.dice = random.Random(seed * 1000 + self.f.turn)
         self.taken = taken                                              # and those who had their orders before we came
@@ -34,7 +33,6 @@ class Month:
         self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
-        self.awaited: dict[int, int] = {}                               # where next month's recruits are waited for -> the land they are to attack
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building

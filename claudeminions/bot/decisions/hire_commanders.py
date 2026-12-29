@@ -9,6 +9,9 @@ from .march_range import Range
 from .month import Month
 
 
+ARMY = 600                      # gold of soldiers that is an army of its own
+
+
 def spies_wanted(m: Month, local: bool) -> int:
     """How many should look around. Reports come from next door anyway, so one scout is worth a mage's place in a fort, and more only to
     those who love spying. *local* says that some can be hired elsewhere."""
@@ -42,8 +45,12 @@ def room(m: Month, n: int) -> int:
 
 
 def few(m: Month) -> bool:
-    """Whether there are fewer captains than the first half-year wants."""
-    return m.f.turn < 6 and commander_skills.ours(m.view, lambda k: k.leads >= 40 and not k.mage) < m.dials.captains
+    """Whether there are fewer captains than the soldiers we own could make armies: one for each `ARMY` gold of them."""
+    v = m.view
+    men = sum(game_tables.gold(u.kind) for c in m.f.commanders for u in m.f.army(c) if not u.rider)
+    men += sum(game_tables.gold(u.kind) for n in v.mine for u in situation.idle_troops(v, n) if not u.rider)
+    men += sum(game_tables.gold(k) for n in v.mine for k, _ in m.f.provinces[n].troops)
+    return commander_skills.ours(v, lambda k: k.leads >= 40 and not k.mage) < max(m.dials.captains if m.f.turn < 6 else 0, men // ARMY)
 
 
 def crowd(m: Month, n: int, waiting: int) -> bool:

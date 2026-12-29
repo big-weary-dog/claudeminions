@@ -16,19 +16,18 @@ class Dials:
     glance: float = 0.35            # how much of our doubt about a garrison is added to its strength, where scouts named no soldiers and no forecast can be asked
     unknown: float = 48             # units to expect where nobody has looked: the average of 138 garrisons
     mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
-    tailor: float = 1.0             # how far recruiting follows the enemies around: 0 buys what is good against anybody
     months: int = 8                 # how many months of its income a land is worth
     land: float = 400               # gold that any land is worth besides
-    blood: float = 2.0              # what a gold piece's worth of soldiers is worth: they would have taken more land
+    blood: float = 0.5              # what a gold piece's worth of soldiers is worth: they would have taken more land
     play: float = 1.0               # how far to trust a fight played through over adding up both sides
-    ring: float = 1.5               # gold for each resource of a land beside a fort
+    ring: float = 6.0               # gold for each resource of a land beside a fort
     people: float = 1.0             # eagerness for big populations
     early: int = 3                  # until this month the plan "careful" wants likely wins
     sure: float = 0.8               # the chance to win that it calls likely
     ahead: int = 4                  # months that the plan "ahead" looks forward
     patience: float = 0.85          # what a gold piece next month is worth now, to the same plan
     gather: int = 4                 # months of marching within which small armies meet up
-    first_fort: int = 12            # the month in which the first new fort stands, at the latest
+    first_fort: int = 13            # the month in which the first new fort stands, at the latest
     fort_pace: int = 4              # months between forts after that
     locals_lot: int = 4             # and soldiers that have to come together there, or it is not worth a leader
     captains: int = 2               # captains wanted in the first half-year
@@ -57,7 +56,6 @@ class Knob:
 
 KNOBS = (                           # the first ones belong to the temper
     Knob("nerve", "odds needed before attacking", 0.8, 2.0),
-    Knob("elite", "few good soldiers rather than many", 0.0, 1.0),
     Knob("mages", "mages wanted in the first year", 1, 8),
     Knob("scouts", "scouts to keep", 0, 5),
     Knob("defence", "province defence on the border", 0, 15),
@@ -66,14 +64,13 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("unseen_care", "extra caution where nobody has looked", 1.0, 2.0),
     Knob("months", "months of income a land is worth", 2, 20),
     Knob("land", "gold any land is worth besides", 0.0, 500.0),
-    Knob("blood", "how dearly soldiers are held", 0.5, 8.0),
+    Knob("blood", "how dearly soldiers are held", 0.1, 8.0),
     Knob("crowding", "how much small numbers count against us", 0.0, 1.0),
     Knob("glance", "distrust of what reports leave open", 0.0, 1.0),
     Knob("unknown", "units expected where nobody has looked", 25.0, 80.0),
     Knob("mage_fear", "respect for enemy spellcasters", 1.0, 2.6),
-    Knob("tailor", "recruiting against the enemies around", 0.0, 1.0),
     Knob("play", "trust in fights played through", 0.0, 1.5),
-    Knob("ring", "preference for land around forts", 0.0, 4.0),
+    Knob("ring", "preference for land around forts", 0.0, 12.0),
     Knob("people", "preference for big populations", 0.0, 6.0),
     Knob("gather", "months of marching to meet up", 0, 7),
     Knob("ahead", "months that the war plan looks forward", 1, 7),

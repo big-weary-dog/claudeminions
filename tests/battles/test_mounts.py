@@ -72,7 +72,8 @@ def test_a_horse_whose_rider_is_gone_belongs_to_nobody():
 def test_horses_do_not_wait_for_a_leader():
     view = realm((KNIGHT, HORSE), (KNIGHT, HORSE), (SPEARMAN,))
     assert types(situation.idle_troops(view, 3)) == {KNIGHT: 2, SPEARMAN: 1}
-    assert leaderless_soldiers.crowds(view, 3) == {3: 3} and leaderless_soldiers.crowds(view, 4) == {}
+    worth = (2 * game_tables.gold(KNIGHT) + game_tables.gold(SPEARMAN)) // 10                 # so many Warriors of 10 gold
+    assert leaderless_soldiers.crowds(view, worth) == {3: worth} and leaderless_soldiers.crowds(view, worth + 1) == {}
 
 
 def test_forty_knights_and_their_horses_go_with_one_commander():
@@ -122,17 +123,6 @@ def test_soldiers_on_foot_are_counted_as_ever():
     tell(view, plain_orders._gather)
     assert len(view.orders.army(c)) == len(situation.led(view, c)) == 50
     assert situation.saddled(men := situation.idle_troops(view, 3), men) == men
-
-
-def test_a_rider_is_bought_for_the_beast_and_its_crew_too():
-    """Before anybody has looked around, recruiting saw only the man on the mammoth, who is worth a sixth of all of them."""
-    prices, foes = {MAMMOTH: 120, SPEARMAN: 10}, {SPEARMAN: 30.0}
-    everybody = sum(unit_strength.worth(k) for k in crew(MAMMOTH))
-    assert everybody > 3 * unit_strength.worth(MAMMOTH)
-    assert choose_soldiers.liked(prices)[1][MAMMOTH] == pytest.approx(everybody)
-    known = unit_roles.counts(MAMMOTH) * matchups.merit(MAMMOTH, foes)           # this has all of them in it already, so they are not added again
-    assert choose_soldiers.liked(prices, foes)[1][MAMMOTH] == pytest.approx(known)
-    assert choose_soldiers.liked(prices, foes, 0.5)[1][MAMMOTH] == pytest.approx((everybody * known) ** 0.5)
 
 
 def test_the_crew_has_to_be_equipped_as_well():

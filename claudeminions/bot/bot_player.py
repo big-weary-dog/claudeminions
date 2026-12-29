@@ -30,9 +30,8 @@ class Bot:
         self.month: Month | None = None                 # the last one we played, with the orders we gave
         # the same temperament, but never quite the same person
         self.nerve = self.temper.nerve * dice.uniform(0.85, 1.2)
-        self.elite = min(1.0, self.temper.elite * dice.uniform(0.5, 1.8))
         if self.temper.steady:                          # no surprises
-            self.nerve, self.elite = self.temper.nerve, self.temper.elite
+            self.nerve = self.temper.nerve
 
     def save(self) -> dict:
         return {"temper": self.temper.name, "seed": self.seed, "memory": self.memory}
@@ -40,7 +39,7 @@ class Bot:
     def turn(self, view, taken: set[int] = frozenset(), apart: set[int] = frozenset(), asks: bool = False) -> list[str]:
         """A month of orders. Commanders in *taken* already have theirs, and those *apart* get no soldiers from us. If somebody *asks* a person
         who the first prophet shall be, we name none in month 1."""
-        self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, self.elite, taken, apart)
+        self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, taken, apart)
         m.closed = self.unmoved(m.f)
         remembered_garrisons.GARRISONS(m)
         research.STUDY(m)

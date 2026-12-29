@@ -86,7 +86,7 @@ def eyes(view, armies: dict[int, list]) -> But:
 
 def supposed(m: Month, view=None, **dials) -> Month:
     """The same month before anybody has orders, seen differently or with some numbers set differently. Nothing done to it changes *m*."""
-    return Month(view or m.view, replace(m.temper, dials=replace(m.dials, **dials)), deepcopy(m.memory), m.seed, m.nerve, m.elite)
+    return Month(view or m.view, replace(m.temper, dials=replace(m.dials, **dials)), deepcopy(m.memory), m.seed, m.nerve)
 
 
 def reasons(m: Month) -> dict[int, tuple]:

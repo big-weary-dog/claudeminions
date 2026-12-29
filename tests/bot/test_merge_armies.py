@@ -25,7 +25,7 @@ def month(monkeypatch):
         people = [SimpleNamespace(number=n, name=f"c{n}", order=order_codes.DEFEND, target=0, unit=SimpleNamespace(kind=COMMANDER, province=land, number=100 + n))
                   for n, (land, _) in armies.items()]
         men = {n: [SimpleNamespace(kind=SPEAR, rider=0, number=1000 * n + i, province=land) for i in range(many)] for n, (land, many) in armies.items()}
-        f = SimpleNamespace(turn=turn, nation=52, gold=gold, commanders=people, army=lambda c: men[c.number], provinces={n: SimpleNamespace(commanders=[]) for n in (1, 2, 3)})
+        f = SimpleNamespace(turn=turn, nation=52, gold=gold, commanders=people, army=lambda c: men[c.number], provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in (1, 2, 3)}, units={})
         view = SimpleNamespace(orders=f, mine={1, 2, 3}, gods={}, home=1, reports={n: SimpleNamespace(fort=n == 1) for n in (1, 2, 3)})
         m = Month(view, STEWARD)
 

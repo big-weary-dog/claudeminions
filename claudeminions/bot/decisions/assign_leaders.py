@@ -10,7 +10,7 @@ from typing import Callable
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, situation, travel
-from ..questions.leaderless_soldiers import affordable, crowds, free, room
+from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
 from . import building
 from .march_range import Range
 from .month import Month
@@ -50,7 +50,7 @@ def fill(m: Month) -> None:
     """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd."""
     mason = building.mason(m)
     m.do(*muster(m.view, mason, {*m.apart, *m.on_site}), quiet=True)
-    crowd = lambda c: len(situation.idle_troops(m.view, c.unit.province)) >= CROWD                   # noqa: E731
+    crowd = lambda c: worth(m.view, c.unit.province) >= CROWD                   # noqa: E731
     if any(c.number == mason and crowd(c) for c in m.f.commanders):
         m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 

@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from ...dominions import game_tables
-from ..questions import buildings, commander_skills, mage_value, recruitable_units
+from ..questions import buildings, commander_skills, land_production, mage_value, recruitable_units
 from .month import Month
+
+SMITHS_UNTIL = 9                # until this month a mage who adds resources comes first: they come every month, so the early ones pay in the first year
+SMITH_ADDS = 8                  # resources a month from which that holds
 
 
 def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) -> tuple[int, int] | None:
@@ -15,6 +18,9 @@ def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) 
         k, price = x
         paths = sum(1.5 for p, n in (wanted or {}).items() if k.levels.get(p, 0) >= n)
         return (mage_value.research(k) + paths) / (1.6 if k.slow else 1) - dear * price
+    adds = {k.number: land_production.smith(view, province, k) for k, _ in can if k.mage} if view.reports[province].fort else {}
+    if view.orders.turn <= SMITHS_UNTIL and max(adds.values(), default=0) >= SMITH_ADDS:
+        return max(((k.number, price) for k, price in can if k.mage), key=lambda x: (adds[x[0]], -x[1]))
     best = max((x for x in can if x[0].mage), key=value, default=None)
     return (best[0].number, best[1]) if best else None
 

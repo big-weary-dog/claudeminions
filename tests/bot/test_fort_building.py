@@ -83,7 +83,7 @@ def dated(month, monkeypatch):
     return now
 
 
-@pytest.mark.parametrize("turn, gold, kept", [(4, 900, 0), (5, 900, 0), (6, 900, 400), (6, 300, 300)])
+@pytest.mark.parametrize("turn, gold, kept", [(5, 900, 0), (6, 900, 0), (7, 900, 400), (7, 300, 300)])
 def test_only_what_next_months_will_not_bring_is_kept_for_the_first_fort(dated, turn, gold, kept):
     """800 of the income are sure next month and 900 the month after, and 200 of it go to mages and captains each time."""
     building.BUILD(m := dated(turn, gold, commander(7, 3)))
@@ -91,7 +91,7 @@ def test_only_what_next_months_will_not_bring_is_kept_for_the_first_fort(dated, 
 
 
 def test_the_first_fort_is_ordered_in_its_month(dated):
-    building.BUILD(m := dated(7, 1000, commander(7, 3)))
+    building.BUILD(m := dated(8, 1000, commander(7, 3)))
     assert [a["do"] for a in m.given] == ["build fort"] and m.saving == 0
 
 
@@ -103,7 +103,7 @@ def test_nothing_is_kept_while_there_is_no_place_for_a_fort(dated, monkeypatch):
 
 
 def test_it_is_ordered_earlier_only_with_idle_gold(dated):
-    m = dated(6, 1000, commander(7, 3))
+    m = dated(7, 1000, commander(7, 3))
     building.BUILD(m)
     assert m.given == []
     building.with_idle_gold(m)
@@ -144,7 +144,7 @@ def test_gold_is_kept_for_a_laboratory_only_if_somebody_can_build_it(month, monk
 
 
 def test_of_two_builders_the_one_who_is_there_in_time_goes(dated):
-    building.BUILD(m := dated(6, 500, commander(7, 1), commander(8, 2)))
+    building.BUILD(m := dated(7, 500, commander(7, 1), commander(8, 2)))
     assert [(a["who"], a["to"]) for a in m.given] == [(8, 3)]
 
 
@@ -166,9 +166,9 @@ def test_a_captain_at_work_on_a_fort_does_not_lead_the_army(month, monkeypatch):
 
 def test_the_builder_does_not_leave_a_place_he_can_begin_at_for_one_that_is_too_far(dated, monkeypatch):
     monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3, 2] if crowded else [3])
-    building.BUILD(m := dated(7, 1000, commander(7, 2)))
+    building.BUILD(m := dated(8, 1000, commander(7, 2)))
     assert [a["do"] for a in m.given] == ["build fort"]
-    building.BUILD(m := dated(6, 1000, commander(7, 2)))
+    building.BUILD(m := dated(7, 1000, commander(7, 2)))
     assert [(a["do"], a["to"]) for a in m.given] == [("move", 3)]
 
 

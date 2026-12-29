@@ -450,7 +450,7 @@ The first prophet came in month 6 or 7, because captains had land to win until t
 
 ### The first new fort has a date
 
-The first new fort stands by month 12 with its laboratory (`first_fort`): it is ordered by month 7, for it takes five months. The gold is kept in time, a builder looked for eight months ahead and a mage sent so that he builds the laboratory in the last month of the work. Against the bot without a date on the same starts, 18 nations, six maps, seeds 204 and 205, 72 games of one nation each. Margins are 95%.
+The first new fort stands by month 13 with its laboratory (`first_fort`): it is ordered by month 8, for it takes five months. (The table below was measured with month 12 and 7.) It is the only new fort of the first year. The gold is kept in time, a builder looked for eight months ahead and a mage sent so that he builds the laboratory in the last month of the work. Against the bot without a date on the same starts, 18 nations, six maps, seeds 204 and 205, 72 games of one nation each. Margins are 95%.
 
 | | Before | After | Difference |
 |---|---|---|---|
@@ -966,7 +966,27 @@ Shown on the 720 recorded turns of 60 games, 30 of Caelum and 30 of Jotunheim:
 - **Plans now get the recruits they wait for.** Over the recorded turns, plans that were carried out counted on 1795 recruits, and 67 of them were missing. Before it was 128 of 1431. 20 of the 104 times they wait outside the capital, before never.
 - **It cannot be exact.** The bot buys after the plan has moved the leaders, and the plan needs the recruits first. With other people at home it may hire a scout more, and the last small order in line drops out.
 - Recruits count only where somebody of the army stands to lead them, or where the army meets.
-- Two plans may now wait in two lands. Each land picks its soldiers against whom its own plan attacks (`choose_soldiers.prey`).
+- Two plans may now wait in two lands.
+
+### The buyer asks what the whole force would win
+
+The buyer before liked each soldier by himself, as if all of them lasted equally long, so armour looked like a waste. `army_future.py` sends the whole force through four months of fights, in as many armies as win most, against the easiest garrisons in reach; the dead of a fight are missing in the next. A soldier is worth the lands that he adds to it, and `raise_soldiers.py` spends the purse on the lots that add most. Sacred soldiers no longer come first: they are bought when they add most.
+
+- Caelum, month 13, 24 starts on MapNuke maps with mages who add resources first (below): 18.9 lands, 16 or more in 20 of 24; the worst had 14. Without those mages 14.6.
+- With it came: one new fort in the first year, dead soldiers weighing a quarter (`blood` 0.5) and resources beside a fort four times as much (`ring` 6). Each alone gave 0.2 to 0.3 lands, which proves nothing.
+- It costs time: 2 to 4 seconds a turn instead of 0.2 to 1.
+
+### Mages who add resources come first
+
+An Ice Crafter of Caelum costs 65 gold instead of the 175 of a Caelian Seraph and adds 4 resources for each degree of cold to the fort he stands in, every month, and several add up (ability 489; hosted, two of them at cold 4 raised 171 resources to 203). The bot counted that as nothing. Now a mage who adds at least 8 resources comes first until month 9 (`hire_mages.py`).
+
+- Caelum, the same 24 starts, everything else equal: +4.3 ± 1.4 lands in month 13, better in 23 of 24; mages -0.4 ± 0.3; **levels of research 5.0 instead of 6.8. That is the price.**
+- **Why:** in months 1 to 7 mages took 766 gold instead of 2,057 and soldiers 3,297 instead of 1,901. There were more attacks (17.2 instead of 13.2 in months 2 to 11), not better ones: both won 88%.
+- Taken apart: the cheap price alone brings +3.8 lands, the resources alone +2.0.
+
+### Why splitting flyers helps
+
+480 staged fights of 12 near even match-ups, read blow by blow: flyers in one squad won 66%, split in two 82%. The garrison runs one round after its **last leader** falls, with 91% of its men still alive. With all leaders dead by round 3, 99% of the fights were won; with one alive, 46%. Split flyers reach the leaders sooner. Against a Barbarian Chief splitting did not help. The forecast does not know this: it wears garrisons down by numbers.
 
 ### Gold is the only price of a soldier
 
@@ -1032,7 +1052,7 @@ Prices, units, spells and forts are read from the installed game. Checked agains
 - **Places for commanders that a month leaves unused are lost.** Only a commander already begun keeps what he has got. In a staged game of 12 months, 39 lands without a fort or with one of four kinds rested for up to 7 months, or hired one commander a month, and were then given a long queue: the first month raised one month's places everywhere, never more. A commander who takes two places came every second month where there is one. This also explains the hosted game from which we once concluded the opposite: a Herse and a Gygja in the first month, a Herse in the second, all three there in the third. The Gygja takes two places and was finished in the second month.
 - **A land can queue at most 10 commanders.** With 11 the game stops with an error ("bad comque") when it is hosted: 11 in a land with one place, 11 and 12 in one with three. Queues of 8, 9 and 10 went through. So `OrderFile.hire` refuses the eleventh. In 720 replayed turns the bot ordered at most 2 new ones in a land in one turn.
 - **Whoever studies where the laboratory is lost in the same month is refused by the game** (`invalid host_order 4 ... lab 0`), and stands on defend the month after. In a staged game one mage tore the laboratory down while three others studied, and all three were refused. The file still shows the laboratory when the orders are given, so the bot cannot foresee it; it never tears one down itself. In 120 recorded games no mage began a month with an order to study and no laboratory (5,700 such orders). The six Gurus refused in a real game probably lost theirs that way, but its log is gone.
-- <a id="one-battle"></a>**Units marked `singlebattle` (Gladiator, Retiarius) go home after one battle.** In 216 recorded games 3,641 of 4,755 who lived through a won attack were gone the month after, but only 4 of 93 after a lost one. Bought in months 2 to 6 they fight 1.2 battles by month 13, the others 3.4, so their worth counts 1.2 / 3.4 when soldiers are bought (`choose_soldiers.offer`; the mark is read in `good_parties.single_use`). The bot knew this once (`97b27e1`) and lost it in a rewrite (`392bd93`).
+- <a id="one-battle"></a>**Units marked `singlebattle` (Gladiator, Retiarius) go home after one battle.** In 216 recorded games 3,641 of 4,755 who lived through a won attack were gone the month after, but only 4 of 93 after a lost one. Bought in months 2 to 6 they fight 1.2 battles by month 13, the others 3.4, so the buyer counts them as gone after their first battle (`army_future.py`; the mark is read in `good_parties.single_use`). The bot knew this once (`97b27e1`) and lost it in a rewrite (`392bd93`).
 - <a id="a-second-life"></a>**A second life: units marked `extralives` (Nidbathed 50, Nidhere 100, nobody else) stand up again with all their health when they fall.** They have as many lives to spare as the strength of our dominion where they were raised, times the mark in percent, rounded up (287 of 287 recruits; byte 85 of a unit in the turn file), so at least one. A life used was back by the next battle for 1 man of 309. The forecast and the buyer count one: Nidbathed on hard garrisons in month 3 were given 50% and won 61% of 75 staged fights, and now get 61%. More lives from a strong dominion, and those already used, are not counted. **The 75 fights were on the old stage, where Nidbathed had no life to spare** (a unit put there by a map file has none), so the 61% is what they win without one. The stage now gives one: in 10 fights of 30 Nidbathed against 30 heavy foot, 23 died with none and 12 with one.
 - A step of order gives 3% more resources and a step of turmoil 3% less, multiplied with the share for production or sloth; the manual says 2%. In 40 staged capitals (Ulm left out) 3% was right in every first month, 2% in 35. Of 227 recorded queues in orderly lands that came in full, 99 used more than 2% allows by over one resource, none more than 3% allows.
 - **A dead prophet is mourned for five months.** The month after his death nobody may be named; in the fifth month after that the game says that a new one can be appointed (three deaths in two staged games; the manual says six turns). The game takes an order written into the file sooner than that, so the bot has to keep the rule itself (`prophets_and_thrones.vacant`). Some of the dead stay in the turn file, in no land, and others vanish from it. So the bot used to name nobody ever again in two of 120 recorded games, and somebody at once in a third.
