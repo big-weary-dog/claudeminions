@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..ai_wars.play import AI_LEVELS, _seat, last_words, plane_files, read_links
+from ..battles import battle_ledger
 from ..battles.battle_log import Battle, read_battles
 from ..battles.battle_recorder import watching
 from ..battles.recorded_film import attach
@@ -31,6 +32,7 @@ from .order_file import OrderError, OrderFile
 
 SAVE = "claudeplayer"
 RECORD = "record.npz"                   # where everyone stood in the last month's battles
+BLOWS = "blows_{:03}.json.gz"           # every blow of a month's battles, by the month whose orders led to them: see battle_recorder.Blows
 CHEAT = re.compile(r"^(.+ had an unexplainable increase of wealth.*|.*(?:has cheated|casting too cheaply|that was not forged).*)$", re.M)
 BAD_GOD = re.compile(r"God that is too powerful|FG bad m")
 TRIES = 24                                  # times to offer the game other gods
@@ -253,7 +255,8 @@ class Match:
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
         for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
             reel: list = []
-            run = run_game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel) if replays else None)
+            told: list = []
+            run = run_game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel, told, films=replays))
             if ENDED in run.log or run.code == 0 and state.read_bytes() != before:
                 break
             for f, data in kept.items():
@@ -262,6 +265,9 @@ class Match:
         (self.folder / RECORD).unlink(missing_ok=True)          # of the month before
         if reel:
             reel[0].save(self.folder / RECORD)
+        (self.folder / BLOWS.format(turn)).unlink(missing_ok=True)      # of the same month, hosted before
+        if told:
+            told[0].save(self.folder / BLOWS.format(turn))
         out = Hosted(turn + 1, round(run.seconds, 1), cheat=[m[0].strip() for m in CHEAT.finditer(run.log)], log=run.log, gaps=self.gaps)
         if self.gaps:
             self.about.setdefault("gaps", []).extend(self.gaps)
@@ -285,6 +291,7 @@ class Match:
         seen = [found[i] for i in sorted(found)]
         if replays:
             attach(seen, reel[0] if reel else None)
+        battle_ledger.attach(seen, told[0] if told else None)
         out.everywhere = seen
         out.battles = [b for b in seen if set(b.sides) & set(self.seats)]
         for n, mind in self.minds.items():

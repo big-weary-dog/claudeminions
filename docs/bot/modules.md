@@ -103,7 +103,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |
-| `battles/battle_recorder.py` | Where every soldier stood, recorded from the running game |
+| `battles/battle_recorder.py` | Recorded from the running game: on Windows where every soldier stood, on Linux every blow |
+| `battles/battle_ledger.py` | Who did how much to whom in a battle, and what the spells did. Hits and damage are known only where the blows were recorded, so on Linux; elsewhere `sure` is false |
 | `battles/recorded_film.py` | A film from a recording |
 | `battles/walked_battle.py` | A film worked out from the log |
 | `battles/battle_film.py` | A battle as steps, blows and falls |
@@ -119,7 +120,9 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | Module | Answers |
 |---|---|
 | `after_action/recording.py` | A recorded game: each month as its player saw it, and with the orders given |
-| `after_action/month_data.py` | One recorded month as data: gold, lands, armies, messages, battles |
+| `after_action/month_data.py` | One recorded month as data: gold, lands, armies, messages |
+| `after_action/battle_data.py` | One battle as data: the ledger of `battles/battle_ledger.py`, how both armies were set up, and each round's dead |
+| `after_action/recruits.py` | Everybody who was bought, by type and month, and how many of them are still alive |
 | `after_action/unit_card.py` | Everything on the card of a unit type |
 | `after_action/pages.py` | The folder with pages, data and pictures |
 

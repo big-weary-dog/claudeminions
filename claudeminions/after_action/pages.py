@@ -3,7 +3,8 @@
     write(Recording.open(file, maps), "out/after_action/caelum_nuke_b_202")
 
 A browser does not load data files from a plain folder, but it does run scripts from one. So every data file is a script that hands its data to
-`keep` in static/app.js: data/game.js for what stays the same, data/month_1.js and so on for each month, loaded when somebody looks at it.
+`keep` in static/app.js: data/game.js for what stays the same, data/month_1.js and so on for each month and data/battle_3_1.js for the
+replay of the first battle before month 3, loaded when somebody looks at it.
 The pictures come out of the installed game. They stay in the folder and never go into git.
 """
 from __future__ import annotations
@@ -15,12 +16,14 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from ..battles.battle_film import film
 from ..dominions import unit_pictures
 from ..text_adventure import painted_map
-from . import month_data, unit_card
+from . import month_data, recruits, unit_card
 from .recording import Recording
 
 STATIC = Path(__file__).with_name("static")
+THEATRE = Path(painted_map.__file__).with_name("static") / "theatre.js"      # the battle in 3D
 WIDTH = 1600                # pixels of the painted map: it fills the page and is looked at closely
 
 
@@ -44,8 +47,13 @@ def _kinds(data, found: set[tuple[int, bool]]) -> None:
     found |= {(row[0], part == "commanders") for now in lands if "raise" in now for part in ("commanders", "troops") for row in now["raise"][part]}
     found |= {(row["kind"], row["what"] == "commanders") for row in data["gold"]["spent"] if "kind" in row}
     for b in data["battles"]:
-        for side in b["sides"].values():
-            found |= {(k, False) for k, *_ in side["types"] + side["beside"]} | {(k, True) for _, k, _ in side["leaders"]}
+        found |= {(t["kind"], bool(t["commander"])) for t in b["types"] if t["kind"]}
+
+
+def _in_short(b: dict) -> dict:
+    """A battle's line in the list of all battles. Mounts and crews count with their riders."""
+    many = {side: [sum(t[what] for t in b["types"] if t["side"] == side and t["rider_of"] is None) for what in ("start", "died")] for side in b["sides"]}
+    return {"land": b["land"], "winner": b["winner"], "sides": {side: {**who, "men": many[side][0], "died": many[side][1]} for side, who in b["sides"].items()}}
 
 
 def _cards(found: set[tuple[int, bool]]) -> dict[str, dict]:
@@ -80,13 +88,29 @@ def write(game: Recording, folder: str | Path) -> Path:
     return done / "index.html"
 
 
+def _replay(folder: Path, name: str, battle) -> bool:
+    """The battle as a film, if the log is enough for one. Its pictures travel in the data: from a plain folder a browser gives none to a 3D drawing."""
+    if not (shot := film(battle)):
+        return False
+    pictures = {kind: ["data:image/png;base64," + base64.b64encode(p).decode() if (p := unit_pictures.unit(kind, strikes)) else "" for strikes in (False, True)]
+                for kind in {t["kind"] for t in shot["types"]} if kind}
+    _data(folder, name, {"film": shot, "pictures": pictures})
+    return True
+
+
 def _fill(game: Recording, folder: Path) -> None:
     shutil.copytree(STATIC, folder, dirs_exist_ok=True)
+    shutil.copy(THEATRE, folder)
     found: set[tuple[int, bool]] = set()
+    bought, fought = recruits.follow(game), []
+    found |= {(row["kind"], row["chief"]) for row in bought}
     for i in range(len(game.months)):
         month = month_data.month(game, i)
+        for n, (b, told) in enumerate(zip(game.months[i - 1].get("battles", []) if i else [], month["battles"])):
+            told["replay"] = _replay(folder, f"battle_{month['month']}_{n + 1}", b)
         _kinds(month, found)
         _data(folder, f"month_{i + 1}", month)
+        fought += [{"month": month["month"], "battle": n + 1, **_in_short(b)} for n, b in enumerate(month["battles"])]
     cards = _cards(found)
     (folder / "units").mkdir()
     for kind in {int(name.rstrip("c")) for name in cards}:
@@ -104,4 +128,4 @@ def _fill(game: Recording, folder: Path) -> None:
     _data(folder, "game", {"nation": game.nation, "nations": month_data.nations(first), "map": game.game["map"], "months": months, "home": first.home,
                            "lands": {n: {"name": called.get(n) or name or f"Province {n}", "ground": month_data.terrain(ground.terrain.get(n, 0))}
                                      for n, name in {**dict.fromkeys(ground.links, ""), **ground.names}.items() if n not in ground.blocked},
-                           "planes": planes, "round": _goes_round(game.world), "cards": cards})
+                           "planes": planes, "round": _goes_round(game.world), "cards": cards, "recruits": bought, "battles": fought})

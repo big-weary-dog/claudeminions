@@ -1,17 +1,27 @@
-"""Records where every soldier stands while Dominions works out a battle.
+"""Records what the game keeps to itself while Dominions works out a battle: on Windows where every soldier stands, on Linux every blow.
 
 The game never writes this down, but it keeps every unit as a record in its memory while it hosts. This looks at those records, over and over,
 and notes each change. It opens the game's process with the rights to read and to ask about it and no others, so it cannot change anything.
 It only looks at a process that we started ourselves.
 
-The places in memory belong to one build of the game (BUILD). With any other build there is no recording rather than a wrong one.
+The places in memory belong to one build of the game (BUILD) and one system. With any other there is no recording rather than a wrong one,
+and nothing that goes wrong here ever stops the game.
+
+**The blows** are the game's own battle log, which its battle viewer shows with the keys 1 to 4. The game writes it to no file, but it fills
+the same table while it hosts. `Blows` holds it, battle after battle, and battle_ledger.py adds it up.
 """
 from __future__ import annotations
 
 import ctypes
+import gzip
+import json
+import os
+import re
+import struct
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
@@ -32,6 +42,13 @@ WHOLE = 150                             # looks between two at the whole table
 GAP = 40                                # units that far apart in the table are read separately
 READ, ASK = 0x0010, 0x0400              # PROCESS_VM_READ, PROCESS_QUERY_INFORMATION
 MOST = 40_000                           # units looked at
+# On Linux: the log's last row, its first row, the length of a row, and the round of the battle
+LAST_ROW, ROWS, ROW, ROUND = 0x20FEB24, 0x14585E60, 0xD4, 0x28EEFFE8
+FULL, DROPPED = 50_000, 10              # rows there are; when they are full the oldest ten make room
+AGAIN = 200                             # rows read once more at each look: the game writes the dice first and then puts the blow above them
+WINDOW, KEY = 4000, 8                   # rows looked through for ours when the table is full, and how many of them must be alike
+REST = 0.0003                           # seconds between two looks
+RESISTED = re.compile(r"Penetration roll .* resisted the effect$")
 
 
 class RecorderError(RuntimeError):
@@ -73,11 +90,39 @@ class Recording:
         return out
 
 
-def watching(seen: list) -> Callable[[int], AbstractContextManager]:
-    """For run_game(watch=...): puts the recording in *seen*. Where there can be none, the game runs without."""
+@dataclass
+class Blows:
+    """The game's own log of each battle. A row is [round, who, whom, level, text]: numbers of units, -1 for nobody, and the level of detail
+    at which the game's viewer shows it, 1 to 4. Of the dice (4) only spells that were resisted are kept.
+
+    A file has the same as JSON, packed with gzip: {"build": ..., "error": "", "battles": [{"whole": true, "rows": [[2, 4394, 4373, 3, "Archer hit ..."], ...]}, ...]}.
+    A battle that is not whole has lost some of its rows. *error* is what stopped the reading, if anything did."""
+    battles: list[dict] = field(default_factory=list)
+    looks: int = 0
+    error: str = ""
+
+    def save(self, file: Path) -> None:
+        if self.battles or self.error:
+            file.write_bytes(gzip.compress(json.dumps({"build": BUILD, "error": self.error, "battles": self.battles}, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0))
+
+    @classmethod
+    def load(cls, file: Path) -> Blows:
+        told = json.loads(gzip.decompress(Path(file).read_bytes()))
+        return cls(told["battles"], error=told["error"])
+
+
+def watching(seen: list, blows: list | None = None, films: bool = True) -> Callable[[int], AbstractContextManager]:
+    """For run_game(watch=...): puts the recording in *seen* on Windows, unless *films* is off, and the `Blows` in *blows* on Linux.
+    Where there can be neither, the game runs without."""
     def watch(pid: int) -> AbstractContextManager:
         install = find_install()
-        if sys.platform != "win32" or not install or install.build != BUILD:
+        if not install or install.build != BUILD:
+            return nullcontext()
+        if sys.platform.startswith("linux") and blows is not None:
+            reader = BlowReader(pid, install.exe.name)
+            blows[:] = [reader.blows]
+            return reader
+        if sys.platform != "win32" or not films:
             return nullcontext()
         try:
             r = Recorder(pid)
@@ -86,6 +131,121 @@ def watching(seen: list) -> Callable[[int], AbstractContextManager]:
         seen[:] = [r.recording]
         return r
     return watch
+
+
+class BlowReader:
+    """``with BlowReader(pid, "dom6_amd64") as r: ...`` and then ``r.blows``. The process must be a child of ours: Linux lets nobody else read it."""
+
+    def __init__(self, pid: int, program: str):
+        self.pid, self.program, self.blows = pid, program, Blows()
+        self.rows: list[list] = []                              # of the battle now going on: [round, who, whom, level, text]
+        self.whole, self.last, self.quiet = True, -1, 0         # *last* is the place of our last row in the game's table
+        self._stop, self._thread = threading.Event(), threading.Thread(target=self._run, daemon=True)
+
+    def __enter__(self) -> BlowReader:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._stop.set()
+        self._thread.join(10)
+
+    def _run(self) -> None:
+        try:
+            base = self._base()
+            file = os.open(f"/proc/{self.pid}/mem", os.O_RDONLY)
+            try:
+                while not self._stop.is_set() and self.look(lambda at, size: os.pread(file, size, base + at)):
+                    self._stop.wait(REST)
+            finally:
+                os.close(file)
+        except Exception as e:                                  # the game goes on without us
+            self.blows.error, self.whole = str(e) or repr(e), False
+        self._next()
+
+    def _base(self) -> int:
+        """Where Linux has put the program this time."""
+        while not self._stop.wait(0.002):
+            for line in Path(f"/proc/{self.pid}/maps").read_text().splitlines():
+                where, _, offset, *_, name = line.split(maxsplit=5)
+                if name.endswith(f"/{self.program}"):
+                    return int(where.split("-")[0], 16) - int(offset, 16)
+        raise RecorderError("The game's program was not found in its process.")
+
+    def look(self, read: Callable[[int, int], bytes]) -> bool:
+        """Take in what is new, with *read* (place, size) to look into the game. False when the game is gone."""
+        data = read(LAST_ROW, 4)
+        if len(data) < 4:
+            return False
+        last = struct.unpack("<i", data)[0]
+        self.blows.looks += 1
+        if not 0 <= last < FULL:
+            return True
+        if last >= FULL - DROPPED:
+            self._take_full(read, last)
+        elif last < self.last:
+            if self.last >= FULL - DROPPED:                     # what the new battle has not written over yet
+                self._take_full(read, self.last)
+            else:
+                self._take(read, max(last + 1, self.last - AGAIN), self.last, same=True)
+            self._next()
+            self._take(read, 0, last)
+        elif last > self.last or self.quiet < 3:                # after the last blow come its dice, so look at it a few times more
+            self.quiet = 0 if last > self.last else self.quiet + 1
+            self._take(read, max(0, self.last - AGAIN), last)
+        return True
+
+    def _take(self, read: Callable, first: int, last: int, same: bool = False) -> None:
+        """Rows *first* to *last* of the game's table, over those we have. *same*: they are known to be of the same battle."""
+        if last < first:
+            return
+        new = self._rows(read, first, last)
+        if not same and new and self._another(self.rows[first:], new):
+            self._next()                                        # another battle, already longer than the one before
+            if first:
+                new = self._rows(read, 0, last)
+                first = 0
+        for old, row in zip(self.rows[first:], new):
+            row[0] = old[0]
+        self.rows[first:] = new
+        self.last = last
+
+    @staticmethod
+    def _another(old: list[list], new: list[list]) -> bool:
+        """Whether *new* is of another battle. Two in the same province begin alike, but then hardly any other row of the old one is left."""
+        if not old or old[0][1:] != new[0][1:]:
+            return bool(old)
+        rest = Counter(tuple(r[1:]) for r in old[1:])
+        return 2 * (rest & Counter(tuple(r[1:]) for r in new[1:])).total() < rest.total()
+
+    def _take_full(self, read: Callable, last: int) -> None:
+        """The table is full and moves up by ten rows again and again: find ours in it by what they say."""
+        new = self._rows(read, last - WINDOW, last)
+        at = max(0, len(self.rows) - AGAIN - KEY)
+        key = [r[1:] for r in self.rows[at:at + KEY]]
+        here = next((i for i in range(len(new) - len(key), -1, -1) if new[i][1:] == key[0] and [r[1:] for r in new[i:i + len(key)]] == key), None) if key else None
+        if here is None:
+            self.whole = False
+            at, here = len(self.rows), 0
+        for old, row in zip(self.rows[at:], new[here:]):
+            row[0] = old[0]
+        self.rows[at:] = new[here:]
+        self.last = last
+
+    @staticmethod
+    def _rows(read: Callable, first: int, last: int) -> list[list]:
+        data, now = read(ROWS + first * ROW, (last + 1 - first) * ROW), read(ROUND, 4)
+        now = struct.unpack("<i", now)[0] if len(now) == 4 else 0
+        return [[now, *struct.unpack_from("<iib", data, i), data[i + 10:i + ROW].split(b"\0", 1)[0].decode("latin-1")] for i in range(0, len(data) - ROW + 1, ROW)]
+
+    def _next(self) -> None:
+        """The battle is over. A row was seen in its round or later, so no row is of a later round than those after it."""
+        for row, after in zip(self.rows[-2::-1], self.rows[:0:-1]):
+            row[0] = min(row[0], after[0])
+        if self.rows and any(r[4] for r in self.rows):
+            self.blows.battles.append({"whole": self.whole and self.rows[0][4].startswith("Battle starting"),
+                                       "rows": [r for r in self.rows if r[3] < 4 or RESISTED.search(r[4])]})
+        self.rows, self.whole, self.last, self.quiet = [], True, -1, 0
 
 
 class Recorder:

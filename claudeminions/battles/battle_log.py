@@ -1,7 +1,10 @@
 """What happened in each battle of a hosted turn, from the log the game writes with ``-d``.
 
-The log has every melee strike, volley and spell in order, and names each unit as it dies on
-the line after whatever killed it. So kills can be credited exactly. Every round it goes through
+The log has every melee strike, volley and spell in order, and names each unit as it dies soon
+after whatever killed it. So most kills can be credited. The exceptions are those trampled: other
+blows come in between, and a death after a blow at somebody else counts for whoever trampled such a
+soldier in that round. In three staged battles that found 172 of 208 who were trampled, and took none of
+248 others for one. battle_ledger.py knows every kill, where the blows were recorded. Every round it goes through
 the squads of one player and then of the other, which tells the sides apart, and it gives the size
 of every squad, so the local guard is known to a man. With the player's turn file each single unit
 is known too. Dice, hit places and armour rolls are not in the log.
@@ -28,6 +31,7 @@ STRIKE = re.compile(r"realbatmelee (.+?) strikes (.+) with (.+?) \(reach -?\d+\)
 SHOT = re.compile(r"shootforreal2: (.+?) at (.+), fired (\d+), delaypart")
 CASTER = re.compile(r"\s*=+ (.+?) cast spell \(")
 SPELL = re.compile(r"castspell: cnr-?\d+ spl-?\d+ \((.+)\) vis")
+TRAMPLE = re.compile(r"(.+?) trampling square with (.+) \(-?\d+,-?\d+\)")  # the rider, not the beast
 GONE = re.compile(r"expirebattleenches (.+) \(unr (\d+), hp (-?\d+), lnr (-?\d+)( \[-1,-1\])?")
 CHECK = re.compile(r"morale: squad (-?\d+) \((.+)\) check")
 BREAK = re.compile(r"morale: break")
@@ -45,6 +49,7 @@ SCENERY = re.compile(r"(Shrub|Bush|Stone|Boulder|Tree|Stump)$")      # breakable
 # clear the answer must be. Below that a side is left open: checked against games where the truth is known.
 TYPICAL, SHAPE, SURE = 12, 1.0, 1.0
 LEFT, RIGHT, UNSURE = "attacker", "defender", ""
+TRAMPLING = "Trampling"                 # with what a trampler kills
 
 
 @dataclass
@@ -82,7 +87,9 @@ class Battle:
     lines: list = field(default_factory=list, repr=False)           # its part of the log
     places: dict[int, tuple] = field(default_factory=dict)    # squad number -> how far forward and across to stand, order, formation
     stands: dict[int, tuple] = field(default_factory=dict)    # commander number -> how far forward and across
+    runaways: set = field(default_factory=set, repr=False)          # numbers of the units who ran and lived
     recorded: list | None = field(default=None, repr=False)         # what battle_recorder.py saw of it
+    blows: dict | None = field(default=None, repr=False)            # its part of battle_recorder.Blows
 
     @property
     def sides(self) -> tuple[int, int]:
@@ -151,6 +158,7 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
     """What the log alone tells: the battles, and the unit numbers seen in each."""
     out: list[Battle] = []
     battle, act, caster, squad, ids = None, ("", ""), "", "", {}
+    aimed, trodden = None, {}                                   # whom the last blow was meant for, if it was for one; and type -> who trampled one this round
     seen: list[dict[int, str]] = []
     pair: tuple[int, int, int] | None = None
     now_for, ran, lines, began = UNSURE, set(), log.splitlines(), 0
@@ -172,6 +180,7 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
             if (m := BACK.match(line)) and int(m[2]) not in ran:
                 ran.add(int(m[2]))
                 battle.ran[m[1], int(m[2])] += 1
+                battle.runaways.add(int(m[2]))
             continue
         if m := PLAYER.match(line):
             now_for = {battle.attacker: LEFT, battle.defender: RIGHT}.get(int(m[1]), UNSURE) if battle.attacker != battle.defender else UNSURE
@@ -185,7 +194,7 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
             side, number = LEFT if m[1] == "left" else RIGHT, int(m[4])
             if not battle.rounds or battle.rounds[-1].number != number:
                 battle.rounds.append(Round(number))
-                act = "", ""
+                act, aimed, trodden = ("", ""), None, {}
             battle.rounds[-1].health[side] = int(m[2])
             battle.full_health[side] = int(m[3])
         elif m := WINNER.match(line):
@@ -196,21 +205,25 @@ def _follow(log: str) -> tuple[list[Battle], list[dict[int, str]]]:
         now = battle.rounds[-1]
         if m := STRIKE.match(line):
             now.strikes[m[1], m[2], m[3]] += 1
-            act = m[1], m[3]
+            act, aimed = (m[1], m[3]), m[2]
+        elif m := TRAMPLE.match(line):
+            act, aimed = (m[1], TRAMPLING), m[2]
+            trodden[m[2]] = m[1]
         elif m := SHOT.match(line):
             if int(m[3]):                                       # a horse "shoots" along with its rider, but nothing
                 now.shots[m[1], m[2]] += int(m[3])
-                act = m[1], "missiles"
+                act, aimed = (m[1], "missiles"), None
         elif m := CASTER.match(line):
             caster = m[1]
         elif m := SPELL.match(line):
             now.spells.append((caster, m[1]))
-            act = caster, m[1]
+            act, aimed = (caster, m[1]), None
         elif m := GONE.match(line):
             if m[1] in things:
                 continue
             if int(m[3]) <= 0 and m[5]:
-                now.deaths.append((m[1], int(m[2]), *act))
+                other = aimed is not None and aimed != m[1] and m[1] in trodden
+                now.deaths.append((m[1], int(m[2]), *((trodden[m[1]], TRAMPLING) if other else act)))
             elif int(m[4]) < 0:
                 battle.fled[m[1]] += 1
         elif m := CHECK.match(line):
