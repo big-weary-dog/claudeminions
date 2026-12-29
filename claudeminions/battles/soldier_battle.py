@@ -18,13 +18,14 @@ from typing import NamedTuple
 import numpy as np
 
 from ..dominions import game_tables, order_codes
-from . import battle_lines, matchups, squad_morale
+from . import battle_lines, garrison_lines, matchups, squad_morale
 from .soldier_battle_men import GAME, RULES, Dice, Rules, body
 from .soldier_battle_rules import Field
 
 LEFT, RIGHT = 24, 76                # the middle of each side's own ground
 ASTRAY, BACK = 10, 10               # a squad of independents starts anywhere within so many squares of its commanders, archers further back
 STAY = -19, -12                     # where a commander of ours stands who keeps out of it
+LEAD = 5                            # and how far ahead one who fights in front
 CAPTAIN = 34
 OUR_GROUND, THEIR_GROUND = 1, 0     # what province and dominion give to morale: so it was in the logged fights
 EASY = 2                            # squads that a commander leads without strain; every further one makes them all less brave
@@ -44,8 +45,8 @@ Plan = list[tuple[tuple, list[tuple[int, int]]]]        # what a Squad is made o
 
 
 def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, int], chiefs: Sequence[int], rules: Rules, led: Sequence[int],
-             dice: random.Random, joined: Sequence[int] | None = None) -> Plan:
-    """Who stands where. The independents' squads stand somewhere else in every battle, as 150 recorded ones showed, every type in its own."""
+             dice: random.Random, joined: Sequence[int] | None = None, front: int = 0) -> Plan:
+    """Who stands where. The independents' squads stand somewhere else in every battle, as 150 recorded ones showed."""
     squads, stands, middle = [], [], battle_lines.WIDE // 2
     joined = rules.mixed and joined or range(len(ours))
     captains = [CAPTAIN] * leaders if isinstance(leaders, int) else leaders
@@ -73,8 +74,20 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
         if j in wild:
             form, order, target = "skirmish", order if order.startswith("fire") else "attack", "closest"
         add(s.kind, s.count, 0, LEFT + s.x, middle + s.y, form, order, target, False, nerve, first if first < i else None)
-    for kind in captains:
-        add(kind, 1, 0, LEFT + STAY[0], middle + STAY[1], "box", "stay behind troops", "closest", True, OUR_GROUND * rules.hearts)
+    for i, kind in enumerate(captains):
+        if i >= len(captains) - front:
+            add(kind, 1, 0, LEFT + LEAD, middle, "box", "attack", "closest", True, OUR_GROUND * rules.hearts)
+        else:
+            add(kind, 1, 0, LEFT + STAY[0], middle + STAY[1], "box", "stay behind troops", "closest", True, OUR_GROUND * rules.hearts)
+    if rules.lined:
+        for chief, own in garrison_lines.shared_out(chiefs, theirs.items(), dice):
+            y = middle + dice.randint(-garrison_lines.ACROSS, garrison_lines.ACROSS)
+            posts = [garrison_lines.post(kind, n, chief) for kind, n in own]
+            for (kind, n), p in zip(own, posts):
+                nerve = squad_morale.morale({kind: n}, chief, len(own), garrison=True, ground=THEIR_GROUND) - body(kind).morale
+                add(kind, n, 1, RIGHT - p.squad, y, p.formation, p.order if p.order != "none" else "fire" if body(kind).bows else "attack", "closest", False, nerve)
+            add(chief, 1, 1, RIGHT - (posts[0].chief if posts else 0), y, "box", "stay behind troops", "closest", True, THEIR_GROUND)
+        theirs, chiefs = {}, ()
     for i, (kind, n) in enumerate(sorted(theirs.items())):
         bows, nerve = matchups.shoots(kind), rules.home - max(0, len(theirs) - EASY) + rules.rough * body(kind).rough
         if rules.hearts:                                            # the chiefs share the squads out in turn
@@ -97,10 +110,10 @@ def drawn_up(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, 
 
 
 def judge(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, int], chiefs: Sequence[int], times: int = 20, seed: int = 1,
-          rules: Rules = RULES, led: Sequence[int] | None = None, joined: Sequence[int] | None = None) -> Outcome:
+          rules: Rules = RULES, led: Sequence[int] | None = None, joined: Sequence[int] | None = None, front: int = 0) -> Outcome:
     """Fight it *times* over. *ours* are the squads of staged_battles.py; *theirs* are independents, who stand as the game puts them.
 
-    *leaders* are how many of ours lead, or their types. *led* says which commander leads each of them; otherwise they are shared out. *joined* gives the number of the squad in which each stands:
+    *leaders* are how many of ours lead, or their types; so many of them, the last ones, fight in *front*. *led* says which commander leads each of them; otherwise they are shared out. *joined* gives the number of the squad in which each stands:
     several types with the same number are, by `Rules.mixed`, one squad, with the place and orders of the first. Otherwise each is a squad of its own.
     *rules* are those the forecasts were fitted with, or `GAME` for those the logs settled later.
     """
@@ -109,7 +122,7 @@ def judge(ours: Sequence, leaders: int | Sequence[int], theirs: Mapping[int, int
     gold = max(1, sum(s.count * game_tables.gold(s.kind) for s in ours))
     wins = lost = rounds = deserted = 0.0
     for _ in range(times):
-        field = Field(drawn_up(ours, leaders, theirs, chiefs or [CAPTAIN], rules, led, dice.random, joined), dice, rules)
+        field = Field(drawn_up(ours, leaders, theirs, chiefs or [CAPTAIN], rules, led, dice.random, joined, front), dice, rules)
         won, n, alone = field.run()
         wins, lost, rounds, deserted = wins + won, lost + field.dead / gold, rounds + n, deserted + alone
     return Outcome(wins / times, lost / times, rounds / times, deserted / times)

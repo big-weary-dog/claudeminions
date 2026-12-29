@@ -34,11 +34,13 @@ class Rules:
     herd: bool = False              # a squad keeps going for the enemy closest to its first soldier; otherwise whoever is close picks their own
     wild: bool = False              # the undisciplined take no orders and no formation, unless their leader has them on a tight rein
     landed: bool = False            # fliers who came down beside the enemy forget whom they were sent at and go for the closest
-    hearts: bool = False            # the morale of squad_morale.py, and the whole army is tested every round once half of it is gone
+    lined: bool = False             # every commander of the independents has his squads where the game puts them (garrison_lines.py)
+    flight: bool = False            # who loses heart runs for the edge, and can be cut down on the way; otherwise he is gone at once
+    hearts: bool = False            # the morale of squad_morale.py, and being below half is a small worry to each squad, not a test for all
 
 
 RULES = Rules()
-GAME = Rules(hold=2 * BLOW, mixed=True, ordered=True, places=True, herd=True, wild=True, landed=True, hearts=True)
+GAME = Rules(hold=2 * BLOW, mixed=True, ordered=True, places=True, herd=True, wild=True, landed=True, lined=True, flight=True, hearts=True)
 
 
 class Half(NamedTuple):
@@ -139,24 +141,25 @@ class Squad:
         self.men, self.aim, self.many, self.fell, self.hurt = [], None, 0, 0, 0
         self.nerve, self.morale, self.soars, self.behind = nerve, body.morale + nerve, soars, None
         self.mate, self.mixed, self.told = mate, False, -BLOW
-        self.stays, self.holds, self.fires = chief or order == "stay behind troops", order.startswith("hold"), order.startswith("fire")
+        self.stays, self.holds, self.fires = order in ("stay behind troops", "guard commander"), order.startswith("hold"), order.startswith("fire")
 
     def average(self, up: list[Man]) -> float:
         """The courage of a mixed squad: the mean of those still there. When the timid are dead the others stand firmer."""
         return int(sum(m.body.morale for m in up) / len(up) + self.nerve + 0.5)
 
-    def tested(self, up: int, dead: int = 1) -> bool:
+    def tested(self, up: int, dead: int = 1, more: int = 0) -> bool:
         """Whether its nerve is tested this round. The rule is the game's: it fits every one of 4,550 cases in its logs. In a small squad
-        somebody *dead* counts as many wounded: a hundred, by those logs."""
-        if up <= FEW and dead * self.fell + self.hurt >= max(1, up // 2):
+        somebody *dead* counts as many wounded: a hundred, by those logs.
+        *more* is trouble from elsewhere: 1 for every squad while less than half of its army is left."""
+        if up <= FEW and dead * self.fell + self.hurt + more >= max(1, up // 2):
             return True
         gone = min(40, max(10, 5 * (self.morale - 5)))          # the braver, the more of them have to be gone
-        return (self.fell > 0 or self.hurt > up // 2) and 100 * (self.many - up) >= gone * self.many
+        return (self.fell > 0 or self.hurt + more > up // 2) and 100 * (self.many - up) >= gone * self.many
 
 
 class Man:
     __slots__ = ("squad", "body", "soars", "side", "x", "y", "health", "tired", "pressed", "since", "shots", "darts", "struck",
-                 "threw", "fresh", "up", "foe", "aloft", "rose", "shield", "warded", "warding")
+                 "threw", "fresh", "up", "runs", "foe", "aloft", "rose", "shield", "warded", "warding")
 
     def __init__(self, squad: Squad, at: tuple[int, int], own: Squad | None = None):
         """*own* are those of his type, if he stands in a mixed squad."""
@@ -169,7 +172,7 @@ class Man:
         self.warded, self.warding = 0.0, 0                      # how much warding others off tells on him, and since when
         self.shots, self.darts = [a.shots for a in self.body.bows], [a.shots for _, a in self.body.crew]
         self.struck = self.threw = -BLOW
-        self.fresh, self.up, self.foe, self.aloft, self.rose = True, True, None, False, False
+        self.fresh, self.up, self.runs, self.foe, self.aloft, self.rose = True, True, False, None, False, False
 
     def first(self) -> int:
         """Which of them is still alive, the mount aside; -1 if nobody is."""

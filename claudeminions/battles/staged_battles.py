@@ -88,6 +88,7 @@ class Fight:
     chiefs: list[int] = field(default_factory=list)                     # the types of the commanders of the independents
     leaders: int = 1                                                    # commanders on the left, more if its squads need them
     captains: list[int] = field(default_factory=list)                   # their types, in place of so many plain commanders
+    front: int = 0                                                      # so many of the captains, the last ones, go for the closest enemy themselves
     told: Callable | None = None                                        # (view, commander, land) -> None: sorts his men and orders them, in place of
                                                                         # what the squads on the left say. Squad i goes to captain i modulo their number
     left_experience: int | Mapping[int, int] | None = None              # leaders too: one number, or by type. None is what the stage gives everybody
@@ -291,7 +292,7 @@ class Stage:
         battles = {b.province: b for b in read_battles(hosted.log, {}, match.turn_file(LEFT).read_bytes(), {})}
         for b in hosted.everywhere:
             if b.province in battles:
-                battles[b.province].recorded = b.recorded
+                battles[b.province].recorded, battles[b.province].blows = b.recorded, b.blows
         missing = [b for (_, b), _ in places if b not in battles]
         if missing and strict:
             raise StageError(f"Nobody fought in {missing}.")
@@ -352,12 +353,17 @@ class Stage:
                 orders.join(chief, men, place)
                 orders.deploy(chief, place, s.order, s.target, s.formation, s.x, s.y)
                 who |= {u.number: (side, i, k) for k, u in enumerate(men)}
+        fighters = Counter(f.captains[len(f.captains) - f.front:])
         for c in chiefs:
             if f.told:
                 f.told(view, c, there)
                 orders.order(c, order_codes.MOVE, there)
                 continue
-            orders.stand(c, "stay behind troops", "none", -order_codes.SQUAD_X, -order_codes.SQUAD_Y)
+            if side == "left" and fighters[c.unit.kind] > 0:
+                fighters[c.unit.kind] -= 1
+                orders.stand(c, "attack", "closest", 5 if f.left else order_codes.SQUAD_X, 0)
+            else:
+                orders.stand(c, "stay behind troops", "none", -order_codes.SQUAD_X, -order_codes.SQUAD_Y)
             if f.bless is not None:
                 orders.script(c, (["hold"] * f.bless + [BLESSING] * 5)[:5])
             if side == "left":
