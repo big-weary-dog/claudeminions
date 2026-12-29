@@ -64,6 +64,17 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     assert [a["who"] for a in assign_leaders.muster(now.view)] == [7]
 
 
+@pytest.mark.parametrize("left, leads", [(None, True), (1, False)])
+def test_the_builder_takes_a_crowd_along_unless_the_first_new_fort_waits_for_him(month, monkeypatch, left, leads):
+    now = month(commander(7, 3))
+    monkeypatch.setattr(building, "mason", lambda m: 7)
+    monkeypatch.setattr(building, "time_left", lambda m: left)
+    monkeypatch.setattr(assign_leaders, "worth", lambda view, n: assign_leaders.CROWD)
+    monkeypatch.setattr(assign_leaders, "muster", lambda view, spare=0, apart=(): [] if spare == 7 else [{"do": "gather", "who": 7}])
+    assign_leaders.fill(now)
+    assert bool(now.given) == leads
+
+
 # the first new fort, by its date
 
 @pytest.fixture
