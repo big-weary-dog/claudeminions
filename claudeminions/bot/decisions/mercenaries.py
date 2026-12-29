@@ -5,7 +5,7 @@ Other parts ask the version of this month: `MERCS(m).first()`.
 from __future__ import annotations
 
 from ...dominions import game_tables
-from ..questions import commander_skills, good_parties, land_production, mercenary_value, recruitable_units, unit_strength
+from ..questions import army_future, commander_skills, good_parties, land_production, mercenary_value, recruitable_units, unit_strength
 from . import choose_soldiers
 from .budget import allowance
 from .month import Month
@@ -90,12 +90,15 @@ class Worth(Leftover):
     def missed(self, gold: int) -> int:
         """The gold's worth of our own soldiers that we would go without. Where resources run out first, that is less than we pay."""
         m, home = self.m, self.m.view.home
-        prices, foes = recruitable_units.hiring(m.view, home)["troops"], choose_soldiers.prey(m, home)
+        prices = choose_soldiers.useful(recruitable_units.hiring(m.view, home)["troops"])
         have, lead = land_production.left(m.view, home, land_production.means(m.view, home)), self.lead()
         have = land_production.beside(have, lead[0]) if lead else have
 
+        ours, head = army_future.force(m.view), army_future.chief(m.view)
+        likes = army_future.each(ours, prices, head, army_future.foes(m.view, m.dials, ours, head), prices)
+
         def bought(purse: float) -> int:
-            return sum(prices[k] * n for k, n in choose_soldiers.raised(prices, purse, have, m.elite, foes, m.dials.tailor).items())
+            return sum(prices[k] * n for k, n in choose_soldiers.Offer.of(prices, have, likes).lot(purse).items())
         return max(0, bought(allowance(m)) - bought(max(0, allowance(m) - gold)))
 
     def offer(self, c, at: int) -> None:

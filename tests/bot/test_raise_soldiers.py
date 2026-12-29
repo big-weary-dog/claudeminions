@@ -1,12 +1,14 @@
 """One purse for the soldiers of all lands: a gold piece goes where it buys most."""
 import itertools
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
 
+from claudeminions.battles import quick_battle
 from claudeminions.bot.decisions import raise_soldiers
 from claudeminions.bot.decisions.choose_soldiers import Offer
-from claudeminions.bot.decisions.raise_soldiers import Land, able, share_out, worth_of_gold
+from claudeminions.bot.decisions.raise_soldiers import Land, able, purchase, share_out, worth_of_gold
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions.land_production import Means
 from claudeminions.dominions import game_tables
@@ -76,11 +78,10 @@ def month(monkeypatch, unrest, forts=(), gold=1000, saving=0, captains=None):
     view = SimpleNamespace(orders=orders, home=1, mine=set(lands), reports={n: SimpleNamespace(fort_holder=us, fort=n in forts, unrest=u) for n, u in zip(lands, unrest)})
     for name, value in dict(means=Means(100, 100, 0), left=Means(100, 100, 0), places=1).items():
         monkeypatch.setattr(raise_soldiers, name, lambda *_, value=value: value)
-    monkeypatch.setattr(raise_soldiers, "prey", lambda *_: {28: 10})
     monkeypatch.setattr(raise_soldiers.recruitable_units, "hiring", lambda *_: {"troops": {SPEAR: 10}, "commanders": captains or {}})
     monkeypatch.setattr(raise_soldiers.commander_skills, "staying", lambda *_: [])
     monkeypatch.setattr(raise_soldiers.situation, "idle_troops", lambda *_: [])
-    return SimpleNamespace(view=view, f=orders, saving=saving, dials=STEWARD.dials, elite=0.0, on_site=set())
+    return SimpleNamespace(view=view, f=orders, saving=saving, dials=STEWARD.dials, on_site=set())
 
 
 def test_a_restless_fort_still_raises_soldiers_and_a_restless_village_does_not(monkeypatch):
@@ -93,3 +94,15 @@ def test_the_captain_is_one_we_can_pay_beside_the_building(monkeypatch):
     prices = {k: game_tables.gold(k, True) for k in CAPTAINS}
     assert able(month(monkeypatch, [0], captains=prices))[0].captain[0] == dear
     assert able(month(monkeypatch, [0], captains=prices, saving=1000 - prices[cheap]))[0].captain[0] == cheap
+
+
+def test_armour_is_bought_with_the_resources_that_are_there(monkeypatch):
+    """The whole choice at once, against thirty spearmen: Iceclads as far as the resources go, and none of the gold is left while anybody can be had."""
+    prices = {k: game_tables.gold(k) for k in (WARRIOR, ICECLAD, MAMMOTH)}
+    line = tuple(quick_battle.drawn({SPEAR: 30}, {34: 1}))
+    for name, value in dict(force=Counter({WARRIOR: 30}), chief=34, foes=(line,)).items():
+        monkeypatch.setattr(raise_soldiers.army_future, name, lambda *_, value=value: value)
+    nothing = dict.fromkeys(prices, 0.0)
+    rich, poor = [purchase(SimpleNamespace(view=None, dials=None), [Land(1, Offer.of(prices, Means(arms, 487, 0), nothing))], 300)[0] for arms in (900, 150)]
+    assert rich.troops.get(ICECLAD, 0) >= 15 and rich.gold > 270
+    assert poor.troops.get(ICECLAD, 0) < rich.troops[ICECLAD] and poor.troops[WARRIOR] > rich.troops.get(WARRIOR, 0)

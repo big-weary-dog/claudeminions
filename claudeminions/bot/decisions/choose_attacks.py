@@ -203,7 +203,6 @@ def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
     go, fetch = Range(m), {x.land for x in parties if x.late}
     if fetch:                                       # the plans come with the best first, and that is the one to note
         m.memory.setdefault("massing", [land, meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
-        m.awaited |= dict.fromkeys(fetch, land)
     for x in parties:
         way = go.paths(meet, x.team, x.recruits)
         for c in x.team:

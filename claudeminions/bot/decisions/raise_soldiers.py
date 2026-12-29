@@ -1,24 +1,25 @@
-"""The month's soldiers in all our lands, from one purse.
+"""The month's soldiers in all our lands, from one purse, chosen for the armies that they make together with the soldiers we have.
 
-Each land has its own resources, recruitment points and holy points, and they lapse with the month. Only the gold is shared. So a gold piece goes
-wherever it buys most: to the capital until its good soldiers run out, then to the people of conquered lands, and to dear soldiers last.
-
-Nothing is kept for better soldiers of next month: see "Gold is the only price of a soldier" in docs/bot/findings.md.
+Each land has its own resources, recruitment points and holy points, and they lapse with the month. Only the gold is shared. What one more soldier of
+a type is worth is asked of the whole force: the lands it wins in the months to come with him and without him (questions/army_future.py). That
+depends on who else is bought, so the answer is asked for again with half of the last purchase in the ranks, and the purchase with which the force
+wins most is made.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
 from ...dominions import game_tables
-from ..questions import commander_skills, recruitable_units, situation
+from ..questions import army_future, commander_skills, recruitable_units, situation
 from ..questions.land_production import beside, in_time, late, left, means, places
 from . import assign_leaders
 from .budget import allowance
-from .choose_soldiers import MOST_A_MONTH, Offer, offer, prey
+from .choose_soldiers import MOST_A_MONTH, Offer, useful
 from .month import Month
 
 RESTLESS = 30               # unrest from which nobody is raised in a land without a fort
 HALVINGS = 12               # of the worth of gold, until it is known well enough
+ROUNDS = 3                  # how often the purchase is thought over
 
 
 @dataclass
@@ -92,17 +93,17 @@ def share_out(lands: list[Land], purse: float) -> list[Lot]:
 
 
 def able(m: Month) -> list[Land]:
-    """The lands that can raise soldiers this month."""
+    """The lands that can raise soldiers this month. What they are worth is not in it yet."""
     v, out = m.view, []
     for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
         now = v.reports[n]
         if now.fort_holder != m.f.nation or not now.fort and (now.unrest or 0) >= RESTLESS:
             continue
-        prices, have = recruitable_units.hiring(v, n)["troops"], left(v, n, means(v, n))
+        prices, have = useful(recruitable_units.hiring(v, n)["troops"]), left(v, n, means(v, n))
         if not prices or have.arms <= 0 or have.points <= 0:
             continue
-        foes = prey(m, n)
-        land = Land(n, offer(prices, have, m.elite, foes, m.dials.tailor))
+        nothing = dict.fromkeys(prices, 0.0)
+        land = Land(n, Offer.of(prices, have, nothing))
         if not now.fort:
             queue = m.f.provinces[n]
             heads = [game_tables.kind(k) for k, _ in queue.commanders]
@@ -110,9 +111,34 @@ def able(m: Month) -> list[Land]:
                          + sum(max(0, assign_leaders.room(c) - len(situation.led(v, c))) for c in commander_skills.staying(v, n, m.on_site)))
             land.waiting, land.fewest = len(situation.idle_troops(v, n)) + len(queue.troops), m.dials.locals_lot
             if places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
-                land.captain, land.after = (*lead, game_tables.kind(lead[0]).leads), offer(prices, beside(have, lead[0]), m.elite, foes, m.dials.tailor)
+                land.captain, land.after = (*lead, game_tables.kind(lead[0]).leads), Offer.of(prices, beside(have, lead[0]), nothing)
         out.append(land)
     return out
+
+
+def rate(lands: list[Land], likes: dict[int, float]) -> None:
+    """Say what one more of each type adds."""
+    for on_offer in (o for land in lands for o in (land.offer, land.after) if o):
+        on_offer.likes = [likes[k.number] for k in on_offer.kinds]
+
+
+def purchase(m: Month, lands: list[Land], purse: int) -> list[Lot]:
+    """What to raise in each land."""
+    prices = {k.number: price for land in lands for k, price in zip(land.offer.kinds, land.offer.prices)}
+    ours, head = army_future.force(m.view), army_future.chief(m.view)
+    lines = army_future.foes(m.view, m.dials, ours, head)
+    best, most, half = [Lot() for _ in lands], -1.0, dict(ours)
+    for _ in range(ROUNDS):
+        rate(lands, army_future.each(half, prices, head, lines, prices))
+        lots = share_out(lands, purse)
+        more: dict[int, float] = dict(ours)
+        for lot in lots:
+            for k, n in lot.troops.items():
+                more[k] = more.get(k, 0) + n
+        if (wins := army_future.lands(more, head, lines)) > most:
+            best, most = lots, wins
+        half = {k: (half.get(k, 0) + n) / 2 for k, n in more.items()}
+    return best
 
 
 def soldiers(m: Month) -> None:
@@ -123,7 +149,7 @@ def soldiers(m: Month) -> None:
         if slow := late(v, n):
             m.do({"do": "unhire", "at": n, "troops": {str(k): many for k, many in slow.items()}}, quiet=True)
     lands, purse = able(m), allowance(m)
-    lots = share_out(lands, purse)
+    lots = purchase(m, lands, purse) if lands else []
     for land, lot in zip(lands, lots):
         if lot.captain:
             m.do({"do": "hire", "at": land.number, "commanders": {str(lot.captain): 1}})

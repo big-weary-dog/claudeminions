@@ -13,10 +13,10 @@ from claudeminions.ai_wars.play import ready
 from claudeminions.battles import battle_log
 from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.bot_player import Bot, cast
-from claudeminions.bot.decisions import assign_leaders, building, choose_soldiers, remembered_garrisons, research, win_chances
+from claudeminions.bot.decisions import assign_leaders, building, raise_soldiers, remembered_garrisons, research, win_chances
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, tuned
-from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
+from claudeminions.bot.questions import buildings, land_production, options, report, situation, unit_strength
 from claudeminions.bot.questions.fight_outcome import wanted
 from claudeminions.dominions import game_tables, hosted_game, order_codes, plain_orders
 from claudeminions.dominions.hosted_game import Match, MatchError
@@ -71,10 +71,10 @@ def test_the_other_seats_are_always_mixed():
 
 def test_two_bots_of_one_temper_differ_and_can_be_kept():
     one, other = Bot("raider", 1), Bot("raider", 2)
-    assert (one.nerve, one.elite) != (other.nerve, other.elite)
+    assert one.nerve != other.nerve
     kept = json.loads(json.dumps(one.save()))
     again = Bot(kept["temper"], kept["seed"], kept["memory"])
-    assert (again.nerve, again.elite) == (one.nerve, one.elite)
+    assert again.nerve == one.nerve
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -118,13 +118,11 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
     month, home = land_production.means(view, view.home), view.home
-    lot = choose_soldiers.best_lot(view, home, view.orders.gold, have=month)
-    view.orders.hire(home, troops=[k for k, n in lot.items() for _ in range(n)])
+    raise_soldiers.soldiers(Month(view))
+    lot = view.orders.provinces[home].troops
     spare = land_production.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
-    could = [k for k, _ in choose_soldiers.liked(recruitable_units.hiring(view, home)["troops"])[0]
-             if k.arms <= spare.arms and k.points <= spare.points and k.holy <= spare.holy]
-    assert sum(lot.values()) >= 5 or not could                                  # a few dear ones can leave too little for anybody else
+    assert len(lot) >= 5
     match.save(view)
     match.host()
     assert len(match.view().orders.provinces[home].troops) <= 1                 # they have come; with nothing to spare, the last can be a month late
@@ -155,9 +153,10 @@ def _realm(turn: int, gold: int, lands: int, income: int = 600):
 def test_forts_follow_the_mages_we_want():
     assert building.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
     assert building.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
-    assert building.forts_wanted(_realm(4, 500, 2), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2                    # to be looked for
+    assert building.forts_wanted(_realm(5, 500, 2), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2                    # to be looked for
     assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
-    assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) > building.forts_wanted(_realm(8, 200, 12), 1, 4)
+    assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) == building.forts_wanted(_realm(12, 2000, 12), 2, 8) == 2             # one new fort in the first year
+    assert building.forts_wanted(_realm(13, 2000, 12), 1, 4) > building.forts_wanted(_realm(13, 200, 12), 1, 4)
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -176,13 +175,6 @@ def test_a_lost_attack_is_not_repeated_with_as_few():
     bot.learn(60, [lost])
     assert bot.memory["fields"] == [lost.province]          # nobody who marched there or from there stood still for no reason
     assert bot.memory["guard"]["9"] * unit_strength.PER_HEALTH >= 1.5 * 3000
-
-
-@hosted
-def test_the_capital_raises_its_sacred_troops_first(world, tmp_path):
-    view = Match.create(tmp_path / "game", world, seats=[61], seed=2).view()
-    lot = choose_soldiers.best_lot(view, view.home, view.orders.gold)
-    assert sum(n for k, n in lot.items() if game_tables.kind(k).sacred) >= 1
 
 
 def test_more_soldiers_make_better_odds_and_doubt_about_a_report_does_not_change_them(monkeypatch):

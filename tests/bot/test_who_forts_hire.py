@@ -3,8 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import hire_commanders
+from claudeminions.bot.decisions import hire_commanders, hire_mages
 from claudeminions.dominions import game_tables
+from claudeminions.dominions.install import find_install
 
 MAGE, CAPTAIN, PRIEST = 1, 2, 3
 
@@ -26,3 +27,13 @@ def test_new_forts_hire_only_mages(monkeypatch, n, mine, can, expected):
     view = SimpleNamespace(home=1, mine=mine, reports={1: SimpleNamespace(fort=1), 2: SimpleNamespace(fort=1)})
     m = SimpleNamespace(f=SimpleNamespace(turn=9), view=view, temper=None, memory={}, builder=False, local_scouts=True)
     assert [who for who, _ in hire_commanders.wanted(m, n, can)] == expected
+
+
+@pytest.mark.skipif(find_install() is None, reason="reads the installed game")
+@pytest.mark.parametrize("turn, cold, fort, crafter", [(1, 3, 1, True), (9, 3, 1, True), (10, 3, 1, False), (1, 1, 1, False), (1, 3, 0, False)])
+def test_mages_who_add_resources_come_first_while_they_can_pay_in_the_first_year(monkeypatch, turn, cold, fort, crafter):
+    """An Ice Crafter is a weak scholar for 65 gold, but in the cold he pays for the armour of our soldiers every month."""
+    seraph, smith = 202, 1283
+    monkeypatch.setattr(hire_mages.recruitable_units, "hiring", lambda view, n: {"commanders": {seraph: 175, smith: 65}, "troops": {}})
+    view = SimpleNamespace(chill=lambda n: cold, reports={1: SimpleNamespace(fort=fort)}, orders=SimpleNamespace(turn=turn, nation=71, gold=2000))
+    assert (hire_mages.mage(view, 1, 2000)[0] == smith) == crafter

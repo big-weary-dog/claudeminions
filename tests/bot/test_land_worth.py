@@ -10,7 +10,7 @@ from claudeminions.dominions.install import find_install
 from claudeminions.dominions.order_file import Given, Province
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
-CAELUM, ULM, IND, ICE_FORT, GREAT_IRON_MINE, IRON_THRONE, MASTER_SMITH, FRIAR = 71, 60, 67, 23, 603, 1363, 325, 148
+CAELUM, ULM, IND, ICE_FORT, GREAT_IRON_MINE, IRON_THRONE, MASTER_SMITH, FRIAR, ICE_CRAFTER = 71, 60, 67, 23, 603, 1363, 325, 148, 1283
 
 
 def land(resources=100, fort=0, sites=(), unrest=0, scales=None, throne=0, temple=False):
@@ -55,6 +55,13 @@ def test_forts_that_want_more_than_all_divide_it():
 def test_ulm_and_its_smiths_get_more_out_of_a_fort():
     smith = SimpleNamespace(unit=SimpleNamespace(kind=MASTER_SMITH, province=1))
     assert land_production.means(realm({1: land(fort=1)}, nation=ULM, commanders=[smith]), 1).arms == 125 + 10
+
+
+def test_ice_crafters_add_resources_for_each_degree_of_cold():
+    """As the game showed them: four for each degree, each of them, and none in the warmth."""
+    crafters = [SimpleNamespace(unit=SimpleNamespace(kind=ICE_CRAFTER, province=1))] * 2
+    added = {cold: land_production.smiths(realm({1: land(fort=1)}, cold=cold, commanders=crafters), 1) for cold in (-2, 0, 1, 3)}
+    assert added == {-2: 0, 0: 0, 1: 8, 3: 24}
 
 
 def test_sacred_soldiers_are_limited_by_the_god_and_not_by_the_land():

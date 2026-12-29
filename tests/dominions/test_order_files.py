@@ -550,6 +550,17 @@ def turn_file():
 
 
 @needs_game
+def test_independents_hidden_by_illusions_count_as_unseen():
+    """The game takes 25 off for each Illusionist and then says that nobody is there. The land is still held."""
+    def reported(holder, units):
+        whole = turn_file()[:-2].replace(province(3, "Faithful", owner=51, defence=25), province(3, "Faithful", owner=holder, defence=25))
+        whole = whole.replace(HEAD.pack(3, 3, 50, *[0] * 6, 60, -1, 5), HEAD.pack(3, 3, 50, units, *[0] * 5, 60, -1, 5))
+        return look(whole + struct.pack("<H", o.checksum(whole)), {1: [2, 3]})[3].scouted
+    assert reported(0, -18) is None and reported(0, 12).units == 12
+    assert reported(51, -18).units == 0                                 # a rival's land may really be empty
+
+
+@needs_game
 def test_a_player_sees_only_what_the_manual_grants():
     seen = look(turn_file(), {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]})
     assert {n: r.seen for n, r in seen.items()} == {1: ("own",), 2: ("border",), 3: ("dominion", "border"), 4: ()}

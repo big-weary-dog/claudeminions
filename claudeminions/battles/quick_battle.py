@@ -97,6 +97,7 @@ class Outlook:
     edge: float                 # what is left of the first army against the second, as a logarithm: 0 is as much of both
     lost: float                 # the share of the first army's gold that dies
     rounds: int
+    dead: dict[int, float]      # the share of each type of the first army that dies
 
 
 def troops(kind: int, count: float, x: int = 0, order: str = "attack", target: str = "closest") -> Group:
@@ -484,8 +485,10 @@ def _left(side: list[_Squad], whole: float) -> tuple[float, float]:
     return share, 1 - math.prod((1 - s.alive * s.stay) ** s.count for s in chiefs) if chiefs else 1.0
 
 
-def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = None, ground: Ground = GROUND) -> tuple[float, float, int]:
-    """Fight it out: (edge, share of our gold that died, rounds). What stands on both sides after each round goes into *tale*.
+def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = None, ground: Ground = GROUND,
+         dead_of: dict[int, float] | None = None) -> tuple[float, float, int]:
+    """Fight it out: (edge, share of our gold that died, rounds). What stands on both sides after each round goes into *tale*, and the share
+    of each of our types that died into *dead_of*.
 
     Whoever loses the last leader first is beaten there and then. How likely that is adds up round by round; otherwise the soldiers decide."""
     us, them = _squads(ours, ground), _squads(theirs, ground, True)
@@ -496,6 +499,7 @@ def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = Non
     gold = max(1e-9, sum(p for _, p in price))
     ours_left = theirs_left = ours_led = theirs_led = open_still = 1.0
     edge = lost = 0.0
+    dead_of = {} if dead_of is None else dead_of
     for now in range(ROUNDS):
         hits: dict[int, float] = {}
         _round(now, them, us, t, t.gap, hits)                           # the defenders act first
@@ -510,17 +514,22 @@ def play(ours: Force, theirs: Force, t: Tuning = TUNING, tale: list | None = Non
         keep, held = ours_led / max(1e-9, led[0]), theirs_led / max(1e-9, led[1])
         edge += open_still * (keep - held) * math.log(1 / LAST)         # they lost their last leader in this round, or we did
         lost += open_still * (1 - keep * held) * dead
+        for s, _ in price:
+            dead_of[s.kind] = dead_of.get(s.kind, 0.0) + open_still * (1 - keep * held) * (1 - s.alive)
         open_still *= keep * held
         if min(ours_left, theirs_left) < LEAST or open_still < LAST:
             break
     edge += open_still * math.log(max(LAST, ours_left) / max(LAST, theirs_left))
+    for s, _ in price:
+        dead_of[s.kind] += open_still * (1 - s.alive)
     return edge, lost + open_still * dead, now + 1
 
 
 @lru_cache(20_000)
 def _outlook(ours: tuple[Group, ...], theirs: tuple[Group, ...], t: Tuning, ground: Ground) -> Outlook:
-    edge, lost, rounds = play(ours, theirs, t, ground=ground)
-    return Outlook(1 / (1 + math.exp(-(t.favour + t.steep * edge))), edge, lost, rounds)
+    dead: dict[int, float] = {}
+    edge, lost, rounds = play(ours, theirs, t, ground=ground, dead_of=dead)
+    return Outlook(1 / (1 + math.exp(-(t.favour + t.steep * edge))), edge, lost, rounds, dead)
 
 
 def outlook(ours: Force, theirs: Force, t: Tuning = TUNING, ground: Ground = GROUND) -> Outlook:

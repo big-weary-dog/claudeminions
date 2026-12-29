@@ -110,15 +110,3 @@ def garrison(view, land: int, units: float | None = None) -> dict[int, float]:
     if kinds and (met := view.counted.get(land)):
         return matchups.riders({k: units * n / sum(met.values()) * matchups.KNOWN.get(k, 1) for k, n in met.items() if not game_tables.kind(k).mage})
     return matchups.riders({k: units / len(kinds) * matchups.KNOWN.get(k, 1) for k in kinds})
-
-
-def prey(view, start: int, aim: int = 0) -> dict[int, float]:
-    """The sort of enemy that soldiers raised in *start* will meet: those around it, and as many again of those we gather for."""
-    near = {n for m in (start, *view.near(start)) for n in view.near(m)} - set(view.mine)
-    lands = [g for n in near if (view.holders.get(n) or 0) <= 4 and (g := garrison(view, n))] \
-        or [g for m in view.mine for n in view.near(m) if n not in view.mine and (g := garrison(view, n))]
-    out: Counter = Counter()
-    for g, weight in [(g, 1 / len(lands)) for g in lands] + ([(g, 1)] if aim and (g := garrison(view, aim)) else []):
-        whole = sum(g.values())
-        out.update({k: weight * n / whole for k, n in g.items()} if whole else {})
-    return dict(out)

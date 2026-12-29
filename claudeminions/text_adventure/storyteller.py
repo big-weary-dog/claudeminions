@@ -66,7 +66,7 @@ COURSES = {
     "guard": Course("safety first", "Guard what you have", "The gates are doubled, and the watch too.",
                     replace(STEWARD, nerve=1.7, split=False, defence=15, forts=2)),
     "war": Course("the war first", "Put the war first", "The smiths work through the night.",
-                  replace(STEWARD, nerve=1.15, spite=2.0, mercs=1.0, elite=0.5))}
+                  replace(STEWARD, nerve=1.15, spite=2.0, mercs=1.0))}
 HELP = ("Your steward runs the realm. People come to you when something needs a god: pick a number, or type one of these.",
         "  end         leave the rest to the steward and let the month pass",
         "  take X      send the armies to take X next",

@@ -54,7 +54,7 @@ class Report:
     months: int | None = None       # already spent on it
     sites: tuple[int, ...] = ()     # magic sites known to this player; the game leaves the others out of the file
     throne: int = 0                 # ascension points of a throne that stands here
-    scouted: Sighting | None = None     # enemy units, as the game reports them
+    scouted: Sighting | None = None     # enemy units, as the game reports them. None for independents who look like nobody: illusions hide them
 
 
 @dataclass
@@ -96,6 +96,8 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
     border = set(scouted) - present if scouted or turn > 1 else {n for p in own for n in links.get(p, [])}
     # the manual (page 30): whoever owns a land or stands in it feels how cold its neighbours are as well
     felt = own | present | {q for p in own | present for q in links.get(p, ())}
+    # somebody always holds an independent land, so if it looks empty nobody has really seen it
+    scouted = {n: s for n, s in scouted.items() if s.units or known[n]["holder"]}
     out = {}
     for n, f in known.items():
         seen = ("own",) if n in own else tuple(why for why, true in (

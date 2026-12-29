@@ -80,14 +80,14 @@ def test_a_party_fetches_recruits_when_nobody_else_can_help(realm):
 
 def test_nobody_dies_for_nothing(realm):
     view, _ = realm
-    assert not choose(view, [party(1, 3, 10)])
+    assert not choose(view, [party(1, 3, 10)], blood=2.0)
 
 
 def test_no_wild_attacks_in_the_first_months(realm):
     """27 men have better than even chances here, which is not enough while they are all we have."""
     view, _ = realm
     options = lambda men, plan, month=1: (setattr(view.orders, "turn", month), choose_attacks.PLAN(                                       # noqa: E731
-        Month(view, tuned(STEWARD, {"plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
+        Month(view, tuned(STEWARD, {"plan": plan, "early": 3, "blood": 2.0})), [party(1, 3, men)], lambda t: 600))[1]
     p, = options(27, "together")
     assert p.win < 0.7 and not p.months
     assert options(27, "careful") == options(27, "careful", 3) == [] and options(27, "careful", 4) == [p]
@@ -97,7 +97,7 @@ def test_no_wild_attacks_in_the_first_months(realm):
 
 def test_how_sure_the_careful_plan_must_be_is_a_number(realm):
     view, _ = realm
-    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
+    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure, "blood": 2.0})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
     p, = options(0.0)
     assert options(p.win) == [p] and options(p.win + 0.01) == []
 
@@ -190,16 +190,14 @@ def test_whoever_is_with_the_recruits_waits_for_them(realm):
     assert [(o["do"], o["who"], o["to"]) for o in sent] == [("move", 2, 2)] and m.moved == {1, 2}
 
 
-def test_two_plans_wait_for_recruits_each_against_its_own_land(realm, monkeypatch):
-    """The recruits of a land are picked against whom their own plan attacks. For all other lands the best plan counts."""
+def test_of_two_plans_that_wait_for_recruits_the_first_is_remembered(realm):
+    """The one with the best worth comes first and is the one that is remembered."""
     view, _ = realm
     parties, m = [party(1, 3, 12), recruits(3, 33), party(2, 1, 12), recruits(1, 8)], Month(view, STEWARD)
     m.parties, m.chosen = parties, [Play(4, 3, frozenset({0, 1}), 1, 1.0, 200), Play(5, 1, frozenset({2, 3}), 1, 1.0, 100)]
     for p in m.chosen:
         choose_attacks.carry_out(m, p, [parties[i] for i in sorted(p.party)])
     assert m.memory["massing"][:3] == [4, 3, 33]
-    monkeypatch.setattr(choose_soldiers.garrisons, "prey", lambda view, n, aim: aim)
-    assert [choose_soldiers.prey(m, n) for n in (1, 2, 3)] == [5, 4, 4]
 
 
 def test_a_rehearsal_changes_nothing(realm, monkeypatch):

@@ -9,6 +9,7 @@ from ...dominions.constants import CAVE, SEA
 from ...dominions.month_view import WALL
 
 SMITH = 407                                 # the value of commanders who add resources
+ICE_SMITH = 489                             # of those who add them for each degree of cold
 PEOPLE = ((5000, 100), (10000, 200), (20000, 300), (40000, 400), (10 ** 9, 500))        # up to so many, one point for each so many
 
 
@@ -61,7 +62,12 @@ def drawn(view, fort: int, land: int, unknown: float = 0) -> float:
 
 def smiths(view, province: int) -> int:
     """The resources that commanders who are smiths add where a fort stands."""
-    return sum(game_tables.kind(c.unit.kind).value(SMITH) for c in view.orders.commanders if c.unit.province == province)
+    return sum(smith(view, province, game_tables.kind(c.unit.kind)) for c in view.orders.commanders if c.unit.province == province)
+
+
+def smith(view, province: int, kind: game_tables.Kind) -> int:
+    """The resources that one commander of this type adds in a fort this month. Smiths of ice add theirs for each degree of cold."""
+    return kind.value(SMITH) + kind.value(ICE_SMITH) * max(0, view.chill(province))
 
 
 def holy_points(view) -> int:

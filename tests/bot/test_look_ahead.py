@@ -169,4 +169,4 @@ def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkey
     assert (then.land, then.place, then.party) == (4, 1, {1, 2})
     choose_attacks.gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])
     assert m.moved == {2} and not m.given
-    assert m.awaited == {1: 4} and m.memory["massing"][:3] == [4, 1, 40]              # so the recruits are picked for that land
+    assert m.memory["massing"][:3] == [4, 1, 40]
