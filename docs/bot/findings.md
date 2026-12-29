@@ -974,6 +974,9 @@ The buyer before liked each soldier by himself, as if all of them lasted equally
 
 - Caelum, month 13, 24 starts on MapNuke maps with mages who add resources first (below): 18.9 lands, 16 or more in 20 of 24; the worst had 14. Without those mages 14.6.
 - With it came: one new fort in the first year, dead soldiers weighing a quarter (`blood` 0.5) and resources beside a fort four times as much (`ring` 6). Each alone gave 0.2 to 0.3 lands, which proves nothing.
+- **The 17 other nations**, 78 starts, 3 or 6 each, against the version before: 16.9 → 18.7 lands in month 13 (+1.7 ± 1.1), mages -0.3 ± 0.3, levels of research +0.3 ± 0.2. Most gained Marignon (+5), Abysia, Mictlan, Machaka and Pangaea (+4 each). Pythium (-2.5) and Pyrène (-2.3) lost some, six starts each. Arcoscephale (11.0) and Pyrène (13.2) stay below 15.
+- **Cheaper mages first for everybody is not in it.** Nine nations have a much cheaper mage. Early gold for soldiers instead of dear mages: +1.1 ± 1.3 lands, -0.9 ± 0.4 levels of research, 54 starts.
+- **How careful it is hangs on how far it plans** (`ahead`). With `blood` 0.5 most of the worth of soldiers comes from the lands they could still take within the plan. With two months instead of four, Caelum lost 45 battles instead of 27 on 12 starts.
 - It costs time: 2 to 4 seconds a turn instead of 0.2 to 1.
 
 ### Mages who add resources come first
