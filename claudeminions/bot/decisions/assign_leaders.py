@@ -77,7 +77,7 @@ def walk(m: Month) -> None:
 
 def hire(m: Month) -> None:
     """Before any other gold is spent."""
-    m.do(*hires(m.view, m.coming))
+    m.do(*hires(m.view, m.coming, m.awaited))
 
 
 def waiting(m: Month, n: int) -> int:
@@ -111,11 +111,14 @@ def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Comm
     return orders, coming
 
 
-def hires(view, coming: Counter) -> list[dict]:
-    """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `hire_commanders.commander` sees to it."""
-    out, purse = [], view.orders.gold
-    for n in crowds(view, FEW):
-        if not view.reports[n].fort and worth(view, n, coming[n]) >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
+def hires(view, coming: Counter, awaited: set[int] = frozenset()) -> list[dict]:
+    """A captain wherever soldiers wait outside the forts and nobody is about to come. If the gold is short, those whom the war plan counts on come
+    first, then the biggest crowds. In a fort, `hire_commanders.commander` sees to it; the gold for one who is counted on there is left."""
+    out, purse, many = [], view.orders.gold, crowds(view, FEW)
+    for n in sorted(many, key=lambda n: (n not in awaited, -many[n], n)):
+        fort = bool(view.reports[n].fort)
+        if (n in awaited or not fort) and worth(view, n, coming[n]) >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
             purse -= pick[1]
-            out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
+            if not fort:
+                out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
     return out

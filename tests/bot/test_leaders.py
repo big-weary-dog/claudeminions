@@ -272,6 +272,14 @@ def test_the_gold_for_one_captain_is_counted_once(monkeypatch, gold, lands):
     assert [c.unit.province for c, _ in assign_leaders.to_come(SimpleNamespace(view=view, f=view.orders))] == lands
 
 
+@pytest.mark.parametrize("awaited, fort, hired", [(set(), 0, [2]), ({1}, 0, [1]), ({1}, 1, []), (set(), 1, [2])])
+def test_with_gold_for_one_captain_the_war_plan_comes_first_and_then_the_biggest_crowd(monkeypatch, awaited, fort, hired):
+    view = realm(idle={1: 20, 2: 30})
+    view.orders.gold, view.reports[1].fort, view.reports[2].fort = 100, fort, 0
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: (34, 60))
+    assert [a["at"] for a in assign_leaders.hires(view, Counter(), awaited)] == hired
+
+
 @pytest.mark.parametrize("land, home_held, found", [(1, True, True), (2, True, False), (2, False, True), (3, True, True)])
 def test_no_captain_is_expected_from_a_new_fort_that_trains_mages(monkeypatch, land, home_held, found):
     captain, mage = 34, 42
