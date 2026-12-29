@@ -82,7 +82,8 @@ class Worth(Leftover):
         return None if self.m.f.provinces[home].commanders else commander_skills.leader(self.m.view, home)
 
     def gain(self, c, gold: int) -> float:
-        """What hiring them for so much brings beyond its price, in gold. Below 0 if we should not."""
+        """What hiring them for so much brings beyond its price, in gold. Below 0 if we should not. Soldiers of our own whom we go without count
+        with all they would win, for they stay when the company leaves."""
         if gold > self.purse() or (hope := mercenary_value.hope(c.troop, c.men)).win < LIKELY:
             return -1.0
         return good_parties.LAND * hope.lands - gold - (self.m.dials.blood - 1) * self.missed(gold)

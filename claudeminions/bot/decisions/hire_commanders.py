@@ -4,6 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
+from ..questions.leaderless_soldiers import only_mages
 from . import assign_leaders, hire_mages
 from .march_range import Range
 from .month import Month
@@ -54,8 +55,8 @@ def few(m: Month) -> bool:
 
 
 def crowd(m: Month, n: int, waiting: int) -> bool:
-    """Whether so many wait for a leader in a fort that a captain comes before its next mage."""
-    return waiting >= m.dials.captain_for and room(m, n) < waiting
+    """Whether a captain comes before the next mage of a fort: so many wait there for a leader, or the war plan wants to have those who do."""
+    return (waiting >= m.dials.captain_for or n in m.awaited) and room(m, n) < waiting
 
 
 def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
@@ -75,8 +76,8 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     """Who we would like to have from here, as (type, gold), whoever is needed most first."""
     f, v, t = m.f, m.view, m.temper
     fort = bool(v.reports[n].fort)
-    if fort and n != v.home and v.home in v.mine and any(game_tables.kind(k).mage for k in can):
-        return [w for w in hire_mages.specialists(m, n, can) if w and game_tables.kind(w[0]).mage]      # new forts are there to train mages
+    if only_mages(v, n, can):
+        return [w for w in hire_mages.specialists(m, n, can) if w and game_tables.kind(w[0]).mage]
     waiting = assign_leaders.waiting(m, n)
     wants = []
     if fort and m.builder and f.turn > 2:

@@ -65,6 +65,16 @@ def test_the_dead_are_missing_in_the_next_fight(realm):
     assert tired.win > 0.7 and sum(g for _, g in tired.then) / tired.worth < 0.75 * sum(g for _, g in fresh.then) / fresh.worth
 
 
+def test_a_short_plan_risks_no_more_than_a_long_one(realm):
+    """The dead cost a plan what they would have won after its end, and a short one sees less of that itself."""
+    view, _ = realm
+    dials = Month(view, STEWARD).dials
+    assert dials.mourned(0) == dials.blood > dials.mourned(1) > dials.mourned(3) and dials.mourned(-1) == dials.blood
+    bold = lambda ahead, men, **more: bool(options(view, [party(1, men)], lambda t: 100, ahead=ahead, **more))               # noqa: E731
+    fewest = {n: next(men for men in range(1, 100) if bold(n, men)) for n in (1, 2, 4)}
+    assert fewest[1] >= fewest[2] >= fewest[4]                          # whom they dare to attack with
+
+
 def later(plays):
     """The gold that these plays add up to beside their own lands."""
     return choose_attacks.altogether(tuple(plays)) - sum(p.worth for p in plays)
@@ -170,3 +180,31 @@ def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkey
     choose_attacks.gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])
     assert m.moved == {2} and not m.given
     assert m.memory["massing"][:3] == [4, 1, 40]
+
+
+def test_soldiers_whose_captain_is_hired_now_attack_next_month_and_not_before(realm):
+    view, _ = realm
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 60}), to_come=True)
+    alone = options(view, [waiting])
+    assert alone and {p.months for p in alone} == {1}
+    now = [p for p in options(view, [party(1, 60), waiting]) if not p.months]
+    assert now and {p.party for p in now} == {frozenset({0})}
+
+
+def test_the_plan_sends_word_that_it_wants_the_captain(realm):
+    view, _ = realm
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 60}), to_come=True)
+    m = Month(view, STEWARD)
+    choose_attacks.gather(m, 2, 1, [waiting])
+    assert m.awaited == {1} and not m.given and not m.moved
+
+
+def test_whatever_was_possible_without_the_soldiers_who_wait_stays_possible(realm):
+    view, _ = realm
+    armies = [party(1, 30), party(2, 25), choose_attacks.Party((), 1, Counter({7: 20}))]
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 40}), to_come=True)
+    plays = lambda parties: {(p.land, p.meet, p.months, p.party): p.worth for p in options(view, parties)}                      # noqa: E731
+    before, after = plays(armies), plays([*armies, waiting])
+    assert before.items() <= after.items() and len(after) > len(before)
+    value = lambda parties: choose_attacks.altogether(tuple(choose_attacks.best(options(view, parties))))                       # noqa: E731
+    assert value([*armies, waiting]) >= value(armies)

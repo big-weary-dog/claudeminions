@@ -1,9 +1,11 @@
 """Which soldiers have no leader, and who could lead them?"""
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from . import commander_skills, situation
+from . import commander_skills, recruitable_units, situation
 
 
 def room(c: Commander) -> int:
@@ -32,10 +34,19 @@ def free(view, moved: set[int], mason: int = 0) -> list[Commander]:
     return [c for c in out if c is not stays]
 
 
+def only_mages(view, n: int, can: Iterable[int]) -> bool:
+    """New forts are there to train mages: while we hold the capital, no captain is hired in a fort elsewhere if a mage is
+    among those it *can* hire."""
+    return bool(view.reports[n].fort and n != view.home and view.home in view.mine
+                and any(game_tables.kind(k).mage for k in can))
+
+
 def affordable(view, n: int) -> tuple[int, int] | None:
     """The captain we could hire there this month: (type, gold)."""
     f = view.orders
     if f.provinces[n].commanders or view.reports[n].fort_holder != f.nation:
+        return None
+    if view.reports[n].fort and n != view.home and only_mages(view, n, recruitable_units.hiring(view, n)["commanders"]):
         return None
     pick = commander_skills.leader(view, n)
     return pick if pick and pick[1] <= f.gold else None

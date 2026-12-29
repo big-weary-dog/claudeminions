@@ -80,14 +80,14 @@ def test_a_party_fetches_recruits_when_nobody_else_can_help(realm):
 
 def test_nobody_dies_for_nothing(realm):
     view, _ = realm
-    assert not choose(view, [party(1, 3, 10)], blood=2.0)
+    assert not choose(view, [party(1, 3, 10)])
 
 
 def test_no_wild_attacks_in_the_first_months(realm):
     """27 men have better than even chances here, which is not enough while they are all we have."""
     view, _ = realm
     options = lambda men, plan, month=1: (setattr(view.orders, "turn", month), choose_attacks.PLAN(                                       # noqa: E731
-        Month(view, tuned(STEWARD, {"plan": plan, "early": 3, "blood": 2.0})), [party(1, 3, men)], lambda t: 600))[1]
+        Month(view, tuned(STEWARD, {"plan": plan, "early": 3})), [party(1, 3, men)], lambda t: 600))[1]
     p, = options(27, "together")
     assert p.win < 0.7 and not p.months
     assert options(27, "careful") == options(27, "careful", 3) == [] and options(27, "careful", 4) == [p]
@@ -97,7 +97,7 @@ def test_no_wild_attacks_in_the_first_months(realm):
 
 def test_how_sure_the_careful_plan_must_be_is_a_number(realm):
     view, _ = realm
-    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure, "blood": 2.0})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
+    options = lambda sure: choose_attacks.PLAN(Month(view, tuned(STEWARD, {"plan": "careful", "sure": sure})), [party(1, 3, 27)], lambda t: 600)   # noqa: E731
     p, = options(0.0)
     assert options(p.win) == [p] and options(p.win + 0.01) == []
 

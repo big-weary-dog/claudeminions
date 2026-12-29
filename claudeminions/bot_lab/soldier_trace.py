@@ -240,7 +240,7 @@ def _plain(m: Month):
 def _chances(m: Month, parties: list[choose_attacks.Party]) -> list[tuple[int, float]]:
     """What these parties would attack in this very month, as [(land, chance to win)]: *m* is a month in which nobody waits for anybody."""
     worth = choose_attacks.land_worth.worth(m)
-    options = choose_attacks.plays(m, parties, lambda t: 0 if (t.holder or 0) > 4 else worth(t))
+    options = choose_attacks.plays(m, parties, lambda t: 0 if (t.holder or 0) > 4 else worth(t), m.dials.ahead)
     return sorted((p.land, round(p.win, 2)) for p in choose_attacks.best([p for p in options if not p.months]))
 
 

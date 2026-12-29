@@ -3,6 +3,7 @@ for whom one would have been hired. It is weighed, never forced: only if the mon
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
@@ -19,10 +20,16 @@ def worth_of(m: Month, c: Commander) -> int:
     return sum(game_tables.gold(u.kind) for u in m.f.army(c) if not u.rider)
 
 
-def may_merge(m: Month, c: Commander) -> bool:
-    """A captain with soldiers whom anybody can lead, and no other work: not the god, the prophet or the builder."""
+def may_lead(m: Month, c: Commander) -> bool:
+    """A captain with no other work: not the god, the prophet or the builder."""
     kind = game_tables.kind(c.unit.kind)
-    if kind.leads < commander_skills.CAPTAIN or kind.mage or c.name == m.view.gods.get(m.f.nation) or c.number in (m.memory.get("mason"), m.memory.get("prophet")):
+    return (kind.leads >= commander_skills.CAPTAIN and not kind.mage and c.name != m.view.gods.get(m.f.nation)
+            and c.number not in (m.memory.get("mason"), m.memory.get("prophet")))
+
+
+def may_merge(m: Month, c: Commander) -> bool:
+    """Such a captain with soldiers whom anybody can lead."""
+    if not may_lead(m, c):
         return False
     men = [game_tables.kind(u.kind) for u in m.f.army(c)]
     return bool(men) and c.number not in m.moved | m.on_site | set(m.apart) and all(k.map_move and not k.undead and not k.magical for k in men)
@@ -56,10 +63,10 @@ def carry_out(m: Month, some: list[tuple[int, int]]) -> None:
         building.nearer_builder(m, m.freed)
 
 
-def month_worth(m: Month, some: list[tuple[int, int]]) -> float:
-    """What the month brings in gold if these merge: the attack plan, less the price of the captains hired. Rehearsed."""
+def month_worth(m: Month, change: Callable[[Month], None]) -> float:
+    """What the month brings in gold after this change of who leads whom: the attack plan, less the price of the captains hired. Rehearsed."""
     trial = m.rehearsal()
-    carry_out(trial, some)
+    change(trial)
     building.BUILD(trial)
     magic.MAGIC(trial)
     choose_attacks.war(trial)
@@ -76,11 +83,11 @@ def merge(m: Month) -> None:
     some = pairs(m)
     if not some:
         return
-    usual = month_worth(m, [])
-    if month_worth(m, some) < usual - SAME:
+    usual = month_worth(m, lambda trial: carry_out(trial, []))
+    if month_worth(m, lambda trial: carry_out(trial, some)) < usual - SAME:
         keep = []
         for pair in some if len(some) > 1 else []:
-            if keep + [pair] != some and (worth := month_worth(m, keep + [pair])) >= usual - SAME:
+            if keep + [pair] != some and (worth := month_worth(m, lambda trial, pair=pair: carry_out(trial, keep + [pair]))) >= usual - SAME:
                 keep, usual = keep + [pair], max(usual, worth)
         some = keep
     carry_out(m, some)

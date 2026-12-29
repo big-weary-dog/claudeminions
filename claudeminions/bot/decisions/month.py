@@ -28,6 +28,8 @@ class Month:
         self.coming: Counter = Counter()                                # room for soldiers that comes marching: {land: how many}
         self.moved = set(taken) | self.on_site                                    # commanders who have their orders
         self.freed: set[int] = set()                                    # captains whose soldiers went to another: see merge_armies.py
+        self.splits: list = []                                          # armies that were parted: see split_armies.py
+        self.awaited: set[int] = set()                                  # lands whose soldiers the war plan wants to have a new captain for
         self.called: Counter = Counter()                                # room that they bring to a fort instead of a hired captain: {land: how many}
         self.given: list[dict] = []                                     # the orders, as they were given
         self.built = 0                                      # gold paid for buildings this month

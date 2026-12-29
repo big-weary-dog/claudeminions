@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claudeminions.bot.decisions import assign_leaders, idle_commanders
-from claudeminions.bot.questions import commander_skills, land_production, mage_value, recruitable_units, travel
+from claudeminions.bot.questions import commander_skills, land_production, leaderless_soldiers, mage_value, recruitable_units, travel
 from claudeminions.dominions import game_tables, order_codes
 from claudeminions.dominions.install import find_install
 
@@ -250,3 +250,43 @@ def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]
+
+
+def test_the_war_plan_hears_of_soldiers_without_a_leader_and_of_the_captain_who_could_be_hired(monkeypatch):
+    commander = 34
+    view = realm(idle={1: 20, 3: 2, 4: 20})
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: (commander, 60) if n != 4 else None)
+    m = SimpleNamespace(view=view, f=view.orders)
+    (captain, men), = assign_leaders.to_come(m)                         # two in land 3 are too few, and in land 4 there is nobody to hire
+    assert (captain.unit.province, captain.unit.kind, men) == (1, commander, {18: 20})
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: None)
+    view.orders.provinces[1].commanders = [(commander, 0)]              # already ordered, he needs no gold
+    assert [c.unit.province for c, _ in assign_leaders.to_come(m)] == [1]
+
+
+@pytest.mark.parametrize("gold, lands", [(200, [2, 1]), (100, [2])])
+def test_the_gold_for_one_captain_is_counted_once(monkeypatch, gold, lands):
+    view = realm(idle={1: 20, 2: 30})
+    view.orders.gold = gold
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: (34, 60))
+    assert [c.unit.province for c, _ in assign_leaders.to_come(SimpleNamespace(view=view, f=view.orders))] == lands
+
+
+@pytest.mark.parametrize("awaited, fort, hired", [(set(), 0, [2]), ({1}, 0, [1]), ({1}, 1, []), (set(), 1, [2])])
+def test_with_gold_for_one_captain_the_war_plan_comes_first_and_then_the_biggest_crowd(monkeypatch, awaited, fort, hired):
+    view = realm(idle={1: 20, 2: 30})
+    view.orders.gold, view.reports[1].fort, view.reports[2].fort = 100, fort, 0
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: (34, 60))
+    assert [a["at"] for a in assign_leaders.hires(view, Counter(), awaited)] == hired
+
+
+@pytest.mark.parametrize("land, home_held, found", [(1, True, True), (2, True, False), (2, False, True), (3, True, True)])
+def test_no_captain_is_expected_from_a_new_fort_that_trains_mages(monkeypatch, land, home_held, found):
+    captain, mage = 34, 42
+    view = realm(idle={land: 20})
+    view.reports[2].fort = 1
+    if not home_held:
+        view.mine = view.mine - {1}
+    monkeypatch.setattr(recruitable_units, "hiring", lambda view, n: {"commanders": {captain: 60, mage: 100}, "troops": {}})
+    monkeypatch.setattr(commander_skills, "leader", lambda view, n: (captain, 60))
+    assert bool(leaderless_soldiers.affordable(view, land)) == found

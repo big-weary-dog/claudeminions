@@ -2,6 +2,7 @@
 import json
 import pickle
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -103,3 +104,15 @@ def test_who_hides_there_attacks_where_they_stand(turns):
                 assert not any(a["do"] == "attack here" for a in orders)
     if not went:
         pytest.skip("nobody who hides in a land of independents was picked in these months")
+
+
+def test_its_dead_cost_as_much_as_those_of_every_other_attack_this_month(monkeypatch):
+    dials = STEWARD.dials
+    monkeypatch.setattr(follow_up_attack, "leaderless", lambda m: [2])
+    monkeypatch.setattr(follow_up_attack, "spare", lambda m: [])
+    monkeypatch.setattr(follow_up_attack, "reaches", lambda m, team, land: True)
+    monkeypatch.setattr(follow_up_attack.choose_attacks, "price", lambda view, p: 1000)
+    army = follow_up_attack.choose_attacks.Party((SimpleNamespace(number=1),), 1)
+    m = SimpleNamespace(view=SimpleNamespace(reports={2: SimpleNamespace(throne=0)}, holders={2: 0}), dials=dials, tried=[])
+    _, (play,) = follow_up_attack.added(m, [army], [], lambda t: 600)
+    assert play.worth == pytest.approx(follow_up_attack.WIN * 600 - (1 - follow_up_attack.WIN) * 1000 * dials.mourned(dials.ahead - 1))

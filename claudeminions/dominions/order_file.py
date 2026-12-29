@@ -374,6 +374,8 @@ class OrderFile(Actions):
         return next((c.unit.province for c in self.commanders if c.unit.province > 0), 0)
 
     def army(self, who: Commander) -> list[Unit]:
+        if not who.at:                      # not hired yet, see `assign_leaders.to_come`
+            return []
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
         return [u for u in self.units.values() if u.squad in squads]
 

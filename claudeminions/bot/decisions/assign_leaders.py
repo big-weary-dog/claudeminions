@@ -7,8 +7,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
-from ...dominions import game_tables
-from ...dominions.order_file import Commander
+from ...dominions import game_tables, order_codes
+from ...dominions.order_file import Commander, Unit
 from ..questions import commander_skills, situation, travel
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
 from . import building
@@ -46,6 +46,20 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
     return out
 
 
+def to_come(m: Month) -> list[tuple[Commander, Counter]]:
+    """Soldiers without a leader, each crowd with the captain who could be hired for it now and leads it from next month on. So the war plan knows
+    what they are still good for, and what it means to leave them behind."""
+    out, purse, many = [], m.f.gold, crowds(m.view, FEW)
+    for n in sorted(many, key=lambda n: (-many[n], n)):
+        waiting = [k for k in (game_tables.kind(x) for x, _ in m.f.provinces[n].commanders) if k.leads >= commander_skills.CAPTAIN and not k.mage]
+        kind, gold = (max(waiting, key=lambda k: k.leads).number, 0) if waiting else affordable(m.view, n) or (0, 0)
+        if kind and gold <= purse:
+            purse -= gold
+            men = [u.kind for u in situation.idle_troops(m.view, n)][:game_tables.kind(kind).leads]
+            out.append((Commander(-n, "", Unit(-n, kind, 0, n, -1, m.f.nation, 0), order_codes.DEFEND, 0, 0), Counter(men)))
+    return out
+
+
 def fill(m: Month) -> None:
     """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd."""
     mason = building.mason(m)
@@ -63,7 +77,7 @@ def walk(m: Month) -> None:
 
 def hire(m: Month) -> None:
     """Before any other gold is spent."""
-    m.do(*hires(m.view, m.coming))
+    m.do(*hires(m.view, m.coming, m.awaited))
 
 
 def waiting(m: Month, n: int) -> int:
@@ -97,11 +111,14 @@ def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Comm
     return orders, coming
 
 
-def hires(view, coming: Counter) -> list[dict]:
-    """A captain wherever soldiers wait outside the forts and nobody is about to come. In a fort, `hire_commanders.commander` sees to it."""
-    out, purse = [], view.orders.gold
-    for n in crowds(view, FEW):
-        if not view.reports[n].fort and worth(view, n, coming[n]) >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
+def hires(view, coming: Counter, awaited: set[int] = frozenset()) -> list[dict]:
+    """A captain wherever soldiers wait outside the forts and nobody is about to come. If the gold is short, those whom the war plan counts on come
+    first, then the biggest crowds. In a fort, `hire_commanders.commander` sees to it; the gold for one who is counted on there is left."""
+    out, purse, many = [], view.orders.gold, crowds(view, FEW)
+    for n in sorted(many, key=lambda n: (n not in awaited, -many[n], n)):
+        fort = bool(view.reports[n].fort)
+        if (n in awaited or not fort) and worth(view, n, coming[n]) >= FEW and (pick := affordable(view, n)) and pick[1] <= purse:
             purse -= pick[1]
-            out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
+            if not fort:
+                out.append({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
     return out

@@ -70,7 +70,11 @@ def test_the_prophet_keeps_his_army(month):
     ({(): 100, (3,): 90, (2,): 100, (2, 3): 90}, {2}),
     ({(): 100, (3,): 90, (2,): 90, (2, 3): 90}, set())])
 def test_it_is_weighed(month, monkeypatch, worth, merged):
-    monkeypatch.setattr(merge_armies, "month_worth", lambda m, some: worth[tuple(sorted(weak for _, weak in some))])
+    def month_worth(m, change):
+        trial = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
+        change(trial)
+        return worth[tuple(sorted(a["who"] for a in trial.given if a["do"] == "dismiss"))]
+    monkeypatch.setattr(merge_armies, "month_worth", month_worth)
     monkeypatch.setattr(building, "nearer_builder", lambda m, others: None)
     m = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
     merge_armies.merge(m)
@@ -101,3 +105,10 @@ def test_a_freed_captain_next_door_saves_the_price_of_a_new_one(month, monkeypat
     for _ in range(2):                                                                               # a fort may have places for two
         assert bool(hire_commanders.wanted(m, 1, {})) == hired
     assert [(a["who"], a["to"]) for a in m.given] == ([] if hired else [(5, 1)])
+
+
+@pytest.mark.parametrize("asked", [False, True])
+def test_a_few_soldiers_get_a_captain_of_their_own_if_the_war_plan_wants_them(month, asked):
+    m = month({})
+    m.awaited = {1} if asked else set()
+    assert hire_commanders.crowd(m, 1, m.dials.captain_for - 1) == asked

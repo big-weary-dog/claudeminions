@@ -18,7 +18,8 @@ class Dials:
     mage_fear: float = 1.12         # what a spellcaster among them makes of the rest
     months: int = 8                 # how many months of its income a land is worth
     land: float = 400               # gold that any land is worth besides
-    blood: float = 0.5              # what a gold piece's worth of soldiers is worth: they would have taken more land
+    blood: float = 2.0              # what a gold piece's worth of soldiers is worth: they would have taken more land
+    kept: float = 0.72              # the part of that which is still to come after each month that the plan looks further
     play: float = 1.0               # how far to trust a fight played through over adding up both sides
     ring: float = 6.0               # gold for each resource of a land beside a fort
     people: float = 1.0             # eagerness for big populations
@@ -34,6 +35,11 @@ class Dials:
     captain_for: int = 8            # leaderless soldiers that are worth another captain
     mage_month: int = 1             # no mages before this month
     shape: str = "line"             # how infantry lines up
+
+    def mourned(self, months: int) -> float:
+        """What a gold piece of dead soldiers costs a plan that goes on for so many months after the fight. It misses them in those months itself,
+        so only what they would have won later is charged. Without that a short plan throws armies away."""
+        return self.blood * self.kept ** max(0, months)
 
 
 @dataclass(frozen=True)
