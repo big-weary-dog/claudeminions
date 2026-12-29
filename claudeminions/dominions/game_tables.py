@@ -236,11 +236,12 @@ class Kind:
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
         bits = lambda n: _read("Q", table + n * WEAPON + 64)[0]                    # noqa: E731
         far = lambda n: _read("h", table + n * WEAPON + 56)[0] != 0                 # noqa: E731
-        given = [n for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_WEAPON)[0]) > 0]
-        bow, sword, shield = any(map(far, given)), not all(map(far, given)), any(item(i).slot == "shield" for i in self.items)
+        given = [(item(i).slot, n) for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_WEAPON)[0]) > 0]
+        bow, sword = (any(slot.endswith(sort) for slot, _ in given) for sort in ("missile weapon", "handed weapon"))
+        shield = any(item(i).slot == "shield" for i in self.items)
         own = [n for n in _read("10h", self.row + WEAPONS_AT) if n > 0]
         kept = [n for n in own if bits(n) >> 27 & 1 or not (bow if far(n) else sword or shield and bits(n) & 2)]       # a shield leaves no hand for a pike
-        return tuple(kept + given)
+        return tuple(kept + [n for _, n in given])
 
     @cached_property
     def armour_rows(self) -> tuple[int, ...]:

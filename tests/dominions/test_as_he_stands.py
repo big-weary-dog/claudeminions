@@ -39,7 +39,7 @@ def test_protection_of_every_sort_costs_him_less_health(how):
     assert fight_traits.pair(KNIGHT, as_he_stands(WISDOM, **how), 4).harm < fight_traits.pair(KNIGHT, WISDOM, 4).harm
 
 
-def test_a_bow_does_not_take_the_place_of_the_sword():
-    bow, sword = (next(i.number for i in game_tables.items() if i.slot == slot) for slot in ("missile weapon", "one-handed weapon"))
-    born, archer, both = game_tables.kind(WISDOM).weapons, him(items=(bow,)).weapons, him(items=(bow, sword)).weapons
-    assert archer[:-1] == born and "Enchanted Spear" in born and "Enchanted Spear" not in both and len(both) == 3
+@pytest.mark.parametrize("name, holds", [("Carrion Bow", ["Enchanted Spear", "Owl", "Carrion Bow"]), ("Horned Helmet", ["Enchanted Spear", "Owl", "Gore"]),
+                                         ("Fire Sword", ["Owl", "Fire Sword"])])
+def test_only_what_is_held_in_the_hand_takes_the_place_of_the_spear(name, holds):
+    assert him(items=(next(i.number for i in game_tables.items() if i.name == name),)).weapons == holds
