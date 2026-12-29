@@ -133,9 +133,10 @@ The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 9
 
 | God | Starts | Lands | Mages | His fights a game | Won, said | Died in |
 |---|---|---|---|---|---|---|
-| Golden Lion | 14 | 16.6 → 31.1 (**+14.6 ± 3.1**) | -0.3 ± 0.4 | 10.6 | 99, 90 | 2 games |
+| Golden Lion | 14 | 16.6 → 31.3 (**+14.7 ± 3.3**) | -0.1 ± 0.6 | 11.3 | 99, 90 | 2 games |
 | Fire Dragon | 18 | 18.8 → 24.7 (**+5.9 ± 2.4**) | -0.2 ± 0.7 | 9.6 | 97, 86 | 4 games |
 
+- The Lion was played by the bot as it is. The Dragon was played by a trial version in which an idle god only searched for sites and did no other magic work; with the Lion the two came out the same (+0.1 ± 3.2 lands).
 - A seat has 24 lands of its own on these maps. What goes beyond that, a rival would usually hold.
 - **Site searching used to take every second month of his.** Orders for magic were given before the attack plan, and a god is a mage: each land he had just taken he then searched. With the plan first the Dragon fights 9 times a year instead of 6.
 
