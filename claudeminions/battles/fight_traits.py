@@ -11,7 +11,6 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import replace
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -125,7 +124,7 @@ def _casters(side: quick_battle.Force) -> list[float]:
 def numbers(ours: quick_battle.Force, theirs: quick_battle.Force, ground: quick_battle.Ground = quick_battle.GROUND) -> list[float] | None:
     """Ours attack independents. *ground* says whose dominion the land has, which moves the courage of both."""
     if not _soldiers(theirs):                   # mages alone still conjure and fight
-        theirs = [*theirs, *(replace(g, chief=False) for g in theirs if g.chief and game_tables.kind(g.kind).mage)]
+        theirs = [*theirs, *(g._replace(chief=False) for g in theirs if g.chief and game_tables.kind(g.kind).mage)]
     a, b = _soldiers(ours), _soldiers(theirs)
     if not a or not b:
         return None

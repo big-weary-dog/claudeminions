@@ -49,22 +49,26 @@ def forces(b: Bout) -> tuple[list[quick_battle.Group], list[quick_battle.Group]]
     return ours, b.sides()[1]
 
 
-def fights(books: list[Path], last: bool) -> tuple[np.ndarray, ...]:
+def _fights(book: Path, last: bool) -> list[tuple]:
     """The numbers of each match-up, the share won, how often it was fought, its group, what the taught rules say, and the share of gold that died in wins."""
-    rows = []
-    for book in books:
-        met: dict[int, list] = {}
-        for s in read(book):
-            if held_back(s.number) == last:
-                met.setdefault(s.number, []).append(s)
-        for lot in met.values():
-            ours, theirs = forces(lot[0].bout)
-            ground = quick_battle.Ground(dominion=int(lot[0].dominion))
-            x = fight_traits.numbers(ours, theirs, ground)
-            if x:
-                won = [s for s in lot if s.won]
-                rows.append((x, len(won) / len(lot), len(lot), lot[0].bout.group.split(":")[0], KNOWN(ours, theirs, ground).win,
-                             sum(1 - s.kept for s in won) / len(won) if won and lot[0].bout.ours else math.nan))
+    rows, met = [], {}
+    for s in read(book):
+        if held_back(s.number) == last:
+            met.setdefault(s.number, []).append(s)
+    for lot in met.values():
+        ours, theirs = forces(lot[0].bout)
+        ground = quick_battle.Ground(dominion=int(lot[0].dominion))
+        x = fight_traits.numbers(ours, theirs, ground)
+        if x:
+            won = [s for s in lot if s.won]
+            rows.append((x, len(won) / len(lot), len(lot), lot[0].bout.group.split(":")[0], KNOWN(ours, theirs, ground).win,
+                         sum(1 - s.kept for s in won) / len(won) if won and lot[0].bout.ours else math.nan))
+    return rows
+
+
+def fights(books: list[Path], last: bool, workers: int) -> tuple[np.ndarray, ...]:
+    with multiprocessing.get_context("spawn").Pool(workers) as pool:
+        rows = [row for lot in pool.starmap(_fights, [(b, last) for b in books], chunksize=1) for row in lot]
     x, won, times, group, rules, dead = zip(*rows)
     return np.array(x, np.float32), np.array(won, np.float32), np.array(times), np.array(group), np.array(rules), np.array(dead)
 
@@ -138,7 +142,7 @@ def main() -> None:
     ask.add_argument("--final", action="store_true")
     ask.add_argument("--workers", type=int, default=6)
     a = ask.parse_args()
-    x, won, times, group, rules, dead = fights(a.books, a.final)
+    x, won, times, group, rules, dead = fights(a.books, a.final, a.workers)
     print(f"{len(won)} match-ups, {times.sum()} fights")
     judge("rules, taught", rules, won, times, group)
     if a.final:
