@@ -140,6 +140,10 @@ An army larger than its fight could be two armies that take two lands. The part 
 
 **Joining armies only to free a captain is usual now** (`merge_armies.py`), as it saves captains and costs no land: in 60 games of Caelum with the older way of buying soldiers, +0.05 ± 0.58 lands in month 13, +0.34 ± 0.36 mages, 7.8 captains hired a game against 8.7, and a second fort in 29 games against 22. Those games came before a fix: a fort with places for two commanders could still hire a captain although a freed one was on his way. A fuller version, which also moved soldiers to refill armies, was tried and dropped: -0.23 ± 0.25 lands in month 7, -0.25 ± 0.57 in month 13, and slow.
 
+**Flyers may leave behind the soldiers who walk** (`split_armies.py`), weighed like joining. Of 36 such partings in 12 games of Caelum, each game was copied at that turn and played on for four months three times with the parting and three times without. Lands after one month +0.22 ± 0.18, after four +0.10 ± 0.37. Where the plan promised most (the upper half, 913 gold on average) +0.44 ± 0.25 and +0.43 ± 0.43; in the lower half (232 gold) 0.00 ± 0.22 and -0.22 ± 0.57. So a large promise is kept and a small one is worth nothing: the plan promises too much, one reason being that an army that stays together may still part a month later. Soldiers left without a captain cost no land that can be seen.
+
+**The war plan used to forget soldiers who have no captain.** It knew only armies with a leader and next month's recruits. Now such a crowd counts as an army that sets out next month, with the captain who could be hired for it (`assign_leaders.to_come`), and he is hired if the plan needs him. On 120 recorded turns that changes little: 168 captains hired instead of 164, 142 mages instead of 144, as a crowd in a fort mostly got its captain before.
+
 ### A forecast learned from staged fights: land for Jotunheim, none for Caelum
 
 The tables of `taught` were learned anew from staged fights ([pull request 48](https://github.com/big-weary-dog/claudeminions/pull/48)), because stated chances from 70 to 90% looked too low. On fights it had not seen it was the better forecast.

@@ -54,8 +54,8 @@ def few(m: Month) -> bool:
 
 
 def crowd(m: Month, n: int, waiting: int) -> bool:
-    """Whether so many wait for a leader in a fort that a captain comes before its next mage."""
-    return waiting >= m.dials.captain_for and room(m, n) < waiting
+    """Whether a captain comes before the next mage of a fort: so many wait there for a leader, or the war plan wants to have those who do."""
+    return (waiting >= m.dials.captain_for or n in m.awaited) and room(m, n) < waiting
 
 
 def freed_one_comes(m: Month, n: int, waiting: int) -> bool:

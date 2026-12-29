@@ -7,8 +7,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
-from ...dominions import game_tables
-from ...dominions.order_file import Commander
+from ...dominions import game_tables, order_codes
+from ...dominions.order_file import Commander, Unit
 from ..questions import commander_skills, situation, travel
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
 from . import building
@@ -43,6 +43,18 @@ def muster(view, spare: int = 0, apart: set[int] = frozenset()) -> list[dict]:
             out.append({"do": "gather", "who": c.number})
             idle = idle[many:]
             del left[c.number]
+    return out
+
+
+def to_come(m: Month) -> list[tuple[Commander, Counter]]:
+    """Soldiers without a leader, each crowd with the captain who could be hired for it now and leads it from next month on. So the war plan knows
+    what they are still good for, and what it means to leave them behind."""
+    out = []
+    for n in crowds(m.view, FEW):
+        waiting = [k for k in (game_tables.kind(x) for x, _ in m.f.provinces[n].commanders) if k.leads >= commander_skills.CAPTAIN and not k.mage]
+        if kind := max(waiting, key=lambda k: k.leads).number if waiting else (affordable(m.view, n) or (0,))[0]:
+            men = [u.kind for u in situation.idle_troops(m.view, n)][:game_tables.kind(kind).leads]
+            out.append((Commander(-n, "", Unit(-n, kind, 0, n, -1, m.f.nation, 0), order_codes.DEFEND, 0, 0), Counter(men)))
     return out
 
 

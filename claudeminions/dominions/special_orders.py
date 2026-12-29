@@ -56,7 +56,10 @@ class Actions:
 
     def march(self, who) -> int:
         """How far this very commander goes in a month: old age and wounds slow it."""
-        kind, wounds = game_tables.kind(who.unit.kind), self.afflictions(who.unit)
+        kind = game_tables.kind(who.unit.kind)
+        if not who.at:                      # not hired yet: young and unhurt
+            return kind.march(True)
+        wounds = self.afflictions(who.unit)
         age, = struct.unpack_from("<h", self.body, who.unit.at + AGE)
         return kind.march(True, kind.ageing(age, self.levels(who)), next((w for w in ("crippled", "limp") if w in wounds), ""))
 

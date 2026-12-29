@@ -250,3 +250,15 @@ def test_a_new_prophet_is_named_five_months_after_the_old_one_is_missed(fallen):
 def test_whoever_marches_off_leads_nobody_here():
     view = realm(someone(1, 34, 2, order_codes.MOVE), someone(2, 34, 3))
     assert [len(commander_skills.staying(view, n, set())) for n in (2, 3)] == [0, 1]
+
+
+def test_the_war_plan_hears_of_soldiers_without_a_leader_and_of_the_captain_who_could_be_hired(monkeypatch):
+    commander = 34
+    view = realm(idle={1: 20, 3: 2, 4: 20})
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: (commander, 60) if n != 4 else None)
+    m = SimpleNamespace(view=view, f=view.orders)
+    (captain, men), = assign_leaders.to_come(m)                         # two in land 3 are too few, and in land 4 there is nobody to hire
+    assert (captain.unit.province, captain.unit.kind, men) == (1, commander, {18: 20})
+    monkeypatch.setattr(assign_leaders, "affordable", lambda view, n: None)
+    view.orders.provinces[1].commanders = [(commander, 0)]              # already ordered, he needs no gold
+    assert [c.unit.province for c, _ in assign_leaders.to_come(m)] == [1]

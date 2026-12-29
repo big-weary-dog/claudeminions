@@ -147,7 +147,7 @@ class Road:
         if busy not in self.idle:
             free, out = [i for i in range(len(self.parties)) if i not in busy], set()
             for place in {self.parties[i].land for i in free}:
-                led = [i for i in free if (p := self.parties[i]).team and self.go.paths(place, p.team, p.recruits).get(p.land, (0 if p.land == place else 99,))[0] <= 1]
+                led = [i for i in free if not (p := self.parties[i]).late and self.go.paths(place, p.team, p.recruits).get(p.land, (0 if p.land == place else 99,))[0] <= 1]
                 if led:
                     out.add((place, frozenset(led + [i for i in free if self.parties[i].late and self.parties[i].land == place])))
             self.idle[busy] = sorted(out, key=lambda x: (x[0], sorted(x[1])))

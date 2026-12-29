@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, unit_strength
-from . import army_moves, follow_up_attack, land_worth, recruiting, win_chances
+from . import army_moves, assign_leaders, follow_up_attack, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -31,10 +31,11 @@ class Party:
     team: tuple[Commander, ...]
     land: int
     recruits: Counter = field(default_factory=Counter, hash=False, compare=False)
+    to_come: bool = False       # their captain is hired this month, and his soldiers wait for him: see `assign_leaders.to_come`
 
     @property
     def late(self) -> int:
-        return int(not self.team)
+        return int(self.to_come or not self.team)
 
 
 class Later(NamedTuple):
@@ -94,7 +95,7 @@ def with_leaders(parties: list[Party], group: tuple[int, ...], meet: int) -> tup
 def crossing(m: Month, parties: list[Party], might: list[float]) -> set[tuple[int, ...]]:
     """Which parties from different lands may attack one land this month, each from where it stands."""
     beside: dict[int, list[int]] = {}
-    for i in sorted((i for i, p in enumerate(parties) if p.team), key=lambda i: -might[i]):
+    for i in sorted((i for i, p in enumerate(parties) if not p.late), key=lambda i: -might[i]):
         for n in Range(m).near(parties[i].team):
             if win_chances.open_to_us(m, n):
                 beside.setdefault(n, []).append(i)
@@ -187,6 +188,7 @@ def besiege(m: Month, team: list[Commander]) -> bool:
 def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
     """The parties that these teams make, and next month's recruits of each land."""
     out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
+    out += [Party((captain,), captain.unit.province, men, True) for captain, men in assign_leaders.to_come(m)]
     return out + [Party((), n, lot) for n, lot in levies.items()]
 
 
@@ -204,7 +206,8 @@ def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
     go, fetch = Range(m), {x.land for x in parties if x.late}
     if fetch:                                       # the plans come with the best first, and that is the one to note
         m.memory.setdefault("massing", [land, meet, sum(sum(x.recruits.values()) for x in parties), m.f.turn])
-    for x in parties:
+    m.awaited |= {x.land for x in parties if x.to_come}
+    for x in (x for x in parties if not x.to_come):
         way = go.paths(meet, x.team, x.recruits)
         for c in x.team:
             if c.unit.province == meet or c.unit.province in fetch:        # whoever is with the recruits waits for them

@@ -180,3 +180,20 @@ def test_whoever_is_to_join_an_army_next_month_is_told_to_be_there(realm, monkey
     choose_attacks.gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])
     assert m.moved == {2} and not m.given
     assert m.memory["massing"][:3] == [4, 1, 40]
+
+
+def test_soldiers_whose_captain_is_hired_now_attack_next_month_and_not_before(realm):
+    view, _ = realm
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 60}), to_come=True)
+    alone = options(view, [waiting])
+    assert alone and {p.months for p in alone} == {1}
+    now = [p for p in options(view, [party(1, 60), waiting]) if not p.months]
+    assert now and {p.party for p in now} == {frozenset({0})}
+
+
+def test_the_plan_sends_word_that_it_wants_the_captain(realm):
+    view, _ = realm
+    waiting = choose_attacks.Party(party(-1, 0).team, 1, Counter({7: 60}), to_come=True)
+    m = Month(view, STEWARD)
+    choose_attacks.gather(m, 2, 1, [waiting])
+    assert m.awaited == {1} and not m.given and not m.moved
