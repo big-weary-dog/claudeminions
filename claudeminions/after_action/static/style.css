@@ -95,6 +95,8 @@ th.down button::after { content: " ▾"; } th.up button::after { content: " ▴"
 td:first-child:has(.tiny) { min-width: 150px; }
 td, th { padding: 4px 12px 4px 0; vertical-align: middle; border-bottom: 1px solid #5a4a2c45; }
 td small { display: block; }
+.killers:not(:empty) { min-width: 145px; } .army + .army h4 { margin-top: 18px; }
+#card td, #card th { padding-right: 7px; } #card td:first-child:has(.tiny) { min-width: 112px; }
 .n { text-align: right; } td.n { white-space: nowrap; }
 .n + :not(.n) { padding-left: 14px; }
 td:last-child, th:last-child { padding-right: 2px; }
@@ -106,7 +108,7 @@ td:last-child, th:last-child { padding-right: 2px; }
 #land .score { gap: 6px; flex-direction: column; } #land .counts b { font-size: 21px; }
 .open { margin: 8px 0; padding: 7px 14px; border: 1px solid var(--line); border-radius: 3px; background: var(--raised); color: var(--gold); }
 .open:hover { border-color: var(--gold); }
-.who-is { display: flex; align-items: center; min-width: 165px; } .who-is .troop { flex: none; }
+.who-is { display: flex; align-items: center; min-width: 145px; } .who-is .troop { flex: none; }
 .none { color: #6b6350; }
 .field { position: relative; aspect-ratio: 2; margin: 4px 0 14px; background: radial-gradient(#39402a, #2a2f1f); border: 1px solid var(--line); overflow: hidden; }
 .field::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px dashed #ffffff26; }
