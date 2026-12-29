@@ -28,7 +28,7 @@ from claudeminions.battles import fight_traits, quick_battle  # noqa: E402
 from claudeminions.battles.battle_forecast import KNOWN  # noqa: E402
 from claudeminions.battles.learned_fight import FAR, FILE, LEARNED, LearnedFight  # noqa: E402
 from claudeminions.bot_lab.random_battles import CAPTAIN, Bout, read  # noqa: E402
-from claudeminions.dominions.enchantments import as_he_stands  # noqa: E402
+from claudeminions.dominions.as_he_stands import as_he_stands  # noqa: E402
 
 FOLDS, NETS, ROUNDS, BATCH = 5, 5, 60, 128
 WIDE, NARROW = 64, 32

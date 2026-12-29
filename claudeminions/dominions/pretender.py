@@ -65,7 +65,7 @@ class Blessing:
     needs: dict[str, int] = field(hash=False)       # levels in paths; their sum is the price in bless points
     scales: dict[str, int] = field(hash=False)      # what our scale has to be at least, or at most where it is below zero
     gives: tuple[tuple[int, int], ...] = ()         # abilities and how much of each, as in a unit type's own list
-    marks: tuple[int, int] = (0, 0)                 # the states it puts them into (enchantments.py)
+    marks: tuple[int, int] = (0, 0)                 # the states it puts them into (as_he_stands.py)
 
     @property
     def awake_only(self) -> bool:

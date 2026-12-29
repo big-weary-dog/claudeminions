@@ -3,7 +3,7 @@ import pytest
 
 from claudeminions.battles import fight_traits
 from claudeminions.dominions import game_tables
-from claudeminions.dominions.enchantments import _skin, as_he_stands
+from claudeminions.dominions.as_he_stands import _skin, as_he_stands
 
 WISDOM = 600                    # a titan with 3 points of hide
 KNIGHT, SPEARMAN = 22, 40
@@ -37,3 +37,9 @@ def test_the_same_man_has_the_same_number():
                                  dict(blessings=("Fortitude",)), dict(blessings=("Displacement",))])
 def test_protection_of_every_sort_costs_him_less_health(how):
     assert fight_traits.pair(KNIGHT, as_he_stands(WISDOM, **how), 4).harm < fight_traits.pair(KNIGHT, WISDOM, 4).harm
+
+
+def test_a_bow_does_not_take_the_place_of_the_sword():
+    bow, sword = (next(i.number for i in game_tables.items() if i.slot == slot) for slot in ("missile weapon", "one-handed weapon"))
+    born, archer, both = game_tables.kind(WISDOM).weapons, him(items=(bow,)).weapons, him(items=(bow, sword)).weapons
+    assert archer[:-1] == born and "Enchanted Spear" in born and "Enchanted Spear" not in both and len(both) == 3

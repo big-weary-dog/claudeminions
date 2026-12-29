@@ -720,7 +720,7 @@ So it is right on average and too often wrong for a single pair, as today's fore
 
 ### A forecast learned from staged fights
 
-`battles/learned_fight.py` is taught with 37,489 match-ups that the game fought, 2,351 of them of [lone gods](#any-god-not-a-list-of-gods). The same teaching without a fifth of them was judged on that fifth, 9,347 match-ups with 12,002 fights:
+`battles/learned_fight.py` is taught with 37,489 match-ups that the game fought, 1,904 of them of [lone gods](#any-god-not-a-list-of-gods), and was judged on 9,347 more that nothing had learned from, 447 of them of lone gods:
 
 | | log loss | typical miss, in points | says 90% or more, wins | says 50 to 59%, wins |
 |---|---|---|---|---|
@@ -751,7 +751,7 @@ Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a ga
 
 ### Any god, not a list of gods
 
-The forecast is told what a unit is like where it stands, not its name (`dominions/enchantments.py`): its type, what it wears, its health, the spells it casts on itself and its blessings. All 93 blessings are in the game's table as abilities with amounts and as marks for states, and spells share these marks.
+The forecast is told what a unit is like where it stands, not its name (`dominions/as_he_stands.py`): its type, what it wears, its health, the spells it casts on itself and its blessings. All 93 blessings are in the game's table as abilities with amounts and as marks for states, and spells share these marks.
 What a mark does stands in the game's help: Stoneskin gives 10 points of natural protection up to 15, Ironskin 13 up to 20, Barkskin 7 up to 10.
 
 2,351 fights were staged with 193 forms of gods, their paths, blessings, arms and spells all drawn by lot, each alone against a garrison as they come. Judged on **forms that the net had never seen**, by the Brier score (always saying the average: 0.237):

@@ -231,14 +231,16 @@ class Kind:
 
     @cached_property
     def weapon_rows(self) -> tuple[int, ...]:
-        """The weapons in its hands and of its body, by number. A weapon of its items takes the place of those it was born holding."""
-        own = [n for n in _read("10h", self.row + WEAPONS_AT) if n > 0]
-        given = [n for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_WEAPON)[0]) > 0]
-        if not given and not any(item(i).slot == "shield" for i in self.items):
-            return tuple(own)
+        """The weapons in its hands and of its body, by number. A weapon of its items takes the place of those it was born holding, a bow only that
+        of its own bow."""
         table = _start(WEAPON, (1, "Spear"), (2, "Pike"))
-        bits = {n: _read("Q", table + n * WEAPON + 64)[0] for n in own}
-        return tuple([n for n in own if bits[n] >> 27 & 1 or not given and not bits[n] & 2] + given)       # a shield leaves no hand for a pike
+        bits = lambda n: _read("Q", table + n * WEAPON + 64)[0]                    # noqa: E731
+        far = lambda n: _read("h", table + n * WEAPON + 56)[0] != 0                 # noqa: E731
+        given = [n for i in self.items if (n := _read("h", _items() + i * ITEM + ITEM_WEAPON)[0]) > 0]
+        bow, sword, shield = any(map(far, given)), not all(map(far, given)), any(item(i).slot == "shield" for i in self.items)
+        own = [n for n in _read("10h", self.row + WEAPONS_AT) if n > 0]
+        kept = [n for n in own if bits(n) >> 27 & 1 or not (bow if far(n) else sword or shield and bits(n) & 2)]       # a shield leaves no hand for a pike
+        return tuple(kept + given)
 
     @cached_property
     def armour_rows(self) -> tuple[int, ...]:

@@ -7,7 +7,8 @@
 """
 from __future__ import annotations
 
-from ...dominions import enchantments, game_tables, pretender
+from ...dominions import game_tables, pretender
+from ...dominions.as_he_stands import as_he_stands
 from ...dominions.order_file import Commander
 from .spells import castable
 
@@ -32,4 +33,4 @@ def stands(view, who: Commander) -> int:
     if not fights(view, who):
         return who.unit.kind
     casts = [game_tables.spell(n).name for n in spells(view, who)]
-    return enchantments.as_he_stands(who.unit.kind, view.orders.worn(who).values(), casts, pretender.named(view.blessings), health=who.unit.health)
+    return as_he_stands(who.unit.kind, view.orders.worn(who).values(), casts, pretender.named(view.blessings), health=who.unit.health)
