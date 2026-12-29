@@ -371,7 +371,7 @@ def test_the_ground_is_the_one_the_game_has_and_not_the_one_in_the_map_file(tmp_
     file.write_bytes(turn_file())
     monkeypatch.setattr(o, "from_turn", lambda data: data)                  # only the reports matter here
     monkeypatch.setattr(o, "OrderFile", lambda data: SimpleNamespace(provinces={1: None}, turn=7))
-    monkeypatch.setattr(month_view, "_shown", lambda data: ([],) * 6)
+    monkeypatch.setattr(month_view, "_shown", lambda data: ([],) * 7)
     view = View(file, {1: [2, 3], 2: [1, 4], 3: [1], 4: [2]}, set(), {}, terrain={1: GOOD_START | UNDERGROUND, 4: FOREST})
     assert view.terrain == {1: UNDERGROUND, 2: 0, 3: 0, 4: FOREST}          # land 4 we cannot see: only the map tells of it
 

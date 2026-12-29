@@ -175,7 +175,7 @@ The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 9
 - **Elephants with 40 men in front** come out right on average, but for the wrong god: the Dracolich wins all (33 stated), the Eagle 12 (36).
 - `soldier_battle.py`, which fights soldier by soldier, is no better: Dracolich alone about 1% stated, and it gives nearly every fight against elephants up for lost.
 
-**The forecast the bot uses now, learned from staged fights, tells far better.** Told the exact garrison, on the 55 fights of each lone god without spells: Dracolich won 82, stated 80; Fire Dragon 60, 28; Solar Serpent 51, 15; Great White Bull 18, 24; Solar Eagle 5, 4; Titan 0, 0. It puts the fights in the right order in 86 to 96 of 100 pairs. The Dragon and the Serpent are stated too low, and it knows nothing of spells he casts on himself.
+**The forecast the bot uses now, learned from staged fights, tells far better.** Told the exact garrison, on the 55 fights of each lone god without spells: Dracolich won 82, stated 80; Fire Dragon 60, 28; Solar Serpent 51, 15; Great White Bull 18, 24; Solar Eagle 5, 4; Titan 0, 0. It puts the fights in the right order in 86 to 96 of 100 pairs. The Dragon and the Serpent were stated too low, and it knew nothing of spells he casts on himself. Since then it was taught again with gods of 193 forms, and hears of spells, arms and blessings: [any god](findings.md#any-god-not-a-list-of-gods).
 
 Not built: keeping half of the men back when he goes with an army.
 

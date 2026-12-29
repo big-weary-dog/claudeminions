@@ -22,6 +22,7 @@ SHAFTS = 12                     # what an ordinary archer carries
 # How many of itself each of these counts for, where 2,166 fights came out clearly better or worse than its equipment says:
 # barbarians, Wolf Tribe and Deer Tribe are easier than they look, the poison of Woodsman blowpipes is worse
 KNOWN = {**dict.fromkeys((139, 140, 141, 147), 0.7), **dict.fromkeys((123, 124, 1596), 0.75), **dict.fromkeys((1594, 1595, 1598), 0.8), 125: 1.6}
+MET = {"chest": 0.5, "arms": 0.2, "legs": 0.2, "head": 0.1}       # how often a blow lands on each place of the body
 SCARE = 13                      # what the nerve of somebody at the point of a spear has to beat: 10, and 3 for how well he was usually met
 Army = Mapping[int, float]      # unit type -> how many; a horse is a type of its own
 
@@ -94,16 +95,18 @@ def _repelled(who: int, whom: int, arm: game_tables.Arm, press: float) -> float:
 
 
 @lru_cache(None)
-def _blows(who: int, whom: int, both: float, press: float, count: str = "harm") -> tuple[float, float, float, float, float]:
+def _blows(who: int, whom: int, both: float, press: float, count: str = "harm", places: bool = False) -> tuple[float, float, float, float, float]:
     """Health that one soldier takes from the other sort in a round: in the melee, by lance, by throwing, by shooting and by walking over it.
 
     A shield does not make a blow miss. It puts its own armour in the way, which stops an arrow and hardly slows a great sword.
-    *count* is "harm" for that, "wounds" for how many blows draw blood, "deaths" for how many of them kill him at one stroke.
+    *count* is "harm" for that, "wounds" for how many blows draw blood, "deaths" for how many of them kill him at one stroke. With *places* each
+    place of the body has its own armour, so bare arms are found under a good cuirass; else all have the same.
     """
     hurts = {"harm": _hurt, "wounds": lambda edge, more, health: _beats(edge),
              "deaths": lambda edge, more, health: sum(p for gap, p in GAP.items() if (edge + gap) * more >= health)}[count]
     a, b = game_tables.kind(who), game_tables.kind(whom)
     armour, parry = b.cover
+    worn = [(share, b.cover_by_place[place]) for place, share in MET.items()] if places else [(1.0, armour)]
     melee = lance = thrown = shot = 0.0
     for arm in a.arsenal:
         part = (0 if arm.negates else 0.5 if arm.pierces else 1) * (1 - 0.15 * arm.stabs)
@@ -113,8 +116,9 @@ def _blows(who: int, whom: int, both: float, press: float, count: str = "harm") 
         else:
             edge, stops = a.attack + arm.attack + press - b.nimble, parry
         struck, clean = _chance(edge), _chance(edge - stops)
-        hurt = arm.pace * (1 if arm.far else 1 - _repelled(who, whom, arm, press)) * (clean * hurts(round(force - armour * part, 1), more, b.health)
-                           + (struck - clean) * hurts(round(force - (armour + b.guard) * part, 1), more, b.health))
+        hurt = arm.pace * (1 if arm.far else 1 - _repelled(who, whom, arm, press)) * sum(share * (
+            clean * hurts(round(force - solid * part, 1), more, b.health)
+            + (struck - clean) * hurts(round(force - (solid + b.guard) * part, 1), more, b.health)) for share, solid in worn)
         if not arm.far:
             lance, melee = (lance + hurt, melee) if arm.once else (lance, melee + hurt)
         elif arm.shots <= 3:
@@ -122,7 +126,7 @@ def _blows(who: int, whom: int, both: float, press: float, count: str = "harm") 
         else:
             shot += hurt * min(1, arm.shots / SHAFTS)
     trod = hurts(round(TRODDEN + a.size - b.size - armour / 2, 1), 1, b.health) if a.tramples and a.size > b.size else 0.0
-    thin = 0.25 if ETHEREAL in b.flags else 1.0                         # three in four go through an ethereal body, unless there is magic in the weapon
+    thin = (0.25 if ETHEREAL in b.flags else 1.0) / (1 + b.fortified)   # three in four go through an ethereal body, unless there is magic in the weapon
     return melee * thin, lance * thin, thrown * thin, shot * thin, trod * thin
 
 

@@ -257,6 +257,14 @@ def gods(turn_file: bytes) -> dict[int, str]:
     return out
 
 
+def blessings(turn_file: bytes) -> tuple[int, ...]:
+    """The numbers of what our own god blesses the sacred with, himself among them. Names: pretender.py."""
+    b = o._opened(turn_file)
+    ours = re.search(rb"(?s)\xac\x0b" + re.escape(b[26:30]) + rb"\x02\x31.{6}[^\x4f]*\x4f.{12}(....)\0{4}", b)      # the words for what he is god of
+    count = struct.unpack("<i", ours[1])[0] if ours else 0
+    return struct.unpack_from(f"<{count}i", b, ours.end()) if 0 < count < 50 else ()
+
+
 def treaties(turn_file: bytes) -> dict[int, int]:
     """How things stand with each nation we have dealt with: below zero for a non-aggression pact, above for war."""
     b = o._opened(turn_file)

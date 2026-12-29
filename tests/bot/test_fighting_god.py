@@ -5,7 +5,7 @@ import pytest
 
 from claudeminions.bot.decisions import army_moves, choose_attacks, idle_commanders, magic
 from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
-from claudeminions.dominions import game_tables
+from claudeminions.dominions import game_tables, pretender
 
 LION, CAPTAIN = 2958, 34
 IMPRISONED = -7
@@ -17,6 +17,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(map_move=16, mage=k == LION, leads=80))
     monkeypatch.setattr(game_tables, "gold", lambda k, commander=False: 100 if commander else 10)
     god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
+    monkeypatch.setattr(fighting_god, "stands", lambda view, c: c.unit.kind)
     orders = SimpleNamespace(nation=5, commanders=[god, captain], army=lambda c: [SimpleNamespace(kind=40)] * 2 if c is captain else [])
     return SimpleNamespace(orders=orders, gods={5: "Leo"}, mine={1}), god, captain
 
@@ -34,8 +35,9 @@ def test_he_is_a_soldier_in_front_and_a_captain_is_not(realm, monkeypatch):
     assert unit_strength.soldiers(view, [god, captain]) == {LION: 1, 40: 2}
 
 
-def test_he_is_counted_once():
+def test_he_is_counted_once(monkeypatch):
     view = SimpleNamespace(orders=SimpleNamespace(nation=5, army=lambda c: []), gods={5: "Leo"})
+    monkeypatch.setattr(fighting_god, "stands", lambda view, c: c.unit.kind)
     alone = SimpleNamespace(name="Leo", unit=SimpleNamespace(kind=LION))
     us = fight_outcome.Army.of(view, [alone])
     assert us.men == 1 and {g.kind: g.count for g in us.line} == {LION: 1}
@@ -100,3 +102,13 @@ def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch
     with pytest.raises(KeyError):
         choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None))
     assert asked == [[god]]
+
+
+def test_a_forecast_hears_what_he_wears_casts_and_is_blessed_with(monkeypatch):
+    view = SimpleNamespace(orders=SimpleNamespace(nation=5, worn=lambda c: {0: 230}), gods={5: "Leo"},
+                           blessings=(pretender.blessings()["Fortitude"].number,))
+    monkeypatch.setattr(fighting_god, "spells", lambda view, god: [s.number for s in game_tables.spells() if s.name == "Personal Ironskin"])
+    titan, captain = (SimpleNamespace(name=name, unit=SimpleNamespace(kind=kind, health=70)) for name, kind in (("Leo", 600), ("Tom", CAPTAIN)))
+    him = game_tables.kind(fighting_god.stands(view, titan))
+    assert (him.health, him.protection, him.fortified) == (70, 16, True) and "Blacksteel Plate" in him.armour
+    assert fighting_god.stands(view, captain) == CAPTAIN
