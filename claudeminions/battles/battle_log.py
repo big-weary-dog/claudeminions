@@ -43,7 +43,7 @@ SQUAD = re.compile(r"Create squad size for (\d+) \(=(\d+)\)")
 TICK = re.compile(r"Saving checksum (\d+) ")
 BACK = re.compile(r"broken unit: (.+) \(unr (\d+), hp")                 # ran, but lives
 THING = re.compile(r"destroying (.+) at -?\d+,-?\d+")                  # bushes and such fight for nobody
-UNIT = re.compile(r"([^:(]+?) \(unr (\d+), hp")
+UNIT = re.compile(r"(?:eff_ben \S+ on )?([^:(]+?) \(unr (\d+), hp")
 SCENERY = re.compile(r"(Shrub|Bush|Stone|Boulder|Tree|Stump)$")      # breakable things on the field fight for nobody
 # For working out sides without a turn file: usual health of a soldier, weight of the round by round shape, and how
 # clear the answer must be. Below that a side is left open: checked against games where the truth is known.
