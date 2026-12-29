@@ -38,26 +38,34 @@ def time_left(m: Month) -> int | None:
     return m.dials.first_fort - fort_kind(1).months - m.f.turn
 
 
+def builders_among_locals(m: Month, sites: list[int], left: int | None = None) -> list[tuple[int, int, int, int]]:
+    """Whom conquered people offer who could build, one for each land, the nearest land first: (months to spare, gold, type, land). Anyone can
+    build, says the manual. The months are those he would wait at the site if hired now, for a fort to be ordered in *left* months."""
+    f, v, go, out = m.f, m.view, Range(m), []
+    way = v.paths(sites[0]) if sites else {}
+    for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (way.get(n, (FAR,))[0], n)):
+        can = [(gold, k) for k, gold in recruitable_units.hiring(v, n)["commanders"].items() if not game_tables.kind(k).mage and not game_tables.kind(k).stealthy]
+        if can:
+            gold, kind = min(can)
+            road = 0 if left is None else min((go.walk(site, travel.pace([kind])).get(n, (FAR,))[0] for site in sites), default=FAR)
+            out.append(((left or 0) - 1 - road, gold, kind, n))
+    return out
+
+
 def local_builder(m: Month, sites: list[int], left: int | None = None) -> bool:
-    """Hire a builder among conquered people, near the site: the capital's places for commanders had better go to mages. Anyone can build, says
-    the manual. With a date, so many months are *left*: then only somebody who gets there in time, and it is also true while it is too early."""
+    """Hire a builder among conquered people, near the site: the capital's places for commanders had better go to mages. With a date, so many
+    months are *left*: then only somebody who gets there in time, and it is also true while it is too early."""
     f, v = m.f, m.view
     if any(not game_tables.kind(k).mage for n in v.mine if not v.reports[n].fort for k, _ in f.provinces[n].commanders):
         return True                                 # already on the way
-    way = v.paths(sites[0]) if sites else {}
-    go = Range(m)
-
-    def road(n: int, kind: int) -> int:
-        return min((go.walk(site, travel.pace([kind])).get(n, (FAR,))[0] for site in sites), default=FAR)
-    for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (way.get(n, (FAR,))[0], n)):
-        can = [(price, k) for k, price in recruitable_units.hiring(v, n)["commanders"].items() if not game_tables.kind(k).mage and not game_tables.kind(k).stealthy]
-        if can and left is not None and sites:
-            spare = left - 1 - road(n, min(can)[1])
+    for spare, gold, kind, n in builders_among_locals(m, sites, left):
+        if left is not None and sites:
             if spare > 1:
                 return True                         # hired next month, he would still be there a month before he is needed
             if spare < 0 and left > 0:
                 continue
-        if can and min(can)[0] <= f.gold and m.do({"do": "hire", "at": n, "commanders": {str(min(can)[1]): 1}}):
+        if gold <= f.gold and m.do({"do": "hire", "at": n, "commanders": {str(kind): 1}}):
+            m.memory["builder hired"] = [n, kind]
             return True
     return False
 
@@ -71,10 +79,13 @@ def mason(m: Month) -> int:
            and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
            and c.number != m.memory.get("prophet") and not game_tables.kind(c.unit.kind).stealthy]
     left = None if unfinished(v) else time_left(m)
-    if left is not None and left > 2:                                   # captains are for armies, if a cheaper one can be found by then
-        can = [c for c in can if game_tables.kind(c.unit.kind).leads < 40]
     old = m.memory.get("mason", 0)
     sites = fort_sites(v, crowded=True) if left is not None else []
+    if left is not None:                                                # captains are for armies, if a cheaper one can be there by then
+        hired = m.memory.get("builder hired")
+        locals_ = [gold for spare, gold, _, _ in builders_among_locals(m, sites[:NEAR], left) if spare > 0 or spare == 0 and gold <= f.gold]
+        can = [c for c in can if c.number == old or [c.unit.province, c.unit.kind] == hired or game_tables.kind(c.unit.kind).leads < 40
+               or left <= 2 and (not locals_ or game_tables.gold(c.unit.kind, True) <= min(locals_))]
     late = lambda c: max(0, nearest(m, [c], sites) - max(0, left)) if sites else 0                 # noqa: E731
     if not any(c.number == old and not f.army(c) and not late(c) for c in can):
         free = [c for c in can if not f.army(c)]
@@ -246,7 +257,7 @@ def next_fort(m: Month, hands: list[Commander]) -> None:
             m.saving = max(m.saving, m.due + to_keep(m, cost, nearest(m, hands, [site])))
 
 
-BUILD = Part("build", "forts, laboratories, who builds them and what to save for them", keeps=("mason", "site"))
+BUILD = Part("build", "forts, laboratories, who builds them and what to save for them", keeps=("mason", "site", "builder hired"))
 
 
 @BUILD.version("circles")

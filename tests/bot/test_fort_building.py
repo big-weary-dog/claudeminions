@@ -24,7 +24,7 @@ def month(monkeypatch):
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
     monkeypatch.setattr(building, "forts_wanted", lambda *a: 2)
     monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
-    land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True)                      # noqa: E731
+    land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True, fort_holder=None)                      # noqa: E731
     f = SimpleNamespace(nation=5, turn=12, gold=300, commanders=[], army=lambda c: [], levels=lambda c: {})
     view = SimpleNamespace(mine=[1, 2, 3], borders={}, near=LINKS.get, home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
                            paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in LINKS})
@@ -62,6 +62,17 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
     assign_leaders.fill(now)
     assert now.given == []
     assert [a["who"] for a in assign_leaders.muster(now.view)] == [7]
+
+
+@pytest.mark.parametrize("left, leads", [(None, True), (1, False)])
+def test_the_builder_takes_a_crowd_along_unless_the_first_new_fort_waits_for_him(month, monkeypatch, left, leads):
+    now = month(commander(7, 3))
+    monkeypatch.setattr(building, "mason", lambda m: 7)
+    monkeypatch.setattr(building, "time_left", lambda m: left)
+    monkeypatch.setattr(assign_leaders, "worth", lambda view, n: assign_leaders.CROWD)
+    monkeypatch.setattr(assign_leaders, "muster", lambda view, spare=0, apart=(): [] if spare == 7 else [{"do": "gather", "who": 7}])
+    assign_leaders.fill(now)
+    assert bool(now.given) == leads
 
 
 # the first new fort, by its date
@@ -162,6 +173,43 @@ def test_a_captain_at_work_on_a_fort_does_not_lead_the_army(month, monkeypatch):
     monkeypatch.setattr(building, "forts_wanted", lambda *a: 3)
     now = month(commander(7, 3, order_codes.FORT), commander(8, 1))
     assert now.on_site == {7} and building.mason(now) == 0
+
+
+@pytest.fixture
+def with_locals(dated, monkeypatch):
+    """The second land, a month from the place, offers a commander of 55 gold. Our own captain, type 1, costs 95."""
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=100 if k == 1 else 50))
+    monkeypatch.setattr(game_tables, "gold", lambda k, commander=False: 95 if k == 1 else 55)
+    monkeypatch.setattr(travel, "pace", lambda kinds: travel.Pace(0, frozenset(), False))
+    monkeypatch.setattr(building.recruitable_units, "hiring", lambda view, n: {"commanders": {35: 55} if n == 2 else {}, "troops": {}})
+
+    def now(turn, gold, *them, memory=()):
+        m = dated(turn, gold, *them)
+        m.memory.update(memory)
+        m.f.provinces = {n: SimpleNamespace(commanders=[]) for n in LINKS}
+        for r in m.view.reports.values():
+            r.fort_holder = m.f.nation
+        return m
+    return now
+
+
+@pytest.mark.parametrize("turn, gold, given", [
+    (4, 500, []),                                   # hired a month later he is still there a month before the fort is ordered
+    (5, 500, ["hire"]),
+    (6, 500, ["hire"]),
+    (6, 50, ["move"]),                              # too poor for him, and it cannot wait
+    (7, 500, ["move"])])                            # too late for him
+def test_our_captains_stay_with_the_armies_if_a_local_commander_can_build_in_time(with_locals, turn, gold, given):
+    building.BUILD(m := with_locals(turn, gold, commander(7, 2), commander(8, 1)))
+    assert [a["do"] for a in m.given] == given
+
+
+def test_the_local_commander_hired_to_build_is_the_builder_and_no_second_one_is_hired(with_locals):
+    building.BUILD(m := with_locals(5, 500, commander(7, 2), commander(8, 1)))
+    new = commander(9, 2)
+    new.unit.kind = 35
+    building.BUILD(later := with_locals(6, 500, commander(7, 2), commander(8, 1), new, memory=m.memory))
+    assert [(a["do"], a["who"], a["to"]) for a in later.given] == [("move", 9, 3)]
 
 
 def test_the_builder_does_not_leave_a_place_he_can_begin_at_for_one_that_is_too_far(dated, monkeypatch):

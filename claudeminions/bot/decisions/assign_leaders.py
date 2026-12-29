@@ -61,11 +61,12 @@ def to_come(m: Month) -> list[tuple[Commander, Counter]]:
 
 
 def fill(m: Month) -> None:
-    """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd."""
+    """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd, unless the
+    first new fort waits for him: it has a date, and for the crowd somebody else can be hired."""
     mason = building.mason(m)
     m.do(*muster(m.view, mason, {*m.apart, *m.on_site}), quiet=True)
     crowd = lambda c: worth(m.view, c.unit.province) >= CROWD                   # noqa: E731
-    if any(c.number == mason and crowd(c) for c in m.f.commanders):
+    if building.time_left(m) is None and any(c.number == mason and crowd(c) for c in m.f.commanders):
         m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 
 
