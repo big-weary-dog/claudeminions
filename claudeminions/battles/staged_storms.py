@@ -15,7 +15,8 @@ men depend on the nation that holds it and on the kind of fort, see docs/bot/fin
 In the open (`field`) there is no fort and the two armies meet in the first month.
 
 Mages know the spells of the schools that their `Party` was taught, and carry the gems they are given. Both are written into the state of a game that this
-stage made itself and throws away, and into the orders alike, so the game finds nothing amiss.
+stage made itself and throws away, and into the orders alike, so the game finds nothing amiss. What
+a mage wears stands in the map.
 """
 from __future__ import annotations
 
@@ -53,6 +54,7 @@ class Mage:
     learnt: tuple[tuple[str, int], ...] = ()        # levels of magic that his type has only with luck
     x: int = -15
     y: int = 0
+    items: tuple[int, ...] = ()                     # what he wears, by number
 
 
 @dataclass(frozen=True)
@@ -232,7 +234,7 @@ def _lines(land: int, nation: int, party: Party, more: int = 0) -> list[str]:
         gifts = {GIFTS[need] for kind in men if (need := game_tables.kind(kind).needs_leader_for)}
         out += [f"#commander {CAPTAIN}", *sorted(gifts), *(f"#units {n} {kind}" for kind, n in men.items())]
     for m in party.mages:
-        out += [f"#commander {m.kind}", *(f"#mag_{path} {n}" for path, n in m.learnt)]
+        out += [f"#commander {m.kind}", *(f"#mag_{path} {n}" for path, n in m.learnt), *(f'#additem "{game_tables.item(i).name}"' for i in m.items)]
     return out
 
 

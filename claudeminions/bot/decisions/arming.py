@@ -81,6 +81,21 @@ def payable(m: Month, item: game_tables.Item) -> bool:
     return all(m.f.gems.get(p, 0) >= n for p, n in item.price(m.f.nation).items())
 
 
+def craftsmen(m: Month, *spared: Commander) -> list[Commander]:
+    """Who could forge something this month, without those *spared*."""
+    away = {c.number for c in spared}
+    return [c for c in situation.present(m.view) if c.number not in away | m.moved and not m.f.army(c) and not m.f.why_not(c, order_codes.FORGE)]
+
+
+def forges(m: Month, c: Commander, item: game_tables.Item) -> bool:
+    return all(m.f.levels(c).get(p, 0) >= n for p, n in item.needs.items())
+
+
+def smith_for(m: Month, item: game_tables.Item, smiths: list[Commander]) -> Commander | None:
+    """Who has the paths for it and the least other magic."""
+    return min((c for c in smiths if forges(m, c, item)), key=lambda c: sum(m.f.levels(c).values()), default=None)
+
+
 def best_piece(m: Month, god: Commander, ready: list[int], lot: list[game_tables.Item]) -> tuple[float, game_tables.Item | None]:
     """How much the best of *lot* adds to his prospects, beside what he wears and what lies *ready* for him."""
     carried = [*m.f.worn(god).values(), *ready]
@@ -117,15 +132,14 @@ def arm(m: Month) -> None:
     away, now = max(0, 2 * steps - 1), prospects(m, god)                  # home, and back to the border, where the last step is an attack
     fetch = bool(ready) and pays(prospects(m, god, tuple(ready)) - now, now, away)
     known = [i for i in game_tables.items() if is_arms(i) and 0 < i.level <= f.research["Construction"] and (not i.nations or f.nation in i.nations) and payable(m, i)]
-    smiths = [c for c in situation.present(v) if c is not god and c.number not in m.moved and not f.army(c) and not f.why_not(c, order_codes.FORGE)]
-    forges = lambda c, i: all(f.levels(c).get(p, 0) >= n for p, n in i.needs.items())               # noqa: E731
-    rise, piece = best_piece(m, god, ready, [i for i in known if any(forges(c, i) for c in smiths)])
+    smiths = craftsmen(m, god)
+    rise, piece = best_piece(m, god, ready, [i for i in known if any(forges(m, c, i) for c in smiths)])
     if piece and pays(rise, now, 0 if fetch else away):
-        smith = min((c for c in smiths if forges(c, piece)), key=lambda c: sum(f.levels(c).values()))
+        smith = smith_for(m, piece, smiths)
         if m.do({"do": "forge", "who": smith.number, "item": piece.number}):
             m.moved.add(smith.number)
     elif not fetch:                                                         # nobody else can: he forges it himself, which takes one month more
-        rise, piece = best_piece(m, god, ready, [i for i in known if forges(god, i) and not any(forges(c, i) for c in smiths)])
+        rise, piece = best_piece(m, god, ready, [i for i in known if forges(m, god, i) and not any(forges(m, c, i) for c in smiths)])
         if piece and pays(rise, now, away + 1):
             if not steps:
                 if m.do({"do": "forge", "who": god.number, "item": piece.number}):
