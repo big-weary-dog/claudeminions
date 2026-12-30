@@ -3,7 +3,7 @@
 An army goes as far as its worst member: the commander and everyone under them, riders at the pace of their mount, all slowed by what armour
 they wear (`Kind.march`). Each step costs points, half for leaving a land and half for entering the next, and a month has as many points as
 the slowest member can march. What the ground costs is in the manual of Dominions 6 (chapter 5.1) and was checked in the real game with
-scripts/measure_marching.py, which also showed: the first step is always allowed, however dear; an order for a land beyond reach leaves the army where it is; and snow,
+scripts/measure_marching.py, which also showed: the first step is always allowed, however dear, except to who has no march at all; an order for a land beyond reach leaves the army where it is; and snow,
 passes and rivers go by how cold a land is that month, which is the cold of its dominion and the season together. We know the
 dominion's cold in our own lands, in those next to them or to our people, and under our own faith (`Report.cold`), and take the rest for mild.
 """
@@ -161,8 +161,8 @@ def step(lands: Lands, one: int, other: int, who: Pace) -> int:
 
 def reach(lands: Lands, start: int, who: Pace) -> dict[int, tuple[int, int]]:
     """Every land this army can be in next month: land -> (points, the land before it). Land of others may be crossed as well as
-    entered; it only costs more."""
-    out, seen, queue = {}, {start: 0}, [(0, start)]
+    entered; it only costs more. Who cannot march at all, like a statue, stays."""
+    out, seen, queue = {}, {start: 0}, [(0, start)] if who.points else []
     while queue:
         cost, at = heapq.heappop(queue)
         if cost > seen[at]:

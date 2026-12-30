@@ -101,6 +101,11 @@ def test_the_first_step_is_always_allowed():
     assert travel.reach(row(SWAMP, SWAMP), 1, walker(2)) == {2: (14, 1)}
 
 
+def test_who_cannot_march_at_all_stays():
+    lands = travel.Lands({1: [2], 2: [1]}, {1: 0, 2: 0}, {}, {1})
+    assert travel.reach(lands, 1, travel.Pace(1, frozenset(), False)) and not travel.reach(lands, 1, travel.Pace(0, frozenset(), False))
+
+
 def test_the_ground_and_the_skill_for_it():
     assert set(travel.reach(row(0, FOREST, 0), 1, walker(14))) == {2}
     assert set(travel.reach(row(0, FOREST, 0), 1, walker(14, travel.FORESTS))) == {2, 3}
