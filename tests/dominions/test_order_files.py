@@ -511,6 +511,24 @@ def test_mercenaries_and_letters():
 
 
 @needs_game
+def test_a_fort_is_stormed_only_once_its_walls_are_breached():
+    f = o.OrderFile(order_file(builder=114, fort=1))
+    who = f.commanders[0]
+    end = f._land[3][0] + o._names_end(bytes(f.body[slice(*f._land[3])]))
+    assert not f.besieges(3) and "besieging" in f.why_not(who, order_codes.STORM)                   # it is our own
+    struct.pack_into("<h", f.body, end + 36, 57)
+    struct.pack_into("<h", f.body, end + o.WALLS, 5)
+    assert f.besieges(3) and f.walls(3) == 5 and "walls still stand" in f.why_not(who, order_codes.STORM)
+    with pytest.raises(o.OrderError, match="walls still stand"):
+        f.do(who, order_codes.STORM)
+    struct.pack_into("<h", f.body, end + o.WALLS, 0)
+    assert f.walls(3) == 0 and f.why_not(who, order_codes.STORM) == ""
+    with pytest.raises(o.OrderError, match="not yours"):
+        f.walls(1)
+    assert not f.besieges(1)
+
+
+@needs_game
 def test_special_orders_need_the_right_person_and_place():
     f, who = smith()
     assert "ability" in f.why_not(who, order_codes.ASSASSINATE) and "priest" in f.why_not(who, order_codes.SACRIFICE)

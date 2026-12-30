@@ -37,7 +37,7 @@ def test_forts_draw_no_less_than_we_saw():
 
 def test_the_forts_everybody_builds():
     """As the manual has them on page 25."""
-    assert fort_types.kind(1) == fort_types.Fort(5, 1000, 1, 1.5, 0.15, grows=2)
+    assert fort_types.kind(1) == fort_types.Fort(5, 1000, 1, 1.5, 0.15, grows=2, walls=200, guards=10)
     assert [(f.months, f.gold, f.places, f.recruits, f.draws) for f in map(fort_types.kind, (2, 3, 4))] == [
         (3, 600, 2, 1.75, 0.3), (3, 600, 2, 2.0, 0.45), (3, 600, 3, 2.25, 0.6)]
     with pytest.raises(game_tables.DataError):

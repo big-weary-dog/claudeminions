@@ -221,3 +221,16 @@ def test_a_rehearsal_changes_nothing(realm, monkeypatch):
     assert recruiting.next_month(m) == {3: Counter({7: 2})}
     assert (view.orders.gold, view.orders.queue, m.saving, m.memory, m.moved, m.given) == (500, [1], 300, {"queued": {"1": [2]}}, set(), [])
     assert m.view is view and m.f is view.orders and m.dice.getstate() == dice
+
+
+@pytest.mark.parametrize("before_a_fort, walls, strength, order", [
+    (True, 5, 5000, "defend"), (True, 0, 5000, "storm"), (True, 0, 100, "defend"), (False, 0, 5000, None)])
+def test_an_army_before_a_fort_stays_there_and_storms_only_a_breached_one(monkeypatch, before_a_fort, walls, strength, order):
+    monkeypatch.setattr(army_moves, "arrange", lambda m, c, men: None)
+    monkeypatch.setattr(unit_strength, "army", lambda view, team: strength)
+    orders = SimpleNamespace(army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
+    given = []
+    m = SimpleNamespace(f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what))
+    team = [SimpleNamespace(unit=SimpleNamespace(province=3))]
+    assert choose_attacks.besiege(m, team) == before_a_fort                 # whoever is not besieging is free for the plan
+    assert given == ([order] if order else [])

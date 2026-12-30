@@ -188,9 +188,10 @@ def besiege(m: Month, team: list[Commander]) -> bool:
     """Whoever stands before the walls of an enemy fort goes on with that."""
     for c in team:
         army_moves.arrange(m, c, men=any(m.f.army(x) for x in team))
-    if storm := not m.f.why_not(team[0], order_codes.STORM):
-        m.all(team, "storm" if unit_strength.army(m.view, team) > 1500 or m.chance(0.4) else "defend")
-    return storm
+    if siege := m.f.besieges(team[0].unit.province):
+        storm = not m.f.why_not(team[0], order_codes.STORM) and (unit_strength.army(m.view, team) > 1500 or m.chance(0.4))
+        m.all(team, "storm" if storm else "defend")
+    return siege
 
 
 def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
