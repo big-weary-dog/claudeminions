@@ -84,5 +84,5 @@ def _row(view, rivals: list[int]) -> dict:
 
 def _fight(b, me: int, ours: set[str]) -> dict:
     foe = b.defender if b.attacker == me else b.attacker
-    return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me, "cast": Counter(spell for r in b.rounds for who, spell in r.spells if who in ours),
+    return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me, "cast": Counter(spell for r in b.rounds for who, spell in r.spells if who.split(" the ")[0] in ours),
             "we": b.full_health.get("attacker" if b.attacker == me else "defender", 0), "they": b.full_health.get("defender" if b.attacker == me else "attacker", 0)}
