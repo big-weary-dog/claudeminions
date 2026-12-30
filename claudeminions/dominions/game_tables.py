@@ -48,6 +48,7 @@ WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each pi
 BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
 OLDEST, START_DOMINION, PATH_COST, REGENERATES, DIVINE = 284, 242, 243, 1065, 1130     # of a type: the age it lives to, and what lengthens it
 MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 20, 25, 29, 30     # marks of a type that decide how old it gets
+RESISTS, HEATED, CHILLED = {"fire": 9, "cold": 6, "shock": 18, "poison": 10}, 7, 16               # marks of a type for what does it little harm
 AGEING = ((3, 6), (2, 5), (1.6, 4), (1.4, 3), (1.2, 2), (1, 1))     # this many times the age it lives to -> how many times old age counts
 OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
@@ -263,6 +264,13 @@ class Kind:
     def abilities(self) -> dict[str, int]:
         """Everything special about it, in the words mods use."""
         return _named(self.values)
+
+    @cached_property
+    def resists(self) -> dict[str, int]:
+        """How well it withstands each sort of harm. The game's table lists only what is out of the ordinary: marks give 15 each, an aura of heat or
+        cold 10 more, and undead and lifeless beings 10 more against poison. That is what the manual prints for its creatures."""
+        more = {"fire": HEATED in self.flags, "cold": CHILLED in self.flags, "shock": False, "poison": UNDEAD in self.flags or INANIMATE in self.flags, "acid": False}
+        return {sort: self.abilities.get(sort + "res", 0) + 15 * (RESISTS.get(sort) in self.flags) + 10 * extra for sort, extra in more.items()}
 
     @property
     def stands_up(self) -> bool:
@@ -763,6 +771,11 @@ class Spell:
     nations: tuple[int, ...]        # who may research it, besides those of its regions; empty for everyone, if it has no region either
     regions: tuple[int, ...]        # parts of the world whose nations may research it, by the game's number
     barred: tuple[int, ...]         # nations that may not, whatever else holds
+    area: int = 0                   # in battle: squares, 0 for a single target. From 1000 on more for a stronger caster, see `at_level`; 662 to 666 are parts of the field
+    shots: int = 1                  # how many missiles or creatures, written in the same way
+    distance: int = 0               # how far in battle, 5000 more where a stronger caster reaches farther
+    precision: int = 0
+    marks: frozenset = field(default=frozenset(), repr=False)       # its special attributes, by the numbers in the modding manual, "Spec bitmask"
 
     def open_to(self, number: int) -> bool:
         """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
@@ -779,13 +792,14 @@ def spell(number: int) -> Spell:
     if number <= 0 or not name or name == "end":
         raise DataError(f"There is no spell {number}.")
     school, level, first, second, n1, n2 = _read("6B", at + 36)
-    cost, _, effect, reach = _read("4h", at + 42)
+    cost, area, effect, distance, precision = _read("5h", at + 42)
     keys, values = _read("15i", at + 100), _read("15q", at + 160)
     special = [(k, v) for k, v in zip(keys, values) if k]
     needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p < 10 and n}
     return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
                  effect >= 10000, effect % 1000, _read("q", at + 56)[0],
-                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)))
+                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)),
+                 area, _read("H", at + 64)[0], distance, precision, frozenset(i for i in range(64) if _read("Q", at + 80)[0] >> i & 1))
 
 
 @lru_cache(1)
