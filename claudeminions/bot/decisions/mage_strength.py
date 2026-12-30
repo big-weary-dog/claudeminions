@@ -25,10 +25,15 @@ MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make a
 
 def worth(m: Month, c: Commander) -> float:
     """The gold in soldiers that this mage is as good as, by the deepest battle spells that he can cast without falling asleep."""
-    levels = {p: n for p, n in m.f.levels(c).items() if n}
+    return skill(m, m.f.levels(c))
+
+
+def skill(m: Month, levels: dict[str, int]) -> float:
+    """The same of anybody with these levels who knows what we know."""
+    levels = {p: n for p, n in levels.items() if n}
     key, known = tuple(sorted(levels.items())), m.__dict__.setdefault("mages' worth", {})
     if key not in known:
-        awake = [s.level for s in spells.for_battle(m.view, c) if spell_worth.tires(s, levels[next(iter(s.needs))]) < spell_worth.TIRED]
+        awake = [s.level for s in spells.for_battle(m.view, levels) if spell_worth.tires(s, levels[next(iter(s.needs))]) < spell_worth.TIRED]
         known[key] = WORTH * max(0.0, sum(sorted(awake, reverse=True)[:BEST]) / BEST - USELESS)
     return known[key]
 

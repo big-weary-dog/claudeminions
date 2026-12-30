@@ -15,7 +15,7 @@ from ...battles import fort_sieges, spell_worth
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fight_outcome, situation, spells
-from . import land_worth, mage_strength, win_chances
+from . import fort_probes, land_worth, mage_strength, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -84,11 +84,12 @@ def mourned(m: Month) -> float:
 def storm(m: Month, land: int, ours: Counter, inside: Counter) -> Fight:
     """The storm of the fort there by these soldiers. Without a good chance nobody storms, and it is worth nothing."""
     fort, soldiers = m.f.facts(land)["fort"], max(mage_strength.LEAST, fort_sieges.gold(ours))
+    theirs = fort_probes.mages(m, land)
     prize = FORT + prize_of(m, win_chances.Target(land, 0, 1.0, None, m.view.holders.get(land), True))
-    even = fort_sieges.gold_to_storm(fort, ours, inside, 0.5) if fort_sieges.gold(ours) else 0.0
+    even = fort_sieges.gold_to_storm(fort, ours, inside, 0.5, theirs) if fort_sieges.gold(ours) else 0.0
 
     def gain(aid: float) -> float:
-        won = fort_sieges.chance_to_storm(fort, ours, inside, (aid - 1) * soldiers)
+        won = fort_sieges.chance_to_storm(fort, ours, inside, (aid - 1) * soldiers, theirs)
         dead = won * DEAD_IF_WON * even + (1 - won) * DEAD_IF_LOST * soldiers
         return max(0.0, won * prize - dead * mourned(m)) if won >= STORM else 0.0
     return Fight(land, soldiers, gain, True)
@@ -156,7 +157,7 @@ def before_walls(m: Month, team: list[Commander], ours: Counter, inside: Counter
 def breach_in(m: Month, land: int, ours: Counter, inside: Counter) -> int:
     """In how many months the walls should be down."""
     if not m.f.why_not(next(c for c in m.f.commanders if c.unit.province == land), order_codes.STORM):
-        return 0
+        return int(not fort_probes.looked(m, land))         # first somebody looks inside
     whole = fort_sieges.months_to_breach(m.f.facts(land)["fort"], ours, inside)
     return FAR if whole is None else max(1, whole - (m.f.turn - m.memory.get("besieging", {}).get(str(land), m.f.turn)))
 

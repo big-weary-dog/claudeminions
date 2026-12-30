@@ -1312,6 +1312,26 @@ Five games against five normal computer players, maps without water, played twic
 - Man's 8 mages won 2 of 18, all other nations' 64 of 72. With 20 Man won all.
 - Won storms cost our soldiers 0.2 gold for each gold piece that an even chance would take, lost ones half the army.
 
+### Mages inside the fort
+
+192 storms of a fortress held by 300 gold of foot and mages of another nation, both sides with the knowledge of month 50 and choosing their spells themselves. Storms won:
+
+| Ours | nobody inside | 5 mages | 10 | 20 |
+| --- | --- | --- | --- | --- |
+| 2,500 gold in soldiers | 4 of 7 | 0 of 10 | 0 of 8 | 0 of 8 |
+| 5,000 | 7 | 4 | 1 | 0 |
+| 10,000 | 7 | 9 | 5 | 1 |
+| 2,500 and 8 mages | 7 | 4 of 9 | 1 | 1 of 7 |
+| 2,500 and 20 mages | 7 | 5 of 9 | 3 | 1 of 7 |
+| 2,500 and 40 mages | 7 | 8 of 9 | 5 | 2 of 7 |
+
+- A mage inside is as good as the soldiers that our own measure gives a mage in the open (`decisions/mage_strength.py`, times 1.09). So reckoned the storms are missed by 0.341, on nations left out of the fit by 0.367; without the mages inside by 1.353, by the number of mages alone 0.41.
+- Of 157 storms in whole games 117 were of forts with a mage inside, 0.08 more on average with every month of the game: 0.7 in the twenties, 5 in the sixties, 21 at the most.
+
+### One captain looks into a fort
+
+A besieger is not shown who is inside. One captain without soldiers who storms alone is: in 9 of 9 staged storms the battle report named everybody inside, soldiers and up to 20 mages. Those outside kept up the siege, the walls stayed down, and the whole army could storm the month after. With the order to retreat he lived in 6 of 6 (there was a land of ours next door). So `decisions/fort_probes.py` sends one before every storm of a fort into which nobody has looked for three months. In 20 replayed sieges an army had a captain to spare in 18.
+
 ### Which fights call for mages
 
 A share of all mages, or so many for each soldier, sends them where nobody needs them: with one for every five soldiers, up to half of all, only 40 to 50% of them studied from month 30, and five long games of five were worse than an older version with two beside an army (which also steered research otherwise). So each fight calls for as many as raise its gain by more than their study and their risk cost (`decisions/battle_mages.py`). A sure attack takes nobody, a siege ten. Of 60 to 140 useful mages 10 to 25 march in a month, and that hardly changes if study is reckoned at a quarter of its price.

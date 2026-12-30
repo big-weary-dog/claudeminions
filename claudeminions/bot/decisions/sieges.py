@@ -7,7 +7,7 @@ from ...battles import fort_sieges
 from ...dominions import order_codes
 from ...dominions.order_file import Commander
 from ..questions import unit_strength
-from . import army_moves, battle_mages, mage_strength
+from . import army_moves, battle_mages, fort_probes, mage_strength
 from .mage_strength import MAGE_STRENGTH
 from .march_range import Range
 from .month import Month
@@ -17,17 +17,12 @@ SURE, WANTED = 0.7, 0.8         # the chance from which we storm, and the one fo
 FAR = 3                         # months that the others may march
 UNHARMED = "is unharmed, we need more men to breach it"      # what the game tells us in every month in which our siege does nothing to the walls
 
-SIEGE = Part("siege", "whether an army before a rival's fort storms, waits, or leaves, and whether others come to help", keeps=("inside",), usual="by odds")
+SIEGE = Part("siege", "whether an army before a rival's fort storms, waits, or leaves, and whether others come to help", usual="by odds")
 
 
 def men(m: Month, team: list[Commander]) -> Counter:
     heads = {c.number for c in team}
     return Counter(u.kind for c in team for u in m.f.army(c) if u.number not in heads)
-
-
-def inside(m: Month, land: int) -> Counter:
-    """Who beat us off there last, less the dead. Nobody else inside is shown to a besieger."""
-    return Counter({int(k): n for k, n in m.memory.get("inside", {}).get(str(land), {}).items()})
 
 
 def hopeless(m: Month, land: int) -> bool:
@@ -51,7 +46,9 @@ def lined_up(m: Month, team: list[Commander]) -> bool:
 
 def give(m: Month, team: list[Commander], order: str) -> bool:
     land = team[0].unit.province
-    m.all(battle_mages.before_walls(m, team, men(m, team), inside(m, land), order == "storm") if m.casters else team, order)
+    if order == "storm":
+        fort_probes.goes_in(m, land)
+    m.all(battle_mages.before_walls(m, team, men(m, team), fort_probes.soldiers(m, land), order == "storm") if m.casters else team, order)
     return True
 
 
@@ -66,16 +63,18 @@ def at_once(m: Month, team: list[Commander]) -> bool:
 
 @SIEGE.version("by odds")
 def by_odds(m: Month, team: list[Commander]) -> bool:
-    """Storms only with a good chance. Until then they wait before the walls, and the nearest armies are called if with them it would be enough."""
+    """Storms only with a good chance, and after somebody has looked inside. Until then they wait before the walls, and the nearest armies are called if with them it would be enough."""
     if not lined_up(m, team):
         return False
     land, ours = team[0].unit.province, men(m, team)
     mages = (MAGE_STRENGTH(m, team, storm=True) - 1) * mage_strength.gold(m, team) if m.casters else 0.0
-    down, chance = breached(m, team), fort_sieges.chance_to_storm(m.f.facts(land)["fort"], ours, inside(m, land), mages)
+    down, chance = breached(m, team), fort_sieges.chance_to_storm(m.f.facts(land)["fort"], ours, fort_probes.soldiers(m, land), mages, fort_probes.mages(m, land))
     if chance < SURE:
         m.short[land] = ours
     if not down and hopeless(m, land):
         return False                                # `reinforce` keeps them there if others come
+    if down and fort_probes.FORT_PROBES(m, team):
+        return give(m, [c for c in team if c.number not in m.moved], "defend")
     return give(m, team, "storm" if down and chance >= SURE else "defend")
 
 
@@ -84,7 +83,7 @@ def reinforce(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
     all who are near would not be enough."""
     go = Range(m)
     for land, ours in sorted(m.short.items(), key=lambda x: -sum(x[1].values())):
-        fort, foes = m.f.facts(land)["fort"], inside(m, land)
+        fort, foes = m.f.facts(land)["fort"], fort_probes.soldiers(m, land)
         left = battle_mages.breach_in(m, land, ours, foes) if m.casters else 0
         ways = [(way[0], -fort_sieges.gold(more), i, way[1], more) for i, team in enumerate(teams)
                 if (way := go.paths(land, team).get(team[0].unit.province)) and 0 < way[0] <= FAR and (more := men(m, team))]
@@ -92,7 +91,7 @@ def reinforce(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
         for n in range(len(ways) + 1):
             ours = ours + ways[n - 1][4] if n else ours
             mages, worth = battle_mages.for_storm(m, land, ours, foes) if m.casters else ([], 0.0)
-            if fort_sieges.chance_to_storm(fort, ours, foes, worth) < (WANTED if n else SURE):
+            if fort_sieges.chance_to_storm(fort, ours, foes, worth, fort_probes.mages(m, land)) < (WANTED if n else SURE):
                 continue
             battle_mages.to_siege(m, land, mages, left)
             for _, _, i, step, _ in ways[:n]:

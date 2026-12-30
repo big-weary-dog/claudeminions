@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, assign_leaders, feeding, follow_up_attack, god_life, land_worth, recruiting, sieges, win_chances
+from . import army_moves, assign_leaders, feeding, follow_up_attack, fort_probes, god_life, land_worth, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -223,6 +223,7 @@ def war(m: Month) -> None:
     m.memory.setdefault("guard", {})
     m.memory.pop("massing", None)
     m.mark("other")
+    fort_probes.back(m)
     army_moves.errand(m)
     m.mark("asked")
     army_moves.WATCH(m)

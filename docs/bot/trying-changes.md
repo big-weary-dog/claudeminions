@@ -14,6 +14,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `merge` | which small armies go over to the captain beside them | **`weighed`**: plans the whole month again for each merger. `none` |
 | `split` | whether flyers leave behind the soldiers who walk | **`weighed`**, in the same way. `none` |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
+| `fort_probes` | whether somebody looks into a rival's fort before the storm | **`one captain`**: the one whom the army misses least goes in alone and [runs at once](findings.md#one-captain-looks-into-a-fort). `nobody` |
 | `siege` | what an army before a rival's fort does | **`by odds`**: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one. `at once`: storms when the walls are breached |
 | `summoned` | who leads undead, demons and magic beings | `nobody`. **`gifted`**: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
 | `diving` | whether armies go under water | `never`. **`who can`**: those of whom all can breathe there |

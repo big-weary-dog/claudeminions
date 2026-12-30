@@ -28,7 +28,7 @@ def for_battle(view, who) -> list:
 
 
 def castable(view, who) -> list:
-    """The spells of the schools that this mage can cast with what we know now."""
-    levels, known = view.orders.levels(who), view.orders.research
+    """The spells of the schools that this mage, or anybody with these levels, can cast with what we know now."""
+    levels, known = who if isinstance(who, dict) else view.orders.levels(who), view.orders.research
     return [s for s in game_tables.spells() if s.school and s.level <= known.get(s.school, -1)
             and s.open_to(view.orders.nation) and _able(levels, s.needs)]

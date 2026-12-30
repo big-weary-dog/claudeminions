@@ -73,7 +73,8 @@ def test_a_storm_is_worth_something_only_with_a_good_chance(month, monkeypatch):
     monkeypatch.setattr(battle_mages, "prize_of", lambda m, t: 1000)
     monkeypatch.setattr(battle_mages.fort_sieges, "gold", lambda men: 2500)
     monkeypatch.setattr(battle_mages.fort_sieges, "gold_to_storm", lambda *_: 3700)
-    monkeypatch.setattr(battle_mages.fort_sieges, "chance_to_storm", lambda fort, ours, inside, mages: 0.25 + mages / 5000)
+    monkeypatch.setattr(battle_mages.fort_probes, "mages", lambda m, land: 0.0)
+    monkeypatch.setattr(battle_mages.fort_sieges, "chance_to_storm", lambda fort, ours, inside, mages, theirs: 0.25 + mages / 5000)
     m.dials.mourned, m.dials.ahead = lambda months: 0.75, 4
     storm = battle_mages.storm(m, 3, Counter({1: 100}), Counter())
     assert storm.gain(1) == storm.gain(1.8) == 0 and storm.gain(2) > 0

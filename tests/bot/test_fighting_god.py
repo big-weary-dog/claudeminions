@@ -194,7 +194,9 @@ def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_i
     monkeypatch.setattr(choose_attacks.recruiting, "next_month", lambda m: {})
     monkeypatch.setattr(sieges, "hopeless", lambda m, land: False)
     monkeypatch.setattr(sieges, "men", lambda m, team: {})
-    monkeypatch.setattr(sieges.fort_sieges, "chance_to_storm", lambda fort, ours, inside, mages=0: 0.9)
+    monkeypatch.setattr(sieges.fort_sieges, "chance_to_storm", lambda *_: 0.9)
+    monkeypatch.setattr(sieges.fort_probes, "looked", lambda m, land: True)
+    view.orders.turn = 30
     view.orders.facts = lambda land: {"fort": 1}
     view.orders.besieges = lambda land: siege
     view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""

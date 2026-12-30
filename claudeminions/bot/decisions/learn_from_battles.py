@@ -27,7 +27,7 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
         if foe > 4 and b.attacker == me and b.winner != me and b.certain:
             gone = {n for r in b.rounds for _, n, *_ in r.deaths}           # of a rival who beat us off, we know who is left
             inside[str(b.province)] = dict(Counter(str(u.kind) for u in b.units if u.owner == foe and u.number not in gone))
-        if foe > 4:
+        if foe > 4 and not (b.attacker == me and sum(u.owner == me for u in b.units) == 1):       # one who only looked into a fort lost no battle
             fought.append([foe, b.winner == me])
 
 

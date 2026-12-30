@@ -17,9 +17,9 @@ def test_an_army_before_a_fort_stays_there_and_storms_only_a_breached_one(monkey
     monkeypatch.setattr(army_moves, "arrange", lambda m, c, men: None)
     monkeypatch.setattr(unit_strength, "army", lambda view, team: strength)
     monkeypatch.setattr(sieges, "hopeless", lambda m, land: False)
-    orders = SimpleNamespace(army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
+    orders = SimpleNamespace(turn=30, army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
     given = []
-    m = SimpleNamespace(casters=None, f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what))
+    m = SimpleNamespace(casters=None, f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what), memory={})
     team = [SimpleNamespace(unit=SimpleNamespace(province=3))]
     assert sieges.at_once(m, team) == before_a_fort                 # whoever is not besieging is free for the plan
     assert given == ([order] if order else [])
@@ -33,10 +33,10 @@ def siege(monkeypatch):
 
     def ask(men, news=(), breached=False):
         units = {n: SimpleNamespace(kind=67, province=3 if n < men else 4, owner=5) for n in range(200)}          # the others are elsewhere
-        orders = SimpleNamespace(nation=5, units=units, army=lambda c: [1], besieges=lambda land: True, facts=lambda land: {"fort": 1},
+        orders = SimpleNamespace(turn=30, nation=5, units=units, army=lambda c: [1], besieges=lambda land: True, facts=lambda land: {"fort": 1},
                                  why_not=lambda c, what: "" if breached else "the walls still stand")
         given = []
-        m = SimpleNamespace(casters=None, f=orders, view=SimpleNamespace(news=news), chance=lambda share: False, all=lambda team, what: given.append(what))
+        m = SimpleNamespace(casters=None, f=orders, view=SimpleNamespace(news=news), chance=lambda share: False, all=lambda team, what: given.append(what), memory={})
         return sieges.at_once(m, [SimpleNamespace(unit=SimpleNamespace(province=3))]), given
     return ask
 
@@ -57,11 +57,12 @@ class Field:
     def __init__(self, *armies, breached=True, inside=None):
         self.armies = {n: [HEAVY] * men for n, (_, men) in enumerate(armies)}
         self.teams = [[SimpleNamespace(number=n, unit=SimpleNamespace(province=land, number=n))] for n, (land, _) in enumerate(armies)]
-        self.f = SimpleNamespace(nation=5, besieges=lambda land: land == 1, facts=lambda land: {"fort": 1}, units={
+        self.f = SimpleNamespace(turn=0, nation=5, besieges=lambda land: land == 1, facts=lambda land: {"fort": 1}, units={
             (n, i): SimpleNamespace(kind=HEAVY, province=land, owner=5) for n, (land, men) in enumerate(armies) for i in range(men)},
             army=lambda c: [SimpleNamespace(kind=k, number=1000) for k in self.armies[c.number]], why_not=lambda c, what: "" if breached else "walls")
+        self.temper = STEWARD
         self.view, self.casters, self.short, self.orders = SimpleNamespace(news=()), None, {}, {}
-        self.memory = {"inside": {"1": inside}} if inside else {}
+        self.memory = {"looked": {"1": 0}, "inside": {"1": inside or {}}}
 
     def all(self, team, order, to=0):
         self.orders |= {c.number: (order, to) if to else order for c in team}

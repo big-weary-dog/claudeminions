@@ -39,22 +39,24 @@ def months_to_breach(fort: int, ours: Mapping[int, int], inside: Mapping[int, in
     return 0 if left <= 0 else math.ceil(left / gain) if gain > 0 else None
 
 
-def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, chance: float = 0.8) -> float:
-    """What an army mixed like *ours* has to be worth in gold, commanders left out, to take a breached fort with this *chance*. No mages on either side."""
+def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, chance: float = 0.8, mages_inside: float = 0.0) -> float:
+    """What an army mixed like *ours* has to be worth in gold, commanders left out, to take a breached fort with this *chance* without mages.
+    *mages_inside* is the gold in soldiers that the defenders' mages are as good as."""
     guards = min(fort_types.kind(fort).guards, GUARDS[-1])
     step = max(i for i, g in enumerate(GUARDS[:-1]) if g <= guards)
     fort_gold = WORTH[step] + (WORTH[step + 1] - WORTH[step]) * (guards - GUARDS[step]) / (GUARDS[step + 1] - GUARDS[step])
-    against = fort_gold + gold(inside, THEIRS)
+    against = fort_gold + gold(inside, THEIRS) + mages_inside
     if not (spent := gold(ours)):
         raise ValueError("Nobody to storm with.")
     return against * (chance / (1 - chance)) ** (1 / STEEP) * spent / (gold(ours, OURS) * sum(n > 0 for n in ours.values()) ** MIXED)
 
 
-def chance_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, mages: float = 0.0) -> float:
-    """How likely this army takes a breached fort: `gold_to_storm` the other way round. *mages* is the gold in soldiers that its mages are as good as."""
+def chance_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, mages: float = 0.0, mages_inside: float = 0.0) -> float:
+    """How likely this army takes a breached fort: `gold_to_storm` the other way round. *mages* is the gold in soldiers that its mages are as good as,
+    *mages_inside* that of the defenders'."""
     if not gold(ours):
         return 0.0
-    return 1 / (1 + (gold_to_storm(fort, ours, inside, 0.5) / (gold(ours) + mages)) ** STEEP)
+    return 1 / (1 + (gold_to_storm(fort, ours, inside, 0.5, mages_inside) / (gold(ours) + mages)) ** STEEP)
 
 
 def gold(men: Mapping[int, int], counts: Mapping[str, float] | None = None) -> float:
