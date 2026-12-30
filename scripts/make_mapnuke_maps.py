@@ -2,6 +2,7 @@
 
     python scripts/make_mapnuke_maps.py                                  six maps: nuke_a to nuke_f, 6 players, 24 lands each
     python scripts/make_mapnuke_maps.py --name big --count 12 --seed 50  big_a to big_l
+    python scripts/make_mapnuke_maps.py --name dry --dry                 the same without any water, dry_a to dry_f
     python scripts/make_mapnuke_maps.py --provinces 16                   MapNuke's own size for 6 players
     python scripts/make_mapnuke_maps.py --nations 60 80 57 50 52 61      circles that suit these nations, each with a fixed start
     python scripts/make_mapnuke_maps.py --list                           MapNuke's layouts
@@ -149,6 +150,7 @@ def main() -> None:
     ap.add_argument("--count", type=int, default=6)
     ap.add_argument("--name", default="nuke")
     ap.add_argument("--out", type=Path, default=ROOT / "out" / "mapnuke")
+    ap.add_argument("--dry", action="store_true", help="no lakes, neither above nor in the caves; not for nations that live in the sea")
     ap.add_argument("--list", action="store_true", help="show MapNuke's layouts")
     args = ap.parse_args()
     if not re.fullmatch(r"\w+", args.name):
@@ -178,7 +180,7 @@ def main() -> None:
         collection.append(layout)
         ET.ElementTree(collection).write(plan)
         jobs = [str(x) for i, n in enumerate(maps) for x in (n, args.seed + i)]
-        if subprocess.run([dotnet, str(program), str(assets), place, str(plan), "|".join(nations), *jobs], env=quiet()).returncode:
+        if subprocess.run([dotnet, str(program), str(assets), place, str(plan), "|".join(nations), "dry" if args.dry else "wet", *jobs], env=quiet()).returncode:
             raise SystemExit("MapNuke stopped, see above.")
         for n in maps:
             shutil.move(Path(place) / "Export" / n, args.out / n)

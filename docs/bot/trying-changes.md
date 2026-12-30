@@ -77,7 +77,7 @@ Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 o
 
 From the evening of 27 December until 28 December the sleeping gods had scales that no player could choose: order, production, growth and magic at 3 were mostly one step too many each, and two where the nation is attuned to the other side, such as order for Abysia. Comparisons of two versions from those games still count, for both had the same gods. Their numbers of lands are flattered and are not to be set beside later ones. On 28 December `imprisoned` was for a few hours the god that is now `imprisoned-rich`, and then became the usual one. So a search of `tune_bot.py` and a half-filled book of staged fights begun before the usual god each need a new start: nothing notices it for the search, and the book is refused if it is from an older stage.
 
-Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
+Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there. `--name dry --dry` makes `dry_a` to `dry_f`, the same without any water, above or in the caves.
 
 ## Run big batches
 

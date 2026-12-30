@@ -1,5 +1,5 @@
 // Runs MapNuke's own steps in their order and writes the maps. Arguments: MapNuke's Assets folder, the folder for the maps, a layout file,
-// the nations (numbers or MapNuke's names, "|" between them), then a name and a seed for each map.
+// the nations (numbers or MapNuke's names, "|" between them), "wet" or "dry" (no lakes, above or below), then a name and a seed for each map.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +27,7 @@ public partial class GenerationManager
         using (var file = File.OpenRead(args[2])) layout = ((NodeLayoutCollection)new XmlSerializer(typeof(NodeLayoutCollection)).Deserialize(file)).Layouts[0];
         var nations = args[3].Split('|').Select(Nation).ToList();
         Application.dataPath = args[1];
-        for (var i = 4; i < args.Length; i += 2) s_generation_manager.Make(args[i], int.Parse(args[i + 1]), layout, nations);
+        for (var i = 5; i < args.Length; i += 2) s_generation_manager.Make(args[i], int.Parse(args[i + 1]), layout, nations, args[4] == "dry");
     }
 
     // The Middle Age one if a number is shared, and of two variants the plain one, which has the shorter name.
@@ -35,10 +35,12 @@ public partial class GenerationManager
         AllNationData.AllNations.Where(n => n.Name == wanted || n.ID != -1 && n.ID.ToString() == wanted).OrderBy(n => n.Name.Length).ThenBy(n => n.Name, StringComparer.Ordinal)
             .FirstOrDefault() ?? throw new ArgumentException("MapNuke does not know the nation " + wanted));
 
-    void Make(string name, int seed, NodeLayoutData layout, List<PlayerData> nations)
+    void Make(string name, int seed, NodeLayoutData layout, List<PlayerData> nations, bool dry)
     {
         UnityEngine.Random.InitState(seed);
         GeneratorSettings.Initialize();                                             // MapNuke's own frequencies
+        if (dry)
+            foreach (var lakes in new[] { GeneratorSettings.s_generator_settings.LakeFreq, GeneratorSettings.s_generator_settings.CaveLakeFreq }) lakes.Update(0f, 0f);
         WorldGenerator.GenerateWorld(false, true, false, true, nations, layout);    // its switches as they stand when it starts
         var manager = new ElementManager { MapBorder = new MapBorder() };
         manager.StartCoroutine(manager.GenerateElements(WorldGenerator.GetNodes(), WorldGenerator.GetConnections(), layout));
