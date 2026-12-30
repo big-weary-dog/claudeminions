@@ -77,6 +77,21 @@ def test_a_garrison_we_counted_is_not_guessed_from_our_defeat():
     assert memory["guard"]["7"] > 1000 and "7" not in memory["seen"]
 
 
+def test_the_chance_we_gave_ourselves_is_kept_for_each_defeat_until_we_win_there():
+    fight = SimpleNamespace(province=7, sides=(60, 0), winner=0, attacker=60, defender=0, certain=False, rounds=[])
+    memory = {"promised": {"7": 0.9}}
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    memory["promised"] = {"7": 0.8}
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    assert memory["defeats"] == {"7": [0.9, 0.8]}
+    fight.attacker, fight.defender = 0, 60                                                      # they came to us: that says nothing about our forecast
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    assert memory["defeats"] == {"7": [0.9, 0.8]}
+    fight.attacker, fight.defender, fight.winner = 60, 0, 60
+    learn_from_battles.learn(memory, STEWARD, 60, [fight])
+    assert not memory["defeats"]
+
+
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 def test_a_garrison_is_leaderless_when_all_its_leaders_fell_or_ran():
     man, head = 40, 34

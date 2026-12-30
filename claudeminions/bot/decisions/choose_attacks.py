@@ -110,8 +110,10 @@ def crossing(m: Month, parties: list[Party], might: list[float]) -> set[tuple[in
     return {tuple(sorted(group)) for near in beside.values() for group in nearest(near) if len({parties[i].land for i in group}) > 1}
 
 
+CERTAIN = 0.998                 # no more than that is ever promised
+
 PLAN = Part("plan", "what the armies could do: the lands each party can take alone or with others, now or later, and what that is worth",
-            scores="Choosing moves", usual="ahead")
+            scores="Choosing moves", keeps=("promised",), usual="ahead")
 
 
 @PLAN.version("together")
@@ -257,9 +259,11 @@ def war(m: Month) -> None:
         teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
-    parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
+    forecast = PLAN(m, parties, worth_of)
+    parties, options = follow_up_attack.added(m, parties, forecast, worth_of)
     m.parties = parties
     m.chosen = best(options)
+    m.memory["promised"] = {str(p.land): round(min(p.win, CERTAIN), 4) for p in m.chosen if not p.months and p in forecast}      # learn_from_battles.py keeps it if we lose
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")

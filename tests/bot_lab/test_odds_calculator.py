@@ -1,4 +1,5 @@
 """The odds calculator: who may stand there, who wins, and which of the two leaves us in doubt."""
+import math
 import random
 import subprocess
 import sys
@@ -60,6 +61,26 @@ def test_the_bot_s_odds_and_curve_say_what_the_learned_fights_say():
     assert curve.losses(at, men=40) == pytest.approx(sum(f.win * min(BEATEN, f.dead) + (1 - f.win) * BEATEN for f in fights) / len(fights))
     assert TAUGHT.curve.chance(at, men=40) == pytest.approx(curve.chance(at, men=40))           # so the dials mean what they did
     assert curve.chance(at / 1.5) < curve.chance(at) and curve.losses(at / 1.5) > curve.losses(at) and curve.toll(at / 1.5) > curve.toll(at)
+
+
+def test_lost_battles_make_a_garrison_suspect_and_the_more_so_the_surer_we_were():
+    lot = scouting.possible(scouting.told([(60, 50)], NAMES))
+    chance = lambda *defeats: (lambda at, curve: curve.chance(at, men=40))(*attack_odds.reckoned(OURS.line, lot, 40, defeats=defeats))        # noqa: E731
+    assert chance() > chance(0.9) > chance(0.9, 0.9) > chance(0.9, 0.9, 0.9)
+    assert chance() - chance(0.5) < 0.02 and chance(0.99) < chance(0.9)
+    assert attack_odds.suspicion([0.9]) < 0.1
+
+
+def test_doubt_that_a_promise_already_held_is_not_counted_twice():
+    """One garrison, a chance of 90% as we reckon it: what we promise falls with every defeat, and the doubt still grows as for three defeats at 90%."""
+    k, so, no, promised = math.exp(attack_odds.FAR), attack_odds.STRONGER, 1 - attack_odds.STRONGER, []
+    stronger = 0.9 / (0.9 + 0.1 * k)
+    for _ in range(3):
+        fear = so / (so + no)
+        promised.append((1 - fear) * 0.9 + fear * stronger if promised else 0.9)
+        so, no = so * (1 - stronger), no * 0.1
+    assert promised[0] > promised[1] > promised[2]
+    assert attack_odds.suspicion(promised) == pytest.approx(so / (so + no)) and attack_odds.suspicion(promised) > 0.7
 
 
 @pytest.mark.parametrize("reports", [[(60, 50)], [(60, 50)] * 3, [(60, 10)], [(47, 0)]])

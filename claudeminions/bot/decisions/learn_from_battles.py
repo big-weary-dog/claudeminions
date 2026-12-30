@@ -18,6 +18,8 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
             guard.pop(str(b.province), None)                # we know who is left there, so nothing has to be guessed from our defeat
         else:
             beaten(memory, me, b, theirs)
+        if b.attacker == me:
+            attacked(memory, me, b)
         if b.winner != me and temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
             memory["foes"].append(foe)                      # they came to us
         if foe > 4:
@@ -33,6 +35,15 @@ def sighted(memory: dict, b) -> bool:
             left.pop("leaders", None)                       # they held without any: whatever we thought of that was wrong here
         seen[str(b.province)] = left
     return bool(left)
+
+
+def attacked(memory: dict, me: int, b) -> None:
+    """After a defeat we keep the chance that we gave ourselves there: questions/attack_odds.py then doubts what it knows of that garrison."""
+    defeats, land = memory.setdefault("defeats", {}), str(b.province)
+    if b.winner == me:
+        defeats.pop(land, None)
+    elif land in (promised := memory.get("promised", {})):
+        defeats.setdefault(land, []).append(promised[land])
 
 
 def beaten(memory: dict, me: int, b, theirs: str) -> None:
