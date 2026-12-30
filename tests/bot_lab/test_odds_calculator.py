@@ -62,6 +62,14 @@ def test_the_bot_s_odds_and_curve_say_what_the_learned_fights_say():
     assert curve.chance(at / 1.5) < curve.chance(at) and curve.losses(at / 1.5) > curve.losses(at) and curve.toll(at / 1.5) > curve.toll(at)
 
 
+def test_lost_battles_make_a_garrison_suspect_and_the_more_so_the_surer_we_were():
+    lot = scouting.possible(scouting.told([(60, 50)], NAMES))
+    chance = lambda *defeats: (lambda at, curve: curve.chance(at, men=40))(*attack_odds.reckoned(OURS.line, lot, 40, defeats=defeats))        # noqa: E731
+    assert chance() > chance(0.9) > chance(0.9, 0.9) > chance(0.9, 0.9, 0.9)
+    assert chance() - chance(0.5) < 0.02 and chance(0.99) < chance(0.9)
+    assert attack_odds.suspicion([0.9]) < 0.1 and attack_odds.suspicion([0.9] * 3) > 0.7
+
+
 @pytest.mark.parametrize("reports", [[(60, 50)], [(60, 50)] * 3, [(60, 10)], [(47, 0)]])
 def test_another_look_takes_doubt_away_and_never_adds_any(reports):
     more = attack_odds.another(OURS.line, scouting.told(reports, NAMES), 40)

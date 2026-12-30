@@ -5,7 +5,7 @@ from ..questions.garrisons import estimate, report
 from .month import Month
 from .swappable_parts import Part
 
-GARRISONS = Part("garrisons", "how many stand in a land, from every report about it so far", scores="Scouting", keeps=("seen", "guard"))
+GARRISONS = Part("garrisons", "how many stand in a land, from every report about it so far", scores="Scouting", keeps=("seen", "guard", "defeats"))
 
 
 @GARRISONS.version("narrowed")
@@ -22,6 +22,7 @@ def remember(m: Month) -> None:
         guard = memory.get("guard", {})
         if holder != now.holder:
             guard.pop(str(n), None)                     # someone else stands there now
+            memory.get("defeats", {}).pop(str(n), None)
         elif str(n) in guard and last != turn:
             guard[str(n)] *= 0.85                       # a lost battle counts for less every month that scouts look again
             if guard[str(n)] < 100:

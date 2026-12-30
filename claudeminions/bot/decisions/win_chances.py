@@ -57,6 +57,7 @@ for _name, _by in FORECASTS.items():            # "raw": the rules, with blend a
 @FORECAST.version("learned")
 def learned(m: Month, us: Army, foe: Foe) -> Guess:
     """The average over all garrisons that the reports allow, or over those that may stand anywhere, each fight as learned_fight.py knows it.
+    Whoever beat us against such odds may be stronger than we reckon.
     There is no dial for doubt. It has seen no armies of nations, so those are left to `taught`."""
     now, row = m.view.reports.get(foe.land), m.memory.get("seen", {}).get(str(foe.land))
     if foe.ground.nation:
@@ -67,11 +68,12 @@ def learned(m: Month, us: Army, foe: Foe) -> Guess:
     known = scouting.remembered(row, now.scouted.kinds if now and now.scouted else row.get("named", ())) if isinstance(row, dict) else scouting.Known()
     looks_empty = known == scouting.Known() and bool(now) and "border" in now.seen and m.view.orders.turn > 1     # nothing is reported in the first turn
     asked = m.__dict__.setdefault("fights learned", {})                             # a month asks about the same army and land many times
-    key = tuple(us.line), us.men, known, looks_empty, round(times, 2), foe.ground
+    defeats = tuple(m.memory.get("defeats", {}).get(str(foe.land), ()))
+    key = tuple(us.line), us.men, known, looks_empty, round(times, 2), foe.ground, defeats
     if key not in asked:
         there = scouting.hidden() if looks_empty else scouting.possible(known)
         lot = [scouting.sized(g, g.units * times) if times > 1 else g for g in there]
-        asked[key] = Guess(*attack_odds.reckoned(us.line, lot, us.men, foe.ground))
+        asked[key] = Guess(*attack_odds.reckoned(us.line, lot, us.men, foe.ground, defeats))
     return asked[key]
 
 

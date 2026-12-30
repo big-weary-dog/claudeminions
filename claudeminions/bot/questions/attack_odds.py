@@ -11,6 +11,7 @@ look can take away, and what the dice of the battle would still leave if we knew
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import NamedTuple
@@ -18,6 +19,9 @@ from typing import NamedTuple
 from ...battles import learned_fight, quick_battle
 from ...battles.battle_forecast import BEATEN, KNOWN, MEN, TAUGHT, Curve, Forecast
 from . import scouting
+
+
+STRONGER, FAR = 0.007, 4        # so many garrisons are far stronger than they look, and so much worse our odds (a logarithm): fitted on 2,382 attacks
 
 
 class Chance(NamedTuple):
@@ -71,12 +75,29 @@ class Reckoned(Curve):
         return sum(p * dead for p, dead in each) / sum(p for p, _ in each)
 
 
-def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, ground: quick_battle.Ground = quick_battle.GROUND) -> tuple[float, Reckoned]:
-    """The odds that `TAUGHT` would have to give for the same chance, so that every dial means what it did, and the curve that goes with them."""
+def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: float, ground: quick_battle.Ground = quick_battle.GROUND,
+             defeats: Sequence[float] = ()) -> tuple[float, Reckoned]:
+    """The odds that `TAUGHT` would have to give for the same chance, so that every dial means what it did, and the curve that goes with them.
+    *defeats* are the chances we gave ourselves when we lost to these before."""
     fights, like = learned_fight.LEARNED.fights(ours, [g.line() for g in lot], ground), TAUGHT.curve
+    if defeats:
+        fear = suspicion(defeats)
+        fights = [f._replace(win=(1 - fear) * f.win + fear * _if_stronger(f.win)) for f in fights]
     win = sum(f.win for f in fights) / len(fights)
     at = like.even / (max(men, 1) / MEN) ** like.few * (win / (1 - win)) ** (1 / like.steep)
     return at, Reckoned(**asdict(like), at=at, fights=tuple(fights), units=sum(g.units for g in lot) / len(lot))
+
+
+def suspicion(defeats: Sequence[float]) -> float:
+    """How likely this garrison is far stronger than we reckon, when these chances were promised and each of those attacks was lost."""
+    if_so, if_not = STRONGER, 1 - STRONGER
+    for win in defeats:
+        if_so, if_not = if_so * (1 - _if_stronger(win)), if_not * (1 - win)
+    return if_so / (if_so + if_not)
+
+
+def _if_stronger(win: float) -> float:
+    return 1 / (1 + (1 / win - 1) * math.exp(FAR))
 
 
 def another(ours: quick_battle.Force, k: scouting.Known, men: float, by: Forecast = KNOWN) -> Another:
