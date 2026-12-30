@@ -188,7 +188,7 @@ def month():
     near = lambda p: lands.links[p]                         # noqa: E731
     view = SimpleNamespace(links=lands.links, terrain=lands.terrain, borders={}, mine=lands.mine, blocked=set(), far=False, reports={},
                            orders=SimpleNamespace(turn=6), near=near, paths=lambda goal: ways(goal, near, lands.mine))
-    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army, march=lambda c: c.march), reaches={}, closed=set(), temper=SimpleNamespace(parts={}))
+    return SimpleNamespace(view=view, f=SimpleNamespace(army=lambda c: c.army, march=lambda c: c.march, worn=lambda c: {}), reaches={}, closed=set(), temper=SimpleNamespace(parts={}))
 
 
 def jotuns(land=1, leader=JOTUN, march=1000):
