@@ -30,7 +30,7 @@ def month(monkeypatch):
     """One land of ours, with these commanders in it, as (type, levels), and these soldiers whom nobody leads."""
     def make(heads, men):
         people = [SimpleNamespace(number=n, name=f"c{n}", order=order_codes.DEFEND, unit=SimpleNamespace(kind=k, province=1)) for n, (k, _) in enumerate(heads, 1)]
-        f = SimpleNamespace(turn=30, nation=52, commanders=people, army=lambda c: [], levels=lambda c: heads[c.number - 1][1])
+        f = SimpleNamespace(turn=30, nation=52, commanders=people, army=lambda c: [], worn=lambda c: {}, levels=lambda c: heads[c.number - 1][1])
         m = Month(SimpleNamespace(orders=f, mine={1}, gods={}, home=1), STEWARD)
         m.do = lambda *actions, quiet=False: m.given.extend(actions)
         monkeypatch.setattr(situation, "idle_troops", lambda view, n, special=False: [SimpleNamespace(kind=k) for k in men] if special else [])
@@ -58,3 +58,10 @@ def test_only_an_army_that_breathes_there_goes_under_water():
     swimmer = travel.Pace(20, frozenset(), True, True, True)
     assert set(travel.reach(lands, 1, swimmer)) == {2}, "who lives in the sea alone does not come out"
     assert travel.step(lands, 1, 2, swimmer) == 3 + 5 + 4
+
+
+def test_a_ring_takes_a_mage_and_her_soldiers_under_water():
+    mage, men = SimpleNamespace(number=1, unit=SimpleNamespace(kind=MOTHER)), [SimpleNamespace(kind=VINE_MAN, number=5)]
+    orders = lambda *items, army=men: SimpleNamespace(army=lambda c: army, march=lambda c: 14, worn=lambda c: dict(enumerate(items)))        # noqa: E731
+    dives = lambda f: travel.pace_of(f, [mage]).dives          # noqa: E731
+    assert dives(orders(327)) and not dives(orders()) and not dives(orders(327, army=[SimpleNamespace(kind=MILITIA, number=5)]))

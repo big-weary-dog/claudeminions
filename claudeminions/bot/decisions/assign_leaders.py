@@ -11,7 +11,7 @@ from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander, Unit
 from ..questions import commander_skills, situation, travel, unit_strength
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
-from . import building
+from . import building, water_breathing
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -65,6 +65,7 @@ def fill(m: Month) -> None:
     """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd, unless the
     first new fort waits for him: it has a date, and for the crowd somebody else can be hired."""
     mason = building.mason(m)
+    water_breathing.RINGS(m)
     SUMMONED(m)
     m.do(*muster(m.view, mason, {*m.apart, *m.on_site}), quiet=True)
     crowd = lambda c: worth(m.view, c.unit.province) >= CROWD                   # noqa: E731
@@ -94,7 +95,7 @@ def gifted(m: Month) -> None:
             price = lambda c: game_tables.gold(c.unit.kind, True) if game_tables.kind(c.unit.kind).mage and not f.army(c) else 0      # noqa: E731
             for room, c in sorted(heads, key=lambda x: (price(x[1]) / x[0], -x[0], x[1].number)):
                 his, wet = situation.led(v, c), [k for k in men if travel.dives(k)]
-                diver = travel.dives(c.unit.kind) and all(travel.dives(u.kind) for u in his) and (his or len(wet) >= FEW)
+                diver = travel.breathes(f, c) and all(travel.dives(u.kind) for u in his) and (his or len(wet) >= FEW)
                 some = Counter((wet if diver else sorted(men, key=travel.dives))[:room])
                 if some and sum(unit_strength.stake(k) * many for k, many in some.items()) >= price(c):
                     m.do({"do": "gather", "who": c.number, "troops": {str(k): many for k, many in some.items()}}, quiet=True)

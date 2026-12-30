@@ -17,6 +17,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `siege` | what an army before a rival's fort does | **`at once`**: storms when the walls are breached. `by odds`: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one |
 | `summoned` | who leads undead, demons and magic beings | **`nobody`**. `gifted`: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
 | `diving` | whether armies go under water | **`never`**. `who can`: those of whom all can breathe there |
+| `rings` | whether mages get rings to lead soldiers under water | **`none`**. `divers`: while others hold sea beside our land |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
 | `recruiting` | what all the gold buys, except buildings; the first new fort too, if the gold for it is left over | **`rules`**: land by land |

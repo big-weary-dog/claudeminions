@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import heapq
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ...dominions import game_tables, month_view
 from ...dominions.constants import CAVE, CAVE_WALL, FOREST, HIGHLAND, SEA, SWAMP, WASTE
@@ -23,6 +23,7 @@ WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN, STEALTHY = 4, 12, 17, 19, 22, 27
 SKILLS = frozenset((WASTES, FLIES, FORESTS, SWAMPS, MOUNTAIN))
 WET = frozenset((3, 11, 26, 29))                            # breathes water or swims: rivers are no border
 DIVES, AQUATIC = frozenset((3, 11, 26)), 11                 # lives under water too; only there
+BREATH = frozenset((251, 325, 327, 351))                      # items: Robe of the Sea, Amulet of Breathing, Ring and Pills of Water Breathing
 WATER = 5                                                   # half a step in the sea, whatever grows there
 FOREIGN, HIDDEN = 4, 3                                      # more in a land of others; if all of the army is stealthy
 HELPED, LEAST = 2, 2                                        # less by road or with the right skill; never below
@@ -63,6 +64,11 @@ def dives(kind: int) -> bool:
     return all(DIVES & set(x.flags) for x in (k, k.rides or k))
 
 
+def breathes(orders, who) -> bool:
+    """Whether this very commander can go under water, by birth or by what he wears."""
+    return dives(who.unit.kind) or bool(BREATH & set(orders.worn(who).values()))
+
+
 def around(view, mine: set[int] | None = None) -> Lands:
     """The lands as *view* shows them, or as if we held *mine*."""
     cold = {n: r.cold for n, r in view.reports.items() if r.cold is not None}
@@ -89,7 +95,9 @@ def pace_of(orders, team: Iterable, more: Iterable[int] = ()) -> Pace:
     team = list(team)
     heads = {c.number for c in team}                        # each is in a squad of their own army as well
     troops = [u.kind for c in team for u in orders.army(c) if u.number not in heads]
-    return pace([c.unit.kind for c in team], [*troops, *more], min((orders.march(c) for c in team), default=1000))
+    out = pace([c.unit.kind for c in team], [*troops, *more], min((orders.march(c) for c in team), default=1000))
+    able = out.dives or all(map(dives, {*troops, *more})) and bool(team) and all(breathes(orders, c) for c in team)
+    return out if able == out.dives else replace(out, dives=able)
 
 
 def keeps_up(captain: int, men: Iterable[int], most: int = 1000) -> bool:
