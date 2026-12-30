@@ -36,6 +36,12 @@ def test_the_map_puts_mages_after_the_captains_and_gives_them_their_luck():
                      f"#commander {CAPTAIN}", f"#units 10 {WARDEN}", f"#commander {CAPTAIN}", f"#units 3 {storms.SAPPER}", f"#commander {DRAGON}", "#mag_fire 4"]
 
 
+def test_the_map_gives_a_mage_what_he_wears():
+    sword = next(i for i in game_tables.items() if i.name == "Frost Brand")
+    lines = storms._lines(7, 61, Party((), (Mage(SMITH, learnt=(("earth", 3),), items=(sword.number,)), Mage(DRAGON))))
+    assert lines[-4:] == [f"#commander {SMITH}", "#mag_earth 3", '#additem "Frost Brand"', f"#commander {DRAGON}"]
+
+
 @pytest.mark.parametrize("orders", [False, True])
 def test_a_nation_is_taught_the_spells_of_a_school_and_forgets_nothing(orders):
     head = b"" if orders else b"\x02\x01\xff\xff" + struct.pack("<i", 61)
@@ -66,3 +72,14 @@ def test_armies_meet_in_the_open_and_the_mages_of_either_side_cast(tmp_path):
     plain, taught = Party(men), Party(men, (mage,), ((curse.school, curse.level),))
     for fight in StormStage(Path("out/Forge_Test"), folder=tmp_path).field([(taught, plain), (plain, taught)], "a"):
         assert fight.ours == fight.theirs == {WARDEN: 30, ARCHER: 60} and fight.spells["Curse of Stones"]
+
+
+@pytest.mark.game
+@pytest.mark.skipif(not (find_install() and Path("out/Forge_Test").is_dir()), reason="fights in the real game, on a map in out/")
+def test_the_game_gives_a_mage_what_he_wears(tmp_path):
+    sword = next(i.number for i in game_tables.items() if i.name == "Frost Brand")
+    mages = Mage(SMITH, items=(sword,)), Mage(DRAGON)
+    _, match, *_ = StormStage(Path("out/Forge_Test"), folder=tmp_path)._staged([(Party(usual({WARDEN: 10}), mages), Party(usual({WARDEN: 10})), 0, ())], "")
+    orders = match.view(storms.LEFT).orders
+    worn = {c.unit.kind: list(orders.worn(c).values()) for c in orders.commanders if c.unit.kind in (SMITH, DRAGON)}
+    assert worn == {SMITH: [sword], DRAGON: []}
