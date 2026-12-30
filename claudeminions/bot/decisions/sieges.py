@@ -16,7 +16,7 @@ SURE, WANTED = 0.7, 0.8         # the chance from which we storm, and the one fo
 FAR = 3                         # months that the others may march
 UNHARMED = "is unharmed, we need more men to breach it"      # what the game tells us in every month in which our siege does nothing to the walls
 
-SIEGE = Part("siege", "whether an army before a rival's fort storms, waits, or leaves, and whether others come to help", keeps=("inside",))
+SIEGE = Part("siege", "whether an army before a rival's fort storms, waits, or leaves, and whether others come to help", keeps=("inside",), usual="by odds")
 
 
 def men(m: Month, team: list[Commander]) -> Counter:
