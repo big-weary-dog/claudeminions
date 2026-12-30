@@ -4,9 +4,9 @@ Players call a commander who fights alone, with a few cheap items and a script o
 
 ## Written before the fights
 
-30 December 2026. No outside critique was had. Each line says what we try, what we expect, and which result would prove it wrong. Garrisons are the 191 recorded ones: 40 drawn by lot to explore, others for the check. Wins count only if he lives.
+30 December 2026. Each line says what we try, what we expect, and which result would prove it wrong. Garrisons are the 191 recorded ones: 40 drawn by lot to explore, others for the check. Wins count only if he lives.
 
-**Bodies**: much health and earth magic (Mairu Champion, 110 gold, 45 health), much health and no magic (Cyclops Chieftain, 75), holy giant with a blessing (Jotun Jarl, 180), high defence with mist (Vanjarl, 410; Vanherse, 220), ethereal flyer (Jinn Sahir, 390), plain flyer (Demonbred, 110), a common man (Commander, 55) to tell the body from the arms. Regeneration comes from a ring or a spell: no nation hires a commander who has it.
+**Bodies**: much health and earth magic (Mairu Champion, 110 gold, 45 health), much health and no magic (Cyclops Chieftain, 75), holy giant with a blessing (Jotun Jarl, 180), high defence with mist (Vanjarl, 410; Vanherse, 220), ethereal flyer (Jinn Sahir, 390), plain flyer (Demonbred, 110), a common man (Commander, 55) to tell the body from the arms. Regeneration comes from a ring or a spell, or from a few shape-changers such as the Skratti.
 
 **Arms**: none; plate only (Construction 1, 10 gems); the full kit of Frost Brand, Vine Shield, Blacksteel Full Plate and Girdle of Might (Construction 5, 30 gems).
 
@@ -22,3 +22,7 @@ Players call a commander who fights alone, with a few cheap items and a script o
 | 8 | The same gold in foot soldiers wins less than the armed giant | it wins as often |
 | 9 | One mage with spells at single targets, or two dozen good soldiers of a rival, end it | he beats them as he beats garrisons |
 | 10 | The forecast for gods puts the fights in the right order, but says too little, for it does not see weapons that hit a square | it is right within 5 points |
+
+**Outside critique**, had from Gemini after these marks and before the check. Taken up: undead and shape-changers, fire shield, fear, helmet, boots and ring, a cheap kit locked before the check. Its limits still stand: the marks count neither forging time nor the research for Construction 5.
+
+**Locked before the check**, after 2,600 exploring fights on the 40 garrisons. The cheap kit of mark 7 is Blacksteel Full Plate alone (10 gems) on the Jinn Sahir, with Personal Mistform and Fire Shield. The check is 80 garrisons that nobody had looked at: the full kit on five bodies, the giant without each part, the Jinn without each spell, and 14, 26 and 39 Heavy Infantry under a captain.
