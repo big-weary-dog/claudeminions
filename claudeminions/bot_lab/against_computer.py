@@ -8,9 +8,12 @@ read them. *settings* swaps parts of the bot or changes its numbers (docs/bot/tr
 """
 from __future__ import annotations
 
+import json
+import shutil
 import tempfile
 import time
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 from ..bot.bot_player import Bot
@@ -18,18 +21,27 @@ from ..bot.decisions.temperament import STEWARD, tuned
 from ..dominions import game_tables
 from ..dominions.hosted_game import Match
 
+MEMORY = "memory.json"           # what the bot remembers, beside a game that was left
 RIVAL = 4                       # nations up to this number are independents
 
 
-def play(world: Path, nation: int, seed: int, settings: dict, level: str = "normal", months: int = 100, god: str = "awake", keep: Path | None = None) -> dict:
-    """*keep* is a file for the turn of every month, to look into the game afterwards."""
+def play(world: Path, nation: int, seed: int, settings: dict, level: str = "normal", months: int = 100, god: str = "awake", keep: Path | None = None,
+         start: Path | None = None, leave: Path | None = None, luck: str = "") -> dict:
+    """*keep* is a file for the turn of every month, to look into the game afterwards.
+    The game draws homes and rivals anew whenever it makes a game, so to compare two bots play the first months once, *leave* the game in a folder
+    that does not exist yet, and *start* both from there. *luck* names other dice for the months to come."""
     began, rows, result = time.time(), [], "open"
     with tempfile.TemporaryDirectory(prefix="war_", ignore_cleanup_errors=True) as place:
-        match = Match.create(Path(place) / "game", world, [nation], level=level, scores=True, seed=seed, god=god)
-        match.dice = f"{world.name} {seed}"
-        bot, rivals = Bot(tuned(STEWARD, settings), seed + nation, {}), match.about["rivals"]
+        if start:
+            shutil.copytree(start, Path(place) / "game")
+            match = Match.open(Path(place) / "game")
+        else:
+            match = Match.create(Path(place) / "game", world, [nation], level=level, scores=True, seed=seed, god=god)
+        match.dice = f"{world.name} {seed} {luck}".strip()
+        memory = json.loads((start / MEMORY).read_text("utf-8")) if start else {"month": 1, "bot": {}}
+        bot, rivals = Bot(tuned(STEWARD, settings), seed + nation, memory["bot"]), match.about["rivals"]
         pack = zipfile.ZipFile(keep, "w", zipfile.ZIP_DEFLATED) if keep else None
-        for month in range(1, months + 1):
+        for month in range(memory["month"], months + 1):
             view, why = match.look(nation, month)
             if view is None:
                 result = why or "lost"
@@ -46,12 +58,15 @@ def play(world: Path, nation: int, seed: int, settings: dict, level: str = "norm
             match.save(view)
             done = match.host(replays=False)
             bot.learn(nation, done.battles)
-            rows[-1] |= {"hosted": done.seconds, "fights": [_fight(b, nation) for b in done.battles]}
+            rows[-1] |= {"hosted": done.seconds, "fights": [_fight(b, nation, {c.name for c in view.orders.commanders}) for b in done.battles]}
             if done.ended:
                 result = "won" if not any(rows[-1]["rivals"].values()) else f"month {month}: {done.ended}"
                 break
         if pack:
             pack.close()
+        if leave and result == "open":
+            shutil.copytree(Path(place) / "game", leave)
+            (leave / MEMORY).write_text(json.dumps({"month": months + 1, "bot": bot.memory}), encoding="utf-8")
     return {"map": world.name, "nation": nation, "seed": seed, "level": level, "settings": settings, "god": god, "foes": rivals, "result": result,
             "rows": rows, "seconds": round(time.time() - began)}
 
@@ -67,7 +82,7 @@ def _row(view, rivals: list[int]) -> dict:
             "home": view.home in view.mine, "research": dict(f.research)}
 
 
-def _fight(b, me: int) -> dict:
+def _fight(b, me: int, ours: set[str]) -> dict:
     foe = b.defender if b.attacker == me else b.attacker
-    return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me,
+    return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me, "cast": Counter(spell for r in b.rounds for who, spell in r.spells if who in ours),
             "we": b.full_health.get("attacker" if b.attacker == me else "defender", 0), "they": b.full_health.get("defender" if b.attacker == me else "attacker", 0)}

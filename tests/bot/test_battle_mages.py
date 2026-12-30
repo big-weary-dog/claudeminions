@@ -21,7 +21,8 @@ def month(monkeypatch):
     def make(known, carried, lab=False, treasury=0):
         mages = [SimpleNamespace(number=i, name=str(i), unit=SimpleNamespace(province=1, kind=1)) for i in carried]
         monkeypatch.setattr(army_spells, "castable", lambda view, c: known)
-        monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [])
+        monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [SimpleNamespace(kind=1)] * 50)
+        monkeypatch.setattr(battle_mages.matchups, "shoots", lambda kind: False)
         f = SimpleNamespace(carried=lambda c: carried[c.number], gems={"earth": treasury})
         m = SimpleNamespace(f=f, view=SimpleNamespace(mine={1}, reports={1: SimpleNamespace(lab=lab)}), moved=set(), casters={c.number: c for c in mages}, orders=[])
         m.do = lambda *a, quiet=False: m.orders.extend(a) or True

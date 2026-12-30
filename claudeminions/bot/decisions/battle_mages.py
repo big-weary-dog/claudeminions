@@ -5,17 +5,18 @@ hiring look at the spell, and army_moves.staffed asks `along` who goes with an a
 """
 from __future__ import annotations
 
+from collections import Counter
+
 from ...battles import matchups
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import army_spells, commander_skills, situation
+from ..questions import army_spells, commander_skills, situation, unit_strength
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
 BEGINS = 12                     # the month from which we work for such a spell: the first year is for land
 BIG = 40                        # so many soldiers are worth battle mages
-ARMIES = 4                      # that many armies get some
 EACH = 2                        # mages with one army
 FIGHTS = 3                      # gems for so many fights go along
 CARRIED = 40                    # a commander can carry no more
@@ -37,7 +38,7 @@ def none(m: Month) -> None:
 
 @BATTLE_MAGES.version("casters")
 def casters(m: Month) -> None:
-    """Two for each big army, who can cast one of the spells that win battles. They take gems for a few fights and walk to it.
+    """Two for each big army near enough, who can cast one of the spells that win battles. They take gems for a few fights and walk to it.
     Before `BEGINS` all is as in "beside"."""
     if m.f.turn < BEGINS:
         return
@@ -46,18 +47,21 @@ def casters(m: Month) -> None:
     f, v = m.f, m.view
     able = {c.number: c for c in situation.present(v) if c.number not in m.moved and not f.army(c) and c.name != v.gods.get(f.nation)
             and v.near(c.unit.province) and army_spells.castable(v, c)}
-    go = Range(m)
+    go, ways, places = Range(m), [], Counter()
+    for c in able.values():
+        supply(m, c)
     for team in big_armies(m):
-        goal, ways = team[0].unit.province, []
+        goal, might = team[0].unit.province, unit_strength.army(v, team)
         for c in able.values():
-            supply(m, c)
             here = c.unit.province
             months = 0 if here == goal else go.paths(goal, [c]).get(here, (99, 0))[0]
             if months <= FAR and (spells := ready(m, c, team)):
-                ways.append((months, -army_spells.SPELLS[spells[0].name].points, c.number))
-        for months, _, who in sorted(ways)[:EACH]:
+                ways.append((-might * army_spells.SPELLS[spells[0].name].points / (1 + months) ** 2, c.number, goal))
+    for _, who, goal in sorted(ways):                   # a near army comes before a big one: it marches on before he is there
+        if who in able and places[goal] < EACH:
+            places[goal] += 1
             c = m.casters[who] = able.pop(who)
-            if months:
+            if c.unit.province != goal:
                 m.all([c], "move", to=go.paths(goal, [c])[c.unit.province][1])
     for c in able.values():                             # whoever has used up his gems fetches new ones
         if c.unit.province in v.mine and not v.reports[c.unit.province].lab and not any(affordable(m, c, s) for s in army_spells.castable(v, c)):
@@ -67,15 +71,19 @@ def casters(m: Month) -> None:
 
 
 def big_armies(m: Month) -> list[list[Commander]]:
-    return [t for t in commander_skills.armies(m.view, BIG) if t[0].unit.province in m.view.mine or m.f.besieges(t[0].unit.province)][:ARMIES]
+    return [t for t in commander_skills.armies(m.view, BIG) if t[0].unit.province in m.view.mine or m.f.besieges(t[0].unit.province)]
 
 
 def aim(m: Month) -> game_tables.Spell | None:
     """The spell to work for: the best that we know, unless a better one is worth its research."""
     known = m.f.research
 
+    def paid(s: game_tables.Spell) -> float:
+        path, once = army_spells.bill(s)
+        return min(1.0, (1 + m.f.gems.get(path, 0)) / (2 * once)) if once else 1.0
+
     def worth(s: game_tables.Spell) -> float:
-        return army_spells.SPELLS[s.name].points / (4 + sum(range(known[s.school] + 1, s.level + 1))) ** 0.5
+        return army_spells.SPELLS[s.name].points * paid(s) / (4 + sum(range(known[s.school] + 1, s.level + 1))) ** 0.5
     return max(army_spells.within_reach(m.view), key=lambda s: (worth(s), -s.number), default=None)
 
 
@@ -108,6 +116,8 @@ def ready(m: Month, c: Commander, team: list[Commander]) -> list[game_tables.Spe
 def along(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team with the battle mages who stand beside it and get *to* there too, each with a script. A spell for the whole army is cast by one."""
     here, taken, out = {c.unit.province for c in team}, set(), []
+    if sum(len(situation.led(m.view, c)) for c in team) < BIG:
+        return team
     for c in m.casters.values():
         if len(out) == EACH or c.number in m.moved or c.unit.province not in here or to not in here and to not in Range(m).near([c]):
             continue
