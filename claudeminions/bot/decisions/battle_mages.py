@@ -138,7 +138,7 @@ def along(m: Month, team: list[Commander], to: int) -> list[Commander]:
                 continue
             once = army_spells.SPELLS[s.name].once
             taken |= {s.name} if once else set()
-            casts = 1 if once else army_spells.ROUNDS
+            casts = army_spells.casts(s)
             if s.gems:
                 casts = min(casts, m.f.carried(c)[army_spells.bill(s)[0]] // s.gems)
             m.do({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12}, {"do": "battle script", "who": c.number, "steps": [s.number] * casts}, quiet=True)

@@ -1260,6 +1260,26 @@ Five games against five normal computer players, maps without water, played twic
 
 **Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale, for the province is theirs. With captains who give the attackers that point, each side won 10 of 20.
 
+## How often to tell a mage a spell
+
+A script is a request: a mage who has no enemy in reach casts something else, and the step is gone. After the script he chooses for himself, and does so well.
+
+384 staged battles, 1,500 gold in soldiers against 1.4 times as much, 2 or 8 mages, always the same mages with the same knowledge and gems. Gold killed less gold lost, against telling them the spell five times (Howl and Curse of Stones: once):
+
+| Spells | Mages | Once, then their own choice | Only their own choice |
+| --- | --- | --- | --- |
+| For our own men (Fog Warriors, Marble Warriors, Flaming Arrows) | 8 | +508 ± 196, won 12 of 24 instead of 8 | +758 ± 168, won 21 |
+| | 2 | +167 ± 81 | +23 ± 76 |
+| Creatures (Summon Earth Elemental, Horde of Skeletons) | 8 | -508 ± 95 | -810 ± 146 |
+| Falling Fires | 8 | -251 ± 253 | -385 ± 228 |
+| | 2 | -244 ± 92 | -232 ± 110 |
+
+- **So what protects or arms our own men is cast once by each, creatures and strikes again and again** (`army_spells.casts`). Told five times, mages cover those who are covered already.
+- Two mages hardly ever turn a battle against such odds, whatever they cast; eight often do.
+- **Limit:** the staged mage was a Sage with one level of astral magic, so his own choice was often Body Ethereal.
+
+**Against whom.** 62 other battle spells that kill nobody by themselves, 8 mages told the spell against the same 8 left to themselves, six dice, once against the enemy it is meant for and once against ordinary foot. Nine are worth telling against their enemy, by 350 to 1,050 gold: Mass Confusion against mammoths; Cloud of Death, Blast of Unlife, Stellar Cascades and Torpor against knights; Curse of the Desert, Fire Cloud and Poison Cloud against crowds; Rain of Stones against crossbowmen. Seven of the nine are worth less than half as much against foot. Foot is slow: spells that reach 30 squares or less are hardly ever cast at it in the first four rounds, against riders from the second round on.
+
 ## The game's own rules
 
 Prices, units, spells and forts are read from the installed game. Checked against hosted games:

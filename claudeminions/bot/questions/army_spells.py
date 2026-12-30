@@ -10,6 +10,7 @@ from ...dominions.game_tables import PATHS
 from . import recruitable_units, situation, spells
 
 ROUNDS = 5                      # as long as a script goes
+ONLY_FRIENDS = 22               # mark of a spell that leaves enemies alone
 
 
 class Worth(NamedTuple):
@@ -21,6 +22,12 @@ class Worth(NamedTuple):
 SPELLS = {
     "Summon Earth Elemental": Worth(22), "Howl": Worth(22, once=True), "Horde of Skeletons": Worth(19), "Flaming Arrows": Worth(18, archers=True),
     "Falling Fires": Worth(16), "Marble Warriors": Worth(15), "Fog Warriors": Worth(15), "Curse of Stones": Worth(15, once=True)}
+
+
+def casts(spell: game_tables.Spell) -> int:
+    """How often one mage is told to cast it. What covers the whole field or protects our own men goes in once, and the rest of the fight is his own choice:
+    told again and again, he covers those who are covered already. Creatures and strikes add up: docs/bot/findings.md, "How often to tell a mage a spell"."""
+    return 1 if SPELLS[spell.name].once or ONLY_FRIENDS in spell.marks else ROUNDS
 
 
 def bill(spell: game_tables.Spell) -> tuple[str, int]:

@@ -9,8 +9,8 @@ from claudeminions.bot.questions import army_spells
 from claudeminions.dominions import game_tables
 
 
-def spell(name, gems=0, number=1, **needs):
-    return SimpleNamespace(name=name, gems=gems, number=number, needs=needs)
+def spell(name, gems=0, number=1, marks=(), **needs):
+    return SimpleNamespace(name=name, gems=gems, number=number, marks=marks, needs=needs)
 
 
 ELEMENTAL, STONES = spell("Summon Earth Elemental", 1, 7, earth=3), spell("Curse of Stones", 3, 8, earth=3)
@@ -43,6 +43,12 @@ def test_a_mage_casts_as_often_as_his_gems_last_and_stays_away_without(month):
     m, _ = month([ELEMENTAL], {1: {"earth": 3}, 2: {}})
     assert [c.number for c in battle_mages.along(m, ARMY, 1)] == [99, 1]
     assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[7, 7, 7]]
+
+
+def test_who_protects_the_army_does_it_once_and_then_casts_as_he_likes(month):
+    m, _ = month([spell("Fog Warriors", 1, 9, marks={22}, air=4)], {1: {"air": 15}, 2: {"air": 15}})
+    battle_mages.along(m, ARMY, 1)
+    assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[9], [9]]
 
 
 def test_gems_for_three_fights_and_only_in_a_laboratory(month):
