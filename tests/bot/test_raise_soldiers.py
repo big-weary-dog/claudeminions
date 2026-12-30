@@ -74,7 +74,7 @@ def test_no_land_buys_nothing():
 def month(monkeypatch, unrest, forts=(), gold=1000, saving=0, captains=None):
     """A month with a land for each number in *unrest*, where spearmen are for hire."""
     us, lands = 50, range(1, len(unrest) + 1)
-    orders = SimpleNamespace(nation=us, gold=gold, provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in lands})
+    orders = SimpleNamespace(nation=us, turn=1, gold=gold, provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in lands})
     view = SimpleNamespace(orders=orders, home=1, mine=set(lands), reports={n: SimpleNamespace(fort_holder=us, fort=n in forts, unrest=u) for n, u in zip(lands, unrest)})
     for name, value in dict(means=Means(100, 100, 0), left=Means(100, 100, 0), places=1).items():
         monkeypatch.setattr(raise_soldiers, name, lambda *_, value=value: value)

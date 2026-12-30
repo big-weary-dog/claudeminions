@@ -15,7 +15,7 @@ YEAR = 12                       # months: the first year is for land
 LANDS = 4                       # for each fort at the least
 FAR = 99                        # months: there is no way
 
-MAGES = Part("mage_hiring", "how many mages we hire, and what we build for them")
+MAGES = Part("mage_hiring", "how many mages we hire, and what we build for them", usual="every fort")
 
 
 @MAGES.version("ceiling")

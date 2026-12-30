@@ -1196,6 +1196,23 @@ Ten games of one bot against five of the game's own players (normal), months 13 
 - From month 60 on about half of Man's soldiers stood in lands short of food, and all together had 80 to 87% of their health. Three quarters of them were in our own quiet lands: every army with nothing to attack went to the same one, up to 30 captains at once. All our lands together had food for eight times as many.
 - Two storms by such armies, played again with 6 other dice each, were won 2 and 0 times. They were won 7 of 7 times each by the same soldiers fresh, fed and in tidy squads. Which of the three did it was not taken apart.
 
+## A mage from every fort
+
+Five games against five normal computer players, maps without water, played twice from the same month 13 with the same dice to month 60: with a ceiling on mages, and with a mage from every fort every month (`mage_hiring`).
+
+| Nation | Lands, ceiling | Lands, every fort | Mages, ceiling | Mages, every fort | Levels of magic, ceiling | Levels, every fort |
+| --- | --- | --- | --- | --- | --- | --- |
+| Man | 67 | 88 | 56 | 98 | 32 | 28 |
+| Pangaea | 17 | 109 | 42 | 84 | 26 | 33 |
+| Abysia | 23 | 47 | 33 | 62 | 34 | 34 |
+| Marignon | 65 | 104 | 55 | 201 | 29 | 40 |
+| Machaka | lost, month 52 | 52 | 19 | 143 | 29 | 44 |
+
+- More lands in five of five, and one defeat fewer. That was the condition for making it usual.
+- Two of the marks set before were missed: twice the mages came in three games instead of four, and half as many captains without soldiers in one.
+- A limit on the gold for soldiers (`soldier_gold` = `foes in reach`) changed nothing in any of the five: there were always foes in reach who called for more.
+- At month 60 there were still 650 to 5,000 gold and 260 to 450 gems unspent, and no game was won yet.
+
 ## Mages in the open
 
 936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold. `battles/army_spells.py` answers with these numbers.
