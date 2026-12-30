@@ -37,7 +37,10 @@ def none(m: Month) -> None:
 
 @BATTLE_MAGES.version("casters")
 def casters(m: Month) -> None:
-    """Two for each big army, who can cast one of the spells that win battles. They take gems for a few fights and walk to it."""
+    """Two for each big army, who can cast one of the spells that win battles. They take gems for a few fights and walk to it.
+    Before `BEGINS` all is as in "beside"."""
+    if m.f.turn < BEGINS:
+        return
     m.casters = {}
     m.war_spell = aim(m)
     f, v = m.f, m.view
@@ -68,9 +71,7 @@ def big_armies(m: Month) -> list[list[Commander]]:
 
 
 def aim(m: Month) -> game_tables.Spell | None:
-    """The spell to work for: the best that we know, unless a better one is worth its research. From `BEGINS` on."""
-    if m.f.turn < BEGINS:
-        return None
+    """The spell to work for: the best that we know, unless a better one is worth its research."""
     known = m.f.research
 
     def worth(s: game_tables.Spell) -> float:
