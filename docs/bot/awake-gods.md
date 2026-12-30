@@ -135,9 +135,9 @@ The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 9
 |---|---|---|---|---|---|---|
 | Golden Lion | 14 | 16.6 → 31.3 (**+14.7 ± 3.3**) | -0.1 ± 0.6 | 11.3 | 99, 90 | 2 games |
 | Fire Dragon | 18 | 18.8 → 24.7 (**+5.9 ± 2.4**) | -0.2 ± 0.7 | 9.6 | 97, 86 | 4 games |
-| Five titans and mothers | 18 | 17.7 → 20.3 (**+2.6 ± 1.9**) | | 5.8 | 92, 95 | 7 games |
+| Five titans and mothers | 18 | 17.7 → 21.2 (**+3.5 ± 2.5**) | | 5.1 | 92, 94 | 7 games |
 
-- **The titans** are War and Wisdom, Great Mother, Morrigna, Neteret of Joy and Winds and Waves, on 18 starts of ten nations, with their own arms and research. A bare titan has 42 to 59% on the best land of the border, and his life is worth 2 to 4 lands, so alone he should go only above some 70%: he went alone 6 times in 105 fights. What would open the lands to him is a skin spell or a cuirass, and he had a cuirass in 12 of 177 months: Construction 1 was not known in 69, no 5 earth gems in 46, nobody could forge in 6, in 38 it could have been forged and did not pay by the bot's reckoning.
+- **The titans** are War and Wisdom, Great Mother, Morrigna, Neteret of Joy and Winds and Waves, on 18 starts of ten nations, with their own arms and research. A bare titan has 42 to 59% on the best land of the border, and his life is worth 2 to 4 lands, so alone he should go only above some 70%: he went alone 16 times in 91 fights and won 15. What would open the lands to him is a skin spell or a cuirass, and in an earlier run of the same years he had a cuirass in 12 of 177 months: Construction 1 was not known in 69, no 5 earth gems in 46, nobody could forge in 6, in 38 it could have been forged and did not pay by the bot's reckoning.
 - The Lion was played by the bot as it is. The Dragon was played by a trial version in which an idle god only searched for sites and did no other magic work, and the forecast counted the god as two bodies; with the Lion the two came out the same (+0.1 ± 3.2 lands).
 - A seat has 24 lands of its own on these maps. What goes beyond that, a rival would usually hold.
 - **Site searching used to take every second month of his.** Orders for magic were given before the attack plan, and a god is a mage: each land he had just taken he then searched. With the plan first the Dragon fights 9 times a year instead of 6.
