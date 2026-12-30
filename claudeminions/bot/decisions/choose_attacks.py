@@ -217,6 +217,10 @@ def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
                 m.all([c], "move", to=way[c.unit.province][1])
 
 
+WAR = Part("war", "the orders of all armies", usual="plays")
+
+
+@WAR.version("plays")
 def war(m: Month) -> None:
     """Orders for every army: the place the player picked, the watch, sieges, the plan, and then whoever is left."""
     v = m.view

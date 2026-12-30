@@ -56,7 +56,7 @@ class Bot:
         building.BUILD(m)
         magic.MAGIC(m)
         spying.SPYING(m)
-        choose_attacks.war(m)
+        choose_attacks.WAR(m)
         battle_mages.follow(m)
         if not asks:
             prophets_and_thrones.first(m)
