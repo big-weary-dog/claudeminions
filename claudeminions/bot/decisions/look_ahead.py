@@ -18,7 +18,7 @@ from dataclasses import replace
 from itertools import combinations
 
 from ..questions import fight_outcome, unit_strength
-from . import choose_attacks, win_chances
+from . import choose_attacks, god_life, win_chances
 from .march_range import Range
 from .month import Month
 
@@ -53,9 +53,10 @@ class Band:
         if not (known := self.against(land)):
             return None
         gold, odds, curve, nation = known
-        odds, men = odds * share, self.men * share
-        return (curve.gain(odds, men, gold, self.cost * share, self.road.m.dials.mourned(months), nation), curve.chance(odds, nation, men),
-                share * (1 - curve.toll(odds)))
+        odds, men, m = odds * share, self.men * share, self.road.m
+        win = curve.chance(odds, nation, men)
+        gain = curve.gain(odds, men, gold, self.cost * share, m.dials.mourned(months), nation) - god_life.mourning(m, self.team, land, win, self.more)
+        return gain, win, share * (1 - curve.toll(odds))
 
     def near(self, land: int) -> list[int]:
         """Where they could attack from there."""

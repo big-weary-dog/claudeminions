@@ -10,13 +10,16 @@ from .month import Month
 from .swappable_parts import Part
 
 
-def arrange(m: Month, c: Commander, land: int = 0) -> None:
-    if not (god := fighting_god.fights(m.view, c)) or m.f.army(c):
+def arrange(m: Month, c: Commander, land: int = 0, men: bool = False) -> None:
+    """*men*: whether soldiers go with our god, his own or those of others. He stays behind them and casts what he likes."""
+    god, men = fighting_god.fights(m.view, c), men or bool(m.f.army(c))
+    if men or not god:
         m.do(*formations.FORMATION(m, c, land), quiet=True)
-    if god:                                                         # in front of his men, if he has any
-        steps = fighting_god.spells(m.view, c)
-        m.do({"do": "battle place", "who": c.number, "order": "attack", "target": "closest", "x": 0 if steps else 19},
-             {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
+    if god:
+        steps = [] if men else fighting_god.spells(m.view, c)
+        place = (dict(order="stay behind troops", target="none", x=fighting_god.BEHIND) if men
+                 else dict(order="attack", target="closest", x=0 if steps else fighting_god.FRONT))
+        m.do({"do": "battle place", "who": c.number, **place}, {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
 
 
 def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
@@ -38,7 +41,7 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
 def attack(m: Month, team: list[Commander], land: int) -> None:
     m.claimed.add(land)
     for c in team:
-        arrange(m, c, land)
+        arrange(m, c, land, any(m.f.army(x) for x in team))
     m.all(staffed(m, team, land), "move", to=land)
 
 

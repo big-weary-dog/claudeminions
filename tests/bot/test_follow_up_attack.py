@@ -112,6 +112,7 @@ def test_its_dead_cost_as_much_as_those_of_every_other_attack_this_month(monkeyp
     monkeypatch.setattr(follow_up_attack, "spare", lambda m: [])
     monkeypatch.setattr(follow_up_attack, "reaches", lambda m, team, land: True)
     monkeypatch.setattr(follow_up_attack.choose_attacks, "price", lambda view, p: 1000)
+    monkeypatch.setattr(follow_up_attack.fighting_god, "fights", lambda view, c: False)
     army = follow_up_attack.choose_attacks.Party((SimpleNamespace(number=1),), 1)
     m = SimpleNamespace(view=SimpleNamespace(reports={2: SimpleNamespace(throne=0)}, holders={2: 0}), dials=dials, tried=[])
     _, (play,) = follow_up_attack.added(m, [army], [], lambda t: 600)

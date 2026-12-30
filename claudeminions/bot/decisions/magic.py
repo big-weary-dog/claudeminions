@@ -4,7 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import fighting_god, options, situation
-from . import research
+from . import arming, research
 from .month import Month
 from .swappable_parts import Part
 
@@ -66,6 +66,7 @@ MAGIC = Part("magic", "rituals, forging and the search for magic sites", keeps=(
 @MAGIC.version("eager")
 def magic(m: Month) -> None:
     """Everyone's `works`, but not a god's who may go to war: the attack plan has him first, and `errands` lets him work if it needs him nowhere."""
+    arming.arm(m)
     fighter = fighting_god.awake(m.view)
     for c in m.f.commanders:
         if c is not fighter:

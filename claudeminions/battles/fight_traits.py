@@ -24,19 +24,21 @@ HARMLESS = 0.03                 # of an enemy killed in a round: whoever does le
 ROOM = 1.5                      # so many stand around a man, and one more for each point of his size
 MOST_PRESSED = 8                # defence lost to a crowd counts no further
 LEAST = 0.02                    # health that anybody takes in a round
+LONG = 30                       # rounds, for how tired somebody gets: hardly a fight takes longer
+FAINTS = 100                    # so tired nobody stands
 GIFTS = "fear", "awe", "regeneration", "berserk", "invulnerable", "poisoncloud", "fireshield", "undisciplined"
 STATES = "misty", "lucky"
 STRONG = 20                     # as much of a gift as counts
 HOW = "melee", "lance", "thrown", "shot", "trod"
-AGAINST = "men", "health", "kills", *HOW, "stands", "strikes", "hero", "harmless", "usually stands"      # compared between the two sides too
+AGAINST = "men", "health", "kills", *HOW, "stands", "strikes", "hero", "harmless", "usually stands", "tired"      # compared between the two sides too
 BODY = ("nerve", "least nerve", "fearless", "size", "flies", "shoots", "largest", "ethereal", "stands up", "magic", "heat or cold", *GIFTS, *STATES,
-        "strongest magic")
+        "tires", "strongest magic")
 HEART = "courage", "least courage", "faint", "brave", "squads"
 LEADERS = "leaders", "leaders' health"
 PATHS = "fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood"
-CASTERS = "mages", "leaders' magic", *PATHS        # of garrisons only: no mage of ours has fought on the stage yet
-SIDE = *AGAINST, *BODY, *HEART, *LEADERS
-NAMES = ("matchup", "our dominion", *(f"ours: {x}" for x in SIDE), *(f"theirs: {x}" for x in (*SIDE, *CASTERS)), *(f"balance: {x}" for x in AGAINST))
+CASTERS = "mages", "leaders' magic", *PATHS
+SIDE = *AGAINST, *BODY, *HEART, *LEADERS, *CASTERS
+NAMES = ("matchup", "our dominion", *(f"ours: {x}" for x in SIDE), *(f"theirs: {x}" for x in SIDE), *(f"balance: {x}" for x in AGAINST))
 
 
 class Pair(NamedTuple):
@@ -70,7 +72,7 @@ def body(kind: int) -> tuple[float, ...]:
     nerve = min(HERO, k.morale)
     return (nerve / 10, float(nerve >= HERO), float(k.size), float(bool(k.flies)), float(matchups.shoots(kind)), float(matchups.ETHEREAL in k.flags),
             float(k.stands_up), float(bool(k.magic)), float(bool({matchups.HEAT, matchups.CHILL} & k.flags)),
-            *(min(STRONG, max(0, k.abilities.get(gift, 0))) / 10 for gift in GIFTS), *(float(getattr(k, state)) for state in STATES))
+            *(min(STRONG, max(0, k.abilities.get(gift, 0))) / 10 for gift in GIFTS), *(float(getattr(k, state)) for state in STATES), k.tires / 5)
 
 
 @lru_cache(None)
@@ -79,8 +81,11 @@ def magic(kind: int) -> float:
 
 
 def _soldiers(side: quick_battle.Force) -> dict[int, float]:
+    """With the beasts that appear beside somebody, a leader too, when the battle starts."""
     out: Counter = Counter()
     for g in side:
+        for other, n in game_tables.kind(g.kind).appearing:
+            out[other] += g.count * n
         if not g.chief and g.count > 0:
             out[g.kind] += g.count
     return matchups.riders(out)
@@ -102,9 +107,11 @@ def _against(us: dict[int, float], them: dict[int, float]) -> list[float]:
         hurt = max(LEAST, hurt - game_tables.kind(k).value(game_tables.REGENERATES) / 100 * game_tables.kind(k).health)
         each.append((game_tables.kind(k).endures / hurt, does, n))
     stands, strikes, _ = max(each)
+    rounds = min(LONG, foes / max(0.01, kills))                         # till all of them have fallen, if ours go on like that
+    tired = sum(n * min(2.0, game_tables.kind(k).tires * rounds / FAINTS) for k, n in us.items()) / men
     return [log(1 + men), log(1 + sum(n * game_tables.kind(k).endures for k, n in us.items())), log(0.01 + kills / max(1, foes)),
             *(log(0.003 + x / theirs) for x in how), log(0.01 + stands), log(0.01 + strikes), log(1 + 1.5 * stands * strikes), harmless / men,
-            sum(n * log(0.02 + rounds) for rounds, _, n in each) / men]
+            sum(n * log(0.02 + lasts) for lasts, _, n in each) / men, tired]
 
 
 def _body(us: dict[int, float]) -> list[float]:
@@ -146,5 +153,5 @@ def numbers(ours: quick_battle.Force, theirs: quick_battle.Force, ground: quick_
         return None
     counted = {k: n * unit_roles.counts(k) for k, n in a.items()}
     we, they = _against(a, b), _against(b, a)
-    return [math.log(max(0.01, matchups.margin(counted, b))), float(ground.dominion > 0), *we, *_body(a), *_heart(ours, ground, False), *_leaders(ours),
+    return [math.log(max(0.01, matchups.margin(counted, b))), float(ground.dominion > 0), *we, *_body(a), *_heart(ours, ground, False), *_leaders(ours), *_casters(ours),
             *they, *_body(b), *_heart(theirs, ground, True), *_leaders(theirs), *_casters(theirs), *(x - y for x, y in zip(we, they))]

@@ -336,7 +336,11 @@ class OrderFile(Actions):
         return count
 
     def _parse(self) -> None:
-        units, self.commanders = armies(bytes(self.body), True)[0]
+        known = {c.number: c for c in getattr(self, "commanders", ())}
+        units, found = armies(bytes(self.body), True)[0]
+        for c in found:                         # a longer hiring list moves everybody in the file: whoever holds a commander must find them there
+            vars(known.setdefault(c.number, c)).update(vars(c))
+        self.commanders = [known[c.number] for c in found]
         self.units = {u.number: u for u in units}
         self._land: dict[int, tuple[int, int]] = {}
         self.provinces: dict[int, Province] = {}

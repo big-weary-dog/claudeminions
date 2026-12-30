@@ -38,9 +38,14 @@ class Army:
         """These commanders with their soldiers, and *more* if you like."""
         bodies = Counter(unit_strength.bodies(view, team))
         bodies.update(matchups.riders({k: n * unit_roles.counts(k) for k, n in more.items()}))
-        behind = [c for c in team if not fighting_god.fights(view, c)]             # a god is one of the soldiers
-        line = quick_battle.drawn(unit_strength.soldiers(view, team) + more, Counter(c.unit.kind for c in behind))
-        return cls(unit_strength.army(view, team) + sum(unit_strength.mounted(k) * n for k, n in more.items()), bodies, line, unit_strength.men(view, team, more) + len(behind))
+        _, behind = fighting_god.ranks(view, team, more)
+        line = quick_battle.drawn(unit_strength.soldiers(view, team, more), behind)
+        return cls(unit_strength.army(view, team) + sum(unit_strength.mounted(k) * n for k, n in more.items()), bodies, line, unit_strength.men(view, team, more) + behind.total())
+
+    @classmethod
+    def by_himself(cls, kind: int) -> Army:
+        """One fighter without men or a leader."""
+        return cls(unit_strength.worth(kind), Counter({kind: 1}), quick_battle.drawn({kind: 1}, {}), 1)
 
 
 def ground(view, land: int) -> Ground:

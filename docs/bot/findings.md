@@ -720,12 +720,12 @@ So it is right on average and too often wrong for a single pair, as today's fore
 
 ### A forecast learned from staged fights
 
-`battles/learned_fight.py` is taught with 37,489 match-ups that the game fought, 1,904 of them of [lone gods](#any-god-not-a-list-of-gods), and was judged on 9,347 more that nothing had learned from, 447 of them of lone gods:
+`battles/learned_fight.py` is taught with some 49,000 match-ups that the game fought, about 9,000 of them of [lone gods](#any-god-not-a-list-of-gods) and about 4,400 of [gods behind men](#a-god-behind-his-men) or of the same men without him, and was judged on 12,288 more that nothing had learned from. The table is of an earlier teaching with 42,000; today's log loss on the 12,288 is 0.366:
 
 | | log loss | typical miss, in points | says 90% or more, wins | says 50 to 59%, wins |
 |---|---|---|---|---|
-| `taught` | 0.529 | 24.3 | 90% | 50% |
-| `learned` | 0.371 | 16.0 | 96% | 54% |
+| `taught` | 0.518 | 24.3 | 90% | 51% |
+| `learned` | 0.370 | 16.0 | 96% | 53% |
 
 Where `taught` said less than 10%, 14% were won, where `learned` did, 3%.
 
@@ -735,7 +735,7 @@ Where `taught` said less than 10%, 14% were won, where `learned` did, 3%.
 - **Five dials no longer do anything against independents:** `unseen_care`, `crowding`, `glance`, `mage_fear` and `play`. What they stood for is in the staged fights.
 - **Dominion and mages of the garrison** came with the last 8,000 match-ups: every type of garrison mage, half of them without our dominion. On the unseen fifth of these the forecast said 64% with our dominion and 61% without, and 63% and 60% were won; the earlier teaching said 76% and 78% (log loss 0.29 and 0.28 instead of 0.55 and 0.62).
 - **Not solved: Bolivar.** Independent heroes with rich magic of their own, such as Bolivar Wise with Grisman at Bolivar's Tower of Reflections, are taken for common mages: 81 to 83% said, 11% won in 28 attacks. The other garrisons in 4,018 attacks: 90 to 91% said and won.
-- Mages of ours count only as commanders, for none has fought on the stage. Armies of nations are left to `taught`.
+- Our leaders' magic counts as the garrison's does. Mages of ours other than gods have not fought on the stage. Armies of nations are left to `taught`.
 - **Lands that nobody has scouted were taken for a handful of men.** The first 65 games counted 27 men there where 63 stand on average, and Caelum lost 0.5 ± 1.1 lands and 0.8 ± 0.3 mages. Now the average runs over all garrisons that may stand anywhere, and the table of them has 24 instead of 12, all new.
 
 **It is usual now**, though it wins no land that can be shown. Whole games against `taught`, the same starts, month 13, ± is 95%:
@@ -754,7 +754,7 @@ Caelum ended below 15 lands in 2 starts instead of 5, and lost 170 soldiers a ga
 The forecast is told what a unit is like where it stands, not its name (`dominions/as_he_stands.py`): its type, what it wears, its health, the spells it casts on itself and its blessings. All 93 blessings are in the game's table as abilities with amounts and as marks for states, and spells share these marks.
 What a mark does stands in the game's help: Stoneskin gives 10 points of natural protection up to 15, Ironskin 13 up to 20, Barkskin 7 up to 10.
 
-2,351 fights were staged with 193 forms of gods, their paths, blessings, arms and spells all drawn by lot, each alone against a garrison as they come. Judged on **forms that the net had never seen**, by the Brier score (always saying the average: 0.237):
+11,603 fights were staged with 194 forms of gods, their paths, blessings, arms and spells all drawn by lot, each alone against a garrison as they come. Judged on **forms that the net had never seen**, by the Brier score (always saying the average: 0.237). This table is of the first 2,351 fights:
 
 | | Brier | said | won |
 |---|---|---|---|
@@ -764,9 +764,28 @@ What a mark does stands in the game's help: Stoneskin gives 10 points of natural
 
 - **A frail wise man may be a dragon.** When the shape with less health dies, he goes on in the other: Great Sages with 10 points of health won 85 of 100 fights, and the forecast said 6.
 - **A crowd lowers a lone giant's defence, and bare arms are found under a good cuirass.** Both are in the traits now. Ordinary fights are judged as well as before: log loss 0.365 with the old traits and with the new, on the same folds.
-- **Said against won, lone gods of forms never taught** (fights): 0 to 9 said, 3% won (202); 10s, 8 (39); 20s, 26 (35); 30s, 32 (22); 40s, 43 (23); 50s, 60 (15); 60s, 56 (18); 70s, 81 (21); 80s, 70 (20); 90 and up, 90 (52). So a promise of 90% is kept, one of 80% perhaps not quite.
+- **Said against won, lone gods of forms never taught** (fights): 0 to 9 said, 3% won (998); 10s, 13 (228); 20s, 33 (137); 30s, 45 (125); 40s, 49 (82); 50s, 60 (105); 60s, 64 (121); 70s, 83 (127); 80s, 81 (149); 90 and up, 96 (254).
 - **Our own blessings stand in the turn file**, before the god's name in the list of gods, not in his record in the order file. Seen in three games over four months.
-- **Still wrong:** the gods "of the Underworld" and the beasts Ghost Moose and Great Stag win more than it says, Ghost King, Bitch Queen and Bolon-ti-ku less. 8 to 19 fights each, causes not found. Mirror Image and blessings of weapons change nothing in the forecast.
+- **He tires, and some bring beasts.** The errors of the forecast went by god, twice as large as chance allows, and two things in the game's tables explained much of them. Whoever tires by 6 points a round, armour, shield and all, won 42% where 50 were said. Those beside whom beasts appear when the battle starts, such as the Great Stag and the Moose, won 58% where 48 were said. Both are in the traits now, for every type: log loss of unseen lone gods 0.342 → 0.332.
+- **Many nets that agree can all be wrong.** The ten nets were as sure of the misjudged gods as of the others, so how far they differ is no warning. What helped was to sort the errors by god and to try every property of a type against them.
+- **The fights that the bot chooses are those it overrates.** 71 lone fights of titans from whole games, each fought again some 20 times: the old nets said 83% and 74% were won, without a skin spell 74 and 50. On random fights the same nets were right. With four times as many lone gods in the teaching, tiring and beasts: 75% said, 74% won, without a skin spell 56 and 50.
+- **Still wrong:** the Serpent of Heavenly Fires (14% said, 36% won), the Great White Stag, Dog of the Underworld and Teteo Inan win more than it says, Asynja and the Son of the Fallen less. A Titan of Winds lost 18 of 20 fights against two Lizard Shamans and a warrior where it says 94%: the spells of garrison mages by name are unknown to it. Mirror Image and blessings of weapons change nothing in the forecast.
+
+### A god behind his men
+
+6,995 staged fights: any of 173 forms of gods behind any nation's men, garrisons as they come, research as in a first year. The same fights three ways, in 100:
+
+| | Won | He fell | Fights |
+|---|---|---|---|
+| Men alone / with him behind them | 50 / 70 | - / 11 | 625 |
+| He stays behind them / holds three rounds, then attacks | 68.5 / 67.7 | 14.5 / 23.1 | 607 |
+
+- **So he stays behind them.** He wins as often there, and falls less.
+- **The forecast had sold him short where chances were poor**: of what it called less than 10%, 18% were won. Taught with these fights, on forms it had never seen: 73% said, 71% won; under 10% said, 8% won; 90% and up, 95%.
+- **Enough captains, or the stage lies.** Earlier fights of gods with men had up to 158 men under one captain who can lead 50, and those armies ran early. Their numbers were thrown away. Test a new stage on men alone against the forecast first.
+- **He falls where the battle is lost** (`fighting_god.dies`): behind men who win under 1%, behind men who lose 59 to 76%, the more the fewer they are. So the danger is the chance to lose, times the chance that he falls then. A formula taught on single garrisons but fed a chance averaged over many calls nine in ten "nearly safe".
+- **Arms that make him berserk at once are his death.** The same 279 fights three ways: bare he fell in 6.5%, in a Blacksteel Plate in 1.4%, in a Berserker Pelt in 30%, also where his men won. He runs at the enemy whatever his orders. In played years 6 of 7 gods in a pelt fell beside their men. `Item.frenzied` knows such pieces, and `arming.py` leaves them.
+- **In 269 played fights beside men, without a pelt:** 12 falls said, 19 came. It still says a little too little.
 
 ### An awake god belongs in the attack plan first
 

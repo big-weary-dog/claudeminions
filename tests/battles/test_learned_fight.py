@@ -5,10 +5,12 @@ import pytest
 from claudeminions.battles import fight_traits
 from claudeminions.battles.learned_fight import LEARNED, LearnedFight, Outdated
 from claudeminions.battles.quick_battle import Ground, chief, drawn, wild
+from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
 
 pytestmark = pytest.mark.skipif(find_install() is None, reason="reads the installed game")
 CAPTAIN, HEAVY, MILITIA, ARCHER = 34, 38, 18, 17
+STAG, WISDOM = 3692, 600       # the Great Stag, and the Titan of War and Wisdom in his armour
 GARRISON = [wild(MILITIA, 25), wild(ARCHER, 20), chief(CAPTAIN, 3)]
 
 
@@ -53,3 +55,16 @@ def test_a_land_without_our_dominion_is_harder_to_take():
 def test_mages_without_soldiers_still_fight():
     """An Illusionist conjures an army at the start of every fight."""
     assert LEARNED.fight(army(8), [chief(341)]).win < 0.9
+
+
+def test_the_beasts_that_appear_beside_a_god_fight_too():
+    """The Great Stag comes with 2d6 of them. Without them the forecast said 23% less than came."""
+    beasts, n = game_tables.kind(STAG).appearing[0]
+    assert n == 7 and fight_traits._soldiers(drawn({STAG: 1}, {})) == {STAG: 1, beasts: 7}
+
+
+def test_who_wears_much_tires_in_a_long_fight():
+    tired = fight_traits.NAMES.index("ours: tired")
+    few, many = (fight_traits.numbers(drawn({WISDOM: 1}, {}), [wild(MILITIA, n)])[tired] for n in (5, 60))
+    assert few < many
+    assert game_tables.kind(WISDOM).tires > game_tables.kind(STAG).tires

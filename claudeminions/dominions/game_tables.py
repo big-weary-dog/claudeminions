@@ -54,6 +54,7 @@ DEFAULT_SLOTS = 2 | 4 | 1 << 9 | 1 << 13 | 1 << 16 | 1 << 17 | 1 << 18 | 1 << 19
 CHANGED = 100_000                       # from here on the numbers belong to types that `changed` made
 _CHANGED: list[Kind] = []
 FORGE_BONUS, REBATE, COST_1, COST_2, NO_FORGE_BONUS = 453, 574, 1400, 1401, 1402
+BERSERK_AT_ONCE = 1129                      # of an item: the manual's "Instant Berserk"
 
 
 class DataError(RuntimeError):
@@ -287,6 +288,16 @@ class Kind:
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
         return sum(_read("h", table + n * ARMOR + ARMOR_BURDEN)[0] for n in self.armour_rows if n > 0)
 
+    @cached_property
+    def appearing(self) -> tuple[tuple[int, float], ...]:
+        """The types that stand beside it when a battle starts, and how many of each on average, such as the stags of the Great Stag.
+        Yllerion's come from a group that no table names, so they are missing here."""
+        out = []
+        for word, other in self.abilities.items():
+            if other > 0 and (dice := re.fullmatch(r"batstartsum(\d)(?:d(\d))?", word)):
+                out.append((other, int(dice[1]) * ((1 + int(dice[2])) / 2 if dice[2] else 1)))
+        return tuple(out)
+
     @property
     def rides(self) -> Kind | None:
         mount = self.value(MOUNT)
@@ -448,6 +459,11 @@ class Kind:
                 far, bits = _read("h", weapon + n * WEAPON + 56)[0], _read("Q", weapon + n * WEAPON + 64)[0]
                 wielded += far == 0 and not bits >> 27 & 1
         return own + self.burden + max(0, wielded - 1) if own > 0 else 0
+
+    @property
+    def tires(self) -> int:
+        """What of `tiring` stays with it, a round."""
+        return max(0, self.tiring - self.abilities.get("reinvigoration", 0))
 
     @cached_property
     def guard(self) -> int:
@@ -781,6 +797,11 @@ class Item:
     @property
     def abilities(self) -> dict[str, int]:
         return _named(self.values)
+
+    @property
+    def frenzied(self) -> bool:
+        """Whether its bearer goes berserk as the battle begins, and runs at the enemy whatever his orders are."""
+        return bool(dict(self.values).get(BERSERK_AT_ONCE))
 
     @property
     def gems(self) -> dict[str, int]:

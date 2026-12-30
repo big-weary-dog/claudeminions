@@ -309,6 +309,16 @@ def test_who_waited_takes_only_what_the_game_has_not_given_him_yet():
 
 
 @needs_game
+def test_a_commander_is_still_found_after_somebody_is_hired():
+    """The hiring list stands before the commanders in the file. Whoever was looked up earlier read the arms and magic of nobody from then on."""
+    f = o.OrderFile(order_file(gold=1000))
+    who, before = f.commanders[0], f.commanders[0].at
+    f.body[who.at + 154] = 3                                    # some fire
+    f.hire(3, [114])
+    assert f.commanders[0] is who and who.at > before and f.levels(who)["fire"] == 3 and f.worn(who) == {}
+
+
+@needs_game
 def test_a_province_queues_ten_commanders_and_no_more():
     f = o.OrderFile(order_file(gold=2000))
     f.hire(3, [114] * 9)

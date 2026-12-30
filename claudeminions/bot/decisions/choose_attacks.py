@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, assign_leaders, follow_up_attack, land_worth, recruiting, win_chances
+from . import army_moves, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -70,8 +70,8 @@ def dared(m: Month, t: win_chances.Target) -> float:
 
 
 def price(view, party: Party) -> float:
-    """What they cost in gold, which is what we stand to lose."""
-    heads = sum(fighting_god.PRICE if fighting_god.fights(view, c) else game_tables.gold(c.unit.kind, True) for c in party.team)
+    """What they cost in gold, which is what we stand to lose. Our god is not in it: `god_life.mourning` has his price."""
+    heads = sum(game_tables.gold(c.unit.kind, True) for c in party.team if not fighting_god.fights(view, c))
     return heads + sum(game_tables.gold(u.kind) for c in party.team for u in view.orders.army(c)) + sum(game_tables.gold(k) * n for k, n in party.recruits.items())
 
 
@@ -122,11 +122,13 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
     soldiers = [unit_strength.men(view, p.team, p.recruits) for p in parties]
 
     def weigh(group: tuple[int, ...], meet: int, months: int, found: list[win_chances.Target]) -> None:
-        men, cost = sum(soldiers[i] for i in group), sum(prices[i] for i in group)
+        men, cost, team = sum(soldiers[i] for i in group), sum(prices[i] for i in group), [c for i in group for c in parties[i].team]
+        more = sum((parties[i].recruits for i in group), Counter())
         for t in found:
             land, nation = worth_of(t), (t.holder or 0) > 4
             odds = dared(m, t)
-            worth = t.curve.gain(odds, men, land, cost, dials.mourned(ahead - months - 1), nation) / (months + 1)
+            gain = t.curve.gain(odds, men, land, cost, dials.mourned(ahead - months - 1), nation)
+            worth = (gain - god_life.mourning(m, team, t.land, t.curve.chance(odds, nation, men), more)) / (months + 1)
             key = t.land, frozenset(group)
             m.tried.append(play := Play(t.land, meet or t.land, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
             if land and worth > 0 and (key not in out or worth > out[key].worth):
@@ -185,7 +187,7 @@ def best(options: list[Play]) -> list[Play]:
 def besiege(m: Month, team: list[Commander]) -> bool:
     """Whoever stands before the walls of an enemy fort goes on with that."""
     for c in team:
-        army_moves.arrange(m, c)
+        army_moves.arrange(m, c, men=any(m.f.army(x) for x in team))
     if storm := not m.f.why_not(team[0], order_codes.STORM):
         m.all(team, "storm" if unit_strength.army(m.view, team) > 1500 or m.chance(0.4) else "defend")
     return storm
@@ -233,8 +235,10 @@ def war(m: Month) -> None:
     m.mark("asked")
     army_moves.WATCH(m)
     m.mark("guard")
-    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
-    if (god := fighting_god.awake(v)) and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
+    god = fighting_god.awake(v)
+    with_him = lambda t: [*t, god] if god and god not in t and god.number not in m.moved and god.unit.province == t[0].unit.province else t       # noqa: E731
+    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, with_him(t))]
+    if god and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
         teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
