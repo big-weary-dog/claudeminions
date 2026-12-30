@@ -33,7 +33,7 @@ class Band:
     def __init__(self, road: Road, parties: list[choose_attacks.Party]):
         self.road, m = road, road.m
         team, more = [c for p in parties for c in p.team], sum((p.recruits for p in parties), Counter())
-        self.army = fight_outcome.Army.of(m.view, team, more)
+        self.army = win_chances.army(m, team, more)
         self.men = sum(unit_strength.men(m.view, p.team, p.recruits) for p in parties)
         self.cost = sum(choose_attacks.price(m.view, p) for p in parties)
         self.go, self.team, self.more, self.ways = Range(m), team, more, {}

@@ -1275,6 +1275,29 @@ Five games against five normal computer players, maps without water, played twic
 - **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
 - **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
 
+### What mages are worth to an army
+
+330 more staged battles with the same five armies and enemies, against larger forces. 1 is an even fight for the soldiers alone, without a doubt about their number.
+
+| Soldiers | Mages | Won against 1.3 times | 1.6 | 2.2 | 3.0 |
+| --- | --- | --- | --- | --- | --- |
+| 2,000 gold | 8 | | 28 of 40 | 19 | 15 |
+| 2,000 gold | 20 | | 35 of 40 | 35 | 29 |
+| 5,000 gold | 20 | 23 of 30 | 22 | 13 | |
+
+- **With that month's research one mage is as good as soldiers for 450 gold.** A curve that counts mages so misses the fights of a nation it has not seen by 0.633, one without mages by 0.720 (mean logarithm of the chance given to what happened).
+- **With little research he is worth little.** The same fights (160, 2,000 gold) with every school held at a level at most:
+
+| Schools at most | 8 mages, against 1.6 times | 2.2 | 20 mages, 1.6 | 2.2 |
+| --- | --- | --- | --- | --- |
+| 2 | 4 of 20 | 1 | 12 | 6 |
+| 4 | 12 of 20 | 9 | 19 | 15 |
+| as in month 50 | 28 of 40 | 19 | 35 | 35 |
+
+- So he counts 120 gold for each level that the six schools are above 1 on average (`decisions/mage_strength.py`): over all 610 fights that misses unseen nations by 0.625, a fixed worth by 0.650, and with schools at 2 by 0.531 instead of 0.840.
+- Counting their levels of magic (0.677), their price (0.728) or the gold that `battles/spell_worth.py` expects of their spells (0.765) says less than counting heads. So that module is no measure of a mage.
+- Most against giants, least against heavy foot and knights; Abysia's mages were worth least.
+
 ## How often to tell a mage a spell
 
 A script is a request: a mage who has no enemy in reach casts something else, and the step is gone. After the script he chooses for himself, and does so well.
@@ -1294,6 +1317,16 @@ A script is a request: a mage who has no enemy in reach casts something else, an
 - **Limit:** the staged mage was a Sage with one level of astral magic, so his own choice was often Body Ethereal.
 
 **Against whom.** 62 other battle spells that kill nobody by themselves, 8 mages told the spell against the same 8 left to themselves, six dice, once against the enemy it is meant for and once against ordinary foot. Nine are worth telling against their enemy, by 350 to 1,050 gold: Mass Confusion against mammoths; Cloud of Death, Blast of Unlife, Stellar Cascades and Torpor against knights; Curse of the Desert, Fire Cloud and Poison Cloud against crowds; Rain of Stones against crossbowmen. Seven of the nine are worth less than half as much against foot. Foot is slow: spells that reach 30 squares or less are hardly ever cast at it in the first four rounds, against riders from the second round on.
+
+**Whom a buff still reaches.** 144 staged battles, 8 mages at x -7 with 5 gems, 143 or about 480 of our soldiers. A buff reaches 15 squares and covers about 20. The log names everybody it touches (`eff_ben`). Soldiers who did not have it yet, for each cast, when all are told it five times (six buffs; the log does not show Fog Warriors and Haste):
+
+| Round | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| 143 soldiers | 9.4 | 4.8 | 3.3 | 1.4 | 0.7 |
+| 480 soldiers | 28.4 | 13.4 | 8.7 | 2.1 | 1.4 |
+
+- **After the first round most casts are wasted**: the men have it already or have walked out of reach. Told five times they did worse than left alone by 519 ± 106 gold (143 soldiers) and 649 ± 252 (480).
+- **Just enough casts in the first round, one for every 60 soldiers, then their own choice**, is better than five times but no better than their own choice from the start: -109 ± 89 and -323 ± 227 (all eight buffs). Left alone they cover a quarter of the soldiers, cast other things as well, and win as often or oftener. So they stay alone.
 
 ## The game's own rules
 

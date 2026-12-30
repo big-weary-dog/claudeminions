@@ -17,7 +17,7 @@ def month(monkeypatch):
         monkeypatch.setattr(battle_mages, "facing", lambda m, land: {2: 40})
         monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3]))
         f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, gems={"earth": treasury})
-        m = SimpleNamespace(f=f, view=SimpleNamespace(mine={1}, reports={1: SimpleNamespace(lab=lab)}), moved=set(), casters={c.number: c for c in mages}, orders=[])
+        m = SimpleNamespace(f=f, view=SimpleNamespace(mine={1}, holders={3: 7}, near=lambda land: [3], reports={1: SimpleNamespace(lab=lab)}), moved=set(), casters={c.number: c for c in mages}, orders=[])
         m.do = lambda *a, quiet=False: m.orders.extend(a) or True
         return m, mages
     return make
@@ -29,6 +29,25 @@ ARMY = [SimpleNamespace(number=99, unit=SimpleNamespace(province=1, kind=1))]
 def test_one_mage_for_every_five_soldiers_but_none_for_a_small_army(month):
     many = {i: {} for i in range(1, 31)}
     assert [len(battle_mages.along(month(many, men)[0], ARMY, 3)) - 1 for men in (30, 50, 90, 500)] == [0, 10, 18, 20]
+
+
+def test_no_mage_goes_where_only_independents_are_near(month):
+    m, _ = month({1: {}})
+    m.view.holders = {3: 2}
+    assert battle_mages.along(m, ARMY, 3) == ARMY
+
+
+def test_nobody_goes_to_war_before_the_schools_teach_him_how(month, monkeypatch):
+    m, mages = month({1: {}, 2: {}}, known=["any"])
+    monkeypatch.setattr(battle_mages.situation, "present", lambda view: mages)
+    monkeypatch.setattr(battle_mages.game_tables, "kind", lambda kind: SimpleNamespace(mage=True))
+    m.view.gods, m.f.nation, m.f.army, m.casters = {}, 5, lambda c: [], None
+    m.f.research = dict.fromkeys(battle_mages.SCHOOLS, battle_mages.READY) | {"Evocation": 0}
+    battle_mages.many(m)
+    assert m.casters is None
+    m.f.research["Evocation"] = battle_mages.READY
+    battle_mages.many(m)
+    assert len(m.casters) == 1
 
 
 def test_they_choose_their_spells_themselves(month):

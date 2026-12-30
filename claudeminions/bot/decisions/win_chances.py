@@ -10,6 +10,7 @@ from ...battles.battle_forecast import FORECASTS, Curve, Forecast
 from ...dominions.order_file import Commander
 from ..questions import attack_odds, fight_outcome, scouting
 from ..questions.fight_outcome import Army
+from .mage_strength import MAGE_STRENGTH
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -85,25 +86,31 @@ def open_to_us(m: Month, land: int) -> bool:
     return land not in m.view.mine and m.view.treaties.get(m.view.holders.get(land) or 0, 0) >= 0
 
 
+def army(m: Month, team: list[Commander], more: Counter = Counter()) -> Army:
+    """These commanders with their soldiers and with the mages who go along."""
+    us, aid = Army.of(m.view, team, more), MAGE_STRENGTH(m, team, more)
+    return us if aid == 1 else replace(us, aid=aid)
+
+
 def against(m: Month, us: Army, foe: Foe) -> Target:
     """How this army would fare against those."""
     n, now = foe.land, m.view.reports.get(foe.land)
     looked = bool(now and now.scouted) or n in m.view.counted
     guess = FORECAST(m, us, foe)
     units = round(getattr(guess.curve, "units", foe.units))
-    return Target(n, units, *guess, m.view.holders.get(n), looked or str(n) in m.guard, bool(now and now.throne))
+    return Target(n, units, guess.odds * us.aid, guess.curve, m.view.holders.get(n), looked or str(n) in m.guard, bool(now and now.throne))
 
 
 def targets(m: Month, team: list[Commander], start: int = 0, more: Counter = Counter()) -> list[Target]:
     """What this army could attack this month, or could if it stood in *start*, with *more* soldiers if you like. Best odds first."""
-    us = Army.of(m.view, team, more)
+    us = army(m, team, more)
     out = [against(m, us, Foe.of(m, n)) for n in Range(m).near(team, start, more) if open_to_us(m, n)]
     return sorted(out, key=lambda t: -t.odds)
 
 
 def joined(m: Month, teams: Sequence[Sequence[Commander]]) -> list[Target]:
     """What several armies in different lands could attack together this month. Each goes its own way, and all fight there as one."""
-    us = Army.of(m.view, [c for team in teams for c in team])
+    us = army(m, [c for team in teams for c in team])
     lands = set.intersection(*(set(Range(m).near(team)) for team in teams))
     return sorted((against(m, us, Foe.of(m, n)) for n in sorted(lands) if open_to_us(m, n)), key=lambda t: -t.odds)
 
