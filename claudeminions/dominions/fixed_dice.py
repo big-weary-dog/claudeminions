@@ -22,7 +22,7 @@ SOURCE = Path(__file__).with_name("fixed_dice.c")
 
 @lru_cache(1)
 def library() -> Path | None:
-    """fixed_dice.c, compiled once for each version of it. None where that cannot be done."""
+    """fixed_dice.c, compiled once for each version of it. None without Linux or a C compiler."""
     compiler = shutil.which("cc") or shutil.which("gcc")
     if not sys.platform.startswith("linux") or not compiler:
         return None
@@ -33,8 +33,9 @@ def library() -> Path | None:
     file = folder / f"{hashlib.sha256(SOURCE.read_bytes()).hexdigest()[:16]}.so"
     if not file.exists():
         new = folder / f"{file.stem}.{os.getpid()}"
-        if subprocess.run([compiler, "-O1", "-shared", "-fPIC", "-o", new, SOURCE, "-ldl"], capture_output=True).returncode:
-            return None
+        done = subprocess.run([compiler, "-O1", "-shared", "-fPIC", "-o", new, SOURCE, "-ldl"], capture_output=True, text=True)
+        if done.returncode:                                     # free dice without a word would pass for a difference between two bots
+            raise RuntimeError(f"{compiler} cannot build {SOURCE.name}, so the dice cannot be fixed:\n{done.stderr}")
         new.replace(file)
     return file
 

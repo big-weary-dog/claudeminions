@@ -33,7 +33,7 @@ Jotunheim alone with an imprisoned god, twelve starts on six MapNuke maps, 12 mo
 - **Halves:** in month 2 it had to attack two lands, each with half its men.
 - **Bold:** in months 3 to 6 its plan counted nothing that comes after the month itself.
 
-The last column is luck alone: an earlier set of the same bot on the same first turns. The game's dice are not fixed. Differences are against the bot as it is, margins are 95%.
+The last column is luck alone: an earlier set of the same bot on the same first turns. The game's dice were not fixed then. Differences are against the bot as it is, margins are 95%.
 
 | Lands in month | The bot | Halves | Bold | Same bot again |
 |---|---|---|---|---|
