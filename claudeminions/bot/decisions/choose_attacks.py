@@ -244,10 +244,11 @@ def war(m: Month) -> None:
         teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
-    parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
+    forecast = PLAN(m, parties, worth_of)
+    parties, options = follow_up_attack.added(m, parties, forecast, worth_of)
     m.parties = parties
     m.chosen = best(options)
-    m.memory["promised"] = {str(p.land): round(min(p.win, CERTAIN), 4) for p in m.chosen if not p.months}      # learn_from_battles.py keeps it if we lose
+    m.memory["promised"] = {str(p.land): round(min(p.win, CERTAIN), 4) for p in m.chosen if not p.months and p in forecast}      # learn_from_battles.py keeps it if we lose
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")

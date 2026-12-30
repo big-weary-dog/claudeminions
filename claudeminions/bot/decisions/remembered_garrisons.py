@@ -13,6 +13,8 @@ def remember(m: Month) -> None:
     """Put this month's reports together with what we knew. Leaves `view.averages`, `view.unsure`, `view.counted` and `view.leaders` for everybody."""
     view, memory = m.view, m.memory
     seen, turn = memory.setdefault("seen", {}), view.orders.turn
+    for n in view.mine:
+        memory.get("defeats", {}).pop(str(n), None)        # whoever beat us there is gone
     for n, now in view.reports.items():
         if n in view.mine or not now.scouted:
             continue

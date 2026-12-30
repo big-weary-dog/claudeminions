@@ -89,11 +89,20 @@ def reckoned(ours: quick_battle.Force, lot: Sequence[scouting.Garrison], men: fl
 
 
 def suspicion(defeats: Sequence[float]) -> float:
-    """How likely this garrison is far stronger than we reckon, when these chances were promised and each of those attacks was lost."""
-    if_so, if_not = STRONGER, 1 - STRONGER
-    for win in defeats:
-        if_so, if_not = if_so * (1 - _if_stronger(win)), if_not * (1 - win)
-    return if_so / (if_so + if_not)
+    """How likely this garrison is far stronger than we reckon, when these chances were promised in turn and each of those attacks was lost."""
+    fear = STRONGER
+    for i, promised in enumerate(defeats):
+        win = _undoubted(promised, fear) if i else promised             # from the second on, the promise already held our doubt
+        if_so, if_not = fear * (1 - _if_stronger(win)), (1 - fear) * (1 - win)
+        fear = if_so / (if_so + if_not)
+    return fear
+
+
+def _undoubted(promised: float, fear: float) -> float:
+    """The chance that became *promised* when `reckoned` mixed this fear into it."""
+    k = math.exp(FAR)
+    a, b = (1 - fear) * (k - 1), (1 - fear) * k + fear + promised * (k - 1)
+    return 2 * promised * k / (b + math.sqrt(b * b - 4 * a * promised * k))
 
 
 def _if_stronger(win: float) -> float:
