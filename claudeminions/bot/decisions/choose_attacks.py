@@ -17,7 +17,7 @@ from ...battles import fort_sieges
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, win_chances
+from . import army_moves, battle_mages, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -204,7 +204,7 @@ def besiege(m: Month, team: list[Commander]) -> bool:
     breached = not m.f.why_not(team[0], order_codes.STORM)
     if not breached and hopeless(m, land):
         return False
-    m.all(team, "storm" if breached and (unit_strength.army(m.view, team) > 1500 or m.chance(0.4)) else "defend")
+    m.all(battle_mages.along(m, team, land) if m.casters else team, "storm" if breached and (unit_strength.army(m.view, team) > 1500 or m.chance(0.4)) else "defend")
     return True
 
 

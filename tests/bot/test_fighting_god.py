@@ -176,7 +176,7 @@ def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch
     monkeypatch.setattr(choose_attacks.army_moves, "WATCH", lambda m: None)
     monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
     with pytest.raises(KeyError):
-        choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None))
+        choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None))
     assert asked == [[god]]
 
 
@@ -194,7 +194,7 @@ def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_i
     monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
     view.orders.besieges = lambda land: siege
     view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""
-    m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None)
+    m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None)
     m.all = lambda team, order: (asked.append(order), m.moved.update(c.number for c in team))
     with pytest.raises(KeyError if siege else ZeroDivisionError):               # free for the plan only if there is no siege
         choose_attacks.war(m)

@@ -231,7 +231,7 @@ def test_an_army_before_a_fort_stays_there_and_storms_only_a_breached_one(monkey
     monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
     orders = SimpleNamespace(army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
     given = []
-    m = SimpleNamespace(f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what))
+    m = SimpleNamespace(casters=None, f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what))
     team = [SimpleNamespace(unit=SimpleNamespace(province=3))]
     assert choose_attacks.besiege(m, team) == before_a_fort                 # whoever is not besieging is free for the plan
     assert given == ([order] if order else [])
@@ -248,7 +248,7 @@ def siege(monkeypatch):
         orders = SimpleNamespace(nation=5, units=units, army=lambda c: [1], besieges=lambda land: True, facts=lambda land: {"fort": 1},
                                  why_not=lambda c, what: "" if breached else "the walls still stand")
         given = []
-        m = SimpleNamespace(f=orders, view=SimpleNamespace(news=news), chance=lambda share: False, all=lambda team, what: given.append(what))
+        m = SimpleNamespace(casters=None, f=orders, view=SimpleNamespace(news=news), chance=lambda share: False, all=lambda team, what: given.append(what))
         return choose_attacks.besiege(m, [SimpleNamespace(unit=SimpleNamespace(province=3))]), given
     return ask
 
