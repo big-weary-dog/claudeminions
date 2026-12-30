@@ -17,7 +17,7 @@ from dataclasses import asdict
 from ..dominions import order_codes
 from .decisions import (
     assign_leaders, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, magic, mercenaries, merge_armies, split_armies,
-    prophets_and_thrones, recruiting, remembered_garrisons, research)
+    prophets_and_thrones, recruiting, remembered_garrisons, research, spying)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
 
@@ -52,6 +52,7 @@ class Bot:
         split_armies.SPLIT(m)
         building.BUILD(m)
         magic.MAGIC(m)
+        spying.SPYING(m)
         choose_attacks.war(m)
         if not asks:
             prophets_and_thrones.first(m)

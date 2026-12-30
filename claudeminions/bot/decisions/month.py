@@ -41,6 +41,7 @@ class Month:
         self.due = 0                                                    # the part of it that is for a building with a date: soldiers wait for that
         self.unspent = ""                                               # why there is gold left, from raise_soldiers.py
         self.builder = False                                            # whether to hire somebody who can build
+        self.spies: int | None = None                                   # how many scouts to have, from spying.py, or None: as the temperament has it
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
         # for whoever wants to know why: see soldier_trace.py
         self.why = dict.fromkeys(taken, "asked") | dict.fromkeys(self.on_site, "site")      # commander -> the stage that moved them

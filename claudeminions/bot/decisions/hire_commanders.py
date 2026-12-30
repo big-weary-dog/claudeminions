@@ -11,18 +11,21 @@ from .month import Month
 
 
 ARMY = 600                      # gold of soldiers that is an army of its own
+A_MONTH = 2                     # lands that hire a scout in one month at most
 
 
 def spies_wanted(m: Month, local: bool) -> int:
     """How many should look around. Reports come from next door anyway, so one scout is worth a mage's place in a fort, and more only to
     those who love spying. *local* says that some can be hired elsewhere."""
+    if m.spies is not None:
+        return m.spies if local else min(sum(bool(m.view.reports[n].fort) for n in m.view.mine), m.spies)      # one from each fort
     return m.temper.scouts if local or m.temper.scouts > 2 else min(1, m.temper.scouts)
 
 
 def scouts(m: Month) -> None:
     """Hire scouts away from the forts, whose places for commanders are better spent on mages and captains."""
     f, v = m.f, m.view
-    m.local_scouts = False
+    m.local_scouts, hired = False, 0
     for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (-front(v, n), n)):
         pick = commander_skills.scout(v, n, plain=True)
         if not pick or (v.reports[n].unrest or 0) >= 30:
@@ -30,7 +33,8 @@ def scouts(m: Month) -> None:
         m.local_scouts = True
         if commander_skills.spies(v) < spies_wanted(m, True) and f.turn > 1 and pick[1] <= f.gold - 40 and not f.provinces[n].commanders:
             m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
-        return
+        if not m.spies or commander_skills.spies(v) >= m.spies or (hired := hired + 1) == A_MONTH:
+            return
 
 
 def queued(m: Month, n: int) -> list[game_tables.Kind]:
