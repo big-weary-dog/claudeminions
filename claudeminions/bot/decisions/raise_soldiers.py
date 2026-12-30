@@ -11,14 +11,15 @@ from dataclasses import dataclass, field
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import army_future, commander_skills, recruitable_units, situation
+from ..questions import army_future, commander_skills, recruitable_units, situation, soldiers_needed
 from ..questions.land_production import beside, in_time, late, left, means, places
 from . import assign_leaders
 from .budget import allowance
 from .choose_soldiers import MOST_A_MONTH, Offer, useful
-from .many_mages import MAGES
+from .many_mages import MAGES, YEAR
 from .march_range import Range
 from .month import Month
+from .swappable_parts import Part
 
 RESTLESS = 30               # unrest from which nobody is raised in a land without a fort
 HALVINGS = 12               # of the worth of gold, until it is known well enough
@@ -162,14 +163,29 @@ def purchase(m: Month, lands: list[Land], purse: int) -> list[Lot]:
     return best
 
 
+SOLDIER_GOLD = Part("soldier_gold", "how much of the gold may go to soldiers")
+
+
+@SOLDIER_GOLD.version("all")
+def all_gold(m: Month) -> int:
+    """All that is not kept for a building."""
+    return allowance(m)
+
+
+@SOLDIER_GOLD.version("foes in reach")
+def for_foes(m: Month) -> int:
+    """From the second year on no more than it takes to beat everybody whom our armies can get at. The rest is there for forts and mages."""
+    return allowance(m) if m.f.turn <= YEAR else min(allowance(m), round(soldiers_needed.lacking(m.view, m.dials)))
+
+
 def soldiers(m: Month) -> None:
-    """Buy them, for all the gold that is not kept for a building. Says in `Month.unspent` why gold is left."""
+    """Buy them, for the gold that `SOLDIER_GOLD` gives. Says in `Month.unspent` why gold is left."""
     f, v = m.f, m.view
     forts = [n for n in v.mine if v.reports[n].fort]
     for n in forts:                                                     # whoever would wait for months makes room for others
         if slow := late(v, n):
             m.do({"do": "unhire", "at": n, "troops": {str(k): many for k, many in slow.items()}}, quiet=True)
-    lands, purse = able(m), allowance(m)
+    lands, purse = able(m), SOLDIER_GOLD(m)
     lots = purchase(m, lands, purse) if lands else []
     for land, lot in zip(lands, lots):
         if lot.captain:
@@ -182,4 +198,4 @@ def soldiers(m: Month) -> None:
         f.line_up(n, in_time(v, n, have))
         m.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
     alone = any(not land.captain and land.room <= land.waiting for land in lands)
-    m.unspent = "" if cost(lots) >= purse else "no captain for more soldiers" if alone else "nobody left to raise"
+    m.unspent = "enough soldiers" if purse < allowance(m) else "" if cost(lots) >= purse else "no captain for more soldiers" if alone else "nobody left to raise"

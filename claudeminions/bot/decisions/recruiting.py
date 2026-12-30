@@ -5,6 +5,7 @@ from collections import Counter
 
 from ..questions.land_production import equipped, means
 from . import assign_leaders, building, hire_commanders, local_guards, mercenaries, raise_soldiers
+from .many_mages import saves
 from .month import Month
 from .swappable_parts import Part
 
@@ -35,8 +36,9 @@ def purse(m: Month) -> None:
     local_guards.beside_rivals(m)
     raise_soldiers.soldiers(m)
     mercenaries.MERCS(m).last()
-    local_guards.guards(m)
-    local_guards.walls(m)
+    if not saves(m):
+        local_guards.guards(m)
+        local_guards.walls(m)
     building.with_idle_gold(m)
 
 

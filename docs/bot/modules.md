@@ -41,6 +41,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/borders.py` | Which lands are exposed, quiet or next to rivals? |
 | `questions/commander_skills.py` | Who is good at what, and who leads whom? |
 | `questions/army_future.py` | How many lands all our soldiers would win in the months to come, and what one more of a type adds |
+| `questions/soldiers_needed.py` | How much gold for soldiers we lack against everybody whom our armies can get at |
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
 | `questions/spells.py` | Which spells and items are within reach? |

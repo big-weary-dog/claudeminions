@@ -99,3 +99,15 @@ def test_the_nearest_captain_without_work_is_called(monkeypatch):
     near, far = captain(2), captain(3)
     assert raise_soldiers.nearest(None, [captain(1), near, far], 9) is near
     assert raise_soldiers.nearest(None, [far], 9) is None                                   # too far: one is hired
+
+
+def test_what_is_left_is_kept_while_a_fort_or_temple_is_wanted(realm, monkeypatch):
+    m = SimpleNamespace(view=realm, temples=[])
+    monkeypatch.setattr(many_mages, "MAGES", lambda m: True)
+    assert many_mages.saves(m)                                  # 20 lands have room for a fifth fort
+    realm.mine = set(range(12))
+    assert not many_mages.saves(m)
+    m.temples = [2]
+    assert many_mages.saves(m)
+    monkeypatch.setattr(many_mages, "MAGES", lambda m: False)
+    assert not many_mages.saves(m)

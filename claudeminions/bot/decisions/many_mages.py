@@ -60,8 +60,17 @@ def month_of_mages(view) -> int:
 
 def another_fort(m: Month) -> bool:
     """Whether we can pay for a fort and still for a mage from each we have."""
-    v, have = m.view, len(buildings.forts(m.view))
-    return have < 1 + len(v.mine) // LANDS and m.f.gold >= fort_price(m.f.nation) + month_of_mages(v)
+    return few_forts(m) and m.f.gold >= fort_price(m.f.nation) + month_of_mages(m.view)
+
+
+def few_forts(m: Month) -> bool:
+    """Whether our land has room for another."""
+    return len(buildings.forts(m.view)) < 1 + len(m.view.mine) // LANDS
+
+
+def saves(m: Month) -> bool:
+    """Whether what is left of the gold is kept for the next fort or temple, instead of going to local guards far from any rival."""
+    return MAGES(m) and (bool(m.temples) or few_forts(m))
 
 
 def temple_sites(view) -> list[int]:
