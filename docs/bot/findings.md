@@ -1172,6 +1172,23 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 
 **What stops the elementals.** 80 storms with them, 69% won. For about 700 gold more the defenders cut that by: two mages with Horde of Skeletons 36 ± 11 points, no gems; large foot (Jotun Spearmen) 35 ± 12; elementals of their own 28 ± 11; more of the same soldiers 20 ± 10; archers 20 ± 10; Falling Fires 14 ± 10; Foul Vapors 9 ± 13. The first two beat more of the same by 16 ± 10 and 15 ± 9. Not repeated on fresh storms.
 
+## An army left alone
+
+Ten games of one bot against five of the game's own players (normal), months 13 to 48. Our lands that went within three months to the owner of an army beside them, each laid to the largest such army:
+
+| men in it | armies | lands lost to it |
+|---|---|---|
+| under 5 | 1,386 | 0.06 |
+| 5 to 14 | 677 | 0.10 |
+| 15 to 39 | 803 | 0.15 |
+| 40 to 79 | 846 | 0.31 |
+| 80 to 159 | 578 | 0.47 |
+| 160 and more | 322 | 0.72 |
+
+- We won nine in ten of our attacks on rivals and lost 932 of 1,279 fights in our own lands. The losers there had about 80 health (ten local guards), the takers about 700.
+- Of 205 lands lost in 80 of the months, 53 went to an army that we saw and dared to attack but left alone, 84 to one too strong or out of reach, 40 to one nobody saw.
+- **Striking it first hardly helps.** Of 131 attacks on lands where an army of 40 or more had been seen, 77 found it gone: everybody marches at once. Within four months its owner took 46% of our lands beside an army of 40 to 79 that we left alone and 41% beside one that we caught, and 56% either way beside one of 80 or more. So a price for the lands that an army takes was tried in the choice of attacks and removed before any game: it would have paid for something that does not come.
+
 ## The game's own rules
 
 Prices, units, spells and forts are read from the installed game. Checked against hosted games:
