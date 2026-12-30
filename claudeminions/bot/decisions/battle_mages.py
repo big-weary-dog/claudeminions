@@ -60,12 +60,11 @@ class Fight:
     land: int
     gold: float                 # our soldiers there
     gain: Callable[[float], float]
-    falls: float = FALL
-    each: float = 1.0           # how much more than in the open a mage is worth there
+    storm: bool = False
 
     def aid(self, worths: list[float]) -> float:
-        """How many times as strong these mages make us. Each needs soldiers before him."""
-        return 1 + self.each * sum(sorted(worths, reverse=True)[:int(self.gold // mage_strength.SCREEN)]) / self.gold
+        """How many times as strong these mages make us."""
+        return 1 + mage_strength.aid(worths, self.gold, self.storm) / self.gold
 
 
 def open_field(m: Month, team: list[Commander], land: int, start: int = 0, months: int = 0) -> Fight:
@@ -92,7 +91,7 @@ def storm(m: Month, land: int, ours: Counter, inside: Counter) -> Fight:
         won = fort_sieges.chance_to_storm(fort, ours, inside, (aid - 1) * soldiers)
         dead = won * DEAD_IF_WON * even + (1 - won) * DEAD_IF_LOST * soldiers
         return max(0.0, won * prize - dead * mourned(m)) if won >= STORM else 0.0
-    return Fight(land, soldiers, gain, FALL_IN_STORM, mage_strength.IN_STORM)
+    return Fight(land, soldiers, gain, True)
 
 
 def prize_of(m: Month, t: win_chances.Target) -> float:
@@ -116,10 +115,10 @@ def studies(m: Month, land: int) -> bool:
 def choose(m: Month, fight: Fight, there: list[Commander], can: list[tuple[Commander, float]]) -> list[Commander]:
     """Those of *can*, as (mage, months that it takes him), with whom the fight gains most, less what they cost. One mage alone may change nothing where ten
     win it, so all numbers are tried, those first who do most for their price. Who is *there* already is no longer asked."""
-    offers = sorted(((mage_strength.worth(m, c), costs(m, c, months, fight.falls), c) for c, months in can), key=lambda x: (-x[0] / x[1], x[2].number))
+    offers = sorted(((mage_strength.worth(m, c), costs(m, c, months, FALL_IN_STORM if fight.storm else FALL), c) for c, months in can), key=lambda x: (-x[0] / x[1], x[2].number))
     worths, paid, best, take = [mage_strength.worth(m, c) for c in there], 0.0, 0.0, 0
     before = fight.gain(fight.aid(worths))
-    for i, (worth, cost, _) in enumerate(offers[:max(0, int(fight.gold // mage_strength.SCREEN) - len(there))], 1):
+    for i, (worth, cost, _) in enumerate(offers, 1):
         worths.append(worth)
         paid += cost
         if (net := fight.gain(fight.aid(worths)) - before - paid) > best:

@@ -70,7 +70,7 @@ def by_odds(m: Month, team: list[Commander]) -> bool:
     if not lined_up(m, team):
         return False
     land, ours = team[0].unit.province, men(m, team)
-    mages = (MAGE_STRENGTH(m, team) - 1) * mage_strength.gold(m, team) * mage_strength.IN_STORM if m.casters else 0.0
+    mages = (MAGE_STRENGTH(m, team, storm=True) - 1) * mage_strength.gold(m, team) if m.casters else 0.0
     down, chance = breached(m, team), fort_sieges.chance_to_storm(m.f.facts(land)["fort"], ours, inside(m, land), mages)
     if chance < SURE:
         m.short[land] = ours

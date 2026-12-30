@@ -18,7 +18,7 @@ USELESS = 1.7                   # with such spells he adds nothing
 IN_STORM = 1.6                  # and so many times as much where they storm a fort behind their soldiers
 BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
-SCREEN = 100                    # gold in soldiers who stand before each mage: nobody has tried with fewer
+SCREEN, SCREEN_IN_STORM = 100, 20           # gold in soldiers who stand before each mage: nobody has tried with fewer
 
 MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make an army", scores="Odds, real attacks", usual="counted")
 
@@ -39,18 +39,24 @@ def gold(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
 
 
 @MAGE_STRENGTH.version("none")
-def none(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
+def none(m: Month, team: list[Commander], more: Counter = Counter(), storm: bool = False) -> float:
     """The odds are those of the soldiers alone."""
     return 1.0
 
 
 @MAGE_STRENGTH.version("counted")
-def counted(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
+def counted(m: Month, team: list[Commander], more: Counter = Counter(), storm: bool = False) -> float:
     """Every battle mage who stands where the army stands is as good as some soldiers, by what he can cast."""
     if not m.casters:
         return 1.0
     ours = gold(m, team, more)
-    return 1 + sum(with_them(m, team)[:int(ours // SCREEN)]) / ours
+    return 1 + aid(with_them(m, team), ours, storm) / ours
+
+
+def aid(worths: list[float], ours: float, storm: bool = False) -> float:
+    """The gold in soldiers that mages worth so much are as good as behind an army of *ours* gold."""
+    room = int(ours // (SCREEN_IN_STORM if storm else SCREEN))
+    return sum(sorted(worths, reverse=True)[:room]) * (IN_STORM if storm else 1)
 
 
 def with_them(m: Month, team: list[Commander]) -> list[float]:
