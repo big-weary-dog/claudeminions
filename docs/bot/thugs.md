@@ -43,7 +43,7 @@ Read all numbers as wins in 100 fights that he lived through. 80 fights are good
 | Mist rider (Vanjarl), full kit | Personal Mistform, Blurred Body, Air Shield | 410 | 30 | 75 | 21 |
 | Earth giant, full kit | Personal Ironskin | 110 | 30 | 68 | 15 |
 | Undead lord (Bane Lord), full kit | none | summoned, 12 gems | 30 | 62 | 22 |
-| Smith giant (type 3115), plate only | Fire Shield, Personal Ironskin | not compared | 10 | 52 | 16 |
+| Smith giant (Ephor), plate only | Fire Shield, Personal Ironskin | 235 | 10 | 52 | 16 |
 | Plain giant (Cyclops Chieftain), full kit | none | 75 | 30 | 51 | 26 |
 | 39 Heavy Infantry and a captain | | 445 | 0 | 48 | |
 | 26 Heavy Infantry and a captain | | 315 | 0 | 25 | |
@@ -65,7 +65,9 @@ The same 80 garrisons with one thing changed, two standard errors behind it:
 | Flyer without Fire Shield | 74 ± 10 |
 | Flyer without Personal Mistform | 45 ± 12 |
 
-From exploring only (40 garrisons, hints): Boots of the Messenger, a Blacksteel Helmet, a Pendant of Luck, and waiting two rounds before attacking made no clear difference. The common man with the full kit won 8. The plain flyer (Demonbred) won 18 with it. The flyer with his spells and no items won 22, everybody else without items at most 8.
+From exploring only (40 garrisons, hints). A Horror Helmet or a Ring of Regeneration beside the plate gave the flyer 85 and 80 against 80 without; aiming at the rearmost instead of the closest 75. Boots of the Messenger, a Blacksteel Helmet, a Pendant of Luck, and waiting two rounds before attacking made no clear difference. The common man with the full kit won 8. The plain flyer (Demonbred) won 18 with it. The flyer with his spells and no items won 22, everybody else without items at most 8.
+
+The holy giant (Jotun Jarl, 180 gold) with the full kit won 48. Under a god who gives Reinvigoration and Hard Skin he won 52 with Blessing cast in every fight and 55 without it; with the plate alone and the blessing 12. So this blessing adds nothing we can measure to a full kit and does not replace it. Other blessings were not tried.
 
 ### Whom he cannot fight
 
