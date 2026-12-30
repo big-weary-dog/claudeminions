@@ -124,6 +124,34 @@ These garrisons were drawn by lot. With the choice of whom to attack he should l
 5. **Send him** at independents without great swords, and at soldiers up to about 25. **Never** where a rival has a mage of astral or water magic who knows such spells.
 6. **Order**: attack the closest.
 
+## Province defence, and bodies without a spell
+
+Wins in 100 against province defence alone, guards of two nations. Each type fought 20 times a cell. The last four rows wear the full kit and the Horror Helmet (40 gems).
+
+| who, with what | defence 5 | 10 | 20 |
+|---|---|---|---|
+| giant with a skin spell, full kit and fear (40 gems) | 100 | 85 | 75 |
+| the same, plate and Frost Brand (15) | 90 | 60 | 45 |
+| ethereal flyer in mist and fire, plate only (10) | 75 | 55 | 45 |
+| smaller giant (33 health), plate only (10) | 45 | 60 | 25 |
+| summoned undead lord (42 health), no spell | 100 | 95 | 75 |
+| giants of 40 to 47 health, no spell (two types) | 95 | 80 | 63 |
+| 21 to 23 health, no spell (three types) | 88 | 77 | 25 |
+| an ordinary man of 14 health | 55 | 45 | 20 |
+
+So arms do much of the work, and at a defence of 5 or 10 a big commander who is no mage does nearly as well as the giant. He costs no research. The bot does not arm him yet, because it nearly always has to reckon with a defence of 20 (below).
+
+## What the bot does with it
+
+`decisions/lone_fighters.py`, version `armed`, off unless chosen. It asks the table above and the check garrisons, never the forecast, and sends nobody where fewer than 70 of 100 fights were won.
+
+Tried on months 30, 40, 50 and 60 of three kept games:
+
+- **Nobody was armed.** None of the three nations had a commander with such a body and spell.
+- With a fitting giant in full arms put in the place of one of their mages on the border, he attacked a rival's land in 11 of the 12 months. Seen there: 0 to 10 units.
+- With the same giant unarmed in a laboratory, he got arms in 1 of 12. Mostly earth gems were short (10 for the plate), or nobody could forge one of the pieces.
+- **From next door we see a rival's soldiers, but neither fort nor defence.** That takes a scout or a commander in the land. Of 464 sightings of such lands with at most 15 units and no fort known, 14 (3%) turned out to have a fort within three months, so an unknown fort counts as none. Unknown defence counts as 20, which only the full kit with fear or regeneration may meet. With scouts in these lands the cheaper kits and the commanders without magic would find work, too.
+
 ## Why, from players and the manual
 
 What brings a lone fighter down, and what answers it:

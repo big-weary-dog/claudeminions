@@ -16,8 +16,8 @@ from dataclasses import asdict
 
 from ..dominions import order_codes
 from .decisions import (
-    assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_mages, magic, mercenaries, merge_armies, split_armies,
-    prophets_and_thrones, recruiting, remembered_garrisons, research, spying)
+    assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_fighters, lone_mages, magic, mercenaries, merge_armies,
+    split_armies, prophets_and_thrones, recruiting, remembered_garrisons, research, spying)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
 
@@ -42,6 +42,7 @@ class Bot:
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, taken, apart)
         m.closed = self.unmoved(m.f)
         remembered_garrisons.GARRISONS(m)
+        lone_fighters.LONE_FIGHTERS(m)
         battle_mages.BATTLE_MAGES(m)
         research.STUDY(m)
         diplomacy.TALK(m)
