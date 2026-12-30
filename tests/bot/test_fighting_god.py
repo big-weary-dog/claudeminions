@@ -130,6 +130,7 @@ def test_the_attack_plan_has_him_before_the_search_for_sites(realm, monkeypatch)
     worked = []
     monkeypatch.setattr(magic, "works", lambda m, c: worked.append(c.name))
     monkeypatch.setattr(magic.arming, "arm", lambda m: None)
+    monkeypatch.setattr(magic.gems_to_gold, "cast", lambda m: None)
     magic.magic(SimpleNamespace(view=view, f=view.orders))
     assert worked == ["Tom"]
 

@@ -558,6 +558,22 @@ An army of the bot used to go one land a month (`marching=step`), although the g
 - **Caelum stays behind Jotunheim**, by about 2 lands instead of 2.5. Marching was the smaller part of the gap, as reckoned above.
 - **Not tested:** other nations, and games with rivals, where an army far from home may be missed.
 
+### Gems into gold: no more land, no less
+
+Rituals of effect 164 turn gems into gold that comes with the next month: Distill Gold (Alteration 1, fire 1) 10 gems into 250, Alchemical Transmutation (Alteration 2, earth 1) into 200, Transmute Fire (5, fire 2) into 350, Earth Gem Alchemy (6, earth 2) into 300. The bot kept its gems unused before.
+
+60 kept starts of five nations with imprisoned gods, 12 months, and the game's own dice the same for both sides. Differences are for the 57 that the rituals touched, margins are 95%:
+
+| | Without | With | Difference |
+|---|---|---|---|
+| Lands | 17.9 | 18.1 | +0.2 ± 0.4 |
+| Mages | 11.1 | 11.0 | -0.1 ± 0.1 |
+| Rituals cast | 0 | 3.7 | |
+
+- No nation lost more than its margin. Ulm +0.7 ± 1.0, Ashdod +0.6 ± 0.7, Arcoscephale and Marignon 0.0, Abysia -0.2 ± 0.7.
+- **The first version lost 1.4 ± 1.2 lands** (80 games, the dice free). Two faults were found in its turns: every new mage who could cast the studied ritual was paid extra for, though gems limit it and not casters (Marignon bought 12 to 14 for 260 gold instead of 4 to 9), and a late ritual counted all the gold of the gems that an early one on the way to it could already turn. How much of the loss was luck is not known.
+- What the research promised for six months, against what came: Arcoscephale 583 and 521, Ashdod 592 and 558, Ulm 1,109 and 873, Abysia 1,833 and 500. For Abysia it promises too much; the reason is not known.
+
 ## Battle orders
 
 960 staged fights with the same soldiers. The result runs from -1 (we are wiped out) to +1 (they are), over eight sorts of enemy, give or take 0.07.
