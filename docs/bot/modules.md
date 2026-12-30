@@ -44,6 +44,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
 | `questions/spells.py` | Which spells and items are within reach? |
+| `questions/food.py` | How many men does a land feed, and how many will eat there? |
 | `questions/travel.py` | How far does an army get in a month? |
 | `questions/unit_strength.py` | What is a soldier worth in battle? |
 | `questions/good_parties.py` | How a party fares against independent garrisons, by battles fought out beforehand |
@@ -84,6 +85,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
 | `decisions/look_ahead.py` | The same, looking months further |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
+| `decisions/feeding.py` | Which armies without a task go where there is food |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
 | `decisions/research.py` | What mages research |

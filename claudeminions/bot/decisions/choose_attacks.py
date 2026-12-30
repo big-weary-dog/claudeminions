@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, sieges, win_chances
+from . import army_moves, assign_leaders, feeding, follow_up_attack, god_life, land_worth, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -245,7 +245,10 @@ def war(m: Month) -> None:
     then = later(tuple(m.chosen))
     gather(m, then.land, then.place, [parties[i] for i in sorted(then.party)])          # who is to join an army next month has to be there
     m.mark("join")
+    idle: list = []
     for team in teams:
         if unit_strength.men(m.view, team) >= 4 and (team := [c for c in team if c.number not in m.moved]):
+            idle += team
             army_moves.ONWARD(m, team)
+    feeding.FEED(m, idle)
     m.mark("onward")

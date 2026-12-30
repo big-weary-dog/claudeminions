@@ -1189,6 +1189,13 @@ Ten games of one bot against five of the game's own players (normal), months 13 
 - Of 205 lands lost in 80 of the months, 53 went to an army that we saw and dared to attack but left alone, 84 to one too strong or out of reach, 40 to one nobody saw.
 - **Striking it first hardly helps.** Of 131 attacks on lands where an army of 40 or more had been seen, 77 found it gone: everybody marches at once. Within four months its owner took 46% of our lands beside an army of 40 to 79 that we left alone and 41% beside one that we caught, and 56% either way beside one of 80 or more. So a price for the lands that an army takes was tried in the choice of attacks and removed before any game: it would have paid for something that does not come.
 
+## Hunger
+
+- The files don't hold a land's supplies. Reckoned by the manual (`questions/food.py`), they named 376 of the 383 lands of which the game itself said that supplies are lacking, in 4 games to month 100; 86 more were named without such news, many of them ruined lands with a handful of men, or within a tenth of the limit.
+- A hungry soldier has 4 morale less and falls ill with 5% in the first month, 50% in each later one; the ill lose health until they die.
+- From month 60 on about half of Man's soldiers stood in lands short of food, and all together had 80 to 87% of their health. Three quarters of them were in our own quiet lands: every army with nothing to attack went to the same one, up to 30 captains at once. All our lands together had food for eight times as many.
+- Two storms by such armies, played again with 6 other dice each, were won 2 and 0 times. They were won 7 of 7 times each by the same soldiers fresh, fed and in tidy squads. Which of the three did it was not taken apart.
+
 ## Mages in the open
 
 936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold. `battles/army_spells.py` answers with these numbers.

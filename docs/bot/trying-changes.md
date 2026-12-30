@@ -19,6 +19,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `diving` | whether armies go under water | **`never`**. `who can`: those of whom all can breathe there |
 | `rings` | whether mages get rings to lead soldiers under water | **`none`**. `divers`: while others hold sea beside our land |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
+| `feeding` | whether armies without a task spread over lands that [can feed them](findings.md#hunger) | **`spread`**. `crowd`: all go where they would, fed or not |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
 | `recruiting` | what all the gold buys, except buildings; the first new fort too, if the gold for it is left over | **`rules`**: land by land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs. `none`: nobody; the test games play this unless told otherwise |
