@@ -14,13 +14,13 @@ ROUNDS = 5                      # as long as a script goes
 
 class Worth(NamedTuple):
     points: int                 # by how much two mages with it raised the attackers' chance to win, in hundredths: docs/bot/findings.md, "Storming a fort"
-    once: bool = False          # whether a second cast adds nothing: it holds for the whole army
+    once: bool = False          # whether one cast reaches the whole field; each of the others covers some 16 squares
     archers: bool = False       # whether it is for armies that shoot
 
 
 SPELLS = {
-    "Summon Earth Elemental": Worth(22), "Howl": Worth(22, once=True), "Horde of Skeletons": Worth(19), "Flaming Arrows": Worth(18, once=True, archers=True),
-    "Falling Fires": Worth(16), "Marble Warriors": Worth(15, once=True), "Fog Warriors": Worth(15, once=True), "Curse of Stones": Worth(15, once=True)}
+    "Summon Earth Elemental": Worth(22), "Howl": Worth(22, once=True), "Horde of Skeletons": Worth(19), "Flaming Arrows": Worth(18, archers=True),
+    "Falling Fires": Worth(16), "Marble Warriors": Worth(15), "Fog Warriors": Worth(15), "Curse of Stones": Worth(15, once=True)}
 
 
 def bill(spell: game_tables.Spell) -> tuple[str, int]:
