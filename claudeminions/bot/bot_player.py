@@ -41,6 +41,7 @@ class Bot:
         who the first prophet shall be, we name none in month 1."""
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, taken, apart)
         m.closed = self.unmoved(m.f)
+        self.memory["sent"] = {}                           # who marches this month: `Month.do` fills it, for what battles teach
         remembered_garrisons.GARRISONS(m)
         lone_fighters.LONE_FIGHTERS(m)
         battle_mages.BATTLE_MAGES(m)

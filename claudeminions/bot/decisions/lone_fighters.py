@@ -56,7 +56,7 @@ class Record:
 
 
 VEILED = Record(((5, 0.75), (10, 0.55), (20, 0.45)), 0.83)      # ethereal, in mist and fire, with the plate alone
-ARMED = Record(((5, 0.90), (10, 0.60), (20, 0.45)), 0.49)       # a giant with a hard skin, plate and sword
+ARMED = Record(((5, 0.90), (10, 0.60), (20, 0.45)), 0.42)       # a giant with a hard skin, plate and sword
 FULL = Record(((15, 0.80), (30, 0.40)), 0.76)                   # and the shield
 FEARED = Record(((5, 1.0), (10, 0.85), (20, 0.75)), 0.90)       # and fear or regeneration
 
@@ -137,7 +137,7 @@ def chance(m: Month, land: int, known: Record) -> float:
     if holder > fight_outcome.INDEPENDENTS:
         fort = now is None or now.fort or now.building or str(land) in m.memory.get("forts", {})      # unknown is as good as none: 14 of 464 had one
         kinds = {*(seen.kinds if seen else ()), *(counted or ()), *map(int, m.memory.get("inside", {}).get(str(land), {}))}
-        if fort or seen and seen.units > FEW or any(k and game_tables.kind(k).mage for k in kinds):
+        if fort or seen and seen.units > FEW or any(k and (game_tables.kind(k).mage or heavy(k)) for k in kinds):
             return 0.0
         return known.against(UNSEEN if now.defence is None else now.defence)
     share = counted and {k: n / sum(counted.values()) for k, n in counted.items()} or (scouting.shares(tuple(seen.kinds)) if seen else {})
@@ -206,7 +206,8 @@ def smith(m: Month, item: game_tables.Item, f: Fighter, team: list[Fighter]) -> 
     """Who could forge it for this fighter: somebody who does not fight, or else he himself as long as he has too few arms to go."""
     if not learnt(m, item):
         return None
-    other = arming.smith_for(m, item, arming.craftsmen(m, *(x.who for x in team), f.who))
+    gods = [c for c in m.f.commanders if c.name == m.view.gods.get(m.f.nation)]         # he has better things to do
+    other = arming.smith_for(m, item, arming.craftsmen(m, *(x.who for x in team), f.who, *gods))
     return other or (arming.smith_for(m, item, [c for c in arming.craftsmen(m) if c is f.who]) if not record(f.sort, f.worn) else None)
 
 
@@ -219,8 +220,15 @@ def forge(m: Month, item: game_tables.Item, f: Fighter, team: list[Fighter]) -> 
     return True
 
 
-def within_reach(m: Month, item: game_tables.Item, f: Fighter, team: list[Fighter]) -> bool:
-    return item.number in m.f.treasury or bool(smith(m, item, f, team))
+def in_hand(m: Month, f: Fighter, team: list[Fighter]) -> set[str]:
+    """What he will wear once everything is made for which we hold the gems today, all of it together."""
+    left, out = dict(m.f.gems), set(f.worn)
+    for item in f.missing(m):
+        price = {} if item.number in m.f.treasury else item.price(m.f.nation)
+        if (not price or smith(m, item, f, team)) and all(left.get(p, 0) >= n for p, n in price.items()):
+            out.add(item.name)
+            left = {p: n - price.get(p, 0) for p, n in left.items()}
+    return out
 
 
 def order(m: Month, f: Fighter, worth_of) -> None:
@@ -250,7 +258,7 @@ def pays(m: Month, f: Fighter, arms: set[str], worth_of) -> bool:
 
 
 def recruit(m: Month, serving: Sequence[int], team: list[Fighter], worth_of) -> Fighter | None:
-    """The next one to arm: whoever is of the right sort, costs the realm least study and gold, and can have his first arms at once."""
+    """The next one to arm: whoever is of the right sort, costs the realm least study and gold, and we hold the gems for enough arms."""
     v, f = m.view, m.f
     free = [c for c in situation.present(v) if c.number not in {*m.moved, *serving} and c.name != v.gods.get(f.nation) and not f.army(c)
             and lab(m, c.unit.province) and not badly_hurt(m, c) and not GRAVE & set(f.afflictions(c.unit))]
@@ -258,9 +266,7 @@ def recruit(m: Month, serving: Sequence[int], team: list[Fighter], worth_of) -> 
         one = Fighter.of(m, c)
         if not one.sort:
             continue
-        can = [i for i in one.missing(m) if within_reach(m, i, one, team)]
-        if (one.worn or can) and pays(m, one, one.worn | {i.name for i in can}, worth_of) and (
-                PLATE in one.worn or can[0].name == PLATE and (can[0].number in f.treasury or arming.payable(m, can[0]))):
+        if pays(m, one, in_hand(m, one, team), worth_of):
             return one
     return None
 
@@ -278,6 +284,9 @@ def armed(m: Month) -> None:
     ours = {c.number: c for c in situation.present(m.view)}
     numbers[:] = [n for n in numbers if n in ours and not GRAVE & set(m.f.afflictions(ours[n].unit)) and not m.f.army(ours[n])]
     team = [Fighter.of(m, ours[n]) for n in numbers if n not in m.moved]
+    for f in [f for f in team if not record(f.sort, in_hand(m, f, team))]:        # his gems went elsewhere: he makes room for another
+        numbers.remove(f.who.number)
+        team.remove(f)
     if len(numbers) < MOST and all(record(f.sort, f.worn) for f in team) and (one := recruit(m, numbers, team, worth_of)):
         numbers.append(one.who.number)
         team.append(one)

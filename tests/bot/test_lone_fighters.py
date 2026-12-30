@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import arming, lone_fighters
+from claudeminions.bot.decisions import arming, choose_attacks, lone_fighters
 from claudeminions.bot.decisions.lone_fighters import ARMED, DREAD, FEARED, FULL, PLATE, RING, SHIELD, SWORD, VEILED, record
 from claudeminions.dominions import game_tables, order_codes
 
@@ -101,7 +101,7 @@ def test_the_record_ends_where_nobody_was_tried():
 
 
 @pytest.mark.parametrize("change", [
-    {"fort": 1}, {"building": 1}, {"throne": 1}, {"defence": 21}, {"scouted": seen(MILITIA, units=40)}, {"scouted": seen(MAGE, units=1)}])
+    {"fort": 1}, {"building": 1}, {"throne": 1}, {"defence": 21}, {"scouted": seen(MILITIA, units=40)}, {"scouted": seen(MAGE, units=1)}, {"scouted": seen(BARBARIAN, units=5)}])
 def test_a_rivals_land_with_more_than_a_little_defence_is_left_alone(month, change):
     assert lone_fighters.chance(month, RIVAL, FEARED) == 1
     vars(month.view.reports[RIVAL]).update(change)
@@ -163,6 +163,18 @@ def test_he_forges_for_himself_if_nobody_else_can(month):
     assert told(month, month.giant) == [{"do": "forge", "who": 1, "item": number(PLATE)}] and month.memory["fighters"] == [1]
 
 
+def test_who_cannot_get_enough_arms_makes_room(month):
+    month.giant.worn, month.memory["fighters"], month.f.gems = {PLATE}, [1], {}
+    lone_fighters.armed(month)
+    assert not month.memory["fighters"] and not month.given
+
+
+def test_our_god_does_not_forge_for_him(month):
+    month.view.gods = {5: month.smith.name}
+    lone_fighters.armed(month)
+    assert not month.given
+
+
 def test_who_serves_already_is_not_recruited_again(month):
     month.giant.worn, month.memory["fighters"] = set(ALL), [1]
     lone_fighters.armed(month)
@@ -176,10 +188,12 @@ def test_badly_hurt_he_goes_home(month):
     assert told(month, month.giant) == [{"do": "move", "who": 1, "to": HOME}]
 
 
-@pytest.mark.parametrize("why", ["no gems", "no learning", "no lands", "crippled", "small"])
+@pytest.mark.parametrize("why", ["no gems", "gems for the plate alone", "no learning", "no lands", "crippled", "small"])
 def test_nobody_is_armed_in_vain(month, why):
     if why == "no gems":
         month.f.gems = {}
+    elif why == "gems for the plate alone":
+        month.f.gems = {"earth": 30}
     elif why == "no learning":
         month.f.research = {"Construction": 0}
     elif why == "no lands":
@@ -203,3 +217,17 @@ def test_the_smith_with_the_least_other_magic_forges(month):
     levels = {1: {"earth": 2, "fire": 5}, 2: {"earth": 2}}
     month.f.levels = lambda c: levels[c.number]
     assert arming.smith_for(month, lone_fighters.pieces()[PLATE], month.f.commanders) is month.smith
+
+
+def test_the_war_plan_keeps_the_note_of_who_was_sent(monkeypatch):
+    """What battles teach asks for it: see learn_from_battles.beaten."""
+    class Stop(Exception):
+        pass
+
+    def stop(m):
+        raise Stop
+    monkeypatch.setattr(choose_attacks.army_moves, "errand", stop)
+    m = SimpleNamespace(view=None, memory={"sent": {"11": 900}}, mark=lambda stage: None)
+    with pytest.raises(Stop):
+        choose_attacks.war(m)
+    assert m.memory["sent"] == {"11": 900}

@@ -139,11 +139,15 @@ Wins in 100 against province defence alone, guards of two nations. Each type fou
 | 21 to 23 health, no spell (three types) | 88 | 77 | 25 |
 | an ordinary man of 14 health | 55 | 45 | 20 |
 
+The full kit without fear was tried at 15 (8 of 10) and at 30 (4 of 10) only.
+
+Against independents without great swords, 71 of the 80 check garrisons, the fighters won: full kit with fear or with the ring 64 (90 in 100), the flyer 59 (83), full kit 54 (76). Against the 9 with great swords they won 4 with fear, 1 with the ring, 0 with the plain full kit, and the flyer 3. Plate and Frost Brand met only the exploring garrisons, great swords and all: 42 in 100.
+
 So arms do much of the work, and at a defence of 5 or 10 a big commander who is no mage does nearly as well as the giant. He costs no research. The bot does not arm him yet, because it nearly always has to reckon with a defence of 20 (below).
 
 ## What the bot does with it
 
-`decisions/lone_fighters.py`, version `armed`, off unless chosen. It asks the table above and the check garrisons, never the forecast, and sends nobody where fewer than 70 of 100 fights were won.
+`decisions/lone_fighters.py`, version `armed`, off unless chosen. It asks the table above and the check garrisons, never the forecast, and sends nobody where fewer than 70 of 100 fights were won. A fighter is only taken on if the gems we hold today buy enough arms for that. Rivals' great swords keep him away like those of independents.
 
 Tried on months 30, 40, 50 and 60 of three kept games:
 
