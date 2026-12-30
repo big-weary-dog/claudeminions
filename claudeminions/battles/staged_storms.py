@@ -1,4 +1,4 @@
-"""Storms of forts, staged in the real game.
+"""Storms of forts, staged in the real game, and battles in the open with mages.
 
     stage = StormStage(Path("out/Forge_Test"), foe=57)
     us, them = Party(usual({65: 60, 218: 40})), Party(usual({62: 40}))
@@ -11,6 +11,8 @@ Whoever could mend them is outweighed by `SAPPER`s, who pull at the walls and ta
 
 The log says that it was a storm: `castlemode 1`, the walls are built, archers are put on them. A fight without that is not given back. The fort's own
 men depend on the nation that holds it and on the kind of fort, see docs/bot/findings.md, "Storming a fort".
+
+In the open (`field`) there is no fort and the two armies meet in the first month.
 
 Mages know the spells of the schools that their `Party` was taught, and carry the gems they are given. Both are written into the state of a game that this
 stage made itself and throws away, and into the orders alike, so the game finds nothing amiss.
@@ -67,7 +69,8 @@ class Storm:
 
 
 @dataclass
-class Stormed:
+class Fought:
+    """A storm or a battle in the open, as it went."""
     battle: Battle
     won: bool
     ours: Counter = field(default_factory=Counter)          # soldiers by type, without commanders and mounts
@@ -142,16 +145,47 @@ class StormStage(Stage):
         """*foe* is the nation whose forts are stormed."""
         super().__init__(world, folder, pairs=pairs, nations=(LEFT, foe))
 
-    def storm(self, storms: Sequence[Storm], dice: str = "", wait: int = 0, walls: bool = False) -> list[Stormed | None]:
+    def storm(self, storms: Sequence[Storm], dice: str = "", wait: int = 0, walls: bool = False) -> list[Fought | None]:
         """All of them in one game, None for one that did not come about as ordered. The same *dice* with the same storms give fights that are
         alike, not the same (11 of 80 ended otherwise), probably because the game is made before its dice are fixed. *wait* so many months before
         the fort first. With *walls* they still stand when the storm begins."""
-        if len(storms) > len(self.pairs):
-            raise StageError(f"There is room for {len(self.pairs)} storms in a game, not for {len(storms)}.")
-        places = list(zip(self.pairs, storms))
-        match = self._game([line for (a, b), s in places for line in (*_lines(a, LEFT, s.us, sappers(s)), *_lines(b, self.nations[1], s.them), f"#fort {s.fort}")])
+        places, match, idle, scripts, spoiled = self._staged([(s.us, s.them, sappers(s), (f"#fort {s.fort}",)) for s in storms], dice)
+        state = match.save_folder / "ftherlnd"
+        early = {b.province for b in match.host(LIMIT, replays=False).everywhere}
+        for _ in range(wait):
+            match.host(LIMIT, replays=False)
+        if walls:
+            _raise_walls(state, [b for _, b in places])
+
+        def storms_too(view, c) -> None:
+            if view.orders.nation == LEFT and c.unit.number not in idle and view.orders.besieges(c.unit.province):         # with walls the host takes it too
+                view.orders.order(c, order_codes.STORM)
+        self._script(match, scripts, storms_too)
+        hosted = match.host(LIMIT, replays=False)
+        stormed = {int(land) for land in STORM_MODE.findall(hosted.log)} - spoiled - early
+        fights = {b.province: b for b in hosted.everywhere if b.province in stormed and b.certain}
+        self._tidy(match)
+        return [_told(fights[b]) if b in fights else None for _, b in places]
+
+    def field(self, battles: Sequence[tuple[Party, Party]], dice: str = "") -> list[Fought | None]:
+        """Battles in the open, all in one game: the first of each two marches in, the second holds the land. That gives its men one point
+        more morale: of 79 battles between equal armies without mages they won 68. None for one that did not come about as ordered."""
+        places, match, _, scripts, spoiled = self._staged([(us, them, 0, ()) for us, them in battles], dice)
+        self._script(match, scripts)
+        fights = {b.province: b for b in match.host(LIMIT, replays=False).everywhere if b.province not in spoiled and b.certain}
+        self._tidy(match)
+        return [_told(fights[b]) if b in fights else None for _, b in places]
+
+    def _staged(self, fights: Sequence[tuple[Party, Party, int, Sequence[str]]], dice: str) -> tuple:
+        """A game in which both sides have their orders for the first month: its pairs of lands, the match, whose the sappers' captains are, the
+        scripts by commander, and the lands where somebody did not appear. Each fight has the attackers, the defenders, sappers and more map lines."""
+        if len(fights) > len(self.pairs):
+            raise StageError(f"There is room for {len(self.pairs)} fights in a game, not for {len(fights)}.")
+        places = self.pairs[:len(fights)]
+        match = self._game([line for (a, b), (us, them, more, land) in zip(places, fights)
+                            for line in (*_lines(a, LEFT, us, more), *_lines(b, self.nations[1], them), *land)])
         match.dice, state = dice, match.save_folder / "ftherlnd"
-        lore = {n: _lore(s for storm in storms for s in [storm.us if n == LEFT else storm.them]) for n in self.nations}
+        lore = {n: _lore(f[n != LEFT] for f in fights) for n in self.nations}
         data = state.read_bytes()
         for n, levels in lore.items():
             data = taught(data, n, levels) if levels else data
@@ -162,30 +196,21 @@ class StormStage(Stage):
             if lore[n]:
                 view.orders.body = bytearray(taught(bytes(view.orders.body), n, lore[n], orders=True))
                 view.orders._read()
-            for (a, b), s in places:
-                if not _line_up(view.orders, a if n == LEFT else b, s.us if n == LEFT else s.them, b if n == LEFT else 0,
-                                sappers(s) if n == LEFT else 0, scripts, idle, gems):
+            for (a, b), (us, them, more, _) in zip(places, fights):
+                if not (_line_up(view.orders, a, us, b, more, scripts, idle, gems) if n == LEFT else _line_up(view.orders, b, them, 0, 0, scripts, idle, gems)):
                     spoiled.add(b)
             match.save(view)
         _hand_out(state, gems)
-        early = {b.province for b in match.host(LIMIT, replays=False).everywhere}
-        for _ in range(wait):
-            match.host(LIMIT, replays=False)
-        if walls:
-            _raise_walls(state, [b for (_, b), _ in places])
+        return places, match, idle, scripts, spoiled
+
+    def _script(self, match, scripts: Mapping[int, Sequence[int]], also=lambda view, c: None) -> None:
         for n in self.nations:
             view = match.view(n)
             for c in view.orders.commanders:
-                if n == LEFT and c.unit.number not in idle and view.orders.besieges(c.unit.province):        # with walls the host takes it too
-                    view.orders.order(c, order_codes.STORM)
+                also(view, c)
                 if script := scripts.get(c.unit.number):
                     view.orders.script(c, list(script))
             match.save(view)
-        hosted = match.host(LIMIT, replays=False)
-        stormed = {int(land) for land in STORM_MODE.findall(hosted.log)} - spoiled - early
-        fights = {b.province: b for b in hosted.everywhere if b.province in stormed and b.certain}
-        self._tidy(match)
-        return [_told(fights[b]) if b in fights else None for (_, b), _ in places]
 
 
 def _lore(parties) -> dict[str, int]:
@@ -248,10 +273,10 @@ def _line_up(orders, here: int, party: Party, to: int, more: int, scripts: dict,
     return whole and len(captains) >= len(lots)
 
 
-def _told(b: Battle) -> Stormed:
+def _told(b: Battle) -> Fought:
     heads, kinds = {c.unit.number for c in b.leaders}, {u.number: u.kind for u in b.units}
     men = {u.number for u in b.units if u.number not in heads and u.rider not in kinds}
     dead = {number for r in b.rounds for _, number, *_ in r.deaths} & men
     count = lambda some, side: Counter(kinds[n] for n in some if b.owner.get(n) == side)                 # noqa: E731
-    return Stormed(b, b.winner == LEFT, count(men, ATTACKER), count(men, DEFENDER), count(dead, ATTACKER), count(dead, DEFENDER),
+    return Fought(b, b.winner == LEFT, count(men, ATTACKER), count(men, DEFENDER), count(dead, ATTACKER), count(dead, DEFENDER),
                    Counter(name for r in b.rounds for _, name in r.spells))

@@ -1172,6 +1172,52 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 
 **What stops the elementals.** 80 storms with them, 69% won. For about 700 gold more the defenders cut that by: two mages with Horde of Skeletons 36 ± 11 points, no gems; large foot (Jotun Spearmen) 35 ± 12; elementals of their own 28 ± 11; more of the same soldiers 20 ± 10; archers 20 ± 10; Falling Fires 14 ± 10; Foul Vapors 9 ± 13. The first two beat more of the same by 16 ± 10 and 15 ± 9. Not repeated on fresh storms.
 
+## Mages in the open
+
+936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold. `battles/army_spells.py` answers with these numbers.
+
+**What a spell is worth**, in percent of the army's own gold in soldiers, by the number of mages who cast it. In brackets the 95% margin:
+
+| Spell | Mages | Army of 1,000 gold | 4,000 | 12,000 |
+| --- | --- | --- | --- | --- |
+| Howl | 1 | 41 (30 to 57) | 18 (10 to 24) | 9 (3 to 15) |
+| Curse of Stones | 1 | 22 (11 to 42) | 15 (8 to 26) | 11 (4 to 26) |
+| Fog Warriors | 1 | 15 (10 to 24) | 12 (9 to 16) | 10 (7 to 14) |
+| | 2 | 22 (17 to 32) | 18 (13 to 23) | 15 (10 to 20) |
+| | 4 | 33 (25 to 47) | 26 (19 to 33) | 22 (14 to 30) |
+| | 8 | 51 (34 to 75) | 40 (26 to 55) | 34 (18 to 50) |
+| Summon Earth Elemental | 1 | 24 (19 to 39) | 6 (5 to 10) | 2 (1 to 4) |
+| | 2 | 47 (36 to 74) | 11 (9 to 16) | 4 (3 to 7) |
+| | 4 | 97 (70 to 154) | 21 (16 to 28) | 7 (5 to 12) |
+| | 8 | over 140 | 40 (28 to 57) | 13 (9 to 20) |
+| Horde of Skeletons | 1 | 22 (15 to 30) | 7 (5 to 10) | 3 (2 to 5) |
+| | 2 | 29 (22 to 38) | 9 (6 to 12) | 4 (2 to 6) |
+| | 4 | 39 (29 to 52) | 11 (8 to 16) | 5 (3 to 8) |
+| | 8 | 52 (37 to 78) | 15 (10 to 23) | 6 (3 to 11) |
+| Marble Warriors | 1 | 5 (1 to 14) | 3 (1 to 7) | 2 (1 to 5) |
+| | 2 | 8 (3 to 21) | 5 (3 to 10) | 4 (2 to 8) |
+| | 4 | 13 (4 to 32) | 9 (5 to 15) | 7 (4 to 11) |
+| | 8 | 22 (7 to 48) | 15 (7 to 24) | 11 (5 to 18) |
+| Flaming Arrows | 1 | 3 (1 to 10) | 3 (1 to 7) | 3 (1 to 6) |
+| | 2 | 5 (2 to 11) | 4 (1 to 8) | 4 (1 to 7) |
+| | 4 | 6 (2 to 14) | 6 (2 to 10) | 5 (2 to 9) |
+| | 8 | 8 (3 to 19) | 8 (3 to 13) | 7 (2 to 13) |
+| Falling Fires | 8 | 4 (-10 to 10) | 3 (-3 to 7) | 3 (-1 to 9) |
+| The same mages without gems or script | 8 | 10 (3 to 22) | 5 (2 to 8) | 3 (1 to 6) |
+
+- A second mage with Howl or Curse of Stones added nothing that shows.
+- **In large armies one mage does about as well with Howl, Curse of Stones or Fog Warriors, and several do best with Fog Warriors.** Elementals and skeletons are the best in small armies and fade, for they are so many soldiers more whatever the size of the army.
+- **Falling Fires are worth no more than the same mages left to themselves.** Marble Warriors and Flaming Arrows hardly more.
+- **Points of wins**, attackers against the same soldiers, all sizes and numbers of mages together: Howl 12 of 12, Fog Warriors 20 of 24, elementals 19 of 24, skeletons and Flaming Arrows 18 of 24, Falling Fires 14 of 24, Marble Warriors 13 of 24, Curse of Stones 6 of 12, the mages without gems or script 15 of 30. Without mages 11 of 79. Armies of the computer players lost at equal gold almost always, so there only the losses tell anything.
+- **How it is read:** from the gold lost on both sides, held against 144 battles with 1, 1.5, 2 and 3 times the soldiers. One curve for each spell goes through all sizes and numbers, so a cell leans on its neighbours; each had 8 battles. Fitted on half of the armies, the curves miss the other half by 12.8 and 10.7 points of losses, against 14.8 and 12.9 if spells were worth nothing. A curve that knows only mages for each gold piece does as well there (12.9 and 10.7), but gives 8 mages with Fog Warriors 22% in the largest army, where the battles themselves say 46%.
+- **Against whom:** Howl and Fog Warriors did better against soldiers like ours, Curse of Stones and Marble Warriors better against the computer players' armies, each by about 4 points of losses to either side of the mean.
+- **Limits.** No mages on the other side. Our soldiers were heavy foot with 30% of the gold in crossbowmen, so Flaming Arrows may be worth more to an army of archers; in armies of 1,000 gold the game left them out in 25 of 32 battles. A pilot of 192 battles had put Curse of Stones far too high. Rigor Mortis was good there, but no national mage can cast it.
+- **Gems for each mage:** 9 for three casts of Fog Warriors, Marble Warriors or Flaming Arrows, 8 for five elementals, 4 for Howl or Curse of Stones, none for the other two. Fewer were not tried.
+
+**Who casts them without a lucky pick** (middle era): Howl (Conjuration 5) Pangaea, Asphodel, Man; Flaming Arrows (Enchantment 5) and Falling Fires (Evocation 5) Phlegra, Marignon, Abysia, Na'Ba; Horde of Skeletons (Enchantment 5) eight nations; Curse of Stones (Alteration 4), Marble Warriors (Alteration 7) and Summon Earth Elemental (Conjuration 5) Agartha, and eight more have a mage one level short; Fog Warriors (Alteration 7) nobody, Caelum and Phaeacia one level short.
+
+**Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale, for the province is theirs. With captains who give the attackers that point, each side won 10 of 20.
+
 ## The game's own rules
 
 Prices, units, spells and forts are read from the installed game. Checked against hosted games:
