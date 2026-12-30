@@ -114,11 +114,12 @@ class Match:
     def create(cls, folder: str | Path, map_dir: str | Path, seats: list[int] | None = None, level: str = "normal",
                goal: str = "conquest", scores: bool = False, timeout: float = 120,
                bots: list[str | None] | None = None, seed: int = 0, god: str | None = None, diplomacy: bool = True,
-               gods: dict[int, tuple[int, pretender.Build]] | None = None) -> "Match":
+               gods: dict[int, tuple[int, pretender.Build]] | None = None, foes: list[int] | None = None) -> "Match":
         """Start a new game. *seats* are nations we give orders for (Middle Age Ulm if none are named). The game's own
         computer players take the other starts, except where *bots* names a temperament from decisions/temperament.py. *goal* is "conquest" or "thrones". *folder* must be new or empty.
         The nation whose god you saved keeps that god, and the others get an awake one. With *god*, a name from `pretender.GODS`, all seats get that one.
         *gods* gives nations a god of your own design, as (number of his form, build), whatever the others get. Without a `cold` of his own he has the climate his nation likes, as far as his form allows. One that no player could have is a MatchError.
+        *foes* are the nations of the game's own players, in place of the first ones of the era.
         Without *diplomacy* there is no peace to end first: whoever meets fights."""
         folder, source = Path(folder).resolve(), Path(map_dir)
         if folder.exists() and any(folder.iterdir()):
@@ -148,7 +149,7 @@ class Match:
         if wrong := [f"{game_tables.nation(n).name}: {fault}" for n, (form, build) in gods.items() for fault in pretender.faults(n, game_tables.kind(form), build)]:
             raise MatchError(f"No player could choose these gods: {'; '.join(wrong)}.")
         mine, offers = file.read_bytes(), {n: pretender.Offer(n, not god and n == own, god or "awake") for n in seats if n not in gods}
-        foes = [n for n, row in sorted(land_value.nations().items())
+        foes = list(foes or []) or [n for n, row in sorted(land_value.nations().items())
                 if row.get("era") == era and row.get("home", "land") == "land" and n not in seats][:starts - len(seats)]
         minds = {}
         for i, (n, temper) in enumerate(zip(list(foes), bots or [])):
