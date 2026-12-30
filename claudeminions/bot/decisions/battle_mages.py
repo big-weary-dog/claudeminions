@@ -16,7 +16,8 @@ from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
-BEGINS = 12                     # the month from which mages go to war: the first year is for land
+SCHOOLS = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy")
+READY = 3                       # mages go to war when our schools have this level on average: with less they add next to nothing to an army
 BIG = 40                        # so many soldiers are worth battle mages
 SOLDIERS, MOST = 5, 20          # one mage for so many soldiers, and no more with one army
 AWAY = 0.5                      # of all our mages at the most: the others stay with their books
@@ -41,8 +42,8 @@ def none(m: Month) -> None:
 @BATTLE_MAGES.version("many")
 def many(m: Month) -> None:
     """One for every few soldiers of each big army, up to half of all we have, the strongest first. They come from wherever they get to its goal in the
-    same month, and follow the armies that lack them. Before `BEGINS` all is as in "beside"."""
-    if m.f.turn < BEGINS:
+    same month, and follow the armies that lack them. Until we have studied enough (`READY`) all is as in "beside"."""
+    if knowledge(m) < READY:
         return
     f, v = m.f, m.view
     mages = [c for c in situation.present(v) if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation) and not f.army(c)]
@@ -51,10 +52,21 @@ def many(m: Month) -> None:
     m.casters = {c.number: c for c in mages[:round(AWAY * len(mages))] if c.number not in m.moved and spells.for_battle(v, c)}
 
 
-def places(m: Month, team: list[Commander]) -> int:
-    """How many mages this army should have."""
+def knowledge(m: Month) -> float:
+    """The average level of the schools that teach battle spells."""
+    return sum(m.f.research.get(s, 0) for s in SCHOOLS) / len(SCHOOLS)
+
+
+def places(m: Month, team: list[Commander], ahead: int = 0) -> int:
+    """How many mages this army should have, where it stands or on its way *ahead*. None if no rival is near: soldiers are enough for the rest."""
     men = sum(len(situation.led(m.view, c)) for c in team)
-    return min(MOST, men // SOLDIERS) if men >= BIG else 0
+    return min(MOST, men // SOLDIERS) if men >= BIG and any(rival_near(m, n) for n in {ahead or team[0].unit.province, team[0].unit.province}) else 0
+
+
+def rival_near(m: Month, land: int) -> bool:
+    """Whether another nation, not the independents, holds this land or one next to it."""
+    v = m.view
+    return any((v.holders.get(n) or 0) > fight_outcome.INDEPENDENTS and n not in v.mine for n in (land, *v.near(land)))
 
 
 def big_armies(m: Month) -> list[list[Commander]]:
@@ -74,7 +86,7 @@ def follow(m: Month) -> None:
     for team in big_armies(m):
         ahead = heading[team[0].number]
         goal, might = ahead if ahead in v.mine else team[0].unit.province, unit_strength.army(v, team)
-        wanted[ahead] += places(m, team)
+        wanted[ahead] += places(m, team, ahead)
         for c in able.values():
             here = c.unit.province
             months = 0 if here == goal else go.paths(goal, [c]).get(here, (99, 0))[0]
@@ -103,7 +115,7 @@ def supply(m: Month, c: Commander) -> None:
 def along(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team with the battle mages who get *to* there in the same month, those first who can do most against whoever stands there.
     An army that stays, before a fort, has only those who are there."""
-    v, room = m.view, places(m, team)
+    v, room = m.view, places(m, team, to)
     if not room or not m.casters:
         return team
     stays, go = all(c.unit.province == to for c in team), Range(m)
