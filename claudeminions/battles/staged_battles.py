@@ -141,11 +141,13 @@ def bare(world: Path, new: Path, joined: Iterable[tuple[int, int]] = ()) -> Path
 
 
 class Stage:
-    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None, dominion: bool = True):
+    def __init__(self, world: Path, folder: Path | None = None, exact: bool = True, pairs: list[tuple[int, int]] | None = None, dominion: bool = True,
+                 nations: tuple[int, int] = (LEFT, RIGHT)):
         """A fight that others joined, or that somebody missed, is refused. Without *exact*, those whom our commanders cannot lead may stay
         away. *pairs* is what an earlier stage on the same map found out, which saves it doing that again. *dominion* is whether
-        the lands of independents have ours. Between two nations nobody waits and there is none."""
-        self.dominion = dominion
+        the lands of independents have ours. Between two nations nobody waits and there is none.
+        Only a stage of another kind has other *nations*."""
+        self.dominion, self.nations = dominion, nations
         self.refused: list[Result] = []
         self.world, self.folder, self.exact = Path(world), folder, exact
         self.ground = Ground.read(self.world)
@@ -185,14 +187,14 @@ class Stage:
     def pairs(self) -> list[tuple[int, int]]:
         """Neighbours where armies stay as they are staged. Some provinces have guards of their own, so it is tried out once."""
         if self._pairs is None:
-            lines = [line for p in self.land for line in self._army(p, LEFT if p % 2 else RIGHT, [Squad(TRIAL, 1)], None)]
+            lines = [line for p in self.land for line in self._army(p, self.nations[1 - p % 2], [Squad(TRIAL, 1)], None)]
             match = self._game(lines, joined=())
             match.host()
             good = {}
-            for n in (LEFT, RIGHT):
+            for n in self.nations:
                 view = match.view(n)
                 came = {u.province for u in view.orders.units.values() if u.owner == n and u.kind == TRIAL}
-                good |= {p: n for p in self.land if p in came and p in view.mine and (p % 2 == 1) == (n == LEFT)}
+                good |= {p: n for p in self.land if p in came and p in view.mine and (p % 2 == 1) == (n == self.nations[0])}
             self._tidy(match)
             links = {p: [q for q in self.ground.links.get(p, []) if q in good] for p in good}
             self._pairs, used = [], set()
@@ -231,9 +233,9 @@ class Stage:
         root = Path(tempfile.mkdtemp(prefix="staged_", dir=self.folder))
         new = bare(self.world, root / "Staged", self.pairs if joined is None else joined)
         text = (new / "Staged.map").read_text("utf-8")
-        homes = [f"#specstart {n} {p}" for n, p in zip((LEFT, RIGHT), self.starts)]
+        homes = [f"#specstart {n} {p}" for n, p in zip(self.nations, self.starts)]
         (new / "Staged.map").write_text("\n".join([text, *homes, "", *lines, ""]), "utf-8")
-        return Match.create(root / "game", new, seats=[LEFT, RIGHT], seed=3, god="imprisoned", diplomacy=False)
+        return Match.create(root / "game", new, seats=list(self.nations), seed=3, god="imprisoned", diplomacy=False)
 
     # the fights
 

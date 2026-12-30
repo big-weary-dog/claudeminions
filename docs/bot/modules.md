@@ -109,6 +109,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/battle_lines.py` | How armies line up and what orders mean |
 | `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
+| `battles/fort_sieges.py` | How long until a fort is breached, and how much gold in soldiers does it take to storm it? |
+| `battles/staged_storms.py` | Storms of forts staged in the real game, with mages, their gems and the spells they were taught |
 | `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |
 | `battles/battle_recorder.py` | Recorded from the running game: on Windows where every soldier stood, on Linux every blow |
