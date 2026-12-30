@@ -85,6 +85,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
 | `decisions/look_ahead.py` | The same, looking months further |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
+| `decisions/many_mages.py` | Whether every fort trains a mage each month, and where temples and forts for more of them go |
 | `decisions/feeding.py` | Which armies without a task go where there is food |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |

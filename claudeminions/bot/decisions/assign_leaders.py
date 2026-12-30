@@ -12,10 +12,12 @@ from ...dominions.order_file import Commander, Unit
 from ..questions import commander_skills, situation, travel, unit_strength
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
 from . import building, water_breathing
+from .many_mages import MAGES
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
+NEAR = 3                        # months for which soldiers wait for a captain without work, when the gold is for mages
 FEW = 8                         # so many soldiers are worth a captain's walk, or a captain's price
 CROWD = 12                      # so many take the builder of our forts along, if nobody else leads them
 
@@ -104,7 +106,7 @@ def gifted(m: Month) -> None:
 
 def walk(m: Month) -> None:
     """After the war plan: leaders without soldiers set out for some. The errands send the others home."""
-    trips, m.coming = fetch(m.view, Range(m), m.moved, building.mason(m), room)
+    trips, m.coming = fetch(m.view, Range(m), m.moved, building.mason(m), room, NEAR if MAGES(m) else 1)
     m.moved |= {a["who"] for a in trips if m.do(a, quiet=True)}
 
 
@@ -135,12 +137,12 @@ def pairs(go: Range, heads: list[Commander], waiting: dict[int, int], hire: Call
     return out
 
 
-def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Commander], int] = room) -> tuple[list[dict], Counter]:
-    """Orders for the captains who go, and room for how many soldiers arrives where next month."""
+def fetch(view, go: Range, moved: set[int], mason: int = 0, size: Callable[[Commander], int] = room, near: int = 1) -> tuple[list[dict], Counter]:
+    """Orders for the captains who go, and room for how many soldiers arrives where next month, or within *near* months: for them nobody is hired."""
     orders, coming = [], Counter()
-    for c, n, months in pairs(go, free(view, moved, mason), crowds(view, FEW), lambda n: bool(affordable(view, n)), lambda n, led: worth(view, n, led)):
+    for c, n, months in pairs(go, free(view, moved, mason), crowds(view, FEW), lambda n: near == 1 and bool(affordable(view, n)), lambda n, led: worth(view, n, led)):
         orders.append({"do": "move", "who": c.number, "to": go.paths(n, [c])[c.unit.province][1]})
-        coming[n] += size(c) if months == 1 else 0
+        coming[n] += size(c) if months <= near else 0
     return orders, coming
 
 

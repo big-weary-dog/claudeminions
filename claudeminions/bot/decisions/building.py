@@ -11,6 +11,7 @@ from ..questions import buildings, land_production, mage_value, recruitable_unit
 from ..questions.buildings import fort_sites, forts, unfinished
 from .budget import hold, to_keep
 from .march_range import Range
+from .many_mages import MAGES, another_fort, temples
 from .month import Month
 from .swappable_parts import Part
 
@@ -29,6 +30,13 @@ def forts_wanted(view, eager: int, mages: int = 0, dials: Dials = Dials()) -> in
     early = int(turn >= dials.first_fort - AHEAD)           # the first months belong to the armies that win land
     most_now = 1 if turn <= YEAR else turn                  # in the first year one new fort: the rest of the gold wins more as soldiers
     return 1 + min(most_now, most + rich, early + max(0, (turn - 5) // dials.fort_pace) + rich, max(early, lands // 3))      # more once the realm can carry them
+
+
+def enough(m: Month) -> bool:
+    """Whether we want no other fort now."""
+    if MAGES(m):
+        return not another_fort(m)
+    return len(forts(m.view)) >= forts_wanted(m.view, m.temper.forts, m.temper.mages, m.dials)
 
 
 def time_left(m: Month) -> int | None:
@@ -73,7 +81,7 @@ def local_builder(m: Month, sites: list[int], left: int | None = None) -> bool:
 def mason(m: Month) -> int:
     """The commander who builds our forts, or 0. They get no soldiers, or they would march off with them."""
     f, v = m.f, m.view
-    if not unfinished(v) and len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials):
+    if not unfinished(v) and enough(m):
         return 0
     can = [c for c in f.commanders if c.number not in m.on_site and c.unit.province in v.mine
            and not game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)
@@ -110,7 +118,7 @@ def nearer_builder(m: Month, others: set[int]) -> None:
     """Let one of these *others* begin the next fort, if it can be paid now and he is nearer than the builder we have."""
     f, v, old = m.f, m.view, mason(m)
     sites = fort_sites(v)[:3]
-    if (time_left(m) or 0) > 0 or unfinished(v) or len(forts(v)) >= forts_wanted(v, m.temper.forts, m.temper.mages, m.dials) or not sites or f.gold < fort_price(f.nation):
+    if (time_left(m) or 0) > 0 or unfinished(v) or enough(m) or not sites or f.gold < fort_price(f.nation):
         return
     can = [c for c in f.commanders if c.number in others | {old} and c.number != m.memory.get("prophet") and not game_tables.kind(c.unit.kind).stealthy]
     if can:
@@ -240,8 +248,8 @@ def with_idle_gold(m: Month) -> None:
 
 def next_fort(m: Month, hands: list[Commander]) -> None:
     """Whether another fort is wanted, what to keep back for it, and the builder's way there."""
-    f, v, t = m.f, m.view, m.temper
-    if len(forts(v)) >= forts_wanted(v, t.forts, t.mages, m.dials):
+    f, v = m.f, m.view
+    if enough(m):
         return
     if (left := time_left(m)) is not None:
         return first_fort(m, hands, left)
@@ -267,6 +275,9 @@ def build(m: Month) -> None:
     m.saving = m.due = 0
     god = v.gods.get(f.nation)
     free = [c for c in f.commanders if c.number not in m.moved and not f.army(c) and c.unit.province in v.mine and c.name != god]
+    if MAGES(m):
+        temples(m)
+        free = [c for c in free if c.number not in m.moved]
     laboratory(m, free)
     hands = [c for c in free if c.number == mason(m)]
     if (begun := unfinished(v)) and finish(m, begun, hands):    # paid for already: finish it before anything new
