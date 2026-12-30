@@ -10,7 +10,7 @@ from claudeminions.battles.staged_storms import KNOWN, Mage, Party, Storm, Storm
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.install import find_install
 
-WARDEN, HUSCARL_FOE, DRAGON, ARCHER = 65, 62, 86, 50          # without archers nobody casts Flaming Arrows
+WARDEN, HUSCARL_FOE, DRAGON, SMITH, ARCHER = 65, 62, 86, 325, 50          # without archers nobody casts Flaming Arrows
 
 
 def test_no_captain_leads_more_than_he_can():
@@ -56,3 +56,13 @@ def test_a_storm_is_fought_at_the_walls_and_the_mage_casts(tmp_path):
     strong, empty = StormStage(Path("out/Forge_Test"), folder=tmp_path).storm([Storm(party, Party(usual({WARDEN: 10})), 1), Storm(party, fort=2)], "a")
     assert strong.ours == empty.ours == {WARDEN: 60, ARCHER: 30} and strong.theirs == {WARDEN: 10} and not empty.theirs
     assert strong.won and strong.spells["Flaming Arrows"]
+
+
+@pytest.mark.game
+@pytest.mark.skipif(not (find_install() and Path("out/Forge_Test").is_dir()), reason="fights in the real game, on a map in out/")
+def test_armies_meet_in_the_open_and_the_mages_of_either_side_cast(tmp_path):
+    curse = next(s for s in game_tables.spells() if s.name == "Curse of Stones")        # Flaming Arrows the game often leaves out in small armies
+    men, mage = usual({WARDEN: 30, ARCHER: 60}), Mage(SMITH, (curse.number,), (("earth", curse.gems + 1),), (("earth", 3),))
+    plain, taught = Party(men), Party(men, (mage,), ((curse.school, curse.level),))
+    for fight in StormStage(Path("out/Forge_Test"), folder=tmp_path).field([(taught, plain), (plain, taught)], "a"):
+        assert fight.ours == fight.theirs == {WARDEN: 30, ARCHER: 60} and fight.spells["Curse of Stones"]
