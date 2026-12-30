@@ -46,6 +46,7 @@ class Month:
         self.casters: dict | None = None                                # the battle mages, by number, from battle_mages.py, or None: whoever stands beside an army
         self.war_spell = None                                           # the battle spell that research and hiring work for, from there too
         self.awaited_casters = 0                                        # mages for it that this month's hiring asks for
+        self.searchers: dict | None = None                              # who looks for magic sites this month, and where, from search_sites.py
         self.temples: list[int] = []                                    # forts that need one to train more kinds of mage, from many_mages.py
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
         # for whoever wants to know why: see soldier_trace.py

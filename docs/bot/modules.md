@@ -41,6 +41,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/borders.py` | Which lands are exposed, quiet or next to rivals? |
 | `questions/commander_skills.py` | Who is good at what, and who leads whom? |
 | `questions/army_future.py` | How many lands all our soldiers would win in the months to come, and what one more of a type adds |
+| `questions/magic_sites.py` | How many gems a month a search by a mage of some level can still bring |
 | `questions/soldiers_needed.py` | How much gold for soldiers we lack against everybody whom our armies can get at |
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
@@ -91,7 +92,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
 | `decisions/research.py` | What mages research |
-| `decisions/magic.py` | Rituals, forging, site searching |
+| `decisions/magic.py` | Rituals, forging |
+| `decisions/search_sites.py` | Which mages look for magic sites, and where |
 | `decisions/god_life.py` | What is our god's life worth, and what does an attack stake of it? |
 | `decisions/arming.py` | Which arms would make our god win more, who forges them, and is it worth going home for them? What could research do for him? |
 | `decisions/prophets_and_thrones.py` | Prophets and thrones |

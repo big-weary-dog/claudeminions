@@ -1,10 +1,10 @@
-"""What mages do besides reading: summon, forge, and search for magic sites."""
+"""What mages do besides reading: summon, forge, or search for magic sites, see search_sites.py."""
 from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import fighting_god, options, situation
-from . import arming, research
+from . import arming, research, search_sites
 from .month import Month
 from .swappable_parts import Part
 
@@ -60,7 +60,7 @@ def hand_out(m: Month) -> None:
                 spare.pop(0)
 
 
-MAGIC = Part("magic", "rituals, forging and the search for magic sites", keeps=("searched", "divined", "forging"))
+MAGIC = Part("magic", "rituals and forging", keeps=("divined", "forging"))
 
 
 @MAGIC.version("eager")
@@ -89,8 +89,4 @@ def works(m: Month, c: Commander) -> None:
     if v.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
         m.moved.add(c.number)
         return
-    looked = m.memory.setdefault("searched", {})
-    if looked.get(str(here), 0) < 1 and m.chance(0.5):
-        if m.do({"do": "search", "who": c.number}, quiet=True):
-            looked[str(here)] = looked.get(str(here), 0) + 1
-            m.moved.add(c.number)
+    search_sites.SITE_SEARCH(m, c)
