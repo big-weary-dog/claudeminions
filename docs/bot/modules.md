@@ -83,6 +83,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/formations.py` | How soldiers stand and fight |
 | `decisions/research.py` | What mages research |
 | `decisions/magic.py` | Rituals, forging, site searching |
+| `decisions/gems_to_gold.py` | Who turns gems into gold by a ritual, and what would learning one bring? |
 | `decisions/god_life.py` | What is our god's life worth, and what does an attack stake of it? |
 | `decisions/arming.py` | Which arms would make our god win more, who forges them, and is it worth going home for them? What could research do for him? |
 | `decisions/prophets_and_thrones.py` | Prophets and thrones |

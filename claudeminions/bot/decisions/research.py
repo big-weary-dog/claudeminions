@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from ...dominions.order_file import SCHOOLS
 from ..questions import spells
-from . import arming
+from . import arming, gems_to_gold
 from .month import Month
 from .swappable_parts import Part
 
@@ -82,7 +82,7 @@ def study(m: Month) -> None:
     if goal and f.research.get(goal[1], 9) >= goal[2]:
         goal = None
     if not goal:
-        best = rank(m.view, m.temper.schools, [Goal(*g) for g in arming.goals(m)])
+        best = rank(m.view, m.temper.schools, [Goal(*g) for g in (*arming.goals(m), *gems_to_gold.goals(m))])
         if best:
             pick = m.dice.choice(best[:m.temper.whim])
             goal = [pick.name, pick.school, pick.level]
