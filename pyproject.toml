@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 include = ["claudeminions*"]
 
 [tool.setuptools.package-data]
-claudeminions = ["map_maker/data/**/*", "**/static/*", "recap/template/*", "battles/learned/*.json", "battles/learned/*.npz", "bot_lab/*.html"]
+claudeminions = ["dominions/*.c", "map_maker/data/**/*", "**/static/*", "recap/template/*", "battles/learned/*.json", "battles/learned/*.npz", "bot_lab/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

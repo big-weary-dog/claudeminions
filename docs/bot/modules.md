@@ -119,7 +119,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 
 ## Game
 
-The parts the bot leans on most: `dominions/order_file.py` (order files), `dominions/player_knowledge.py` (the fair view), `dominions/month_view.py`, `dominions/plain_orders.py` (orders as plain objects), `dominions/hosted_game.py` (a game played turn by turn), `dominions/pretender.py` (gods for test games: scales, paths, blessings, prices), `dominions/game_tables.py` (units, spells and items from the installed game) and `dominions/fort_types.py`.
+The parts the bot leans on most: `dominions/order_file.py` (order files), `dominions/player_knowledge.py` (the fair view), `dominions/month_view.py`, `dominions/plain_orders.py` (orders as plain objects), `dominions/hosted_game.py` (a game played turn by turn), `dominions/fixed_dice.py` (the game's own dice, the same again), `dominions/pretender.py` (gods for test games: scales, paths, blessings, prices), `dominions/game_tables.py` (units, spells and items from the installed game) and `dominions/fort_types.py`.
 
 ## Lab
 

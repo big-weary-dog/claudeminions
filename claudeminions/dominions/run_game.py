@@ -98,17 +98,18 @@ def _dies_with_us() -> Callable[[], None]:
 
 
 def run_game(args: list[str], profile: Path, timeout: float = 120, install: Install | None = None,
-             tick: Callable[[], None] | None = None, watch: Callable[[int], AbstractContextManager] | None = None) -> RunResult:
+             tick: Callable[[], None] | None = None, watch: Callable[[int], AbstractContextManager] | None = None,
+             more: dict[str, str] | None = None) -> RunResult:
     """Run the game headless with *profile* as its world, below normal priority.
 
     Waits first if too many games are running already: see game_limit.py. Stops only the process it started.
     *tick* is called twice a second while the game runs; if it raises, the process is stopped and the exception passes through.
-    *watch* is given the process number and is open while it runs.
+    *watch* is given the process number and is open while it runs. *more* is added to its environment.
     """
     install = install or find_install()
     if install is None:
         raise FileNotFoundError("Dominions 6 is not installed")
-    env = make_profile(profile)
+    env = make_profile(profile) | (more or {})
     log = profile / "log.txt"
     log.unlink(missing_ok=True)
     kw: dict = {}
