@@ -14,9 +14,9 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `merge` | which small armies go over to the captain beside them | **`weighed`**: plans the whole month again for each merger. `none` |
 | `split` | whether flyers leave behind the soldiers who walk | **`weighed`**, in the same way. `none` |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
-| `siege` | what an army before a rival's fort does | **`at once`**: storms when the walls are breached. `by odds`: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one |
-| `summoned` | who leads undead, demons and magic beings | **`nobody`**. `gifted`: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
-| `diving` | whether armies go under water | **`never`**. `who can`: those of whom all can breathe there |
+| `siege` | what an army before a rival's fort does | **`by odds`**: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one. `at once`: storms when the walls are breached |
+| `summoned` | who leads undead, demons and magic beings | `nobody`. **`gifted`**: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
+| `diving` | whether armies go under water | `never`. **`who can`**: those of whom all can breathe there |
 | `rings` | whether mages get rings to lead soldiers under water | **`none`**. `divers`: while others hold sea beside our land |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `feeding` | whether armies without a task spread over lands that [can feed them](findings.md#hunger) | **`spread`**. `crowd`: all go where they would, fed or not |
@@ -27,10 +27,10 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `study` | what to research | **`liked`** |
 | `magic` | rituals and forging | **`eager`** |
 | `site_search` | which mages look for magic sites, and where | **`where they stand`**: whoever is in a land with nothing to do, one look at each land, on the toss of a coin. `sent out`: up to a third of the idle mages walk to where they find the most gems for the research they miss, rare paths first |
-| `lone_mages` | what mages do who are attacked without an army around them | **`fight`**: they stay. `run away`: they retreat, unless soldiers worth more than the mage are with him, or he is in our fort or on the attack |
+| `lone_mages` | what mages do who are attacked without an army around them | **`run away`**: they retreat, unless soldiers worth more than the mage are with him, or he is in our fort or on the attack. `fight`: they stay. Staged against 40 heavy foot or 20 knights, 20 of 20 who ran lived and 1 of 20 who stayed |
 | `mage_hiring` | how many mages we hire, and what is built for them | `ceiling`: so many by the month and the number of forts. **`every fort`**: from the second year on one from each fort a month, temples and forts for more, laboratories where foreign mages know magic that ours do not, no new captain while an idle one is near, and soldiers from what is left |
 | `soldier_gold` | how much of the gold may go to soldiers | **`all`**: what is not kept for a building. `foes in reach`: from the second year on only what it takes to be twice as strong as everybody whom our armies can get at; the rest is left for forts and mages |
-| `battle_mages` | which mages go with the armies, their gems and what they cast | **`beside`**: whoever stands beside an army and knows something useful, without gems or script. `casters`: two for each big army, researched and hired for, with gems and a script. `none` |
+| `battle_mages` | which mages go with the armies, their gems and what they cast | `beside`: up to two who stand beside an army and know something useful, without gems or script. **`many`**: from the second year on one for every five soldiers of an army of 40 or more, 20 at the most and half of all mages, with three gems of each path; they choose their spells themselves, except those who would become communion slaves. `none` |
 | `spying` | how many scouts, where they go, which rivals' forts we remember | **`next door`**: a few who wander. `far`: enough to see every land behind the border once a year. `none` |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
 | `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder |

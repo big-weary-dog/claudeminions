@@ -81,8 +81,6 @@ def study(m: Month) -> None:
     f, goal = m.f, m.memory.get("goal")
     if goal and f.research.get(goal[1], 9) >= goal[2]:
         goal = None
-    if (s := m.war_spell) and f.research.get(s.school, 9) < s.level:
-        goal = m.memory["goal"] = [s.name, s.school, s.level]
     if not goal:
         best = rank(m.view, m.temper.schools, [Goal(*g) for g in arming.goals(m)])
         if best:

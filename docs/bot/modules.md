@@ -30,7 +30,6 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 
 | Module | Answers |
 |---|---|
-| `questions/army_spells.py` | Which battle spells are worth taking a mage along for, who can cast them, and how likely can a hired mage? |
 | `questions/situation.py` | How do things stand this month, as data? |
 | `questions/options.py` | What can each commander and land do? |
 | `questions/report.py` | How does the month read, for a language model? |
@@ -122,7 +121,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/fort_sieges.py` | How long until a fort is breached, and how much gold in soldiers does it take to storm it? |
-| `battles/army_spells.py` | What is a great spell of our mages worth to an army in the open, by its size and their number? |
+| `battles/spell_effects.py` | What does one hit of a battle spell do to one sort of soldier? |
+| `battles/spell_worth.py` | What is a battle spell worth against exactly this enemy, and what should a mage be told to cast? |
 | `battles/staged_storms.py` | Storms of forts and battles in the open, staged in the real game, with mages, their gems and the spells they were taught |
 | `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |

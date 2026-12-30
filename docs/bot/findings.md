@@ -1148,6 +1148,7 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 - Walls 200, 500, 1,000, 1,500. A month takes off strength² / 100 for each man outside, less half of that for each man inside, less 27, 53, 79, 105 for the fort's own men. A hundred men of strength 11 breach a palisade in 3 months and a castle in 24, and 20 of them never breach a fortress. It fits 14 staged sieges to within 3 points a month. That fliers count twice is from the manual; engines, spells and commanders are not counted.
 - Our own turn file has the exact walls of a fort we besiege (40 of 40 months), 0 in the month of the message "has been breached" (4 of 4). The game shows a besieger only whether it is breached.
 - **The game hosts a storm on standing walls, but its window does not offer that order** (read from the program: no "Storm Castle" while the walls are above 0). The bot used to do it every month; now it besieges until the breach. An army goes free that is too weak even for the fort's own men, or of which the game says that the fort "is unharmed, we need more men to breach it": that came every month at 5 staged forts whose walls lost nothing, and never at 3 that lost some.
+- **Storming only by the odds** (`siege`, usual) saves armies. Seven games against the computer, months 60 to 100: 35 of 49 storms won instead of 31 of 89, and 2,971 men worth 35,400 gold lost in failed storms instead of 6,993 worth 84,800.
 - Waiting does not make the storm easier. The same 80 storms after 2 more months: +1 ± 8 points; after 5: -4 ± 9. Walls up instead of down: 0 ± 8. Tried in rich land, where the besieged hunger late.
 
 **Mages.** Two mages of one kind with the spell scripted, against the same storms without them and with 700 gold more of the same soldiers; 80 storms each, points of wins for their side. The price is that of both mages, and their gems. The two highest rows of 16 are partly luck.
@@ -1215,7 +1216,7 @@ Five games against five normal computer players, maps without water, played twic
 
 ## Mages in the open
 
-936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold. `battles/army_spells.py` answers with these numbers.
+936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold.
 
 **What a spell is worth**, in percent of the army's own gold in soldiers, by the number of mages who cast it. In brackets the 95% margin:
 
@@ -1258,6 +1259,41 @@ Five games against five normal computer players, maps without water, played twic
 **Who casts them without a lucky pick** (middle era): Howl (Conjuration 5) Pangaea, Asphodel, Man; Flaming Arrows (Enchantment 5) and Falling Fires (Evocation 5) Phlegra, Marignon, Abysia, Na'Ba; Horde of Skeletons (Enchantment 5) eight nations; Curse of Stones (Alteration 4), Marble Warriors (Alteration 7) and Summon Earth Elemental (Conjuration 5) Agartha, and eight more have a mage one level short; Fog Warriors (Alteration 7) nobody, Caelum and Phaeacia one level short.
 
 **Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale, for the province is theirs. With captains who give the attackers that point, each side won 10 of 20.
+
+## Mages of our own with an army
+
+600 staged battles with the soldiers, mages, magic and research that five of our games (Pangaea, Abysia, Man, Machaka, Marignon) really had in month 50. 2,000 gold in soldiers met 1.2 times what an even fight takes: heavy foot with crossbows, knights, giants or undead. Each mage stood at x -7 with three gems of each of his paths.
+
+| Mages | Won, spells of their own choice | Won, told by `battles/spell_worth.py` what is best against this enemy |
+| --- | --- | --- |
+| none | 32 of 120 | |
+| 8 | 92 | 94 |
+| 20 | 112 | 109 |
+
+- **So many mages go with each army** (`decisions/battle_mages.py`). Few of them die: of 20 left to themselves 3 or 4, most of these for the reason below.
+- **Telling them what to cast is no better than their own choice** (with fatigue counted right: +175 ± 82 gold for 8, -30 ± 91 for 20, 60 pairs each), so they are left alone.
+- **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
+- **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
+
+## How often to tell a mage a spell
+
+A script is a request: a mage who has no enemy in reach casts something else, and the step is gone. After the script he chooses for himself, and does so well.
+
+384 staged battles, 1,500 gold in soldiers against 1.4 times as much, 2 or 8 mages, always the same mages with the same knowledge and gems. Gold killed less gold lost, against telling them the spell five times (Howl and Curse of Stones: once):
+
+| Spells | Mages | Once, then their own choice | Only their own choice |
+| --- | --- | --- | --- |
+| For our own men (Fog Warriors, Marble Warriors, Flaming Arrows) | 8 | +508 ± 196, won 12 of 24 instead of 8 | +758 ± 168, won 21 |
+| | 2 | +167 ± 81 | +23 ± 76 |
+| Creatures (Summon Earth Elemental, Horde of Skeletons) | 8 | -508 ± 95 | -810 ± 146 |
+| Falling Fires | 8 | -251 ± 253 | -385 ± 228 |
+| | 2 | -244 ± 92 | -232 ± 110 |
+
+- **So what protects or arms our own men is cast once by each, creatures and strikes again and again**. Told five times, mages cover those who are covered already.
+- Two mages hardly ever turn a battle against such odds, whatever they cast; eight often do.
+- **Limit:** the staged mage was a Sage with one level of astral magic, so his own choice was often Body Ethereal.
+
+**Against whom.** 62 other battle spells that kill nobody by themselves, 8 mages told the spell against the same 8 left to themselves, six dice, once against the enemy it is meant for and once against ordinary foot. Nine are worth telling against their enemy, by 350 to 1,050 gold: Mass Confusion against mammoths; Cloud of Death, Blast of Unlife, Stellar Cascades and Torpor against knights; Curse of the Desert, Fire Cloud and Poison Cloud against crowds; Rain of Stones against crossbowmen. Seven of the nine are worth less than half as much against foot. Foot is slow: spells that reach 30 squares or less are hardly ever cast at it in the first four rounds, against riders from the second round on.
 
 ## The game's own rules
 

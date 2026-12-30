@@ -35,6 +35,7 @@ from .battle_log import LEFT as ATTACKER, RIGHT as DEFENDER, Battle
 from .staged_battles import CAPTAIN, LEFT, RIGHT, TAXPAYERS, Squad, Stage, StageError
 
 LEADS, SQUADS = 50, 4           # men and squads that a plain commander takes. A map file gives him no more than four types
+GIFTS = {"undead": "#mag_death 3", "magic": "#mag_astral 3"}        # what a captain needs to lead undead and demons, or magic beings
 CAPTAINS = 2                    # at least, so that one dead commander does not end the fight
 SAPPER = 278                    # a Jotun Spearman, for his strength
 MOST_SAPPERS = 100
@@ -228,7 +229,8 @@ def _lines(land: int, nation: int, party: Party, more: int = 0) -> list[str]:
         men: Counter = Counter()
         for s in own:
             men[s.kind] += s.count
-        out += [f"#commander {CAPTAIN}", *(f"#units {n} {kind}" for kind, n in men.items())]
+        gifts = {GIFTS[need] for kind in men if (need := game_tables.kind(kind).needs_leader_for)}
+        out += [f"#commander {CAPTAIN}", *sorted(gifts), *(f"#units {n} {kind}" for kind, n in men.items())]
     for m in party.mages:
         out += [f"#commander {m.kind}", *(f"#mag_{path} {n}" for path, n in m.learnt)]
     return out

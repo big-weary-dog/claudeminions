@@ -1,29 +1,22 @@
-"""Who goes to war with which gems, and what he casts."""
-from collections import Counter
+"""Who goes to war with which gems, and what he is told to cast."""
 from types import SimpleNamespace
 
 import pytest
 
 from claudeminions.bot.decisions import battle_mages
-from claudeminions.bot.questions import army_spells
 from claudeminions.dominions import game_tables
-
-
-def spell(name, gems=0, number=1, **needs):
-    return SimpleNamespace(name=name, gems=gems, number=number, needs=needs)
-
-
-ELEMENTAL, STONES = spell("Summon Earth Elemental", 1, 7, earth=3), spell("Curse of Stones", 3, 8, earth=3)
 
 
 @pytest.fixture
 def month(monkeypatch):
-    def make(known, carried, lab=False, treasury=0):
+    """Mages in land 1 by number, with the gems they carry, and an army of *men* there."""
+    def make(carried, men=50, lab=False, treasury=0, known=()):
         mages = [SimpleNamespace(number=i, name=str(i), unit=SimpleNamespace(province=1, kind=1)) for i in carried]
-        monkeypatch.setattr(army_spells, "castable", lambda view, c: known)
-        monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [SimpleNamespace(kind=1)] * 50)
-        monkeypatch.setattr(battle_mages.matchups, "shoots", lambda kind: False)
-        f = SimpleNamespace(carried=lambda c: carried[c.number], gems={"earth": treasury})
+        monkeypatch.setattr(battle_mages.spells, "for_battle", lambda view, c: list(known))
+        monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [SimpleNamespace(kind=1)] * men)
+        monkeypatch.setattr(battle_mages, "facing", lambda m, land: {2: 40})
+        monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3]))
+        f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, gems={"earth": treasury})
         m = SimpleNamespace(f=f, view=SimpleNamespace(mine={1}, reports={1: SimpleNamespace(lab=lab)}), moved=set(), casters={c.number: c for c in mages}, orders=[])
         m.do = lambda *a, quiet=False: m.orders.extend(a) or True
         return m, mages
@@ -33,39 +26,39 @@ def month(monkeypatch):
 ARMY = [SimpleNamespace(number=99, unit=SimpleNamespace(province=1, kind=1))]
 
 
-def test_a_spell_for_the_whole_army_is_cast_by_one(month):
-    m, _ = month([STONES], {1: {"earth": 9}, 2: {"earth": 9}})
-    assert [c.number for c in battle_mages.along(m, ARMY, 1)] == [99, 1]
-    assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[8]]
+def test_one_mage_for_every_five_soldiers_but_none_for_a_small_army(month):
+    many = {i: {} for i in range(1, 31)}
+    assert [len(battle_mages.along(month(many, men)[0], ARMY, 3)) - 1 for men in (30, 50, 90, 500)] == [0, 10, 18, 20]
 
 
-def test_a_mage_casts_as_often_as_his_gems_last_and_stays_away_without(month):
-    m, _ = month([ELEMENTAL], {1: {"earth": 3}, 2: {}})
-    assert [c.number for c in battle_mages.along(m, ARMY, 1)] == [99, 1]
-    assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[7, 7, 7]]
+def test_they_choose_their_spells_themselves(month):
+    m, _ = month({1: {}})
+    battle_mages.along(m, ARMY, 3)
+    assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[]]
 
 
-def test_gems_for_three_fights_and_only_in_a_laboratory(month):
-    m, (c,) = month([ELEMENTAL], {1: {"earth": 2}}, lab=True, treasury=50)
+def test_who_would_give_himself_up_for_others_is_told_what_to_cast(month, monkeypatch):
+    slave = SimpleNamespace(name="Communion Slave", number=5, effect=23, amount=1 << 58, needs={"earth": 1})
+    strike = SimpleNamespace(name="Strike", number=6, effect=2, amount=9, needs={"earth": 1})
+    m, _ = month({1: {}}, known=[slave, strike])
+    monkeypatch.setattr(battle_mages.spell_worth, "script", lambda *_: [strike] * 5)
+    monkeypatch.setattr(battle_mages.spell_worth, "worth", lambda *_: 1.0)
+    battle_mages.along(m, ARMY, 3)
+    assert [o["steps"] for o in m.orders if o["do"] == "battle script"] == [[6] * 5]
+
+
+def test_three_gems_of_each_path_and_only_in_a_laboratory(month):
+    m, (c,) = month({1: {"earth": 2}}, lab=True, treasury=50)
     battle_mages.supply(m, c)
-    assert [(o["path"], o["gems"]) for o in m.orders] == [("earth", 13)]
-    m, (c,) = month([ELEMENTAL], {1: {}}, treasury=50)
+    assert [(o["path"], o["gems"]) for o in m.orders] == [("earth", 1)]
+    m, (c,) = month({1: {}}, treasury=50)
     battle_mages.supply(m, c)
     assert not m.orders
 
 
-def test_a_lucky_pick_makes_a_caster():
-    earth, fire = 1 << 7 + game_tables.PATHS.index("earth"), 1 << 7 + game_tables.PATHS.index("fire")
-    smith = SimpleNamespace(levels=Counter(earth=2), magic=[(earth | fire, 100), (earth | fire, 10)])
-    assert army_spells.chance(smith, {"earth": 2}) == pytest.approx(1)
-    assert army_spells.chance(smith, {"earth": 3}) == pytest.approx(1 - 0.5 * 0.95)
-    assert army_spells.chance(smith, {"earth": 4}) == pytest.approx(0.5 * 0.05)
-
-
-def test_a_mage_from_another_land_meets_the_army_where_it_attacks_but_not_where_it_stays(month, monkeypatch):
-    m, (c,) = month([ELEMENTAL], {1: {"earth": 5}})
+def test_a_mage_from_another_land_meets_the_army_where_it_attacks_but_not_where_it_stays(month):
+    m, (c,) = month({1: {}})
     c.unit.province = 2
-    monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3]))
     assert [x.number for x in battle_mages.along(m, ARMY, 3)] == [99, 1]
     assert battle_mages.along(m, ARMY, 1) == ARMY
     assert battle_mages.along(m, ARMY, 4) == ARMY

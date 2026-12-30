@@ -22,7 +22,7 @@ Team = Iterable[Commander]
 Paths = dict[int, tuple[int, int]]
 
 
-DIVING = Part("diving", "whether armies go under water of whom all can breathe there")
+DIVING = Part("diving", "whether armies go under water of whom all can breathe there", usual="who can")
 
 
 @DIVING.version("never")

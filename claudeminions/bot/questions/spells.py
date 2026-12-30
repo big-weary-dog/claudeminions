@@ -22,6 +22,11 @@ def unforged(view) -> list:
     return [i for i in game_tables.items() if i.level > f.research["Construction"] and _able(levels, i.needs)]
 
 
+def for_battle(view, who) -> list:
+    """Those of them that are cast in battle."""
+    return [s for s in castable(view, who) if s.needs and not s.ritual]
+
+
 def castable(view, who) -> list:
     """The spells of the schools that this mage can cast with what we know now."""
     levels, known = view.orders.levels(who), view.orders.research
