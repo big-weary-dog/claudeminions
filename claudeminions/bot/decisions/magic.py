@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import fighting_god, options, situation
+from ..questions import fighting_god, mage_value, magic_sites, options, situation
 from . import arming, research, search_sites
 from .month import Month
 from .swappable_parts import Part
@@ -29,6 +29,22 @@ def scholars_item(m: Month, c: Commander) -> bool:
     return False
 
 
+DISTANT_SEARCH = Part("distant_search", "for which paths mages look for magic sites from afar, by a ritual", usual="worth it")
+
+
+@DISTANT_SEARCH.version("all")
+def all_paths(m: Month, c: Commander, spell: game_tables.Spell, land: int) -> bool:
+    """Every path in every land, once."""
+    return True
+
+
+@DISTANT_SEARCH.version("worth it")
+def worth_it(m: Month, c: Commander, spell: game_tables.Spell, land: int) -> bool:
+    """Only if the gems he may find are worth more than the month of study and the gems it takes. A path whose gems lie unused is not."""
+    path = next(iter(spell.needs))
+    return search_sites.worth(m, land, {path: magic_sites.DEEPEST}) > mage_value.research(game_tables.kind(c.unit.kind)) + spell.gems * search_sites.price(m, path)
+
+
 def look_from_afar(m: Month, c: Commander) -> bool:
     """Cast a ritual that finds magic sites, once for each path and province."""
     f, v, seen = m.f, m.view, m.memory.setdefault("divined", [])
@@ -41,7 +57,7 @@ def look_from_afar(m: Month, c: Commander) -> bool:
             continue
         way = v.paths(c.unit.province)
         for n in sorted((n for n in v.mine if way.get(n, (99,))[0] <= s.reach and f"{path} {n}" not in seen), key=lambda n: way[n][0]):
-            if m.do({"do": "cast", "who": c.number, "spell": s.number, "to": n}, quiet=True):
+            if DISTANT_SEARCH(m, c, s, n) and m.do({"do": "cast", "who": c.number, "spell": s.number, "to": n}, quiet=True):
                 seen.append(f"{path} {n}")
                 return True
             break

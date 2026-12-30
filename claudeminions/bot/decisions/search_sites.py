@@ -50,8 +50,12 @@ def sent_out(m: Month, c: Commander) -> None:
 def worth(m: Month, land: int, levels: dict[str, int]) -> float:
     """A search of this land by somebody with these *levels*, in research."""
     seen, divined = m.memory.get("looked", {}).get(str(land), {}), m.memory.get("divined", ())
-    return HELD * GEM * sum(magic_sites.gems(p, seen.get(p, 0), n) * PLENTY / (PLENTY + m.f.gems.get(p, 0))
-                            for p, n in levels.items() if f"{p} {land}" not in divined)
+    return HELD * sum(magic_sites.gems(p, seen.get(p, 0), n) * price(m, p) for p, n in levels.items() if f"{p} {land}" not in divined)
+
+
+def price(m: Month, path: str) -> float:
+    """What another gem of this path is worth to us, in research."""
+    return GEM * PLENTY / (PLENTY + m.f.gems.get(path, 0))
 
 
 def plan(m: Month) -> dict[int, tuple[int, int]]:
