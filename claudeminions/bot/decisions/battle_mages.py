@@ -1,14 +1,15 @@
 """Which mages go to war, with which army, with how many gems, and what they cast there.
 
-The version decides at the beginning of the month who is a battle mage (`m.casters`) and which spell we work for (`m.war_spell`). Research and
-hiring look at the spell, and army_moves.staffed asks `along` who goes with an army.
+The version decides at the beginning of the month who can be a battle mage (`m.casters`) and which spell we work for (`m.war_spell`). Research
+and hiring look at the spell, army_moves.staffed asks `along` who goes with an army, and `follow` sends others after the armies once these have
+their orders.
 """
 from __future__ import annotations
 
 from collections import Counter
 
 from ...battles import matchups
-from ...dominions import game_tables
+from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import army_spells, commander_skills, situation, unit_strength
 from .march_range import Range
@@ -38,32 +39,42 @@ def none(m: Month) -> None:
 
 @BATTLE_MAGES.version("casters")
 def casters(m: Month) -> None:
-    """Two for each big army near enough, who can cast one of the spells that win battles. They take gems for a few fights and walk to it.
-    Before `BEGINS` all is as in "beside"."""
+    """Whoever can cast one of the spells that win battles takes gems for a few fights. Two go with each big army, from wherever they get to its
+    goal in the same month; the armies that lack them are followed. Before `BEGINS` all is as in "beside"."""
     if m.f.turn < BEGINS:
         return
-    m.casters = {}
     m.war_spell = aim(m)
     f, v = m.f, m.view
-    able = {c.number: c for c in situation.present(v) if c.number not in m.moved and not f.army(c) and c.name != v.gods.get(f.nation)
-            and v.near(c.unit.province) and army_spells.castable(v, c)}
-    go, ways, places = Range(m), [], Counter()
-    for c in able.values():
+    m.casters = {c.number: c for c in situation.present(v) if c.number not in m.moved and not f.army(c) and c.name != v.gods.get(f.nation)
+                 and v.near(c.unit.province) and army_spells.castable(v, c)}
+    for c in m.casters.values():
         supply(m, c)
+
+
+def follow(m: Month) -> None:
+    """After the armies have their orders: mages walk to where a big army without two of them will be. Who has used up his gems fetches new ones."""
+    f, v, go, ways, places = m.f, m.view, Range(m), [], Counter()
+    able = {n: c for n, c in (m.casters or {}).items() if n not in m.moved}
+    if not able:
+        return
+    heading = {c.number: c.target if c.order == order_codes.MOVE else c.unit.province for c in f.commanders}
+    for c in m.casters.values():
+        places[heading[c.number]] += c.number in m.moved
     for team in big_armies(m):
-        goal, might = team[0].unit.province, unit_strength.army(v, team)
+        ahead = heading[team[0].number]
+        goal, might = ahead if ahead in v.mine else team[0].unit.province, unit_strength.army(v, team)
         for c in able.values():
             here = c.unit.province
             months = 0 if here == goal else go.paths(goal, [c]).get(here, (99, 0))[0]
             if months <= FAR and (spells := ready(m, c, team)):
-                ways.append((-might * army_spells.SPELLS[spells[0].name].points / (1 + months) ** 2, c.number, goal))
-    for _, who, goal in sorted(ways):                   # a near army comes before a big one: it marches on before he is there
-        if who in able and places[goal] < EACH:
-            places[goal] += 1
-            c = m.casters[who] = able.pop(who)
+                ways.append((-might * army_spells.SPELLS[spells[0].name].points / (1 + months) ** 2, c.number, goal, ahead))
+    for _, who, goal, ahead in sorted(ways):            # a near army comes before a big one: it marches on before he is there
+        if who in able and places[ahead] < EACH:
+            places[ahead] += 1
+            c = able.pop(who)
             if c.unit.province != goal:
                 m.all([c], "move", to=go.paths(goal, [c])[c.unit.province][1])
-    for c in able.values():                             # whoever has used up his gems fetches new ones
+    for c in able.values():
         if c.unit.province in v.mine and not v.reports[c.unit.province].lab and not any(affordable(m, c, s) for s in army_spells.castable(v, c)):
             labs = [way[c.unit.province] for n in v.mine if v.reports[n].lab and c.unit.province in (way := go.paths(n, [c]))]
             if labs:
@@ -114,12 +125,13 @@ def ready(m: Month, c: Commander, team: list[Commander]) -> list[game_tables.Spe
 
 
 def along(m: Month, team: list[Commander], to: int) -> list[Commander]:
-    """The team with the battle mages who stand beside it and get *to* there too, each with a script. A spell for the whole army is cast by one."""
-    here, taken, out = {c.unit.province for c in team}, set(), []
+    """The team with the battle mages who get *to* there in the same month, each with a script. A spell for the whole army is cast by one.
+    An army that stays, before a fort, has only those who are there."""
+    stays, taken, out = all(c.unit.province == to for c in team), set(), []
     if sum(len(situation.led(m.view, c)) for c in team) < BIG:
         return team
     for c in m.casters.values():
-        if len(out) == EACH or c.number in m.moved or c.unit.province not in here or to not in here and to not in Range(m).near([c]):
+        if len(out) == EACH or c.number in m.moved or c in team or c.unit.province != to and (stays or to not in Range(m).near([c])):
             continue
         for s in ready(m, c, team):
             if s.name in taken:

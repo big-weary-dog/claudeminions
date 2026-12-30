@@ -60,3 +60,12 @@ def test_a_lucky_pick_makes_a_caster():
     assert army_spells.chance(smith, {"earth": 2}) == pytest.approx(1)
     assert army_spells.chance(smith, {"earth": 3}) == pytest.approx(1 - 0.5 * 0.95)
     assert army_spells.chance(smith, {"earth": 4}) == pytest.approx(0.5 * 0.05)
+
+
+def test_a_mage_from_another_land_meets_the_army_where_it_attacks_but_not_where_it_stays(month, monkeypatch):
+    m, (c,) = month([ELEMENTAL], {1: {"earth": 5}})
+    c.unit.province = 2
+    monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3]))
+    assert [x.number for x in battle_mages.along(m, ARMY, 3)] == [99, 1]
+    assert battle_mages.along(m, ARMY, 1) == ARMY
+    assert battle_mages.along(m, ARMY, 4) == ARMY

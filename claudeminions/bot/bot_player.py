@@ -55,6 +55,7 @@ class Bot:
         magic.MAGIC(m)
         spying.SPYING(m)
         choose_attacks.war(m)
+        battle_mages.follow(m)
         if not asks:
             prophets_and_thrones.first(m)
             m.mark("faith")
