@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from ...dominions import game_tables, order_codes
 from ...dominions.fort_types import price as fort_price
-from ..questions import buildings, recruitable_units
+from ..questions import buildings, mage_value, recruitable_units
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -33,6 +33,24 @@ def every_fort(m: Month) -> bool:
 def trained(view, n: int) -> dict[int, int]:
     """The mages on offer in a fort: {type: gold}."""
     return {k: gold for k, gold in recruitable_units.hiring(view, n)["commanders"].items() if game_tables.kind(k).mage}
+
+
+def news(view, kind: game_tables.Kind, best: dict[str, int]) -> int:
+    """The levels by which this mage goes beyond the *best* of ours, over all paths: each opens spells that nobody of ours can cast."""
+    return sum(max(0, n - best.get(p, 0)) for p, n in mage_value.likely(kind).items() if p != "holy")
+
+
+def strangers(m: Month) -> int | None:
+    """Land whose own mages would bring the most new magic, if a laboratory stood there, or None."""
+    v, best = m.view, mage_value.reach(m.view)
+    gain = {}
+    for n in v.mine:
+        now = v.reports[n]
+        if not now.lab and not now.fort and not now.building and now.fort_holder == m.f.nation:
+            then = copy(v)
+            then.reports = {**v.reports, n: replace(now, lab=True)}
+            gain[n] = max((news(v, game_tables.kind(k), best) for k in trained(then, n)), default=0)
+    return max((n for n in gain if gain[n]), key=lambda n: (gain[n], -n), default=None)
 
 
 def month_of_mages(view) -> int:

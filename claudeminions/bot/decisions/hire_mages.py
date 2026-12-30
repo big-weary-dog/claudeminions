@@ -1,31 +1,47 @@
 """Which priest and which mage a fort or laboratory should get."""
 from __future__ import annotations
 
+from collections import Counter
+
 from ...dominions import game_tables
-from ..questions import buildings, commander_skills, land_production, mage_value, recruitable_units
+from ..questions import buildings, commander_skills, land_production, mage_value, recruitable_units, situation
 from . import battle_mages
-from .many_mages import MAGES
+from .many_mages import MAGES, news
 from .month import Month
 
 SMITHS_UNTIL = 9                # until this month a mage who adds resources comes first: they come every month, so the early ones pay in the first year
 BUILDERS = 3                    # priests at most who go around and build temples
 SMITH_ADDS = 8                  # resources a month from which that holds
 
+NEW_LEVEL = 5                   # research a month that a level nobody of ours has is worth
 
-def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) -> tuple[int, int] | None:
-    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price."""
+
+def magic_of_ours(m: Month) -> dict[str, int]:
+    """The highest level of our mages in each path, with those who wait to be trained."""
+    best: Counter = Counter()
+    for levels in [*(m.f.levels(c) for c in situation.present(m.view)),
+                   *(mage_value.likely(game_tables.kind(k)) for n in m.view.mine for k, _ in m.f.provinces[n].commanders if game_tables.kind(k).mage)]:
+        for p, n in levels.items():
+            best[p] = max(best[p], n)
+    return dict(best)
+
+
+def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None, best: dict[str, int] | None = None) -> tuple[int, int] | None:
+    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price.
+    With the *best* levels of our mages, whoever goes beyond them is worth more: he opens spells that nobody of ours can cast."""
     can = [(game_tables.kind(k), price) for k, price in recruitable_units.hiring(view, province)["commanders"].items() if price <= purse]
     dear = 0.045 if purse < 500 else 0.025 if purse < 1000 else 0.012
 
     def value(x):
         k, price = x
         paths = sum(1.5 for p, n in (wanted or {}).items() if k.levels.get(p, 0) >= n)
+        paths += 0 if best is None else NEW_LEVEL * news(view, k, best)
         return (mage_value.research(k) + paths) / (1.6 if k.slow else 1) - dear * price
     adds = {k.number: land_production.smith(view, province, k) for k, _ in can if k.mage} if view.reports[province].fort else {}
     if view.orders.turn <= SMITHS_UNTIL and max(adds.values(), default=0) >= SMITH_ADDS:
         return max(((k.number, price) for k, price in can if k.mage), key=lambda x: (adds[x[0]], -x[1]))
-    best = max((x for x in can if x[0].mage), key=value, default=None)
-    return (best[0].number, best[1]) if best else None
+    who = max((x for x in can if x[0].mage), key=value, default=None)
+    return (who[0].number, who[1]) if who else None
 
 
 def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
@@ -40,5 +56,5 @@ def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] |
     elif f.turn >= m.dials.mage_month and (all_out or commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts):
         goal = m.memory.get("goal") or [""]
         needs = next((s.needs for s in game_tables.spells() if s.name == goal[0]), {})
-        wants.append(mage(v, n, f.gold, needs))
+        wants.append(mage(v, n, f.gold, needs, magic_of_ours(m) if all_out else None))
     return wants

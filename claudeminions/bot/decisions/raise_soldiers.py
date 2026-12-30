@@ -10,11 +10,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ...dominions import game_tables
+from ...dominions.order_file import Commander
 from ..questions import army_future, commander_skills, recruitable_units, situation
 from ..questions.land_production import beside, in_time, late, left, means, places
 from . import assign_leaders
 from .budget import allowance
 from .choose_soldiers import MOST_A_MONTH, Offer, useful
+from .many_mages import MAGES
+from .march_range import Range
 from .month import Month
 
 RESTLESS = 30               # unrest from which nobody is raised in a land without a fort
@@ -92,9 +95,24 @@ def share_out(lands: list[Land], purse: float) -> list[Lot]:
     return lots
 
 
+def without_work(m: Month) -> list[Commander]:
+    """Captains on our land who lead nobody."""
+    f = m.f
+    return [c for c in f.commanders if c.unit.province in m.view.mine and not f.army(c) and c.number not in m.on_site and c.number != m.memory.get("mason")
+            and not game_tables.kind(c.unit.kind).mage and game_tables.kind(c.unit.kind).leads >= commander_skills.CAPTAIN and c.name != m.view.gods.get(f.nation)]
+
+
+def nearest(m: Month, idle: list[Commander], land: int) -> Commander | None:
+    """Who of them can be in this *land* soonest, if within `assign_leaders.NEAR` months from where he is this month."""
+    go = Range(m)
+    months = {c.number: go.paths(land, [c]).get(c.unit.province, (99,))[0] for c in idle}
+    return min((c for c in idle if months[c.number] <= assign_leaders.NEAR), key=lambda c: (months[c.number], c.number), default=None)
+
+
 def able(m: Month) -> list[Land]:
     """The lands that can raise soldiers this month. What they are worth is not in it yet."""
     v, out = m.view, []
+    idle = without_work(m) if MAGES(m) else []
     for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
         now = v.reports[n]
         if now.fort_holder != m.f.nation or not now.fort and (now.unrest or 0) >= RESTLESS:
@@ -110,7 +128,10 @@ def able(m: Month) -> list[Land]:
             land.room = (sum(k.leads for k in heads if k.leads >= commander_skills.CAPTAIN)
                          + sum(max(0, assign_leaders.room(c) - len(situation.led(v, c))) for c in commander_skills.staying(v, n, m.on_site)))
             land.waiting, land.fewest = len(situation.idle_troops(v, n)) + len(queue.troops), m.dials.locals_lot
-            if places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
+            if land.room <= land.waiting and (near := nearest(m, idle, n)):
+                idle.remove(near)                       # he is sent for them next month: see `assign_leaders.walk`
+                land.room += assign_leaders.room(near)
+            elif places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
                 land.captain, land.after = (*lead, game_tables.kind(lead[0]).leads), Offer.of(prices, beside(have, lead[0]), nothing)
         out.append(land)
     return out

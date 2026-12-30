@@ -26,7 +26,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `build` | forts, laboratories, builders, savings. The first new fort stands [by a date](findings.md#the-first-new-fort-has-a-date), `first_fort` | **`circles`** |
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
-| `mage_hiring` | how many mages we hire, and what is built for them | **`ceiling`**: so many by the month and the number of forts. `every fort`: from the second year on one from each fort a month, temples and forts for more, and soldiers from what is left |
+| `mage_hiring` | how many mages we hire, and what is built for them | **`ceiling`**: so many by the month and the number of forts. `every fort`: from the second year on one from each fort a month, temples and forts for more, laboratories where foreign mages know magic that ours do not, no new captain while an idle one is near, and soldiers from what is left |
 | `battle_mages` | which mages go with the armies, their gems and what they cast | **`beside`**: whoever stands beside an army and knows something useful, without gems or script. `casters`: two for each big army, researched and hired for, with gems and a script. `none` |
 | `spying` | how many scouts, where they go, which rivals' forts we remember | **`next door`**: a few who wander. `far`: enough to see every land behind the border once a year. `none` |
 | `errands` | scouts, priests, leaders left behind | **`household`** |

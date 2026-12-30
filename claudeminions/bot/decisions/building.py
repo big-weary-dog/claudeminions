@@ -11,7 +11,7 @@ from ..questions import buildings, land_production, mage_value, recruitable_unit
 from ..questions.buildings import fort_sites, forts, unfinished
 from .budget import hold, to_keep
 from .march_range import Range
-from .many_mages import MAGES, another_fort, temples
+from .many_mages import MAGES, another_fort, strangers, temples
 from .month import Month
 from .swappable_parts import Part
 
@@ -148,8 +148,10 @@ def next_lab(m: Month) -> int | None:
         if not v.reports[site].fort and (m.due or f.turn <= YEAR or extra > f.turn // 7 or f.gold < cost + 150
                                          or len(forts(v)) < 2 and f.gold < fort_price(f.nation) + cost):
             continue                                    # the second fort comes before shamans
+        if MAGES(m) and not v.reports[site].fort:
+            continue
         return site
-    return None
+    return strangers(m) if MAGES(m) else None
 
 
 def training_place(view, n: int) -> bool:

@@ -81,7 +81,7 @@ def month(monkeypatch, unrest, forts=(), gold=1000, saving=0, captains=None):
     monkeypatch.setattr(raise_soldiers.recruitable_units, "hiring", lambda *_: {"troops": {SPEAR: 10}, "commanders": captains or {}})
     monkeypatch.setattr(raise_soldiers.commander_skills, "staying", lambda *_: [])
     monkeypatch.setattr(raise_soldiers.situation, "idle_troops", lambda *_: [])
-    return SimpleNamespace(view=view, f=orders, saving=saving, dials=STEWARD.dials, on_site=set())
+    return SimpleNamespace(view=view, temper=STEWARD, f=orders, saving=saving, dials=STEWARD.dials, on_site=set())
 
 
 def test_a_restless_fort_still_raises_soldiers_and_a_restless_village_does_not(monkeypatch):
