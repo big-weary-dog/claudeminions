@@ -36,6 +36,7 @@ class Month:
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
+        self.short: dict[int, Counter] = {}                             # sieges with too few soldiers for the storm: land -> who is there, from sieges.py
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
         self.due = 0                                                    # the part of it that is for a building with a date: soldiers wait for that

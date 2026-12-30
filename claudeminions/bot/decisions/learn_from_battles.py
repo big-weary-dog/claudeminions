@@ -1,6 +1,8 @@
 """What a month's battles teach: who stands where, how strong those are who beat us, who came for us, and what there is to write about."""
 from __future__ import annotations
 
+from collections import Counter
+
 from ..questions import garrisons, unit_strength
 from .temperament import Temper
 
@@ -20,6 +22,11 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
             beaten(memory, me, b, theirs)
         if b.winner != me and temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
             memory["foes"].append(foe)                      # they came to us
+        inside = memory.setdefault("inside", {})
+        inside.pop(str(b.province), None)
+        if foe > 4 and b.attacker == me and b.winner != me and b.certain:
+            gone = {n for r in b.rounds for _, n, *_ in r.deaths}           # of a rival who beat us off, we know who is left
+            inside[str(b.province)] = dict(Counter(str(u.kind) for u in b.units if u.owner == foe and u.number not in gone))
         if foe > 4:
             fought.append([foe, b.winner == me])
 

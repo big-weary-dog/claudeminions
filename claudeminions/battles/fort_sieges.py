@@ -2,6 +2,7 @@
 
     months_to_breach(1, {67: 80}, {62: 10})             # 4: 80 men before a palisade with 10 inside
     gold_to_storm(3, {67: 80}, {62: 60})                # what such an army has to be worth to win four storms of five
+    chance_to_storm(3, {67: 80}, {62: 60})              # and how likely this one wins
 
 The numbers and where they come from: docs/bot/findings.md, "Storming a fort".
 """
@@ -43,12 +44,19 @@ def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] 
     guards = min(fort_types.kind(fort).guards, GUARDS[-1])
     step = max(i for i, g in enumerate(GUARDS[:-1]) if g <= guards)
     fort_gold = WORTH[step] + (WORTH[step + 1] - WORTH[step]) * (guards - GUARDS[step]) / (GUARDS[step + 1] - GUARDS[step])
-    against = fort_gold + _worth(inside, THEIRS)
-    gold = _worth(ours)
-    if not gold:
+    against = fort_gold + gold(inside, THEIRS)
+    if not (spent := gold(ours)):
         raise ValueError("Nobody to storm with.")
-    return against * (chance / (1 - chance)) ** (1 / STEEP) * gold / (_worth(ours, OURS) * sum(n > 0 for n in ours.values()) ** MIXED)
+    return against * (chance / (1 - chance)) ** (1 / STEEP) * spent / (gold(ours, OURS) * sum(n > 0 for n in ours.values()) ** MIXED)
 
 
-def _worth(men: Mapping[int, int], counts: Mapping[str, float] | None = None) -> float:
+def chance_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}) -> float:
+    """How likely this army takes a breached fort: `gold_to_storm` the other way round."""
+    if not gold(ours):
+        return 0.0
+    return 1 / (1 + (gold_to_storm(fort, ours, inside, 0.5) / gold(ours)) ** STEEP)
+
+
+def gold(men: Mapping[int, int], counts: Mapping[str, float] | None = None) -> float:
+    """What these soldiers cost, each sort weighed by *counts*."""
     return sum(n * game_tables.gold(k) * (counts[unit_roles.role(k)] if counts else 1) for k, n in men.items())

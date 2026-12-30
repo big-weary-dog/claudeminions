@@ -1,7 +1,7 @@
 import pytest
 
 from claudeminions.battles import fort_sieges
-from claudeminions.battles.fort_sieges import gold_to_storm, months_to_breach
+from claudeminions.battles.fort_sieges import chance_to_storm, gold, gold_to_storm, months_to_breach
 
 HEAVY, LIGHT, ARCHER = 67, 62, 50
 
@@ -30,3 +30,10 @@ def test_an_army_of_many_types_needs_more_gold():
 def test_nobody_storms_nothing():
     with pytest.raises(ValueError, match="Nobody"):
         gold_to_storm(1, {})
+
+
+def test_the_chance_of_a_storm_is_what_the_gold_says():
+    ours = {HEAVY: 80}
+    need = gold_to_storm(3, ours, {LIGHT: 30}, chance=0.8) / gold(ours)
+    assert chance_to_storm(3, {HEAVY: round(80 * need)}, {LIGHT: 30}) == pytest.approx(0.8, abs=0.01)
+    assert chance_to_storm(1, {}) == 0

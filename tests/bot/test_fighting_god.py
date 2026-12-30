@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, choose_attacks, god_life, idle_commanders, land_worth, magic, win_chances
+from claudeminions.bot.decisions import army_moves, choose_attacks, god_life, idle_commanders, land_worth, magic, sieges, win_chances
+from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
 from claudeminions.dominions import game_tables, pretender
 
@@ -170,13 +171,13 @@ def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):
 def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch):
     view, god, _ = realm
     asked = []
-    monkeypatch.setattr(choose_attacks, "besiege", lambda m, team: asked.append(team) or True)
+    monkeypatch.setattr(sieges, "SIEGE", lambda m, team: asked.append(team) or True)
     monkeypatch.setattr(choose_attacks.commander_skills, "armies", lambda view, least: [])
     monkeypatch.setattr(choose_attacks.army_moves, "errand", lambda m: None)
     monkeypatch.setattr(choose_attacks.army_moves, "WATCH", lambda m: None)
     monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
     with pytest.raises(KeyError):
-        choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None))
+        choose_attacks.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None, short={}, temper=STEWARD))
     assert asked == [[god]]
 
 
@@ -191,10 +192,10 @@ def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_i
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: 2000)
     monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
     monkeypatch.setattr(choose_attacks.recruiting, "next_month", lambda m: {})
-    monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
+    monkeypatch.setattr(sieges, "hopeless", lambda m, land: False)
     view.orders.besieges = lambda land: siege
     view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""
-    m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None)
+    m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None, short={}, temper=STEWARD)
     m.all = lambda team, order: (asked.append(order), m.moved.update(c.number for c in team))
     with pytest.raises(KeyError if siege else ZeroDivisionError):               # free for the plan only if there is no siege
         choose_attacks.war(m)

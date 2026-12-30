@@ -13,17 +13,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
-from ...battles import fort_sieges
-from ...dominions import game_tables, order_codes
+from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, battle_mages, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, win_chances
+from . import army_moves, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
 
 SURE = 0.7                      # chance to win of an attack that we call likely
-UNHARMED = "is unharmed, we need more men to breach it"      # what the game tells us in every month in which our siege does nothing to the walls
 WIDTH = 100                     # how many half-made plans are kept while looking for the best
 
 
@@ -186,28 +184,6 @@ def best(options: list[Play]) -> list[Play]:
     return list(max(plans, key=lambda x: x[0])[1])
 
 
-def hopeless(m: Month, land: int) -> bool:
-    """Whether all our men there will never breach the fort: too weak even for its own men, or the game says that they did nothing to the walls."""
-    if any(n.province == land and UNHARMED in n.text for n in m.view.news):
-        return True
-    ours = Counter(u.kind for u in m.f.units.values() if u.province == land and u.owner == m.f.nation)
-    return fort_sieges.months_to_breach(m.f.facts(land)["fort"], ours) is None
-
-
-def besiege(m: Month, team: list[Commander]) -> bool:
-    """Whoever stands before the walls of an enemy fort goes on with that, unless they can never breach them."""
-    for c in team:
-        army_moves.arrange(m, c, men=any(m.f.army(x) for x in team))
-    land = team[0].unit.province
-    if not m.f.besieges(land):
-        return False
-    breached = not m.f.why_not(team[0], order_codes.STORM)
-    if not breached and hopeless(m, land):
-        return False
-    m.all(battle_mages.along(m, team, land) if m.casters else team, "storm" if breached and (unit_strength.army(m.view, team) > 1500 or m.chance(0.4)) else "defend")
-    return True
-
-
 def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
     """The parties that these teams make, and next month's recruits of each land."""
     out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
@@ -252,9 +228,10 @@ def war(m: Month) -> None:
     m.mark("guard")
     god = fighting_god.awake(v)
     with_him = lambda t: [*t, god] if god and god not in t and god.number not in m.moved and god.unit.province == t[0].unit.province else t       # noqa: E731
-    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, with_him(t))]
-    if god and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
+    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not sieges.SIEGE(m, with_him(t))]
+    if god and god.number not in m.moved and not any(god in t for t in teams) and not sieges.SIEGE(m, [god]):
         teams.append([god])
+    teams = sieges.reinforce(m, teams)
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)
     parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)

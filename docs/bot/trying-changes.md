@@ -14,6 +14,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `merge` | which small armies go over to the captain beside them | **`weighed`**: plans the whole month again for each merger. `none` |
 | `split` | whether flyers leave behind the soldiers who walk | **`weighed`**, in the same way. `none` |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
+| `siege` | what an army before a rival's fort does | **`at once`**: storms when the walls are breached. `by odds`: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
 | `recruiting` | what all the gold buys, except buildings; the first new fort too, if the gold for it is left over | **`rules`**: land by land |

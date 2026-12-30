@@ -80,6 +80,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/win_chances.py` | Which forecast to go by |
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
+| `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
 | `decisions/look_ahead.py` | The same, looking months further |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
