@@ -1,0 +1,73 @@
+"""Can the bot win a whole game against the game's own computer players?
+
+    row = play(Path("out/mapnuke/nuke_a"), 60, 1, {"only_provoked": False}, level="normal", months=100, keep=Path("out/wars/a.zip"))
+    row["result"]                   # "won", "lost", or "open" when the months ran out
+
+One seat is ours, the game's players have the others, and whoever is left alone wins. The score graphs are on, for counting only: the bot does not
+read them. *settings* swaps parts of the bot or changes its numbers (docs/bot/trying-changes.md), so that each part can be tried with and without.
+"""
+from __future__ import annotations
+
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+from ..bot.bot_player import Bot
+from ..bot.decisions.temperament import STEWARD, tuned
+from ..dominions import game_tables
+from ..dominions.hosted_game import Match
+
+RIVAL = 4                       # nations up to this number are independents
+
+
+def play(world: Path, nation: int, seed: int, settings: dict, level: str = "normal", months: int = 100, god: str = "awake", keep: Path | None = None) -> dict:
+    """*keep* is a file for the turn of every month, to look into the game afterwards."""
+    began, rows, result = time.time(), [], "open"
+    with tempfile.TemporaryDirectory(prefix="war_", ignore_cleanup_errors=True) as place:
+        match = Match.create(Path(place) / "game", world, [nation], level=level, scores=True, seed=seed, god=god)
+        match.dice = f"{world.name} {seed}"
+        bot, rivals = Bot(tuned(STEWARD, settings), seed + nation, {}), match.about["rivals"]
+        pack = zipfile.ZipFile(keep, "w", zipfile.ZIP_DEFLATED) if keep else None
+        for month in range(1, months + 1):
+            view, why = match.look(nation, month)
+            if view is None:
+                result = why or "lost"
+                break
+            if pack:
+                pack.writestr(f"{month}.trn", match.turn_file(nation).read_bytes())
+            rows.append(_row(view, rivals))
+            if month > 2 and not any(rows[-1]["rivals"].values()):
+                result = "won"
+                break
+            start = time.time()
+            bot.turn(view)
+            rows[-1]["thought"] = round(time.time() - start, 1)
+            match.save(view)
+            done = match.host(replays=False)
+            bot.learn(nation, done.battles)
+            rows[-1] |= {"hosted": done.seconds, "fights": [_fight(b, nation) for b in done.battles]}
+            if done.ended:
+                result = "won" if not any(rows[-1]["rivals"].values()) else f"month {month}: {done.ended}"
+                break
+        if pack:
+            pack.close()
+    return {"map": world.name, "nation": nation, "seed": seed, "level": level, "settings": settings, "god": god, "foes": rivals, "result": result,
+            "rows": rows, "seconds": round(time.time() - began)}
+
+
+def _row(view, rivals: list[int]) -> dict:
+    """How we stand, and how many lands everybody had last month."""
+    f = view.orders
+    last = {n: rows[-1] for n, rows in view.scores.items() if rows}
+    return {"month": f.turn, "lands": len(view.mine), "rivals": {str(n): last[n].provinces if n in last and len(view.scores[n]) == len(view.scores.get(f.nation, ())) else 0 for n in rivals},
+            "armies": {str(n): s.army for n, s in last.items()}, "incomes": {str(n): s.income for n, s in last.items()}, "studied": {str(n): s.research for n, s in last.items()},
+            "gold": f.gold, "gems": sum(f.gems.values()), "soldiers": sum(len(f.army(c)) for c in f.commanders),
+            "mages": sum(game_tables.kind(c.unit.kind).mage for c in f.commanders), "forts": sum(bool(view.reports[n].fort) for n in view.mine),
+            "home": view.home in view.mine, "research": dict(f.research)}
+
+
+def _fight(b, me: int) -> dict:
+    foe = b.defender if b.attacker == me else b.attacker
+    return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me,
+            "we": b.full_health["attacker" if b.attacker == me else "defender"], "they": b.full_health["defender" if b.attacker == me else "attacker"]}

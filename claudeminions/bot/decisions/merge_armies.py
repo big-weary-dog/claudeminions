@@ -10,6 +10,7 @@ from ...dominions.order_file import Commander
 from ..questions import commander_skills, situation
 from . import building, choose_attacks, idle_commanders, magic, recruiting
 from .month import Month
+from .swappable_parts import Part
 
 REMNANT = 320                   # gold of soldiers: whoever leads less may give them away
 SAME = 1                        # gold: a month that is worth so much less is worth the same
@@ -78,6 +79,10 @@ def month_worth(m: Month, change: Callable[[Month], None]) -> float:
         kind := game_tables.kind(k)).leads >= commander_skills.CAPTAIN and not kind.mage)
 
 
+MERGE = Part("merge", "which small armies go over to the captain beside them")
+
+
+@MERGE.version("weighed")
 def merge(m: Month) -> None:
     """All pairs merge if the month is worth no less for it, or else those of them, one after the other, for which that holds."""
     some = pairs(m)
@@ -91,3 +96,9 @@ def merge(m: Month) -> None:
                 keep, usual = keep + [pair], max(usual, worth)
         some = keep
     carry_out(m, some)
+
+
+@MERGE.version("none")
+def apart(m: Month) -> None:
+    """Everybody keeps his own. The others plan the whole month again for each merger, which costs most of the thinking."""
+    carry_out(m, [])

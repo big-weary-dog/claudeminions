@@ -126,6 +126,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | Module | Answers |
 |---|---|
 | `bot_lab/measured_game.py` | One measured game with the bot in every seat |
+| `bot_lab/against_computer.py` | Can the bot win a whole game against the game's own computer players? |
 | `bot_lab/replay_decision.py` | What did one decision really bring? |
 | `bot_lab/tuning.py` | Which settings help, from many noisy games? |
 | `bot_lab/soldier_trace.py` | Why did each soldier do what it did? |

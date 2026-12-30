@@ -11,6 +11,7 @@ from ...dominions.order_file import Commander
 from ..questions import situation, travel
 from . import merge_armies
 from .month import Month
+from .swappable_parts import Part
 
 GAIN = 1                        # gold: a split has to bring more than this
 
@@ -57,6 +58,10 @@ def carry_out(m: Month, some: list[Split]) -> None:
         m.do(*orders, quiet=True)
 
 
+SPLIT = Part("split", "whether flyers leave behind the soldiers who walk")
+
+
+@SPLIT.version("weighed")
 def split(m: Month) -> None:
     """One army after the other is parted if the month is worth more for it."""
     options = splits(m)
@@ -68,3 +73,8 @@ def split(m: Month) -> None:
             keep, best = [*keep, s], worth
     m.splits = keep
     carry_out(m, keep)
+
+
+@SPLIT.version("none")
+def together(m: Month) -> None:
+    """Whoever leads flyers and walkers goes on leading both."""
