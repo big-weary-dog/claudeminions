@@ -16,7 +16,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `siege` | what an army before a rival's fort does | **`by odds`**: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one. `at once`: storms when the walls are breached |
 | `summoned` | who leads undead, demons and magic beings | `nobody`. **`gifted`**: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
-| `diving` | whether armies go under water | **`never`**. `who can`: those of whom all can breathe there |
+| `diving` | whether armies go under water | `never`. **`who can`**: those of whom all can breathe there |
 | `rings` | whether mages get rings to lead soldiers under water | **`none`**. `divers`: while others hold sea beside our land |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
 | `feeding` | whether armies without a task spread over lands that [can feed them](findings.md#hunger) | **`spread`**. `crowd`: all go where they would, fed or not |
