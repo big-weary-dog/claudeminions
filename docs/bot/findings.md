@@ -1216,7 +1216,7 @@ Five games against five normal computer players, maps without water, played twic
 
 ## Mages in the open
 
-936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold. `battles/army_spells.py` answers with these numbers.
+936 battles without a fort (`StormStage.field`), one side with mages who cost it nothing. Half of the time they attack, half defend; half against the same soldiers, half against armies of the computer players for the same gold.
 
 **What a spell is worth**, in percent of the army's own gold in soldiers, by the number of mages who cast it. In brackets the 95% margin:
 
@@ -1260,6 +1260,21 @@ Five games against five normal computer players, maps without water, played twic
 
 **Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale, for the province is theirs. With captains who give the attackers that point, each side won 10 of 20.
 
+## Mages of our own with an army
+
+600 staged battles with the soldiers, mages, magic and research that five of our games (Pangaea, Abysia, Man, Machaka, Marignon) really had in month 50. 2,000 gold in soldiers met 1.2 times what an even fight takes: heavy foot with crossbows, knights, giants or undead. Each mage stood at x -7 with three gems of each of his paths.
+
+| Mages | Won, spells of their own choice | Won, told by `battles/spell_worth.py` what is best against this enemy |
+| --- | --- | --- |
+| none | 32 of 120 | |
+| 8 | 92 | 94 |
+| 20 | 112 | 109 |
+
+- **So many mages go with each army** (`decisions/battle_mages.py`). Few of them die: of 20 left to themselves 3 or 4, most of these for the reason below.
+- **Telling them what to cast is no better than their own choice** (with fatigue counted right: +175 ± 82 gold for 8, -30 ± 91 for 20, 60 pairs each), so they are left alone.
+- **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
+- **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
+
 ## How often to tell a mage a spell
 
 A script is a request: a mage who has no enemy in reach casts something else, and the step is gone. After the script he chooses for himself, and does so well.
@@ -1274,7 +1289,7 @@ A script is a request: a mage who has no enemy in reach casts something else, an
 | Falling Fires | 8 | -251 ± 253 | -385 ± 228 |
 | | 2 | -244 ± 92 | -232 ± 110 |
 
-- **So what protects or arms our own men is cast once by each, creatures and strikes again and again** (`army_spells.casts`). Told five times, mages cover those who are covered already.
+- **So what protects or arms our own men is cast once by each, creatures and strikes again and again**. Told five times, mages cover those who are covered already.
 - Two mages hardly ever turn a battle against such odds, whatever they cast; eight often do.
 - **Limit:** the staged mage was a Sage with one level of astral magic, so his own choice was often Body Ethereal.
 
