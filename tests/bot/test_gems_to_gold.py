@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import gems_to_gold
+from claudeminions.bot.decisions import gems_to_gold, hire_mages
 from claudeminions.dominions import game_tables
 
-FIRE, EARTH = (next(s for s in game_tables.spells() if s.name == name) for name in ("Distill Gold", "Alchemical Transmutation"))
+FIRE, EARTH, HIGH_FIRE = (next(s for s in game_tables.spells() if s.name == name) for name in ("Distill Gold", "Alchemical Transmutation", "Transmute Fire"))
 PLATE = next(i for i in game_tables.items() if i.name == "Blacksteel Plate")
 HOME, ABROAD = 1, 2
 
@@ -32,7 +32,7 @@ def month(monkeypatch):
             return True
         monkeypatch.setattr(gems_to_gold.situation, "present", lambda view: crew)
         monkeypatch.setattr(gems_to_gold.fighting_god, "awake", lambda view: None)
-        monkeypatch.setattr(gems_to_gold.spells, "unresearched", lambda view: [s for s in (FIRE, EARTH) if s not in known])
+        monkeypatch.setattr(gems_to_gold.spells, "unresearched", lambda view: [s for s in (FIRE, EARTH, HIGH_FIRE) if s not in known])
         return SimpleNamespace(view=view, f=f, moved=set(), memory={"goal": goal}, do=do, given=given)
     return made
 
@@ -69,3 +69,14 @@ def test_research_is_worth_the_gold_of_six_months(month):
     assert of({"fire": 9}, [(HOME, {"fire": 1})], known=()) == {}
     assert of({"fire": 990}, [(ABROAD, {"fire": 1})], known=()) == {FIRE.name: 6 * 250}                                 # one mage, six months
     assert of({"fire": 20, "earth": 20}, [(HOME, {"fire": 1, "earth": 1})], known=(FIRE,)) == {EARTH.name: 400}
+
+
+def test_a_later_ritual_counts_only_what_it_adds_to_the_one_on_the_way(month):
+    worth = {g[0]: round(g[3] * gems_to_gold.GOLD) for g in gems_to_gold.goals(month({"fire": 20}, [(HOME, {"fire": 2})], known=()))}
+    assert worth == {FIRE.name: 500, HIGH_FIRE.name: 200}
+
+
+def test_one_caster_of_a_ritual_is_enough_when_hiring(month):
+    goal = [HIGH_FIRE.name, HIGH_FIRE.school, HIGH_FIRE.level]
+    assert hire_mages.sought(month({}, [(HOME, {"fire": 1})], goal=goal)) == HIGH_FIRE.needs
+    assert hire_mages.sought(month({}, [(HOME, {"fire": 2})], goal=goal)) == {}

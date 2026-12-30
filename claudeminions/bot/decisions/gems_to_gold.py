@@ -77,13 +77,19 @@ def yields(m: Month, known: list[Spell], mages: list[Commander]) -> float:
 
 
 def goals(m: Month) -> list[tuple[str, str, int, float]]:
-    """(name, school, level, value) of each such ritual that somebody of ours could cast, by the gold it adds to what we can make already."""
+    """(name, school, level, value) of each such ritual that somebody of ours could cast, by the gold it adds to what we can make already
+    and could make with the rituals learnt on the way to it: they use the same gems."""
     new = [s for s in spells.unresearched(m.view) if s.effect == TO_GOLD]
-    if not new:
-        return []
     crew = [c for c in situation.present(m.view) if c is not fighting_god.awake(m.view)]
-    casters = lambda lot: [c for c in crew if any(able(m.f.levels(c), s) for s in lot)]                    # noqa: E731
-    old = [s for s in m.f.rituals if s.effect == TO_GOLD and casters([s])]
-    now = yields(m, old, casters(old)) if old else 0.0
-    more = [(s, yields(m, [*old, s], casters([*old, s])) - now) for s in new]
-    return [(s.name, s.school, s.level, gold / GOLD) for s, gold in more if gold > 0]
+    known = [s for s in m.f.rituals if s.effect == TO_GOLD]
+
+    def gold(lot: list[Spell]) -> float:
+        lot = [s for s in lot if any(able(m.f.levels(c), s) for c in crew)]
+        return yields(m, lot, [c for c in crew if any(able(m.f.levels(c), s) for s in lot)]) if lot else 0.0
+    out = []
+    for s in new:
+        before = [*known, *(x for x in new if x.school == s.school and x.level < s.level)]
+        more = gold([*before, s]) - gold(before)
+        if more > 0:
+            out.append((s.name, s.school, s.level, more / GOLD))
+    return out

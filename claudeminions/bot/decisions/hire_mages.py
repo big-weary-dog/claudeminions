@@ -25,6 +25,15 @@ def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None) 
     return (best[0].number, best[1]) if best else None
 
 
+def sought(m: Month) -> dict[str, int]:
+    """The paths that the spell we study for asks of its caster. None for a ritual that one of ours can cast already: gems limit it, not casters."""
+    goal = (m.memory.get("goal") or [""])[0]
+    spell = next((s for s in game_tables.spells() if s.name == goal), None)
+    if not spell or spell.ritual and any(all(m.f.levels(c).get(p, 0) >= k for p, k in spell.needs.items()) for c in m.f.commanders):
+        return {}
+    return spell.needs
+
+
 def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
     """The priest and the mage we would like to have from here, whoever is needed more first."""
     f, v, t, wants = m.f, m.view, m.temper, []
@@ -32,7 +41,5 @@ def specialists(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] |
     if v.reports[n].fort and commander_skills.ours(v, lambda k: k.priest and not k.mage) < t.priests * min(1.0, 0.3 + f.turn / 12) and m.chance(0.4):
         wants.append(commander_skills.cheapest(can, lambda k: k.priest and not k.mage))
     if f.turn >= m.dials.mage_month and commander_skills.ours(v, lambda k: k.mage) < 3 + t.mages * f.turn / 6 + 2 * forts:
-        goal = m.memory.get("goal") or [""]
-        needs = next((s.needs for s in game_tables.spells() if s.name == goal[0]), {})
-        wants.append(mage(v, n, f.gold, needs))
+        wants.append(mage(v, n, f.gold, sought(m)))
     return wants
