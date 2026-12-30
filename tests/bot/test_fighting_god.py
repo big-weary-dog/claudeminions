@@ -180,7 +180,8 @@ def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch
     assert asked == [[god]]
 
 
-def test_he_storms_a_fort_with_the_men_who_stand_there(realm, monkeypatch):
+@pytest.mark.parametrize("siege, walls, order", [(True, 0, "storm"), (True, 5, "defend"), (False, 0, None)])
+def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_is_breached(realm, monkeypatch, siege, walls, order):
     view, god, captain = realm
     asked = []
     monkeypatch.setattr(choose_attacks.army_moves, "arrange", lambda m, c, men: asked.append((c.name, men)))
@@ -189,12 +190,15 @@ def test_he_storms_a_fort_with_the_men_who_stand_there(realm, monkeypatch):
     monkeypatch.setattr(choose_attacks.commander_skills, "armies", lambda view, least: [[captain]])
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: 2000)
     monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
-    view.orders.why_not = lambda c, order: ""
+    monkeypatch.setattr(choose_attacks.recruiting, "next_month", lambda m: {})
+    monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
+    view.orders.besieges = lambda land: siege
+    view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""
     m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None)
     m.all = lambda team, order: (asked.append(order), m.moved.update(c.number for c in team))
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError if siege else ZeroDivisionError):               # free for the plan only if there is no siege
         choose_attacks.war(m)
-    assert asked == [("Tom", True), ("Leo", True), "storm"]
+    assert asked == [("Tom", True), ("Leo", True), *([order] if siege else [("Leo", False)])]        # without a siege he is asked once more, alone
 
 
 def test_a_forecast_hears_what_he_wears_casts_and_is_blessed_with(monkeypatch):

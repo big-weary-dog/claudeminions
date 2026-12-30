@@ -32,6 +32,7 @@ SQUAD, KIND, OWNER = 28, 32, 64 # in a unit
 RIDER = 81                      # in a unit: whose horse or crew it is. The two highest numbers stand for nobody
 QUEUE = 28                      # from the end of a province's names: how many units are queued there
 UNREST, DEFENCE = 24, 44        # likewise
+WALLS = 72                      # likewise: what a siege has left of the fort's walls, 0 once they are breached
 BUILDING = 22                   # from the end of the queue: which fort is going up
 MARK = b"\x4f\x4f" + b"\xff" * 18
 NAMES = rb"(?:[^\x40-\x5f]{0,60}\x4f){2}"    # masked: a zero byte is a capital O, 0x40 to 0x5f are not letters
@@ -492,6 +493,20 @@ class OrderFile(Actions):
             raise OrderError(f"Province {province} is not yours.")
         start, stop = self._land[province]
         return facts(bytes(self.body[start:stop]))
+
+    def walls(self, province: int) -> int:
+        """What is left of the walls of the fort there, 0 once it is breached and can be stormed. The file is exact also for a rival's fort that we
+        besiege, but the game shows a besieger only whether it is breached: more than that is not ours to know."""
+        if province not in self._land:
+            raise OrderError(f"Province {province} is not yours.")
+        start, stop = self._land[province]
+        record = bytes(self.body[start:stop])
+        return max(0, struct.unpack_from("<h", record, _names_end(record) + WALLS)[0])
+
+    def besieges(self, province: int) -> bool:
+        """Whether the land is ours and the fort on it a rival's."""
+        here = self.facts(province) if province in self._land else None
+        return bool(here and here["fort"] and here["fort_holder"] != self.nation)
 
     def defend(self, province: int, level: int) -> int:
         """Raise province defence to *level* and pay for it. Each level costs its own number, the first is free."""

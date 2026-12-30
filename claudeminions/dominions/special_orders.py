@@ -94,8 +94,10 @@ class Actions:
             return "has to be in one of your temples"
         if what == DEMOLISH_LAB and not (here and here["lab"]) or what == DEMOLISH and not (here and here["fort"]):
             return "has nothing there to demolish"
-        if what == STORM and not (here and here["fort"] and here["fort_holder"] != self.nation):
+        if what == STORM and not self.besieges(who.unit.province):
             return "is not besieging a fort"
+        if what == STORM and self.walls(who.unit.province):         # the game would host it, but its window does not offer it
+            return "cannot storm: the walls still stand"
         return ""
 
     def do(self, who, what: int, target: int = 0) -> None:
