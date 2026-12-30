@@ -23,7 +23,7 @@ FIGHTS = 3                      # gems for so many fights go along
 CARRIED = 40                    # a commander can carry no more
 FAR = 6                         # months that a mage walks to an army at the most
 
-BATTLE_MAGES = Part("battle_mages", "which mages go with the armies, their gems and what they cast")
+BATTLE_MAGES = Part("battle_mages", "which mages go with the armies, their gems and what they cast", usual="casters")
 
 
 @BATTLE_MAGES.version("beside")
