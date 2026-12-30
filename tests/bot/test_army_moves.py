@@ -109,7 +109,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.setattr(unit_strength, "army", lambda view, team: 1)
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: None)
+    monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: SimpleNamespace(aid=1.0))
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
     view.holders, view.reports, view.treaties, view.counted, view.leaders, view.near = {}, {}, {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):

@@ -32,6 +32,7 @@ class Army:
     bodies: Counter             # everyone by type, horses too, for `matchup`
     line: list                  # the squads, for `clash`
     men: int
+    aid: float = 1.0            # how many times as strong their mages make them, see decisions/mage_strength.py
 
     @classmethod
     def of(cls, view, team: list[Commander], more: Counter = Counter()) -> Army:

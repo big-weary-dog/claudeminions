@@ -67,6 +67,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/battle_mages.py` | Which mages go with which army, with how many gems, and what they cast there |
+| `decisions/mage_strength.py` | How much stronger do its mages make an army? |
 | `decisions/spying.py` | How many scouts there are, where they go, and which forts of rivals we remember |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
 | `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |
