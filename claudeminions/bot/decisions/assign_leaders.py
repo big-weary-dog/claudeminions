@@ -75,7 +75,7 @@ def fill(m: Month) -> None:
         m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
 
 
-SUMMONED = Part("summoned", "who leads undead, demons and magic beings, whom ordinary captains cannot lead")
+SUMMONED = Part("summoned", "who leads undead, demons and magic beings, whom ordinary captains cannot lead", usual="gifted")
 
 
 @SUMMONED.version("nobody")
