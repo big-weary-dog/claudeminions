@@ -191,6 +191,7 @@ def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_i
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: 2000)
     monkeypatch.setattr(choose_attacks, "gathered", lambda m, teams, levies: 1 / 0 if teams else {}["nobody left to send"])
     monkeypatch.setattr(choose_attacks.recruiting, "next_month", lambda m: {})
+    monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
     view.orders.besieges = lambda land: siege
     view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""
     m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None)
