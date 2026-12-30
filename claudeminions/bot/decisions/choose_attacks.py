@@ -222,7 +222,6 @@ def war(m: Month) -> None:
     v = m.view
     m.memory.setdefault("guard", {})
     m.memory.pop("massing", None)
-    m.memory["sent"] = {}
     m.mark("other")
     army_moves.errand(m)
     m.mark("asked")
