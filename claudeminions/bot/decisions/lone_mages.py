@@ -12,7 +12,7 @@ from ..questions import fighting_god, situation
 from .month import Month
 from .swappable_parts import Part
 
-LONE_MAGES = Part("lone_mages", "what mages do who are attacked without an army around them")
+LONE_MAGES = Part("lone_mages", "what mages do who are attacked without an army around them", usual="run away")
 
 
 @LONE_MAGES.version("fight")
