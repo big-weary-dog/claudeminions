@@ -1,6 +1,9 @@
+import re
+from pathlib import Path
+
 import pytest
 
-from claudeminions.battles.army_spells import MOST, SPELLS, worth
+from claudeminions.battles.army_spells import MAGES, MOST, SIZES, SPELLS, worth
 from claudeminions.dominions import game_tables
 
 WHOLE_FIELD = ("Howl", "Curse of Stones")
@@ -10,10 +13,15 @@ def test_the_spells_are_the_games_own():
     assert set(SPELLS) <= {s.name for s in game_tables.spells()}
 
 
-@pytest.mark.parametrize("spell, mages, gold, share", [("Fog Warriors", 4, 12000, 0.22), ("Howl", 1, 4000, 0.18), ("Marble Warriors", 8, 12000, 0.11),
-                                                       ("Summon Earth Elemental", 2, 1000, 0.47)])
-def test_it_gives_the_shares_that_were_measured(spell, mages, gold, share):
-    assert worth(spell, mages, gold).share == pytest.approx(share, abs=0.01)
+def test_it_gives_the_shares_and_margins_that_are_written_down():
+    text, spell, found = Path("docs/bot/findings.md").read_text("utf-8").split("## Mages in the open")[1], "", 0
+    for name, mages, *cells in re.findall(r"^\| ([\w ]*?) ?\| (\d) \| (.+?) \| (.+?) \| (.+?) \|$", text, re.M):
+        spell = name or spell
+        for gold, cell in zip(SIZES, cells):
+            if spell in SPELLS and (numbers := re.fullmatch(r"(\d+) \((-?\d+) to (\d+)\)", cell)):
+                assert worth(spell, int(mages), gold) == pytest.approx([int(n) / 100 for n in numbers.groups()], abs=0.0051), (spell, mages, gold)
+                found += 1
+    assert found == 3 * (2 + 5 * len(MAGES) + 1) - 1                        # all but the one cell that says only "over"
 
 
 @pytest.mark.parametrize("spell", SPELLS)

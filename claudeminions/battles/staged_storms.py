@@ -69,7 +69,8 @@ class Storm:
 
 
 @dataclass
-class Stormed:
+class Fought:
+    """A storm or a battle in the open, as it went."""
     battle: Battle
     won: bool
     ours: Counter = field(default_factory=Counter)          # soldiers by type, without commanders and mounts
@@ -144,7 +145,7 @@ class StormStage(Stage):
         """*foe* is the nation whose forts are stormed."""
         super().__init__(world, folder, pairs=pairs, nations=(LEFT, foe))
 
-    def storm(self, storms: Sequence[Storm], dice: str = "", wait: int = 0, walls: bool = False) -> list[Stormed | None]:
+    def storm(self, storms: Sequence[Storm], dice: str = "", wait: int = 0, walls: bool = False) -> list[Fought | None]:
         """All of them in one game, None for one that did not come about as ordered. The same *dice* with the same storms give fights that are
         alike, not the same (11 of 80 ended otherwise), probably because the game is made before its dice are fixed. *wait* so many months before
         the fort first. With *walls* they still stand when the storm begins."""
@@ -166,7 +167,7 @@ class StormStage(Stage):
         self._tidy(match)
         return [_told(fights[b]) if b in fights else None for _, b in places]
 
-    def field(self, battles: Sequence[tuple[Party, Party]], dice: str = "") -> list[Stormed | None]:
+    def field(self, battles: Sequence[tuple[Party, Party]], dice: str = "") -> list[Fought | None]:
         """Battles in the open, all in one game: the first of each two marches in, the second holds the land. That gives its men one point
         more morale: of 79 battles between equal armies without mages they won 68. None for one that did not come about as ordered."""
         places, match, _, scripts, spoiled = self._staged([(us, them, 0, ()) for us, them in battles], dice)
@@ -272,10 +273,10 @@ def _line_up(orders, here: int, party: Party, to: int, more: int, scripts: dict,
     return whole and len(captains) >= len(lots)
 
 
-def _told(b: Battle) -> Stormed:
+def _told(b: Battle) -> Fought:
     heads, kinds = {c.unit.number for c in b.leaders}, {u.number: u.kind for u in b.units}
     men = {u.number for u in b.units if u.number not in heads and u.rider not in kinds}
     dead = {number for r in b.rounds for _, number, *_ in r.deaths} & men
     count = lambda some, side: Counter(kinds[n] for n in some if b.owner.get(n) == side)                 # noqa: E731
-    return Stormed(b, b.winner == LEFT, count(men, ATTACKER), count(men, DEFENDER), count(dead, ATTACKER), count(dead, DEFENDER),
+    return Fought(b, b.winner == LEFT, count(men, ATTACKER), count(men, DEFENDER), count(dead, ATTACKER), count(dead, DEFENDER),
                    Counter(name for r in b.rounds for _, name in r.spells))
