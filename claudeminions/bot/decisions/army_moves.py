@@ -111,6 +111,7 @@ ONWARD = Part("onward", "an army with nothing to attack: gathers, or goes where 
 def onward(m: Month, team: list[Commander]) -> None:
     """Where an army goes that has nothing to attack, not even with others."""
     v, f, here, aim, go = m.view, m.f, team[0].unit.province, m.memory.get("aim", 0), Range(m)
+    coast = go.coast(team)
     if here in v.mine:
         mass(m, team)
     if aim and aim not in go.near(team) and (step := go.seek(team, lambda p: aim in go.near(team, p))):
@@ -119,7 +120,7 @@ def onward(m: Month, team: list[Commander]) -> None:
         m.all(staffed(m, team, step), "move", to=step)         # towards the nearest place we can take
     elif stuck(m, here) and (step := to_the_others(m, team)):
         m.all(team, "move", to=step)                # stand by a stronger one
-    elif here != v.home and (step := go.seek(team, lambda p: any(n not in v.mine for n in v.near(p)))) and not at_border(m, here):
+    elif here != v.home and (step := go.seek(team, lambda p: p in coast or any(n not in v.mine for n in v.near(p)))) and not at_border(m, here):
         m.all(team, "move", to=step)
     elif here in v.mine and f.facts(here)["unrest"] > 20:
         m.all(team, "patrol")

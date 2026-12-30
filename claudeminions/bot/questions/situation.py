@@ -57,6 +57,12 @@ def led(view, c: o.Commander) -> list[o.Unit]:
     return counted(view.orders.army(c))
 
 
+def leads_summoned(view, c: o.Commander, sort: str) -> int:
+    """How many more "undead" (or demons), or "magic" beings this commander can take."""
+    have = sum(game_tables.kind(u.kind).needs_leader_for == sort for u in led(view, c))
+    return max(0, game_tables.kind(c.unit.kind).leads_summoned(sort, view.orders.levels(c)) - have)
+
+
 def saddled(riders: list[o.Unit], among) -> list[o.Unit]:
     """These soldiers, each followed by their own horse and crew, if those are *among* the units given."""
     whose: dict[int, list[o.Unit]] = {}
@@ -72,13 +78,13 @@ def present(view) -> list[o.Commander]:
 
 
 def idle_troops(view, province: int, special: bool = False) -> list[o.Unit]:
-    """Ordinary troops in no army, fastest first. Or, with *special*, the undead and magical ones, who need leaders
+    """Ordinary troops in no army, fastest first. Or, with *special*, the undead, demons and magic beings, who need leaders
     with a gift for them: necromancers and priests, or mages. Horses and crews are left out, see `counted`."""
     f = view.orders
     heads = {c.unit.number for c in f.commanders}
     out = [u for u in counted(f.units.values()) if u.province == province and u.squad == -1 and u.number not in heads
            and u.owner == f.nation and game_tables.kind(u.kind).map_move
-           and special == (game_tables.kind(u.kind).undead or game_tables.kind(u.kind).magical)]
+           and special == bool(game_tables.kind(u.kind).needs_leader_for)]
     return sorted(out, key=lambda u: (-game_tables.kind(u.kind).map_move, u.kind))
 
 

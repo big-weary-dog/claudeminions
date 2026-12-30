@@ -23,6 +23,10 @@ SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4:
 UNIT, SPELL, ITEM, WEAPON, ARMOR, SITE, NATION = 888, 280, 528, 152, 104, 312, 3000
 # leadership: which flag gives how many troops a commander can lead
 LEADS = {88: 0, 89: 10, 90: 100, 91: 150, 92: 200}
+MAGIC_LEADS = {67: 10, 68: 50, 69: 100, 70: 150, 71: 200}            # the same for magic beings, and for undead and demons
+UNDEAD_LEADS = {72: 10, 73: 50, 74: 100, 75: 150, 76: 200}
+MAGIC_LED_BY = {"fire": 10, "air": 10, "water": 10, "earth": 10, "astral": 20, "nature": 10, "glamour": 10, "blood": 10}    # more for each level, manual p. 75
+UNDEAD_LED_BY = {"death": 50, "blood": 10}
 LED = {214: 25, 2660: 20}                   # Beast Trainer and Mallqui, whose flags say 50: seen in staged fights
 LEAD_GOLD = {10: 15, 50: 30, 100: 60, 150: 100, 200: 150}
 TOP_PATH = (0, 15, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300)       # by half levels
@@ -567,6 +571,16 @@ class Kind:
     def rank(self) -> int:
         """What its flags say it leads, which is what its price goes by."""
         return next((n for flag, n in LEADS.items() if flag in self.flags), 50)
+
+    @property
+    def needs_leader_for(self) -> str:
+        """What its leader has to have a gift for: "undead", which goes for demons as well, "magic", or nothing. Who is both goes with the undead."""
+        return "undead" if self.undead or DEMON in self.flags else "magic" if self.magical else ""
+
+    def leads_summoned(self, sort: str, levels: dict[str, int]) -> int:
+        """How many "undead" or "magic" soldiers it leads, with these levels of magic."""
+        marks, paths = (UNDEAD_LEADS, UNDEAD_LED_BY) if sort == "undead" else (MAGIC_LEADS, MAGIC_LED_BY)
+        return max((n for mark, n in marks.items() if mark in self.flags), default=0) + sum(paths.get(p, 0) * n for p, n in levels.items())
 
     @property
     def stealthy(self) -> bool:

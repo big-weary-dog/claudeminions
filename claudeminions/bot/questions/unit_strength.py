@@ -24,6 +24,9 @@ def soft(x: float, width: float = 2.3) -> float:
     return width * math.log1p(math.exp(max(-30.0, min(30.0, x / width))))
 
 
+WORTH_OF_GOLD = 3.9             # `worth` for each gold piece: the median of 654 types that nations hire
+
+
 @lru_cache(None)
 def worth(kind: int) -> float:
     """What one of these counts for in battle. A militiaman is about 10, and two of the same count double.
@@ -41,6 +44,11 @@ def worth(kind: int) -> float:
     has = k.abilities
     extra = sum(more for name, more in SPECIAL.items() if has.get(name, 0) > 0) + sum(more for bit, more in NATURE.items() if bit in k.flags)
     return 10 * (lasts * deals) ** 0.425 * max(5, min(20, k.morale)) / 10 * math.exp(extra - 0.3 * ("undisciplined" in has))
+
+
+def stake(kind: int) -> float:
+    """The gold we lose with one of these: what it cost, or for a creature that nobody hires, what a soldier who counts for as much costs."""
+    return game_tables.gold(kind) or worth(kind) / WORTH_OF_GOLD
 
 
 def mounted(kind: int) -> float:

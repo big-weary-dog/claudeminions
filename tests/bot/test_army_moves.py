@@ -28,7 +28,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, gods={}, near=LINKS.get, borders={}, orders=SimpleNamespace(nation=5, commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, gods={}, near=LINKS.get, borders={}, orders=SimpleNamespace(nation=5, commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1, rider=0)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 

@@ -9,11 +9,12 @@ from typing import Callable
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander, Unit
-from ..questions import commander_skills, situation, travel
+from ..questions import commander_skills, situation, travel, unit_strength
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
 from . import building
 from .march_range import Range
 from .month import Month
+from .swappable_parts import Part
 
 FEW = 8                         # so many soldiers are worth a captain's walk, or a captain's price
 CROWD = 12                      # so many take the builder of our forts along, if nobody else leads them
@@ -64,10 +65,40 @@ def fill(m: Month) -> None:
     """Before anybody marches: soldiers get the leaders who are there, and the mason helps out for a crowd, unless the
     first new fort waits for him: it has a date, and for the crowd somebody else can be hired."""
     mason = building.mason(m)
+    SUMMONED(m)
     m.do(*muster(m.view, mason, {*m.apart, *m.on_site}), quiet=True)
     crowd = lambda c: worth(m.view, c.unit.province) >= CROWD                   # noqa: E731
     if building.time_left(m) is None and any(c.number == mason and crowd(c) for c in m.f.commanders):
         m.do(*[a for a in muster(m.view, 0, {*m.apart, *m.on_site}) if a["who"] == mason], quiet=True)
+
+
+SUMMONED = Part("summoned", "who leads undead, demons and magic beings, whom ordinary captains cannot lead")
+
+
+@SUMMONED.version("nobody")
+def unled(m: Month) -> None:
+    """They stay where they were summoned."""
+
+
+@SUMMONED.version("gifted")
+def gifted(m: Month) -> None:
+    """Whoever in the land can lead them. Captains first; a mage leaves the books only for soldiers worth at least what he costs himself, those who
+    lead the most for their price first. One who can go under water takes only soldiers who can as well, if there are a few: together they reach the sea."""
+    f, v = m.f, m.view
+    busy = m.moved | m.on_site | set(m.apart) | {building.mason(m)}
+    for n in sorted(v.mine):
+        for sort in ("undead", "magic"):
+            men = [u.kind for u in situation.idle_troops(v, n, True) if game_tables.kind(u.kind).needs_leader_for == sort]
+            heads = [(room, c) for c in f.commanders if men and c.unit.province == n and c.number not in busy and c.name != v.gods.get(f.nation)
+                     and (room := situation.leads_summoned(v, c, sort))]
+            price = lambda c: game_tables.gold(c.unit.kind, True) if game_tables.kind(c.unit.kind).mage and not f.army(c) else 0      # noqa: E731
+            for room, c in sorted(heads, key=lambda x: (price(x[1]) / x[0], -x[0], x[1].number)):
+                his, wet = situation.led(v, c), [k for k in men if travel.dives(k)]
+                diver = travel.dives(c.unit.kind) and all(travel.dives(u.kind) for u in his) and (his or len(wet) >= FEW)
+                some = Counter((wet if diver else sorted(men, key=travel.dives))[:room])
+                if some and sum(unit_strength.stake(k) * many for k, many in some.items()) >= price(c):
+                    m.do({"do": "gather", "who": c.number, "troops": {str(k): many for k, many in some.items()}}, quiet=True)
+                    men = list((Counter(men) - some).elements())
 
 
 def walk(m: Month) -> None:

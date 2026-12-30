@@ -33,7 +33,7 @@ def may_merge(m: Month, c: Commander) -> bool:
     if not may_lead(m, c):
         return False
     men = [game_tables.kind(u.kind) for u in m.f.army(c)]
-    return bool(men) and c.number not in m.moved | m.on_site | set(m.apart) and all(k.map_move and not k.undead and not k.magical for k in men)
+    return bool(men) and c.number not in m.moved | m.on_site | set(m.apart) and all(k.map_move and not k.needs_leader_for for k in men)
 
 
 def pairs(m: Month) -> list[tuple[int, int]]:

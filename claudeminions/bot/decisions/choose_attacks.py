@@ -72,7 +72,8 @@ def dared(m: Month, t: win_chances.Target) -> float:
 def price(view, party: Party) -> float:
     """What they cost in gold, which is what we stand to lose. Our god is not in it: `god_life.mourning` has his price."""
     heads = sum(game_tables.gold(c.unit.kind, True) for c in party.team if not fighting_god.fights(view, c))
-    return heads + sum(game_tables.gold(u.kind) for c in party.team for u in view.orders.army(c)) + sum(game_tables.gold(k) * n for k, n in party.recruits.items())
+    men = sum(game_tables.gold(u.kind) if u.rider else unit_strength.stake(u.kind) for c in party.team for u in view.orders.army(c))
+    return heads + men + sum(game_tables.gold(k) * n for k, n in party.recruits.items())
 
 
 def nearest(near: list[int]) -> set[tuple[int, ...]]:
@@ -138,6 +139,7 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
         teams = [parties[i].team for i in group]
         weigh(group, 0, 0, win_chances.joined(m, teams))
     meets = {n for n in view.mine if any(b not in view.mine for b in view.near(n))} | {p.land for p in parties}
+    meets.update(*(go.coast(p.team, p.recruits) for p in parties if p.team))
     for meet in sorted(meets):
         steps = [go.paths(meet, p.team, p.recruits).get(p.land, (0 if p.land == meet else 99,))[0] + p.late for p in parties]
         near = sorted((i for i in range(len(parties)) if steps[i] <= dials.gather or steps[i] == 0), key=lambda i: (steps[i], -might[i]))

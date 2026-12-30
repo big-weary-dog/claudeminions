@@ -20,7 +20,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(game_tables, "gold", lambda k, commander=False: 100 if commander else 10)
     god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
     monkeypatch.setattr(fighting_god, "stands", lambda view, c, men=False: c.unit.kind)
-    orders = SimpleNamespace(nation=5, commanders=[god, captain], army=lambda c: [SimpleNamespace(kind=40)] * 2 if c is captain else [])
+    orders = SimpleNamespace(nation=5, commanders=[god, captain], army=lambda c: [SimpleNamespace(kind=40, rider=0)] * 2 if c is captain else [])
     return SimpleNamespace(orders=orders, gods={5: "Leo"}, mine={1}), god, captain
 
 
@@ -163,7 +163,7 @@ def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):
     army_moves.arrange(m, god, men=True)                                # others bring the men
     assert said() == behind
     told.clear()
-    view.orders.army = lambda c: [SimpleNamespace(kind=40)] * 2         # or somebody gave him some
+    view.orders.army = lambda c: [SimpleNamespace(kind=40, rider=0)] * 2         # or somebody gave him some
     army_moves.arrange(m, god)
     assert said() == behind
 
