@@ -25,13 +25,13 @@ def border(m: Month) -> list[int]:
     return sorted(n for n in {n for own in v.mine for n in v.near(own)} if win_chances.open_to_us(m, n) and (v.holders.get(n) or 0) <= fight_outcome.INDEPENDENTS)
 
 
-def alone(m: Month, god: Commander, land: int) -> tuple[win_chances.Target, float]:
-    """How he would fare there without anybody, and his chance to win."""
-    known = m.__dict__.setdefault("god alone", {})                                  # a month asks about the same land for many teams
-    if land not in known:
-        t = win_chances.against(m, win_chances.Army.of(m.view, [god]), win_chances.Foe.of(m, land))
-        known[land] = t, t.curve.chance(t.odds, (t.holder or 0) > fight_outcome.INDEPENDENTS, 1)
-    return known[land]
+def alone(m: Month, god: Commander, land: int, men: bool = False) -> tuple[win_chances.Target, float]:
+    """How he would fare there without anybody, and his chance to win. As he stands behind *men* he does not cast on himself."""
+    known, him = m.__dict__.setdefault("god alone", {}), fighting_god.stands(m.view, god, men=men)      # a month asks about the same land for many teams
+    if (him, land) not in known:
+        t = win_chances.against(m, win_chances.Army.by_himself(him), win_chances.Foe.of(m, land))
+        known[him, land] = t, t.curve.chance(t.odds, (t.holder or 0) > fight_outcome.INDEPENDENTS, 1)
+    return known[him, land]
 
 
 def adds(m: Month, god: Commander, land: int) -> float:
@@ -46,11 +46,12 @@ def adds(m: Month, god: Commander, land: int) -> float:
 
 
 def life(m: Month, god: Commander) -> float:
-    if "god's life" not in m.__dict__:
+    known, him = m.__dict__.setdefault("god's life", {}), fighting_god.stands(m.view, god)              # another one once he puts on arms
+    if him not in known:
         worth_of, fights = land_worth.worth(m), [(*alone(m, god, n), adds(m, god, n)) for n in border(m)]
         month = sum(max(win, more) * worth_of(t) for t, win, more in fights) / len(fights) if fights else 0.0
-        m.__dict__["god's life"] = fighting_god.PRICE + m.dials.months * month
-    return m.__dict__["god's life"]
+        known[him] = fighting_god.PRICE + m.dials.months * month
+    return known[him]
 
 
 def mourning(m: Month, team: Sequence[Commander], land: int, together: float, more: Counter = Counter()) -> float:
@@ -59,6 +60,6 @@ def mourning(m: Month, team: Sequence[Commander], land: int, together: float, mo
     god = next((c for c in team if fighting_god.fights(m.view, c)), None)
     if not god:
         return 0.0
-    lone = len(team) == 1 and not m.f.army(god) and not more
+    lone = god in fighting_god.in_front(m.view, list(team), more)
     health = sum(n * game_tables.kind(k).health for k, n in unit_strength.soldiers(m.view, team, more).items())
-    return life(m, god) * fighting_god.dies(alone(m, god, land)[1], None if lone else together, health)
+    return life(m, god) * fighting_god.dies(alone(m, god, land, not lone)[1], None if lone else together, health)

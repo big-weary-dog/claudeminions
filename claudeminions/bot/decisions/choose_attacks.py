@@ -187,7 +187,7 @@ def best(options: list[Play]) -> list[Play]:
 def besiege(m: Month, team: list[Commander]) -> bool:
     """Whoever stands before the walls of an enemy fort goes on with that."""
     for c in team:
-        army_moves.arrange(m, c)
+        army_moves.arrange(m, c, men=any(m.f.army(x) for x in team))
     if storm := not m.f.why_not(team[0], order_codes.STORM):
         m.all(team, "storm" if unit_strength.army(m.view, team) > 1500 or m.chance(0.4) else "defend")
     return storm
@@ -235,8 +235,10 @@ def war(m: Month) -> None:
     m.mark("asked")
     army_moves.WATCH(m)
     m.mark("guard")
-    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, t)]
-    if (god := fighting_god.awake(v)) and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
+    god = fighting_god.awake(v)
+    with_him = lambda t: [*t, god] if god and god not in t and god.number not in m.moved and god.unit.province == t[0].unit.province else t       # noqa: E731
+    teams = [t for team in commander_skills.armies(v, 1) if (t := [c for c in team if c.number not in m.moved]) and not besiege(m, with_him(t))]
+    if god and god.number not in m.moved and not any(god in t for t in teams) and not besiege(m, [god]):
         teams.append([god])
     m.mark("siege")
     parties, worth_of = gathered(m, teams, recruiting.next_month(m) if teams else {}), land_worth.worth(m)

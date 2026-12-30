@@ -49,14 +49,14 @@ def mounted(kind: int) -> float:
 
 
 def army(view, team: list[Commander]) -> float:
-    return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(fighting_god.stands(view, c)) for c in team)
+    return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(k) * n for rank in fighting_god.ranks(view, team) for k, n in rank.items())
 
 
 def soldiers(view, team: list[Commander], more: Counter = Counter()) -> Counter:
     """Their soldiers by type, and *more* if you like, riders counted once: an order file lists horses and crews as units of their own, those of the
     leaders too. A god without any men is a soldier himself."""
-    heads = Counter(fighting_god.stands(view, c) for c in team) - Counter(fighting_god.stands(view, c) for c in fighting_god.in_front(view, team, more))
-    return Counter(matchups.dismounted(Counter(fighting_god.stands(view, c) for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads + more
+    front, heads = fighting_god.ranks(view, team, more)
+    return Counter(matchups.dismounted(front + heads + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads + more
 
 
 def men(view, team: list[Commander], more: Counter = Counter()) -> int:
@@ -68,6 +68,5 @@ def men(view, team: list[Commander], more: Counter = Counter()) -> int:
 def bodies(view, team: list[Commander]) -> dict[int, float]:
     """Everyone in this army by type, horses too. Those whose orders win fights by themselves count for more."""
     men = soldiers(view, team)
-    front = fighting_god.in_front(view, team)
-    heads = Counter(fighting_god.stands(view, c) for c in team if c not in front)
+    _, heads = fighting_god.ranks(view, team)
     return matchups.riders({k: heads[k] + men[k] * unit_roles.counts(k) for k in men.keys() | heads.keys()})

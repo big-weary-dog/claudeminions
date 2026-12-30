@@ -29,24 +29,32 @@ def prospects(m: Month, god: Commander, items: tuple[int, ...] = (), casts: tupl
     """How many lands a month of his fights brings, less what it stakes of his life in lands, if he had these *items* and knew these spells, too.
     He does what is best in each land: he goes alone, beside our strongest army, or not at all. We choose his fights, one a month, so only the best
     lands on our border count, one for each month."""
-    v, him, lands, worth_of = m.view, fighting_god.stands(m.view, god, items, casts), god_life.border(m), land_worth.worth(m)
+    v, lands, worth_of = m.view, god_life.border(m), land_worth.worth(m)
+    him, shielded = (fighting_god.stands(v, god, items, casts, men) for men in (False, True))
     men = next((team for army in commander_skills.armies(v, 1) if (team := [c for c in army if c is not god])), [])
     soldiers, heads = unit_strength.soldiers(v, men), Counter(fighting_god.stands(v, c) for c in men)
-    health, size = sum(n * game_tables.kind(k).health for k, n in soldiers.items()), sum(soldiers.values()) + len(men)
+    might, size = unit_strength.army(v, men), sum(soldiers.values()) + len(men)
+    health = sum(n * game_tables.kind(k).health for k, n in soldiers.items())
 
-    def chance(foe: win_chances.Foe, line: list, many: int) -> float:
-        t = win_chances.against(m, fight_outcome.Army(0, Counter(), line, many), foe)
+    def chance(foe: win_chances.Foe, line: list, many: int, might: float) -> float:
+        t = win_chances.against(m, fight_outcome.Army(might, Counter(), line, many), foe)
         return t.curve.chance(t.odds, men=many)
+
+    def by_himself(foe: win_chances.Foe, kind: int) -> tuple[win_chances.Target, float]:
+        t = win_chances.against(m, fight_outcome.Army.by_himself(kind), foe)
+        return t, t.curve.chance(t.odds, men=1)
 
     best_of, whole = [], 0.0
     for n in lands:
         foe = win_chances.Foe.of(m, n)
-        t = win_chances.against(m, fight_outcome.Army(0, Counter({him: 1}), drawn({him: 1}, {}), 1), foe)
-        worth, alone, life = worth_of(t), t.curve.chance(t.odds, men=1), god_life.life(m, god)
+        t, alone = by_himself(foe, him)
+        worth, life = worth_of(t), god_life.life(m, god)
         best = max(0.0, alone * worth - fighting_god.dies(alone) * life)
         if soldiers:
-            without, beside = chance(foe, drawn(soldiers, heads), size), chance(foe, drawn(soldiers, heads + Counter({him: 1})), size + 1)
-            best = max(best, (beside - without) * worth - fighting_god.dies(alone, beside, health) * life)
+            without = chance(foe, drawn(soldiers, heads), size, might)
+            beside = chance(foe, drawn(soldiers, heads + Counter({shielded: 1})), size + 1, might + unit_strength.worth(shielded))
+            weak = alone if shielded == him else by_himself(foe, shielded)[1]
+            best = max(best, (beside - without) * worth - fighting_god.dies(weak, beside, health) * life)
         best_of, whole = [*best_of, best], whole + worth
     fights = sorted(best_of, reverse=True)[:MONTHS]
     return sum(fights) / len(fights) / (whole / len(lands)) if whole else 0.0
