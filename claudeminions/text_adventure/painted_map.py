@@ -28,8 +28,8 @@ class Plane:
 
 
 @lru_cache(8)
-def planes(folder: str) -> list[Plane]:
-    """Every plane of a map. The game numbers provinces through all planes, and its map files count rows from the bottom."""
+def planes(folder: str, width: int = WIDTH) -> list[Plane]:
+    """Every plane of a map, at most *width* pixels wide. The game numbers provinces through all planes, and its map files count rows from the bottom."""
     out, base = [], 0
     for i, file in enumerate(plane_files(Path(folder))):
         text = file.read_text("latin-1")
@@ -40,7 +40,7 @@ def planes(folder: str) -> list[Plane]:
             ids[y * w + x:y * w + x + n] = p
         ids = ids.reshape(h, w)[::-1]
         count = max([int(n) for n in re.findall(r"^#terrain (\d+)", text, re.M)] or [0])
-        size = min(WIDTH, w), round(h * min(WIDTH, w) / w)
+        size = min(width, w), round(h * min(width, w) / w)
         small = np.asarray(Image.fromarray(ids).resize(size, Image.Resampling.NEAREST))
         middles = {}
         for p, box in enumerate(ndimage.find_objects(small, max_label=count), 1):
