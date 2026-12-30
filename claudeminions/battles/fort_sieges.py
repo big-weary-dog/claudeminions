@@ -14,10 +14,11 @@ from ..dominions import fort_types, game_tables
 from . import unit_roles
 
 GUARDS = 0, 10, 20, 30, 40                          # how strong the fort's own men are: palisade, fortress, castle, citadel
-WORTH = 0, 500, 1000, 2200, 2800                    # and the gold that the fort is worth to its defenders
-OURS = {"line": 1.2, "shoot": 1.0, "fly": 0.8, "ride": 0.6, "trample": 0.5}         # what a gold piece counts for in a storm
-THEIRS = {"line": 1.3, "shoot": 1.6, "fly": 1.6, "ride": 1.1, "trample": 1.3}       # and for the defenders. Their elephants were not tried: as the line
-STEEP = 2.76                                        # by how much the odds of a storm rise with the logarithm of the gold
+WORTH = 0, 450, 1050, 2300, 2750                    # and the gold that the fort is worth to its defenders
+OURS = {"line": 0.95, "shoot": 1.5, "fly": 0.75, "ride": 0.55, "trample": 0.55}     # what a gold piece counts for in a storm. Archers never came alone
+THEIRS = {"line": 1.15, "shoot": 2.1, "fly": 1.5, "ride": 1.1, "trample": 0.8}      # and for the defenders
+MIXED = -0.31                                       # an army of n types counts for n to this power. More than two types had only the computer's armies
+STEEP = 2.7                                         # by how much the odds of a storm rise with the logarithm of the gold
 
 
 def pull(men: Mapping[int, int]) -> float:
@@ -46,7 +47,7 @@ def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] 
     gold = _worth(ours)
     if not gold:
         raise ValueError("Nobody to storm with.")
-    return against * (chance / (1 - chance)) ** (1 / STEEP) * gold / _worth(ours, OURS)
+    return against * (chance / (1 - chance)) ** (1 / STEEP) * gold / (_worth(ours, OURS) * sum(n > 0 for n in ours.values()) ** MIXED)
 
 
 def _worth(men: Mapping[int, int], counts: Mapping[str, float] | None = None) -> float:

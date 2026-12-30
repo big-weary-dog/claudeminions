@@ -19,8 +19,12 @@ def test_what_is_left_of_the_walls_counts_and_who_is_inside_mends_them():
 def test_a_storm_takes_more_gold_against_a_larger_fort_and_more_men_and_for_a_better_chance():
     ours = {HEAVY: 80}
     forts = [gold_to_storm(f, ours) for f in (1, 2, 3, 4)]
-    assert forts == sorted(forts) and forts[0] == pytest.approx(500 / 1.2 * 4 ** (1 / fort_sieges.STEEP))
+    assert forts == sorted(forts) and forts[0] == pytest.approx(450 / 0.95 * 4 ** (1 / fort_sieges.STEEP))
     assert gold_to_storm(1, ours, chance=0.5) < forts[0] < gold_to_storm(1, ours, {ARCHER: 20}) < gold_to_storm(1, ours, {ARCHER: 40})
+
+
+def test_an_army_of_many_types_needs_more_gold():
+    assert gold_to_storm(1, {HEAVY: 80}) < gold_to_storm(1, {HEAVY: 40, LIGHT: 40}) == gold_to_storm(1, {HEAVY: 40, LIGHT: 40, ARCHER: 0})
 
 
 def test_nobody_storms_nothing():

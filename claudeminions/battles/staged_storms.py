@@ -143,8 +143,9 @@ class StormStage(Stage):
         super().__init__(world, folder, pairs=pairs, nations=(LEFT, foe))
 
     def storm(self, storms: Sequence[Storm], dice: str = "", wait: int = 0, walls: bool = False) -> list[Stormed | None]:
-        """All of them in one game, None for one that did not come about as ordered. The same *dice* with the same storms give the same fights. *wait* so
-        many months before the fort first. With *walls* they still stand when the storm begins."""
+        """All of them in one game, None for one that did not come about as ordered. The same *dice* with the same storms give fights that are
+        alike, not the same (11 of 80 ended otherwise), probably because the game is made before its dice are fixed. *wait* so many months before
+        the fort first. With *walls* they still stand when the storm begins."""
         if len(storms) > len(self.pairs):
             raise StageError(f"There is room for {len(self.pairs)} storms in a game, not for {len(storms)}.")
         places = list(zip(self.pairs, storms))

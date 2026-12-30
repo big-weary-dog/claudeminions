@@ -1124,6 +1124,54 @@ So the bot now takes the usual make-up of the garrisons met with these types (`s
 
 On 1,536 staged fights of Jotunheim in 24 lands: barbarians said 34%, now 23%, won 16%. All lands: +0.004 ± 0.015, so nothing told. **Horsemen are still called far too easy** (52%, won 29%) and lions, jaguars and deer too hard, and they stay so with the true garrison: that is the fight, not the report. The learned table (`unit_lessons.json`) still comes from equal parts and could not be made anew here. The versions `raw` and `taught` of the forecast use the new make-up (as did the removed `played` and `summed`; the removed `parted` averaged over whole garrisons anyway). Equal parts remain in `garrisons.garrison`, for whether archers stand in a land (`decisions/formations.py`).
 
+## Storming a fort
+
+About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditions drawn by lot: four kinds of fort, soldiers for 200 to 9,000 gold of nine middle-era nations and of the computer players' own armies. Margins are two standard errors. `battles/fort_sieges.py` answers with these numbers.
+
+**A storm.** 1,340 storms without mages, walls down. The gold in soldiers, commanders left out, that heavy foot needs to win four storms of five:
+
+| Inside | Palisade | Fortress | Castle | Citadel |
+| --- | --- | --- | --- | --- |
+| nobody but the fort's own men | 800 | 1,800 | 4,000 | 4,800 |
+| 1,000 gold of heavy foot | 2,800 | 3,900 | 6,100 | 6,900 |
+| 1,000 gold of archers | 4,500 | 5,500 | 7,700 | 8,500 |
+
+- The rule: 1.67 x (fort + k x gold inside) / q; without the 1.67 it is an even chance. The fort is worth 450, 1,050, 2,300, 2,750 gold (x or / 1.2 to 1.3).
+- k: archers 2.1, fliers 1.5, foot 1.15, riders 1.1, tramplers 0.8 (x or / 1.3 to 1.5). q: archers with foot 1.5, foot 0.95, fliers 0.75, riders and tramplers 0.55 (x or / 1.1 to 1.2). Large foot counts as foot. Archers alone were not tried.
+- q falls with the number of types, to the power -0.31 ± 0.04: seven types need 1.8 times the gold. More than two types had only the computer players' armies, so it may be these armies and not the mixing.
+- Fitted on the first 940 storms alone, it said 53% for 240 new ones, of which 48% were won. A first version without the number of types said 65% where 47% were won.
+- Gold lost where the rule says 70 to 90%: 18% when won, 57% when lost. Below 20%: 60% when lost.
+- The province defence fights outside, before the siege, and has no part in the storm.
+
+**The siege.**
+
+- Walls 200, 500, 1,000, 1,500. A month takes off strength² / 100 for each man outside, less half of that for each man inside, less 27, 53, 79, 105 for the fort's own men. A hundred men of strength 11 breach a palisade in 3 months and a castle in 24, and 20 of them never breach a fortress. It fits 14 staged sieges to within 3 points a month. That fliers count twice is from the manual; engines, spells and commanders are not counted.
+- Our own turn file has the exact walls of a fort we besiege (40 of 40 months), 0 in the month of the message "has been breached" (4 of 4). The game shows a besieger only whether it is breached.
+- **The game hosts a storm on standing walls, but its window does not offer that order** (read from the program: no "Storm Castle" while the walls are above 0). The bot used to do it every month; now it besieges until the breach. An army too weak for a breach therefore sits there.
+- Waiting does not make the storm easier. The same 80 storms after 2 more months: +1 ± 8 points; after 5: -4 ± 9. Walls up instead of down: 0 ± 8. Tried in rich land, where the besieged hunger late.
+
+**Mages.** Two mages of one kind with the spell scripted, against the same storms without them and with 700 gold more of the same soldiers; 80 storms each, points of wins for their side. The price is that of both mages, and their gems. The two highest rows of 16 are partly luck.
+
+| Spell | Gold, gems | Attackers: over nothing | over 700 gold | Defenders: over nothing | over 700 gold |
+| --- | --- | --- | --- | --- | --- |
+| Summon Earth Elemental (160 for attackers) | 650, 10 | **+22 ± 7** | **+16 ± 7** | +18 ± 9 | +4 ± 9 |
+| Foul Vapors | 1,000, 4 | +24 ± 11 | +8 ± 11 | +22 ± 13 | +9 ± 13 |
+| Howl | 710, 6 | +22 ± 9 | +6 ± 8 | +10 ± 10 | -4 ± 10 |
+| Horde of Skeletons | 660, 0 | +19 ± 9 | +2 ± 7 | +15 ± 9 | +1 ± 9 |
+| Flaming Arrows | 830, 2 | +18 ± 10 | +1 ± 10 | +6 ± 7 | -8 ± 9 |
+| Falling Fires | 830, 0 | +16 ± 10 | 0 ± 10 | +12 ± 9 | -1 ± 10 |
+| Marble Warriors | 650, 6 | +15 ± 8 | -1 ± 10 | +1 ± 8 | -12 ± 10 |
+| Fog Warriors | 710, 6 | +15 ± 10 | -3 ± 10 | +6 ± 10 | -8 ± 11 |
+| Curse of Stones | 650, 6 | +15 ± 8 | -1 ± 8 | +5 ± 7 | -9 ± 9 |
+
+- Wind Guide, Magma Eruption, Stellar Cascades, Wooden Warriors, Shadow Blast, Orb Lightning and Panic: +10 to +12 for attackers and -4 to +6 for defenders, nowhere better than the 700 gold. The last, Orb Lightning and Magma Eruption were cast in about a third of the fights or fewer.
+- **Only the elementals beat the same gold in soldiers**, for attackers, and again on 80 fresh storms (+20 ± 11).
+- Foul Vapors costs the attackers 30 points more of their own gold.
+- The game leaves out a scripted spell that would do nothing: Flaming Arrows were cast in 45 of 45 storms with archers and in 4 of 35 without.
+- Not tried: Rigor Mortis, which no national mage of the era casts alone. Fog Warriors, Marble Warriors, Curse of Stones and the elementals need a mage with a lucky pick, except for Agartha's Oracle in earth magic.
+
+**What stops the elementals.** 80 storms with them, 69% won. For about 700 gold more the defenders cut that by: two mages with Horde of Skeletons 36 ± 11 points, no gems; large foot (Jotun Spearmen) 35 ± 12; elementals of their own 28 ± 11; more of the same soldiers 20 ± 10; archers 20 ± 10; Falling Fires 14 ± 10; Foul Vapors 9 ± 13. The first two beat more of the same by 16 ± 10 and 15 ± 9. Not repeated on fresh storms.
+
 ## The game's own rules
 
 Prices, units, spells and forts are read from the installed game. Checked against hosted games:
