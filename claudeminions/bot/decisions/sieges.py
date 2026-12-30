@@ -7,7 +7,8 @@ from ...battles import fort_sieges
 from ...dominions import order_codes
 from ...dominions.order_file import Commander
 from ..questions import unit_strength
-from . import army_moves, battle_mages
+from . import army_moves, battle_mages, mage_strength
+from .mage_strength import MAGE_STRENGTH
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -49,7 +50,8 @@ def lined_up(m: Month, team: list[Commander]) -> bool:
 
 
 def give(m: Month, team: list[Commander], order: str) -> bool:
-    m.all(battle_mages.along(m, team, team[0].unit.province) if m.casters else team, order)
+    land = team[0].unit.province
+    m.all(battle_mages.before_walls(m, team, men(m, team), inside(m, land), order == "storm") if m.casters else team, order)
     return True
 
 
@@ -68,7 +70,8 @@ def by_odds(m: Month, team: list[Commander]) -> bool:
     if not lined_up(m, team):
         return False
     land, ours = team[0].unit.province, men(m, team)
-    down, chance = breached(m, team), fort_sieges.chance_to_storm(m.f.facts(land)["fort"], ours, inside(m, land))
+    mages = (MAGE_STRENGTH(m, team) - 1) * mage_strength.gold(m, team) * mage_strength.IN_STORM if m.casters else 0.0
+    down, chance = breached(m, team), fort_sieges.chance_to_storm(m.f.facts(land)["fort"], ours, inside(m, land), mages)
     if chance < SURE:
         m.short[land] = ours
     if not down and hopeless(m, land):
@@ -77,23 +80,25 @@ def by_odds(m: Month, team: list[Commander]) -> bool:
 
 
 def reinforce(m: Month, teams: list[list[Commander]]) -> list[list[Commander]]:
-    """Sends the nearest *teams* to the sieges that lack soldiers, as few as it takes, and gives back the others. Nobody goes where all who
-    are near would not be enough."""
+    """Sends mages and the nearest *teams* to the sieges that lack strength, as few soldiers as it takes, and gives back the others. Nobody goes where
+    all who are near would not be enough."""
     go = Range(m)
     for land, ours in sorted(m.short.items(), key=lambda x: -sum(x[1].values())):
-        fort, ways, called = m.f.facts(land)["fort"], [], []
-        for i, team in enumerate(teams):
-            way = go.paths(land, team).get(team[0].unit.province)
-            if way and 0 < way[0] <= FAR and (more := men(m, team)):
-                ways.append((way[0], -fort_sieges.gold(more), i, way[1], more))
-        for way in sorted(ways, key=lambda x: x[:3]):
-            called.append(way)
-            ours = ours + way[4]
-            if fort_sieges.chance_to_storm(fort, ours, inside(m, land)) >= WANTED:
-                for _, _, i, step, _ in called:
-                    m.all(teams[i], "move", to=step)
-                for here in [t for t in teams if t[0].unit.province == land]:
-                    m.all(here, "defend")
-                teams = [t for i, t in enumerate(teams) if i not in {x[2] for x in called} and t[0].unit.province != land]
-                break
+        fort, foes = m.f.facts(land)["fort"], inside(m, land)
+        left = battle_mages.breach_in(m, land, ours, foes) if m.casters else 0
+        ways = [(way[0], -fort_sieges.gold(more), i, way[1], more) for i, team in enumerate(teams)
+                if (way := go.paths(land, team).get(team[0].unit.province)) and 0 < way[0] <= FAR and (more := men(m, team))]
+        ways.sort(key=lambda x: x[:3])
+        for n in range(len(ways) + 1):
+            ours = ours + ways[n - 1][4] if n else ours
+            mages, worth = battle_mages.for_storm(m, land, ours, foes) if m.casters else ([], 0.0)
+            if fort_sieges.chance_to_storm(fort, ours, foes, worth) < (WANTED if n else SURE):
+                continue
+            battle_mages.to_siege(m, land, mages, left)
+            for _, _, i, step, _ in ways[:n]:
+                m.all(teams[i], "move", to=step)
+            for here in [t for t in teams if t[0].unit.province == land]:
+                m.all(here, "defend")
+            teams = [t for i, t in enumerate(teams) if i not in {x[2] for x in ways[:n]} and t[0].unit.province != land]
+            break
     return teams

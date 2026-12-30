@@ -1270,7 +1270,7 @@ Five games against five normal computer players, maps without water, played twic
 | 8 | 92 | 94 |
 | 20 | 112 | 109 |
 
-- **So many mages go with each army** (`decisions/battle_mages.py`). Few of them die: of 20 left to themselves 3 or 4, most of these for the reason below.
+- Few of them die: of 20 left to themselves 3 or 4, most of these for the reason below.
 - **Telling them what to cast is no better than their own choice** (with fatigue counted right: +175 ± 82 gold for 8, -30 ± 91 for 20, 60 pairs each), so they are left alone.
 - **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
 - **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
@@ -1294,9 +1294,27 @@ Five games against five normal computer players, maps without water, played twic
 | 4 | 12 of 20 | 9 | 19 | 15 |
 | as in month 50 | 28 of 40 | 19 | 35 | 35 |
 
-- So he counts 120 gold for each level that the six schools are above 1 on average (`decisions/mage_strength.py`): over all 610 fights that misses unseen nations by 0.625, a fixed worth by 0.650, and with schools at 2 by 0.531 instead of 0.840.
-- Counting their levels of magic (0.677), their price (0.728) or the gold that `battles/spell_worth.py` expects of their spells (0.765) says less than counting heads. So that module is no measure of a mage.
+- **What tells most is what he himself can cast**: the mean level of the five deepest battle spells that he knows and stays awake for. Over 490 of these fights, on nations not seen, it misses by 0.574, his deepest spell by 0.594, our best school by 0.626, the average of the schools by 0.654, heads by 0.674. He counts for 109 gold for each level above 1.7 (`decisions/mage_strength.py`).
+- Worse than heads were their levels of magic, their price, and the gold that `battles/spell_worth.py` expects of their spells. So that module is no measure of a mage.
 - Most against giants, least against heavy foot and knights; Abysia's mages were worth least.
+
+### Mages take forts
+
+270 staged storms of a fortress by the same five armies, 2,500 gold in soldiers against foot, knights or giants inside, so many that `battles/fort_sieges.py` gave the soldiers alone one storm in four. The mages chose their spells themselves.
+
+| Mages | Won, schools at 4 at most | Won, as in month 50 | Our dead in soldiers | Dead mages |
+| --- | --- | --- | --- | --- |
+| none | 3 of 45 | 3 of 45 | 1,250 gold | |
+| 8 | 33 | 33 | 910 | 0.7 |
+| 20 | 44 | 43 | 760 | 1.0 |
+
+- A mage is worth 1.6 times what he is worth in the open. So reckoned, the storms are missed by 0.339, by the soldiers alone 0.682.
+- Man's 8 mages won 2 of 18, all other nations' 64 of 72. With 20 Man won all.
+- Won storms cost our soldiers 0.2 gold for each gold piece that an even chance would take, lost ones half the army.
+
+### Which fights call for mages
+
+A share of all mages, or so many for each soldier, sends them where nobody needs them: with one for every five soldiers, up to half of all, only 40 to 50% of them studied from month 30, and five long games of five were worse than an older version with two beside an army (which also steered research otherwise). So each fight calls for as many as raise its gain by more than their study and their risk cost (`decisions/battle_mages.py`). A sure attack takes nobody, a siege ten. Of 60 to 140 useful mages 10 to 25 march in a month, and that hardly changes if study is reckoned at a quarter of its price.
 
 ## How often to tell a mage a spell
 

@@ -50,11 +50,11 @@ def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] 
     return against * (chance / (1 - chance)) ** (1 / STEEP) * spent / (gold(ours, OURS) * sum(n > 0 for n in ours.values()) ** MIXED)
 
 
-def chance_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}) -> float:
-    """How likely this army takes a breached fort: `gold_to_storm` the other way round."""
+def chance_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, mages: float = 0.0) -> float:
+    """How likely this army takes a breached fort: `gold_to_storm` the other way round. *mages* is the gold in soldiers that its mages are as good as."""
     if not gold(ours):
         return 0.0
-    return 1 / (1 + (gold_to_storm(fort, ours, inside, 0.5) / gold(ours)) ** STEEP)
+    return 1 / (1 + (gold_to_storm(fort, ours, inside, 0.5) / (gold(ours) + mages)) ** STEEP)
 
 
 def gold(men: Mapping[int, int], counts: Mapping[str, float] | None = None) -> float:

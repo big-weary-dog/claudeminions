@@ -1,23 +1,41 @@
-"""How much stronger the mages with an army make it: what the forecasts of the fights, which know only soldiers, leave out.
+"""What a mage is worth in a fight, and how much stronger the mages with an army make it: the forecasts of the fights know only soldiers.
 
-What a mage is worth was measured in staged fights, see docs/bot/findings.md, "What mages are worth to an army".
+Measured in staged fights, see docs/bot/findings.md, "What mages are worth to an army".
 """
 from __future__ import annotations
 
 from collections import Counter
 
+from ...battles import spell_worth
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, situation, unit_strength
-from . import battle_mages
+from ..questions import commander_skills, situation, spells, unit_strength
 from .month import Month
 from .swappable_parts import Part
 
-WORTH = 120                     # gold in soldiers that one mage is as good as, for each level that our schools are above `USELESS` on average
-USELESS = 1                     # with so little research he adds nothing
+WORTH = 109                     # gold in soldiers that a mage is as good as, for each level that his best spells are above `USELESS` on average
+USELESS = 1.7                   # with such spells he adds nothing
+IN_STORM = 1.6                  # and so many times as much where they storm a fort behind their soldiers
+BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
+SCREEN = 100                    # gold in soldiers who stand before each mage: nobody has tried with fewer
 
 MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make an army", scores="Odds, real attacks", usual="counted")
+
+
+def worth(m: Month, c: Commander) -> float:
+    """The gold in soldiers that this mage is as good as, by the deepest battle spells that he can cast without falling asleep."""
+    levels = {p: n for p, n in m.f.levels(c).items() if n}
+    key, known = tuple(sorted(levels.items())), m.__dict__.setdefault("mages' worth", {})
+    if key not in known:
+        awake = [s.level for s in spells.for_battle(m.view, c) if spell_worth.tires(s, levels[next(iter(s.needs))]) < spell_worth.TIRED]
+        known[key] = WORTH * max(0.0, sum(sorted(awake, reverse=True)[:BEST]) / BEST - USELESS)
+    return known[key]
+
+
+def gold(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
+    """What the soldiers of these commanders cost."""
+    return max(LEAST, sum(n * max(1, game_tables.gold(k)) for k, n in unit_strength.soldiers(m.view, team, more).items()))
 
 
 @MAGE_STRENGTH.version("none")
@@ -28,33 +46,34 @@ def none(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
 
 @MAGE_STRENGTH.version("counted")
 def counted(m: Month, team: list[Commander], more: Counter = Counter()) -> float:
-    """Every battle mage who stands where the army stands is as good as some soldiers, the more the more we have studied."""
-    if not m.casters or not (mages := with_them(m, team)):
+    """Every battle mage who stands where the army stands is as good as some soldiers, by what he can cast."""
+    if not m.casters:
         return 1.0
-    worth = WORTH * max(0.0, battle_mages.knowledge(m) - USELESS)
-    kinds = unit_strength.soldiers(m.view, team, more)
-    return 1 + mages * worth / max(LEAST, sum(n * max(1, game_tables.gold(k)) for k, n in kinds.items()))
+    ours = gold(m, team, more)
+    return 1 + sum(with_them(m, team)[:int(ours // SCREEN)]) / ours
 
 
-def with_them(m: Month, team: list[Commander]) -> float:
-    """How many battle mages it can count on: its share of those in the same lands, if other big armies there want them too."""
-    room = battle_mages.places(m, team)
-    if not room:
-        return 0.0
+def with_them(m: Month, team: list[Commander]) -> list[float]:
+    """What the battle mages are worth on whom it can count, the best first: its share of those in the same lands, if other armies stand there too."""
     here, men = _by_land(m)
     ours: Counter = Counter()
     for c in team:
         ours[c.unit.province] += len(situation.led(m.view, c))
-    return min(room, sum(here[land] * min(1.0, n / max(1, men[land])) for land, n in ours.items()))
+    return sorted((w for land, n in ours.items() for w in here.get(land, [])[:round(len(here.get(land, [])) * min(1.0, n / max(1, men[land])))]), reverse=True)
 
 
-def _by_land(m: Month) -> tuple[Counter, Counter]:
-    """Battle mages who have no order yet, and the soldiers of big armies, land by land. A plan asks thousands of times, so it is kept until somebody moves."""
+def _by_land(m: Month) -> tuple[dict[int, list[float]], Counter]:
+    """What the battle mages are worth who have no order yet, the best first, and the soldiers, land by land. A plan asks thousands of times, so it is
+    kept until somebody moves."""
     kept = m.__dict__.setdefault("mages by land", {})
     if len(m.moved) not in kept:
         kept.clear()
         men: Counter = Counter()
-        for army in commander_skills.armies(m.view, battle_mages.BIG):
+        for army in commander_skills.armies(m.view, 1):
             men[army[0].unit.province] += sum(len(situation.led(m.view, c)) for c in army)
-        kept[len(m.moved)] = Counter(c.unit.province for c in m.casters.values() if c.number not in m.moved), men
+        here: dict[int, list[float]] = {}
+        for c in m.casters.values():
+            if c.number not in m.moved and (w := worth(m, c)) > 0:
+                here.setdefault(c.unit.province, []).append(w)
+        kept[len(m.moved)] = {n: sorted(x, reverse=True) for n, x in here.items()}, men
     return kept[len(m.moved)]
