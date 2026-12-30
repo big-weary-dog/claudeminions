@@ -30,6 +30,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 
 | Module | Answers |
 |---|---|
+| `questions/army_spells.py` | Which battle spells are worth taking a mage along for, who can cast them, and how likely can a hired mage? |
 | `questions/situation.py` | How do things stand this month, as data? |
 | `questions/options.py` | What can each commander and land do? |
 | `questions/report.py` | How does the month read, for a language model? |
@@ -63,6 +64,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
 | `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
+| `decisions/battle_mages.py` | Which mages go with which army, with how many gems, and what they cast there |
 | `decisions/spying.py` | How many scouts there are, where they go, and which forts of rivals we remember |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
 | `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |

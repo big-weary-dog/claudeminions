@@ -4,7 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import buildings, commander_skills, fight_outcome, fighting_god, situation, unit_strength
-from . import formations, research, win_chances
+from . import battle_mages, formations, research, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -25,6 +25,8 @@ def arrange(m: Month, c: Commander, land: int = 0, men: bool = False) -> None:
 def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team on its way *to* a land, with up to two mages who get there too and know something useful in battle, if enough of them stay
     with their books. A team that comes from several lands takes them from any of these."""
+    if m.casters is not None:
+        return battle_mages.along(m, team, to)
     f, v = m.f, m.view
     here = {c.unit.province for c in team} & set(v.mine)
     if sum(len(situation.led(v, c)) for c in team) < 20 or not here:

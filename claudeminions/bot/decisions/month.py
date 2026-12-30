@@ -42,6 +42,9 @@ class Month:
         self.unspent = ""                                               # why there is gold left, from raise_soldiers.py
         self.builder = False                                            # whether to hire somebody who can build
         self.spies: int | None = None                                   # how many scouts to have, from spying.py, or None: as the temperament has it
+        self.casters: dict | None = None                                # the battle mages, by number, from battle_mages.py, or None: whoever stands beside an army
+        self.war_spell = None                                           # the battle spell that research and hiring work for, from there too
+        self.awaited_casters = 0                                        # mages for it that this month's hiring asks for
         self.local_scouts = False                                       # whether scouts can be hired away from the forts
         # for whoever wants to know why: see soldier_trace.py
         self.why = dict.fromkeys(taken, "asked") | dict.fromkeys(self.on_site, "site")      # commander -> the stage that moved them

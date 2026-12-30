@@ -21,6 +21,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `build` | forts, laboratories, builders, savings. The first new fort stands [by a date](findings.md#the-first-new-fort-has-a-date), `first_fort` | **`circles`** |
 | `study` | what to research | **`liked`** |
 | `magic` | rituals, forging, site searching | **`eager`** |
+| `battle_mages` | which mages go with the armies, their gems and what they cast | **`beside`**: whoever stands beside an army and knows something useful, without gems or script. `casters`: two for each big army, researched and hired for, with gems and a script. `none` |
 | `spying` | how many scouts, where they go, which rivals' forts we remember | **`next door`**: a few who wander. `far`: enough to see every land behind the border once a year. `none` |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
 | `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder |
