@@ -32,6 +32,7 @@ class Month:
         self.awaited: set[int] = set()                                  # lands whose soldiers the war plan wants to have a new captain for
         self.called: Counter = Counter()                                # room that they bring to a fort instead of a hired captain: {land: how many}
         self.given: list[dict] = []                                     # the orders, as they were given
+        self.soldier_worth = self.memory.get("soldier worth", 1.0)       # what a gold piece of soldiers counts for in our war, from campaign.py: 1 in peace
         self.built = 0                                      # gold paid for buildings this month
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for

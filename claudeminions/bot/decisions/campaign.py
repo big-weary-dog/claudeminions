@@ -100,12 +100,24 @@ class Campaign:
                 self.foes.append(Enemy(n, gold - stays, tuple(x for x in v.near(n) if x in v.mine or rival(x))))
         self.value = {n: self.gold_of(n) for n in self.guards}
         self.walls = {n: (CAPITAL if n == v.home else FORT) if v.reports[n].fort else 0 for n in self.guards}
+        self.price, self.bounty = self.soldiers_worth()
         self.stood: dict[int, float] = {}
         for s in ours:
             self.stood[s.land] = self.stood.get(s.land, 0) + s.gold
         self.replies = [self.reply() for _ in range(REPLIES)]
         self.known: dict = {}
         self.options = [self.ways(s) for s in ours]
+
+    def soldiers_worth(self) -> tuple[float, float]:
+        """What the gold of a soldier of ours and of theirs counts for: who has the greater army takes the lands of the other, so it is how much the
+        chance to win this war moves with him, times all that is at stake. Never less than his price, for he can be bought again."""
+        ours, theirs, v = sum(s.gold for s in self.ours), sum(e.gold for e in self.foes), self.m.view
+        if not theirs or not ours:
+            return 1.0, 1.0
+        stake = sum(self.value[n] + self.walls[n] for n in self.guards if n in v.mine or (v.holders.get(n) or 0) > 4)
+        p = win(ours, theirs)
+        moves = stake * STEEP * p * (1 - p)
+        return max(1.0, moves / ours), max(1.0, moves / theirs)
 
     def gold_of(self, n: int) -> float:
         r = self.m.view.reports[n]
@@ -163,7 +175,7 @@ class Campaign:
             worth += p * self.prize(land, gold) if not mine else -(1 - p) * self.prize(land, foe)
             held += p
             alive += share * gold
-            worth -= (1 - share) * gold - (1 - left(foe, us, 1 - p)) * foe * 0.5
+            worth -= (1 - share) * gold * self.price - (1 - left(foe, us, 1 - p)) * foe * self.bounty if foe else 0
         n = len(self.replies)
         self.known[key] = worth / n, alive / n, held / n
         return self.known[key]
@@ -233,7 +245,9 @@ def war(m: Month) -> None:
     if not lot:
         return
     goals: dict[tuple[int, int], list[Commander]] = {}
-    for s, n in zip(lot, Campaign(m, lot).best()):
+    plan = Campaign(m, lot)
+    m.soldier_worth = m.memory["soldier worth"] = round(plan.price, 2)
+    for s, n in zip(lot, plan.best()):
         goals.setdefault((n, s.land), []).extend(s.team)
     for (n, here), team in goals.items():
         if n == here:

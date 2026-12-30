@@ -9,6 +9,15 @@ SURE = 0.8                      # share of the income shown that is there next m
 GROWS = 0.1                     # and so much more for each month after that: 0.92 of it was there two months later in 9 of 10 recorded months of 18 nations
 
 
+LASTS = 1.5                     # what a gold piece counts for that is put into something for the rest of the game, a mage or a fort, where soldiers in peace count 1
+
+
+def beats_soldiers(m: Month, cost: float, fights: float = 0) -> bool:
+    """Whether gold is better spent on this than on soldiers, who are worth more the more even our war is. *fights* is the gold of soldiers that it is
+    as good as in battle."""
+    return LASTS * cost + fights * m.soldier_worth >= cost * m.soldier_worth
+
+
 def allowance(m: Month) -> int:
     """The gold for this month's soldiers: all that is not kept for a building of next month."""
     return max(0, m.f.gold - m.saving)

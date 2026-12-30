@@ -5,7 +5,8 @@ from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
 from ..questions.leaderless_soldiers import only_mages
-from . import assign_leaders, hire_mages
+from . import assign_leaders, hire_mages, mage_strength
+from .budget import beats_soldiers
 from .march_range import Range
 from .month import Month
 
@@ -76,7 +77,7 @@ def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
     return False
 
 
-def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None]:
+def wanted(m: Month, n: int, can: dict[int, int], left_over: bool = False) -> list[tuple[int, int] | None]:
     """Who we would like to have from here, as (type, gold), whoever is needed most first."""
     f, v, t = m.f, m.view, m.temper
     fort = bool(v.reports[n].fort)
@@ -93,17 +94,18 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]
         wants.append((sly[0], can[sly[0]]) if sly and t.scouts > 2 and m.chance(0.6) else commander_skills.scout(v, n))
-    return wants + hire_mages.specialists(m, n, can)
+    return wants + [w for w in hire_mages.specialists(m, n, can) if w and (
+        left_over or beats_soldiers(m, w[1], mage_strength.skill(m, game_tables.kind(w[0]).levels)))]
 
 
-def commander(m: Month, n: int) -> None:
+def commander(m: Month, n: int, left_over: bool = False) -> None:
     """The commanders of a month in a fort or laboratory, mages unless something else is needed more. A month's places are all used: who takes
     more than are left begins now and comes next month, and only what is still missing then is taken there. Whoever else was ordered here,
-    by another part or by a person, takes places too."""
+    by another part or by a person, takes places too. *left_over* gold, that no soldier could take, goes to mages however the war stands."""
     f, can = m.f, recruitable_units.hiring(m.view, n)["commanders"]
     free = land_production.free_places(m.view, n)
     while free > 0 and f.gold > 40:
-        pick = next((w for w in wanted(m, n, can) if w and w[1] <= f.gold), None)
+        pick = next((w for w in wanted(m, n, can, left_over) if w and w[1] <= f.gold), None)
         if not pick or not m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}}):
             break
         kind = game_tables.kind(pick[0])

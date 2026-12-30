@@ -35,6 +35,8 @@ def purse(m: Month) -> None:
         m.saving = min(m.f.gold, m.due)                 # the mages took so much that a building without a date cannot be paid next month
     local_guards.beside_rivals(m)
     raise_soldiers.soldiers(m)
+    for n in offices(m):
+        hire_commanders.commander(m, n, left_over=True)
     mercenaries.MERCS(m).last()
     if not saves(m):
         local_guards.guards(m)

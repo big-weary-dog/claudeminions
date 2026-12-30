@@ -9,7 +9,7 @@ from ...dominions.order_file import Commander
 from ..bot_settings import Dials
 from ..questions import buildings, land_production, mage_value, recruitable_units, travel
 from ..questions.buildings import fort_sites, forts, unfinished
-from .budget import hold, to_keep
+from .budget import beats_soldiers, hold, to_keep
 from .march_range import Range
 from .many_mages import MAGES, another_fort, strangers, temples
 from .month import Month
@@ -251,7 +251,7 @@ def with_idle_gold(m: Month) -> None:
 def next_fort(m: Month, hands: list[Commander]) -> None:
     """Whether another fort is wanted, what to keep back for it, and the builder's way there."""
     f, v = m.f, m.view
-    if enough(m):
+    if enough(m) or not beats_soldiers(m, fort_price(f.nation)):
         return
     if (left := time_left(m)) is not None:
         return first_fort(m, hands, left)
