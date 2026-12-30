@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, fight_outcome, fighting_god, situation, unit_strength
+from ..questions import buildings, commander_skills, fight_outcome, fighting_god, situation, unit_strength
 from . import formations, research, win_chances
 from .march_range import Range
 from .month import Month
@@ -132,7 +132,7 @@ def watch(m: Month) -> None:
     v, f = m.view, m.f
     rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine and v.treaties.get(v.holders[n], 0) >= 0      # noqa: E731
     teams = [t for t in ([c for c in team if c.number not in m.moved] for team in commander_skills.armies(v, 4)) if t]
-    for fort in sorted((n for n in v.mine if v.reports[n].fort), key=lambda n: (n != v.home, n)):
+    for fort in sorted(buildings.forts(v), key=lambda n: (n != v.home, n)):
         close = [n for n in v.near(fort) if rival(n) and v.reports[n].scouted and v.reports[n].scouted.units >= 15]
         if not close:
             continue

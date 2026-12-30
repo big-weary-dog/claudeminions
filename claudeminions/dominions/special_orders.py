@@ -312,7 +312,7 @@ class Actions:
         if any(u.number in heads for u in troops):
             raise _error("A commander cannot be put in a squad.")
         for u in troops:
-            u.squad = number
+            u.squad, self._squads = number, None
             struct.pack_into("<i", self.body, u.at + SQUAD, number)
 
     def deploy(self, who, squad: int, order: str = "attack", target: str = "none", formation: str = "box",

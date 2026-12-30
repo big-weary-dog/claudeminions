@@ -10,8 +10,8 @@ from . import mage_value, recruitable_units
 
 
 def forts(view) -> list[int]:
-    """Our provinces with a fort, finished or begun."""
-    return [n for n in view.mine if view.reports[n].fort or view.reports[n].building]
+    """Our provinces with a fort of ours, finished or begun. In a land we hold, the fort can still be a rival's: that one we besiege."""
+    return [n for n in view.mine if (view.reports[n].fort or view.reports[n].building) and view.reports[n].fort_holder in (None, view.orders.nation)]
 
 
 def unfinished(view) -> list[int]:

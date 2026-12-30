@@ -342,6 +342,7 @@ class OrderFile(Actions):
             vars(known.setdefault(c.number, c)).update(vars(c))
         self.commanders = [known[c.number] for c in found]
         self.units = {u.number: u for u in units}
+        self._squads: dict[int, list[tuple[int, Unit]]] | None = None        # who is in which squad, see `army`
         self._land: dict[int, tuple[int, int]] = {}
         self.provinces: dict[int, Province] = {}
         b, at = bytes(self.body), self.body.index(b"\x02\x31\0\0", 38) + 4
@@ -381,7 +382,11 @@ class OrderFile(Actions):
         if not who.at:                      # not hired yet, see `assign_leaders.to_come`
             return []
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
-        return [u for u in self.units.values() if u.squad in squads]
+        if self._squads is None:
+            self._squads = {}
+            for place, u in enumerate(self.units.values()):
+                self._squads.setdefault(u.squad, []).append((place, u))
+        return [u for _, u in sorted((x for s in squads for x in self._squads.get(s, ())), key=lambda x: x[0])]
 
     def new_squad(self) -> int:
         """A squad number nobody has or ever had. Companies change their employer and take theirs along, and the game stops
@@ -397,6 +402,7 @@ class OrderFile(Actions):
         squads = struct.unpack_from("<5i", self.body, who.at + SQUADS)
         squad = squads[0] if squads[0] >= 0 else self.new_squad()
         struct.pack_into("<i", self.body, who.at + SQUADS, squad)
+        self._squads = None
         for u in troops:
             u.squad = squad
             struct.pack_into("<i", self.body, u.at + SQUAD, squad)

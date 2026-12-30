@@ -147,7 +147,7 @@ def test_gold_is_kept_for_a_laboratory_only_if_somebody_can_build_it(month, monk
     monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
     monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
     m = month(commander(7, 3, order_codes.FORT), *[commander(8, 3)] * somebody)
-    m.view.reports[3] = SimpleNamespace(fort=0, building=1, months=3, lab=False)
+    m.view.reports[3] = SimpleNamespace(fort=0, building=1, months=3, lab=False, fort_holder=5)
     m.view.scores = {5: [SimpleNamespace(income=400)]}
     m.f.gold, m.f.levels, m.f.bill, m.memory = 500, lambda c: {"fire": 1} if c.number == 8 else {}, lambda n, what: 600, {"heads": 150}
     building.BUILD(m)
@@ -225,7 +225,7 @@ def test_the_mage_at_a_fort_nearly_done_is_not_sent_to_another(month, monkeypatc
     monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
     m = month(commander(6, 2, order_codes.FORT), commander(7, 3, order_codes.FORT), commander(8, 3))
     m.view.scores = {5: [SimpleNamespace(income=1000)]}
-    m.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3)
+    m.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3, fort_holder=5)
     m.view.reports[3].lab, m.view.reports[3].months = False, 4
     m.f.gold, m.f.levels, m.f.bill = 700, lambda c: {"fire": 1}, lambda land, what: 600
     building.BUILD(m)
@@ -236,7 +236,7 @@ def test_a_mage_who_came_late_builds_where_the_fort_stands_before_he_goes_on(dat
     monkeypatch.setattr(buildings, "kind", lambda n: SimpleNamespace(months=5))
     monkeypatch.setattr(buildings, "would_train", lambda view, n: True)
     now = dated(12, 1000, commander(8, 3))
-    now.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3)
+    now.view.reports[2] = SimpleNamespace(fort=0, building=1, lab=False, months=3, fort_holder=5)
     now.view.reports[3].fort, now.view.reports[3].lab = 1, False
     now.f.levels, now.f.bill = lambda c: {"fire": 1}, lambda land, what: 600
     building.laboratory(now, now.f.commanders)
@@ -253,3 +253,9 @@ def test_the_builder_hired_last_month_is_not_made_prophet(dated, monkeypatch):
         now.view.reports = {n: SimpleNamespace(**{**vars(r), "throne": False}) for n, r in now.view.reports.items()}
         prophets_and_thrones.faith(now)
         assert made(now) == prophet
+
+
+def test_a_rivals_fort_on_land_we_hold_is_not_ours():
+    land = lambda holder: SimpleNamespace(fort=1, building=0, fort_holder=holder)                      # noqa: E731
+    view = SimpleNamespace(mine=[1, 2], orders=SimpleNamespace(nation=5), reports={1: land(5), 2: land(6)})
+    assert buildings.forts(view) == [1]

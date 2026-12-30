@@ -70,4 +70,4 @@ def _row(view, rivals: list[int]) -> dict:
 def _fight(b, me: int) -> dict:
     foe = b.defender if b.attacker == me else b.attacker
     return {"land": b.province, "foe": foe if foe > RIVAL else 0, "ours": b.attacker == me, "won": b.winner == me,
-            "we": b.full_health["attacker" if b.attacker == me else "defender"], "they": b.full_health["defender" if b.attacker == me else "attacker"]}
+            "we": b.full_health.get("attacker" if b.attacker == me else "defender", 0), "they": b.full_health.get("defender" if b.attacker == me else "attacker", 0)}
