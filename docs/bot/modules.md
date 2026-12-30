@@ -94,6 +94,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/research.py` | What mages research |
 | `decisions/magic.py` | Rituals, forging |
 | `decisions/search_sites.py` | Which mages look for magic sites, and where |
+| `decisions/lone_mages.py` | Which mages run from a battle |
 | `decisions/god_life.py` | What is our god's life worth, and what does an attack stake of it? |
 | `decisions/arming.py` | Which arms would make our god win more, who forges them, and is it worth going home for them? What could research do for him? |
 | `decisions/prophets_and_thrones.py` | Prophets and thrones |

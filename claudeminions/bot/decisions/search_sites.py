@@ -59,7 +59,7 @@ def plan(m: Month) -> dict[int, tuple[int, int]]:
     f, v, go, god = m.f, m.view, Range(m), fighting_god.awake(m.view)
     free = [c for c in f.commanders if c is not god and c.number not in m.moved and not f.army(c) and c.unit.province in v.mine
             and game_tables.kind(c.unit.kind).mage and magic_sites.paths(f.levels(c))]
-    danger = borders.rivals(v)
+    danger = borders.rivals(v)                          # those we have peace with don't count
     safe = [n for n in v.mine if not danger & set(v.near(n)) and not (v.reports[n].fort and v.reports[n].fort_holder != f.nation)]
     ways = []
     for c in free:

@@ -16,7 +16,7 @@ from dataclasses import asdict
 
 from ..dominions import order_codes
 from .decisions import (
-    assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, magic, mercenaries, merge_armies, split_armies,
+    assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_mages, magic, mercenaries, merge_armies, split_armies,
     prophets_and_thrones, recruiting, remembered_garrisons, research, spying)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
@@ -61,6 +61,7 @@ class Bot:
             m.mark("faith")
         idle_commanders.ERRANDS(m)
         recruiting.RECRUIT(m)
+        lone_mages.LONE_MAGES(m)
         self.memory["marches"] = {str(c.number): [c.unit.province, c.target] for c in m.f.commanders if c.order == order_codes.MOVE}
         return m.notes
 
