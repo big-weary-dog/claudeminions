@@ -4,7 +4,7 @@
 
 All players move at once. Whoever marches within their own lands arrives first, then come the attacks, then the battles. So an army is worth something
 where it stands, where it could help, and where it attacks, and each land it leaves is open. Orders for all squads together are played against many
-`Enemy` replies, each army of theirs choosing by what it would gain from where we stand now, for they do not see our orders either. What is left
+`Enemy` replies, each army of theirs doing what computer players' armies did in our kept wars; they do not see our orders either. What is left
 afterwards is counted in gold: lands and forts held, soldiers alive on both sides, and what either side could take in the month after.
 
 Strengths are gold of soldiers (`unit_strength.worth` over `WORTH_OF_GOLD`), so creatures that nobody pays for count by how they fight.
@@ -23,24 +23,34 @@ from .month import Month
 
 HORIZON = 12                    # months of income that a land counts for
 FORT, CAPITAL = 1500, 5000      # gold more for a fort, and for a capital with its recruits
-REPLIES = 24                    # enemy months that we play against
-STEEP = 2.5                     # how fast the chance to win rises with the odds: P = 1 / (1 + odds ** -STEEP)
+BREACH = 6000                   # so much gold of soldiers would breach a fort's walls (500) in one month; fewer take as much longer (findings.md, walls)
+BEFORE_WALLS = 2                # months of income that a land counts for while its fort holds: the fort takes it back when the siege ends
+REPLIES = 40                    # enemy months that we play against
 LATER = 0.5                     # what a land counts that somebody could take next month
 SQUADS = 4                      # into how many parts an army in one land may go
 GUARD = 6                       # gold of soldiers for each point of province defence
-LOCAL = 10                      # units in a rival's land that are its province defence and do not march
+LOCAL = 160                     # gold of soldiers met, in the middle, in a rival's land where scouts saw 6 to 12 men: its province defence, which does not march
+NOBODY_SEEN = 390               # the same where they saw nobody
+
+
+# Measured on the 2,600 battles against nations in our kept wars, and on the 10,000 armies of theirs that stood beside us in a month.
+BENT, STEEP = 0.45, 1.6         # our chance to win: the logit is BENT + STEEP * ln(odds)
+SPENT, EASED = 0.18, 0.55       # what a victory costs the winner: SPENT / odds ** EASED
+COME_HOME = 0.17                # how many of the beaten are alive afterwards
+MISJUDGED = 0.5                 # how far scouts are off: the spread of ln(met / seen)
+COMES, BOLDER, RICHER = -1.73, 0.25, 0.18      # how a computer player's army picks a land of ours: by ln(odds) up to 3, and ln(people); staying is 0
+SHIFTS = 0.2                    # of those that do not attack, how many go to another land of theirs
 
 
 def win(ours: float, theirs: float) -> float:
     if ours <= 0:
         return 0.0
-    return 1 / (1 + (max(theirs, 1) / ours) ** STEEP)
+    return 1 / (1 + math.exp(-BENT) * (max(theirs, 1) / ours) ** STEEP)
 
 
-def left(ours: float, theirs: float) -> float:
-    """The share of *ours* that is alive after the battle. Losers run, and about a third come home."""
-    p = win(ours, theirs)
-    return p * (1 - 0.5 * min(1, theirs / max(ours, 1)) ** 1.5) + (1 - p) * 0.35
+def left(ours: float, theirs: float, p: float) -> float:
+    """The share of *ours* that is alive after a battle that we win with the chance *p*."""
+    return p * (1 - min(0.5, SPENT * (theirs / max(ours, 1)) ** EASED)) + (1 - p) * COME_HOME
 
 
 @dataclass(frozen=True)
@@ -84,11 +94,12 @@ class Campaign:
                 continue
             foe = win_chances.Foe.of(m, n)
             gold = foe.might / unit_strength.WORTH_OF_GOLD
-            stays = gold * min(1, LOCAL / max(foe.units, 1)) if rival(n) else gold
+            stays = gold if not rival(n) else min(gold, LOCAL) if foe.units >= 1 else NOBODY_SEEN
             self.guards[n] = stays
             if rival(n) and gold > stays:
                 self.foes.append(Enemy(n, gold - stays, tuple(x for x in v.near(n) if x in v.mine or rival(x))))
         self.value = {n: self.gold_of(n) for n in self.guards}
+        self.walls = {n: (CAPITAL if n == v.home else FORT) if v.reports[n].fort else 0 for n in self.guards}
         self.stood: dict[int, float] = {}
         for s in ours:
             self.stood[s.land] = self.stood.get(s.land, 0) + s.gold
@@ -99,29 +110,40 @@ class Campaign:
     def gold_of(self, n: int) -> float:
         r = self.m.view.reports[n]
         out = HORIZON * (r.population or 5000) * land_worth.TAX + 100 + (land_worth.THRONE if r.throne else 0)
-        return out + (CAPITAL if n == self.home else FORT if r.fort else 0)
+        return out
+
+    def prize(self, n: int, gold: float) -> float:
+        """What winning the battle in this land brings an army of so much, in one month. The fort falls bit by bit."""
+        if not self.walls[n]:
+            return self.value[n]
+        return self.value[n] * BEFORE_WALLS / HORIZON + (self.value[n] + self.walls[n]) * min(0.5, gold / BREACH)
 
     def ways(self, s: Squad) -> list[int]:
         near = self.go.near(list(s.team))
         return [s.land] + [n for n in near if n != s.land and (n in self.m.view.mine or n in self.value and n not in self.m.claimed)]
 
-    def reply(self) -> tuple[dict[int, float], dict[int, float]]:
-        """One month of theirs: who comes to each land of ours, and who then stands in each of theirs."""
+    def pulls(self, e: Enemy) -> dict[int, float]:
+        """How strongly each land of ours draws this army, where staying at home counts 1."""
+        out = {}
+        for n in e.reach:
+            if n in self.m.view.mine:
+                odds = math.log(max(e.gold, 1) / (self.stood.get(n, 0) + self.guards[n] + 10))
+                out[n] = math.exp(COMES + BOLDER * min(odds, 3) + RICHER * math.log((self.m.view.reports[n].population or 5000) / 5000 + 0.1))
+        return out
+
+    def reply(self) -> tuple[dict[int, float], dict[int, float], dict[int, float]]:
+        """One month of theirs: who comes to each land of ours, who then stands in each of theirs, and how far off our scouts were."""
         comes, stands, mine = {}, {}, self.m.view.mine
+        off = {n: math.exp(self.dice.gauss(0, MISJUDGED)) for n in self.guards if n not in mine}
         for e in self.foes:
-            gold = e.gold * math.exp(self.dice.gauss(0, 0.35))
-            gains = [(0.0, e.land)]
-            for n in e.reach:
-                if n in mine:
-                    against = self.stood.get(n, 0) + self.guards[n]
-                    gains.append((win(gold, against) * self.value[n] - (1 - left(gold, against)) * gold, n))
-                else:
-                    gains.append((-50.0, n))
-            weights = [math.exp(min(g, 3000) / 400) for g, _ in gains]
-            to = self.dice.choices([n for _, n in gains], weights)[0]
+            pulls = self.pulls(e)
+            to = self.dice.choices([e.land, *pulls], [1, *pulls.values()])[0]
+            theirs = [n for n in e.reach if n not in mine]
+            if to == e.land and theirs and not self.m.view.reports[e.land].fort and self.dice.random() < SHIFTS:
+                to = self.dice.choice(theirs)
             where = comes if to in mine else stands
-            where[to] = where.get(to, 0) + gold
-        return comes, stands
+            where[to] = where.get(to, 0) + e.gold * off[e.land]
+        return comes, stands, off
 
     def month(self, land: int, gold: float) -> tuple[float, float, float]:
         """(worth of what happens in this land with so much of ours there, how much of ours is left, how likely it is ours), over all replies."""
@@ -129,21 +151,19 @@ class Campaign:
         if key in self.known:
             return self.known[key]
         mine, guard, worth, alive, held = land in self.m.view.mine, self.guards.get(land, 0), 0.0, 0.0, 0.0
-        for comes, stands in self.replies:
+        for comes, stands, off in self.replies:
             if mine:
                 foe, us = comes.get(land, 0), gold + guard
-                p = 1 - win(foe, us) if foe else 1.0
-                worth += p * self.value[land]
-                share = left(us, foe) if foe else 1.0
             elif gold:
-                foe, us = stands.get(land, 0) + guard, gold
-                p, share = win(us, foe), left(us, foe)
-                worth += p * self.value[land]
+                foe, us = stands.get(land, 0) + guard * off[land], gold
             else:
                 continue
+            p = win(us, foe) if foe else 1.0
+            share = left(us, foe, p) if foe else 1.0
+            worth += p * self.prize(land, gold) if not mine else -(1 - p) * self.prize(land, foe)
             held += p
             alive += share * gold
-            worth -= (1 - share) * gold - (1 - left(foe, us)) * foe * 0.5
+            worth -= (1 - share) * gold - (1 - left(foe, us, 1 - p)) * foe * 0.5
         n = len(self.replies)
         self.known[key] = worth / n, alive / n, held / n
         return self.known[key]
@@ -163,20 +183,22 @@ class Campaign:
             if gold:
                 for x in {n, *v.near(n)}:
                     help_[x] = help_.get(x, 0) + gold
-        risks = sorted((self.value[n] * win(self.threat[n], help_.get(n, 0) + self.guards[n]) for n in v.mine if n in self.threat), reverse=True)
-        hopes = sorted((self.value[n] * win(gold, self.after.get(n, 0) + self.guards[n]) for n, gold in help_.items() if n not in v.mine and n in self.value and n not in there), reverse=True)
-        return out - LATER * sum(risks[:len(self.foes)]) + LATER * sum(hopes[:sum(1 for g in stand.values() if g)])
+        risks = sum(often * self.prize(n, gold) * (1 - win((stand.get(n, 0) + help_.get(n, 0)) / 2 + self.guards[n], gold)) for n, (often, gold) in self.threat.items())
+        hopes = sorted((self.prize(n, gold) * win(gold, self.after.get(n, 0) + self.guards[n]) for n, gold in help_.items() if n not in v.mine and n in self.value and n not in there), reverse=True)
+        return out - LATER * risks + LATER * sum(hopes[:sum(1 for g in stand.values() if g)])
 
     def best(self) -> list[int]:
         """Improved squad by squad until nothing helps, from where they stand and from everybody's own best. Those of one army may also go together."""
-        self.after, self.threat = {}, {}
-        for comes, stands in self.replies:
-            for n, g in [*comes.items(), *stands.items()]:
+        self.after: dict[int, float] = {}               # what stands in each land of theirs, on average
+        for _, stands, _ in self.replies:
+            for n, g in stands.items():
                 self.after[n] = self.after.get(n, 0) + g / len(self.replies)
-        for n, g in self.after.items():
-            for x in self.m.view.near(n):
-                if x in self.m.view.mine:
-                    self.threat[x] = max(self.threat.get(x, 0), g)
+        self.threat: dict[int, tuple[float, float]] = {}        # how often somebody comes to each land of ours in a month, and how strong
+        for e in self.foes:
+            pulls = self.pulls(e)
+            for n, pull in pulls.items():
+                often, gold = self.threat.get(n, (0, 0))
+                self.threat[n] = min(1, often + pull / (1 + sum(pulls.values()))), max(gold, e.gold)
         together: dict[int, list[int]] = {}
         for i, s in enumerate(self.ours):
             together.setdefault(s.land, []).append(i)

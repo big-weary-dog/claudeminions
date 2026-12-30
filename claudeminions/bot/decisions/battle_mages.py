@@ -106,7 +106,7 @@ def prize_of(m: Month, t: win_chances.Target) -> float:
 def costs(m: Month, c: Commander, months: float, falls: float) -> float:
     """What it costs to send this mage to a fight: the months away from his books, and that he may fall."""
     price = game_tables.gold(c.unit.kind, True)
-    return price * (STUDY * months / m.dials.months + falls)
+    return max(1.0, price * (STUDY * months / m.dials.months + falls))
 
 
 def studies(m: Month, land: int) -> bool:
