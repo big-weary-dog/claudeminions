@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ...dominions.order_file import SCHOOLS
 from ..questions import spells
+from . import arming
 from .month import Month
 from .swappable_parts import Part
 
@@ -50,9 +51,9 @@ def effort(known: int, level: int) -> int:
     return sum(range(known + 1, level + 1))
 
 
-def rank(view, liked: tuple[str, ...] = ()) -> list[Goal]:
-    """The goals, best first: what a school's levels give on the way counts too, and so does how far away it is."""
-    known, found = view.orders.research, goals(view)
+def rank(view, liked: tuple[str, ...] = (), more: list[Goal] = ()) -> list[Goal]:
+    """The goals and *more*, best first: what a school's levels give on the way counts too, and so does how far away it is."""
+    known, found = view.orders.research, [*goals(view), *more]
 
     def worth(g: Goal) -> float:
         way = [x for x in found if x.school == g.school and x.level <= g.level and x is not g]
@@ -81,7 +82,7 @@ def study(m: Month) -> None:
     if goal and f.research.get(goal[1], 9) >= goal[2]:
         goal = None
     if not goal:
-        best = rank(m.view, m.temper.schools)
+        best = rank(m.view, m.temper.schools, [Goal(*g) for g in arming.goals(m)])
         if best:
             pick = m.dice.choice(best[:m.temper.whim])
             goal = [pick.name, pick.school, pick.level]

@@ -129,13 +129,16 @@ The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 9
 
 ## A whole year with the god in the attack plan
 
-`questions/fighting_god.py`: he is a party of his own in the plan, counts as a soldier in front, and his death costs 500 gold, which is a guess. The same bot and god, sent out or left at home, the same starts, nobody hostile near. Month 13, ± is 95%:
+`questions/fighting_god.py`: he was a party of his own in the plan, counted as a soldier in front, and his death cost 500 gold. Now he goes beside men too, and [stays behind them](findings.md#a-god-behind-his-men); what his death costs is in `decisions/god_life.py`. The same bot and god, sent out or left at home, the same starts, nobody hostile near. Month 13, ± is 95%:
 
 | God | Starts | Lands | Mages | His fights a game | Won, said | Died in |
 |---|---|---|---|---|---|---|
 | Golden Lion | 14 | 16.6 → 31.3 (**+14.7 ± 3.3**) | -0.1 ± 0.6 | 11.3 | 99, 90 | 2 games |
 | Fire Dragon | 18 | 18.8 → 24.7 (**+5.9 ± 2.4**) | -0.2 ± 0.7 | 9.6 | 97, 86 | 4 games |
 
+| Five titans and mothers | 18 | 17.7 → 20.3 (**+2.6 ± 1.9**) | | 5.8 | 92, 95 | 7 games |
+
+- **The titans** are War and Wisdom, Great Mother, Morrigna, Neteret of Joy and Winds and Waves, on 18 starts of ten nations, with their own arms and research. A bare titan has 42 to 59% on the best land of the border, and his life is worth 2 to 4 lands, so alone he should go only above some 70%: he went alone 6 times in 105 fights. What would open the lands to him is a skin spell or a cuirass, and he had a cuirass in 12 of 177 months: Construction 1 was not known in 69, no 5 earth gems in 46, nobody could forge in 6, in 38 it could have been forged and did not pay by the bot's reckoning.
 - The Lion was played by the bot as it is. The Dragon was played by a trial version in which an idle god only searched for sites and did no other magic work, and the forecast counted the god as two bodies; with the Lion the two came out the same (+0.1 ± 3.2 lands).
 - A seat has 24 lands of its own on these maps. What goes beyond that, a rival would usually hold.
 - **Site searching used to take every second month of his.** Orders for magic were given before the attack plan, and a god is a mage: each land he had just taken he then searched. With the plan first the Dragon fights 9 times a year instead of 6.
@@ -176,8 +179,6 @@ The bot's forecast, told the exact garrison, won / said: Lion 96/87, Dracolich 9
 - `soldier_battle.py`, which fights soldier by soldier, is no better: Dracolich alone about 1% stated, and it gives nearly every fight against elephants up for lost.
 
 **The forecast the bot uses now, learned from staged fights, tells far better.** Told the exact garrison, on the 55 fights of each lone god without spells: Dracolich won 82, stated 80; Fire Dragon 60, 28; Solar Serpent 51, 15; Great White Bull 18, 24; Solar Eagle 5, 4; Titan 0, 0. It puts the fights in the right order in 86 to 96 of 100 pairs. The Dragon and the Serpent were stated too low, and it knew nothing of spells he casts on himself. Since then it was taught again with gods of 193 forms, and hears of spells, arms and blessings: [any god](findings.md#any-god-not-a-list-of-gods).
-
-Not built: keeping half of the men back when he goes with an army.
 
 ## Where the numbers come from
 

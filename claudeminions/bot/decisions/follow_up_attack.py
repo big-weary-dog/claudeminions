@@ -10,8 +10,8 @@ from collections.abc import Callable
 from ...battles.battle_forecast import KNOWN
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, garrisons
-from . import choose_attacks, win_chances
+from ..questions import commander_skills, fighting_god, garrisons
+from . import choose_attacks, god_life, win_chances
 from .march_range import Range
 from .month import Month
 
@@ -49,13 +49,14 @@ def added(m: Month, parties: list[choose_attacks.Party], options: list[choose_at
     for i, p in enumerate(everybody := [*parties, *alone]):
         lone = i >= len(parties)
         late = (LOOKING if commander_skills.scouting(game_tables.kind(p.team[0].unit.kind)) else LEADING) if lone else 0
+        lost = choose_attacks.price(m.view, p) * m.dials.mourned(m.dials.ahead - 1) + sum(god_life.life(m, c) for c in p.team if fighting_god.fights(m.view, c))
         for land in lands if not p.late else ():
             if not reaches(m, list(p.team), land):
                 continue
             now, there = m.view.reports[land], p.land == land            # who hides in the land already has the shortest way
             t = win_chances.Target(land, 0, ODDS, KNOWN.curve, m.view.holders.get(land), True, bool(now.throne))
             gold = worth_of(t)
-            worth = WIN * gold - (1 - WIN) * choose_attacks.price(m.view, p) * m.dials.mourned(m.dials.ahead - 1) - (late / 2 if there else late)
+            worth = WIN * gold - (1 - WIN) * lost - (late / 2 if there else late)
             if gold and worth > 0:
                 out.append(choose_attacks.Play(land, p.land, frozenset({i}), 0, ODDS, worth, WIN, gold))
     m.tried += out

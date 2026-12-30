@@ -52,20 +52,22 @@ def army(view, team: list[Commander]) -> float:
     return sum(worth(u.kind) for c in team for u in view.orders.army(c)) + sum(worth(fighting_god.stands(view, c)) for c in team)
 
 
-def soldiers(view, team: list[Commander]) -> Counter:
-    """Their soldiers by type, riders counted once: an order file lists horses and crews as units of their own, those of the leaders too."""
-    heads = Counter(c.unit.kind for c in team if not fighting_god.fights(view, c))
-    return Counter(matchups.dismounted(Counter(fighting_god.stands(view, c) for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads
+def soldiers(view, team: list[Commander], more: Counter = Counter()) -> Counter:
+    """Their soldiers by type, and *more* if you like, riders counted once: an order file lists horses and crews as units of their own, those of the
+    leaders too. A god without any men is a soldier himself."""
+    heads = Counter(fighting_god.stands(view, c) for c in team) - Counter(fighting_god.stands(view, c) for c in fighting_god.in_front(view, team, more))
+    return Counter(matchups.dismounted(Counter(fighting_god.stands(view, c) for c in team) + Counter(u.kind for c in team for u in view.orders.army(c)))) - heads + more
 
 
 def men(view, team: list[Commander], more: Counter = Counter()) -> int:
     """How many soldiers a forecast counts in an army, with *more* if you like: `soldiers`, and everybody else on a mammoth's back. No beasts,
     no leaders."""
-    return round(quick_battle.men([quick_battle.troops(k, n) for k, n in (soldiers(view, team) + more).items()]))
+    return round(quick_battle.men([quick_battle.troops(k, n) for k, n in soldiers(view, team, more).items()]))
 
 
 def bodies(view, team: list[Commander]) -> dict[int, float]:
     """Everyone in this army by type, horses too. Those whose orders win fights by themselves count for more."""
     men = soldiers(view, team)
-    heads = Counter(c.unit.kind for c in team if not fighting_god.fights(view, c))
+    front = fighting_god.in_front(view, team)
+    heads = Counter(fighting_god.stands(view, c) for c in team if c not in front)
     return matchups.riders({k: heads[k] + men[k] * unit_roles.counts(k) for k in men.keys() | heads.keys()})

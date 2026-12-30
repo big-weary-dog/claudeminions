@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, unit_strength
-from . import army_moves, assign_leaders, follow_up_attack, land_worth, recruiting, win_chances
+from . import army_moves, assign_leaders, follow_up_attack, god_life, land_worth, recruiting, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -70,8 +70,8 @@ def dared(m: Month, t: win_chances.Target) -> float:
 
 
 def price(view, party: Party) -> float:
-    """What they cost in gold, which is what we stand to lose."""
-    heads = sum(fighting_god.PRICE if fighting_god.fights(view, c) else game_tables.gold(c.unit.kind, True) for c in party.team)
+    """What they cost in gold, which is what we stand to lose. Our god is not in it: `god_life.mourning` has his price."""
+    heads = sum(game_tables.gold(c.unit.kind, True) for c in party.team if not fighting_god.fights(view, c))
     return heads + sum(game_tables.gold(u.kind) for c in party.team for u in view.orders.army(c)) + sum(game_tables.gold(k) * n for k, n in party.recruits.items())
 
 
@@ -122,11 +122,13 @@ def plays(m: Month, parties: list[Party], worth_of: Callable[[win_chances.Target
     soldiers = [unit_strength.men(view, p.team, p.recruits) for p in parties]
 
     def weigh(group: tuple[int, ...], meet: int, months: int, found: list[win_chances.Target]) -> None:
-        men, cost = sum(soldiers[i] for i in group), sum(prices[i] for i in group)
+        men, cost, team = sum(soldiers[i] for i in group), sum(prices[i] for i in group), [c for i in group for c in parties[i].team]
+        more = sum((parties[i].recruits for i in group), Counter())
         for t in found:
             land, nation = worth_of(t), (t.holder or 0) > 4
             odds = dared(m, t)
-            worth = t.curve.gain(odds, men, land, cost, dials.mourned(ahead - months - 1), nation) / (months + 1)
+            gain = t.curve.gain(odds, men, land, cost, dials.mourned(ahead - months - 1), nation)
+            worth = (gain - god_life.mourning(m, team, t.land, t.curve.chance(odds, nation, men), more)) / (months + 1)
             key = t.land, frozenset(group)
             m.tried.append(play := Play(t.land, meet or t.land, key[1], months, t.odds, worth, t.curve.chance(odds, nation, men), land))
             if land and worth > 0 and (key not in out or worth > out[key].worth):

@@ -4,8 +4,9 @@
     python scripts/learn_fights.py out/a.jsonl out/b.jsonl --write      and writes claudeminions/battles/learned/fights.npz
     python scripts/learn_fights.py out/a.jsonl out/b.jsonl --final      judges the written file on every fifth match-up, which nothing else ever reads
 
-Books come from `random_battles.spar` with the fights of bot_lab/fight_collection.py. A book called gods*.jsonl holds gods who went alone, a line
-for each fight: {"kind", "items", "spells", "blessings", "health", "troops": {type: how many}, "chiefs": {type: how many}, "won"}. Needs torch, which the bot does not: `pip install torch`.
+Books come from `random_battles.spar` with the fights of bot_lab/fight_collection.py. A book called gods*.jsonl holds gods who went alone or stayed
+behind their men, a line for each fight: {"kind", "items", "spells", "blessings", "paths", "health", "men": {type: how many}, "captains": {type: how
+many}, "troops": {type: how many}, "chiefs": {type: how many}, "there": whether he was, or only the men, "won"}. Needs torch, which the bot does not: `pip install torch`.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ FOLDS, NETS, ROUNDS, BATCH = 5, 5, 60, 128
 WIDE, NARROW = 64, 32
 DOUBT = 2                       # a match-up fought n times counts for n / (n + DOUBT)
 COST = 5                        # a wrong guess at the dead counts so much next to a wrong guess at the winner
+GOD_ALONE, GOD_BEHIND = "any god alone", "any god behind men"
 SHOWN = ("plain garrisons", "garrisons with casters", "any orders", "one type", "god with men", "god alone", "shared ability", "one nation",
          "built by the bot", "rare mages")
 
@@ -53,16 +55,19 @@ def forces(b: Bout) -> tuple[list[quick_battle.Group], list[quick_battle.Group]]
 
 
 def _gods(book: Path, last: bool) -> list[tuple]:
-    """The same for gods who went alone. All fights of one form are held back or none."""
+    """The same for gods, alone or behind their men. All fights of one form are held back or none."""
     rows, forms = [], {}
     for line in book.read_text("utf-8").splitlines():
         r = json.loads(line)
         if held_back(forms.setdefault(r["kind"], len(forms)) * 5) != last:
             continue
-        him = as_he_stands(r["kind"], r["items"], r["spells"], r["blessings"], health=r["health"])
-        ours = [quick_battle.troops(him, 1, 5)]
+        men, god = {int(k): n for k, n in r["men"].items()}, {}
+        if r["there"]:
+            god = {as_he_stands(r["kind"], r["items"], r["spells"], r["blessings"], r["paths"], health=r["health"]): 1}
+        ours = quick_battle.drawn(men, {**{int(k): n for k, n in r["captains"].items()}, **god}) if men else quick_battle.drawn(god, {})
         theirs = [quick_battle.wild(int(k), n) for k, n in r["troops"].items()] + [quick_battle.chief(int(k), n) for k, n in r["chiefs"].items()]
-        rows.append((fight_traits.numbers(ours, theirs, quick_battle.GROUND), float(r["won"]), 1, "any god", KNOWN(ours, theirs, quick_battle.GROUND).win, math.nan))
+        group = GOD_BEHIND if men and god else "men without their god" if men else GOD_ALONE
+        rows.append((fight_traits.numbers(ours, theirs, quick_battle.GROUND), float(r["won"]), 1, group, KNOWN(ours, theirs, quick_battle.GROUND).win, math.nan))
     return rows
 
 
@@ -155,10 +160,11 @@ def judge(name: str, said: np.ndarray, won: np.ndarray, times: np.ndarray, group
 
 
 def judged(name: str, said: np.ndarray, won: np.ndarray, times: np.ndarray, group: np.ndarray) -> None:
-    """All together, and gods who go alone by themselves."""
+    """All together, and gods by themselves."""
     judge(name, said, won, times, group)
-    if (gods := group == "any god").any():
-        judge("  any god alone", said[gods], won[gods], times[gods], group[gods])
+    for g in (GOD_ALONE, GOD_BEHIND):
+        if (gods := group == g).any():
+            judge(f"  {g}", said[gods], won[gods], times[gods], group[gods])
 
 
 def main() -> None:

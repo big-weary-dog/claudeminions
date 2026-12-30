@@ -1,9 +1,10 @@
 """Our god, once he is awake: the attack plan has him before anything else."""
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, choose_attacks, idle_commanders, magic
+from claudeminions.bot.decisions import army_moves, choose_attacks, god_life, idle_commanders, land_worth, magic, win_chances
 from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
 from claudeminions.dominions import game_tables, pretender
 
@@ -14,7 +15,7 @@ IMPRISONED = -7
 @pytest.fixture
 def realm(monkeypatch):
     """A god and a captain with two soldiers in our land 1. *steps* is where everyone's orders end up."""
-    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(map_move=16, mage=k == LION, leads=80))
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(map_move=16, mage=k == LION, leads=80, health=10, crew=(), rides=0))
     monkeypatch.setattr(game_tables, "gold", lambda k, commander=False: 100 if commander else 10)
     god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
     monkeypatch.setattr(fighting_god, "stands", lambda view, c: c.unit.kind)
@@ -29,10 +30,17 @@ def test_a_god_fights_from_the_month_he_is_awake(realm):
     assert fighting_god.awake(view) is None
 
 
-def test_he_is_a_soldier_in_front_and_a_captain_is_not(realm, monkeypatch):
+def test_he_is_a_soldier_by_himself_and_a_leader_where_men_go_with_him(realm, monkeypatch):
     view, god, captain = realm
     monkeypatch.setattr(unit_strength.matchups, "dismounted", lambda bodies: bodies)
-    assert unit_strength.soldiers(view, [god, captain]) == {LION: 1, 40: 2}
+    assert unit_strength.soldiers(view, [god]) == {LION: 1}
+    assert unit_strength.soldiers(view, [god, captain]) == {40: 2}
+    assert unit_strength.soldiers(view, [god], Counter({41: 3})) == {41: 3}
+    monkeypatch.setattr(unit_strength, "army", lambda view, team: 0)
+    monkeypatch.setattr(unit_strength, "bodies", lambda view, team: {})
+    monkeypatch.setattr(fight_outcome.quick_battle, "drawn", lambda men, chiefs: [men, chiefs])
+    monkeypatch.setattr(unit_strength, "men", lambda view, team, more: 0)
+    assert fight_outcome.Army.of(view, [god, captain]).line == [{40: 2}, {LION: 1, CAPTAIN: 1}]
 
 
 def test_he_is_counted_once(monkeypatch):
@@ -49,9 +57,48 @@ def test_a_god_who_cannot_walk_is_no_fighter(realm, monkeypatch):
     assert not fighting_god.fights(view, god) and fighting_god.awake(view) is None
 
 
-def test_his_death_costs_more_than_a_captains(realm):
+def test_his_death_is_weighed_by_whether_he_falls_not_by_whether_the_army_wins(realm, monkeypatch):
     view, god, captain = realm
-    assert [choose_attacks.price(view, choose_attacks.Party((c,), 1)) for c in (god, captain)] == [fighting_god.PRICE, 120]
+    assert [choose_attacks.price(view, choose_attacks.Party((c,), 1)) for c in (god, captain)] == [0, 120]
+    curve = SimpleNamespace(chance=lambda odds, nation, men: 0.6)
+    monkeypatch.setattr(win_chances, "against", lambda m, us, foe: SimpleNamespace(curve=curve, odds=1, holder=0))
+    monkeypatch.setattr(win_chances.Army, "of", lambda view, team: team)
+    monkeypatch.setattr(win_chances.Foe, "of", lambda m, land: land)
+    monkeypatch.setattr(god_life, "border", lambda m: [7, 8])
+    monkeypatch.setattr(land_worth, "worth", lambda m: lambda target: 1000)
+    monkeypatch.setattr(god_life.commander_skills, "armies", lambda view, least: [])
+    m = SimpleNamespace(view=view, f=view.orders, dials=SimpleNamespace(months=8))
+    assert god_life.life(m, god) == pytest.approx(fighting_god.PRICE + 8 * 0.6 * 1000)              # what he would win in the months ahead
+    assert god_life.mourning(m, [captain], 7, 0.9) == 0
+    assert god_life.mourning(m, [god], 7, 0.9) == pytest.approx(0.4 * god_life.life(m, god))        # by himself: whenever he loses
+    assert 0 < god_life.mourning(m, [god, captain], 7, 0.99) < god_life.mourning(m, [god, captain], 7, 0.5)
+    assert god_life.mourning(m, [god], 7, 0.99, Counter({40: 2})) == god_life.mourning(m, [god, captain], 7, 0.99)      # recruits shield him too
+
+
+def test_his_life_is_worth_what_he_adds_to_the_army_that_he_helps_most(realm, monkeypatch):
+    view, _, _ = realm
+    chances = {("Leo",): 0.02, ("Captain",): 0.13, ("Captain", "Leo"): 0.46, ("Other",): 0.95, ("Other", "Leo"): 0.99}
+    god, captain, other = (SimpleNamespace(name=name) for name in ("Leo", "Captain", "Other"))
+    monkeypatch.setattr(win_chances.Army, "of", lambda view, team: tuple(c.name for c in team))
+    monkeypatch.setattr(win_chances.Foe, "of", lambda m, land: land)
+    monkeypatch.setattr(win_chances, "against", lambda m, us, foe: SimpleNamespace(curve=SimpleNamespace(chance=lambda odds, nation, men: chances[us]), odds=1, holder=0))
+    monkeypatch.setattr(god_life, "border", lambda m: [7])
+    monkeypatch.setattr(land_worth, "worth", lambda m: lambda target: 1000)
+    monkeypatch.setattr(god_life.commander_skills, "armies", lambda view, least: [[captain, god], [other]])
+    monkeypatch.setattr(god_life.unit_strength, "men", lambda view, team: 10)
+    m = SimpleNamespace(view=view, f=view.orders, dials=SimpleNamespace(months=8))
+    assert god_life.life(m, god) == pytest.approx(fighting_god.PRICE + 8 * 0.33 * 1000)
+
+
+def test_the_weaker_he_is_the_likelier_he_falls_behind_men_who_win():
+    strong, weak = (fighting_god.dies(alone, together=0.95, health=400) for alone in (0.95, 0.05))
+    assert strong < weak < 0.15 < fighting_god.dies(0.05, together=0.3, health=400)
+
+
+def test_he_falls_where_the_battle_is_lost_and_sooner_behind_few_men():
+    assert fighting_god.dies(0.1, together=1, health=70) < 0.01
+    few, usual, many = (fighting_god.dies(0.1, together=0.5, health=men * 12) for men in (6, 25, 100))
+    assert 0.4 > few > usual > many > 0.05
 
 
 def test_the_attack_plan_has_him_before_the_search_for_sites(realm, monkeypatch):
@@ -59,6 +106,7 @@ def test_the_attack_plan_has_him_before_the_search_for_sites(realm, monkeypatch)
     view, _, _ = realm
     worked = []
     monkeypatch.setattr(magic, "works", lambda m, c: worked.append(c.name))
+    monkeypatch.setattr(magic.arming, "arm", lambda m: None)
     magic.magic(SimpleNamespace(view=view, f=view.orders))
     assert worked == ["Tom"]
 
@@ -74,7 +122,7 @@ def test_he_works_if_there_is_nothing_to_attack(realm, monkeypatch):
     assert worked == ["Leo"]
 
 
-def test_he_casts_on_himself_and_then_attacks(realm, monkeypatch):
+def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):
     view, god, _ = realm
     known = [SimpleNamespace(name=n, number=i) for i, n in enumerate(("Personal Stoneskin", "Personal Ironskin", "Fire Shield", "Body Ethereal"))]
     monkeypatch.setattr(fighting_god, "castable", lambda view, god: known)
@@ -84,11 +132,16 @@ def test_he_casts_on_himself_and_then_attacks(realm, monkeypatch):
     army_moves.arrange(m, god)
     assert [(o["do"], o.get("order"), o.get("steps")) for o in told] == his
 
-    told.clear()                                                        # men whom somebody gave him get their orders as well
-    view.orders.army = lambda c: [SimpleNamespace(kind=40)] * 2
     monkeypatch.setattr(army_moves.formations, "FORMATION", lambda m, c, land: [{"do": "arrange"}])
+    behind = [("arrange", None, None, None), ("battle place", "stay behind troops", fighting_god.BEHIND, None), ("battle script", None, None, [])]
+    said = lambda: [(o["do"], o.get("order"), o.get("x"), o.get("steps")) for o in told]        # noqa: E731
+    told.clear()
+    army_moves.arrange(m, god, men=True)                                # others bring the men
+    assert said() == behind
+    told.clear()
+    view.orders.army = lambda c: [SimpleNamespace(kind=40)] * 2         # or somebody gave him some
     army_moves.arrange(m, god)
-    assert [(o["do"], o.get("order"), o.get("steps")) for o in told] == [("arrange", None, None), *his]
+    assert said() == behind
 
 
 def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch):
@@ -105,10 +158,10 @@ def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch
 
 
 def test_a_forecast_hears_what_he_wears_casts_and_is_blessed_with(monkeypatch):
-    view = SimpleNamespace(orders=SimpleNamespace(nation=5, worn=lambda c: {0: 230}), gods={5: "Leo"},
+    view = SimpleNamespace(orders=SimpleNamespace(nation=5, worn=lambda c: {0: 230}, levels=lambda c: {"earth": 4}), gods={5: "Leo"},
                            blessings=(pretender.blessings()["Fortitude"].number,))
     monkeypatch.setattr(fighting_god, "spells", lambda view, god: [s.number for s in game_tables.spells() if s.name == "Personal Ironskin"])
     titan, captain = (SimpleNamespace(name=name, unit=SimpleNamespace(kind=kind, health=70)) for name, kind in (("Leo", 600), ("Tom", CAPTAIN)))
     him = game_tables.kind(fighting_god.stands(view, titan))
-    assert (him.health, him.protection, him.fortified) == (70, 16, True) and "Blacksteel Plate" in him.armour
+    assert (him.health, him.protection, him.fortified) == (70, 16, True) and "Blacksteel Plate" in him.armour and him.levels["earth"] == 4
     assert fighting_god.stands(view, captain) == CAPTAIN

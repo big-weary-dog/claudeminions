@@ -7,7 +7,7 @@ which state it is, not what it does. That stands below, in the words of the game
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 
 from . import game_tables, pretender
@@ -39,7 +39,8 @@ def _skin(natural: int, marks: int) -> int:
 
 
 @lru_cache(None)
-def _stands(number: int, items: tuple[int, ...], spells: tuple[str, ...], blessings: tuple[str, ...], now: tuple[tuple[str, int], ...]) -> int:
+def _stands(number: int, items: tuple[int, ...], spells: tuple[str, ...], blessings: tuple[str, ...], paths: tuple[tuple[str, int], ...],
+            now: tuple[tuple[str, int], ...]) -> int:
     k, now = game_tables.kind(number), dict(now)
     other = k.abilities.get("shapechange", 0)
     if other > 0 and (stronger := game_tables.kind(other)).health > k.health:       # when the weaker shape dies he goes on in the other
@@ -63,6 +64,7 @@ def _stands(number: int, items: tuple[int, ...], spells: tuple[str, ...], blessi
         first |= s.amount * (s.effect == ONTO_ONE)
         second |= s.amount * (s.effect == ONTO_ONE_TOO)
     keys = {name: key for key, name in game_tables.ability_names().items()}
+    magic = tuple((game_tables.PATHS.index(path), level) for path, level in paths) or k.magic
     if first & REGROWS:
         values[game_tables.REGENERATES] = values.get(game_tables.REGENERATES, 0) + REGROWN
     if second & FIRE_SHIELD:
@@ -72,12 +74,13 @@ def _stands(number: int, items: tuple[int, ...], spells: tuple[str, ...], blessi
     new["attack"] += QUICKER * quick
     new["defence"] += QUICKER * quick + next((n for mark, n in BLURRED.items() if second & mark), 0)
     spirit = "spiritform" in k.abilities
-    return game_tables.changed(k.number, (), **new, values=tuple(values.items()), quick=k.quick or quick, misty=bool(second & MISTY),
+    return game_tables.changed(k.number, (), **new, magic=magic, values=tuple(values.items()), quick=k.quick or quick, misty=bool(second & MISTY),
                                lucky=bool(first & LUCKY), fortified=bool(first & FORTITUDE),
                                protection=max(k.protection if spirit else _skin(k.protection, first), values.get(keys["invulnerable"], 0)),
                                flags=k.flags | ({ETHEREAL_FLAG} if first & ETHEREAL else set()))
 
 
-def as_he_stands(number: int, items: Iterable[int] = (), spells: Iterable[str] = (), blessings: Iterable[str] = (), **now: int) -> int:
-    """The number of a type that is this one with all of it. *now* is what we know better than the table, such as his health."""
-    return _stands(number, tuple(sorted(items)), tuple(sorted(spells)), tuple(sorted(blessings)), tuple(sorted(now.items())))
+def as_he_stands(number: int, items: Iterable[int] = (), spells: Iterable[str] = (), blessings: Iterable[str] = (),
+                 paths: Mapping[str, int] | None = None, **now: int) -> int:
+    """The number of a type that is this one with all of it. *paths* is his magic, if it is not his type's, and *now* what we know better than the table, such as his health."""
+    return _stands(number, tuple(sorted(items)), tuple(sorted(spells)), tuple(sorted(blessings)), tuple(sorted((paths or {}).items())), tuple(sorted(now.items())))
