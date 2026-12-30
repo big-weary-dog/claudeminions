@@ -193,6 +193,7 @@ def play(world: Path, seed: int, months: int, settings: dict[int, dict], folder:
     who = nations(world, seed)
     with tempfile.TemporaryDirectory(prefix="trial_", dir=folder, ignore_cleanup_errors=True) as place:
         match = begin(world, seed, Path(place) / "game", god)
+        match.dice = f"{world.name} {seed}"
         start = hashlib.sha256(kept_start(world, seed, god).read_bytes()).hexdigest()[:12]
         bots = {n: Bot(tuned(STEWARD, STANDARD | settings.get(n, {})), seed + n, {}) for n in who}
         watches = {n: soldier_trace.Watch() for n in who if traced}

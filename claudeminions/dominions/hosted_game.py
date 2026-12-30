@@ -24,7 +24,7 @@ from ..battles.battle_recorder import watching
 from ..battles.recorded_film import attach
 from ..bot.bot_player import Bot
 from ..map_maker.world import land_value
-from . import game_tables, pretender, run_game
+from . import fixed_dice, game_tables, pretender, run_game
 from .constants import CAVE_WALL, SEA
 from .month_view import View
 from .order_codes import PREACH
@@ -98,6 +98,8 @@ class Ground:
 
 
 class Match:
+    dice = ""                                  # a name for the game's dice in the months to come: see fixed_dice.py
+
     def __init__(self, folder: Path, about: dict):
         self.folder, self.about = Path(folder), about
         self.seats: list[int] = about["seats"]
@@ -253,10 +255,11 @@ class Match:
         state = self.save_folder / "ftherlnd"          # the whole game; a player's own file goes with the player
         before = state.read_bytes()
         kept = {f: f.read_bytes() for f in self.save_folder.iterdir() if f.is_file()}
-        for _ in range(HOSTINGS):                       # a random event of the game's own can stop it: the same month then passes the next time
+        for tries in range(HOSTINGS):                   # a random event of the game's own can stop it: the same month then passes the next time
             reel: list = []
             told: list = []
-            run = run_game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel, told, films=replays))
+            run = run_game.run_game(["-d", "--nomods", "--nonewai", "--host", SAVE], self.folder, timeout, watch=watching(reel, told, films=replays),
+                                    more=fixed_dice.env(self.dice, turn, tries, self.folder))
             if ENDED in run.log or run.code == 0 and state.read_bytes() != before:
                 break
             for f, data in kept.items():

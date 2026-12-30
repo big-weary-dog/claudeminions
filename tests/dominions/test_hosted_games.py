@@ -1,6 +1,7 @@
 """Games played a month at a time, the data and text formats, scripted rivals and the text adventure."""
 import http.client
 import json
+import shutil
 import threading
 from collections import Counter
 from copy import deepcopy
@@ -18,7 +19,7 @@ from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, tuned
 from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
 from claudeminions.bot.questions.fight_outcome import wanted
-from claudeminions.dominions import game_tables, hosted_game, order_codes, plain_orders
+from claudeminions.dominions import fixed_dice, game_tables, hosted_game, order_codes, plain_orders
 from claudeminions.dominions.hosted_game import Match, MatchError
 from claudeminions.dominions.install import find_install
 from claudeminions.dominions.monthly_news import News
@@ -129,6 +130,23 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     match.save(view)
     match.host()
     assert len(match.view().orders.provinces[home].troops) <= 1                 # they have come; with nothing to spare, the last can be a month late
+
+
+@hosted
+@pytest.mark.skipif(not fixed_dice.library(), reason="needs Linux and a C compiler")
+def test_the_same_dice_make_the_same_months(world, tmp_path):
+    def play(name, dice):
+        """The whole game after two months without an order."""
+        shutil.copytree(tmp_path / "start", tmp_path / name)
+        match = Match(tmp_path / name, about)
+        match.dice = dice
+        for _ in range(2):
+            match.host(replays=False)
+        return (match.save_folder / "ftherlnd").read_bytes()
+
+    about = Match.create(tmp_path / "start", world, seats=[60, 57], seed=2).about
+    first = play("first", "a")
+    assert play("again", "a") == first != play("other", "b")
 
 
 @hosted

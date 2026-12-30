@@ -131,5 +131,5 @@ Under each line are tables by nation, month, size and kind of enemy, and the mod
 ## Be careful
 
 - Three games cannot tell two bots apart. Check the unsure column before believing a change.
-- The same start played twice does not go the same way: the game rolls its own dice. One nation ended seven lands apart.
+- With [the same dice](trying-changes.md#test-it) the same start goes the same way until the first other order. From there luck parts two games: before the dice were fixed, one nation ended seven lands apart with the same bot.
 - The table ends with what is not measured.
