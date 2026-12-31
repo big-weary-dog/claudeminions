@@ -1251,7 +1251,10 @@ Five games against five normal computer players, maps without water, played twic
 
 - More lands in five of five, and one defeat fewer. That was the condition for making it usual.
 - Two of the marks set before were missed: twice the mages came in three games instead of four, and half as many captains without soldiers in one.
-- A limit on the gold for soldiers (`soldier_gold` = `foes in reach`) changed nothing in any of the five: there were always foes in reach who called for more.
+- At that time the number of forts followed a fixed pace, and what the mages left went to soldiers. In saved turns of these games (months 14, 18 and 24, four nations) we had 2 forts with up to 45 lands, and our soldiers were worth 2,900 to 12,800 gold. The strongest army we saw beside us was worth 400 to 2,500 in most of them.
+- So soldiers are now bought for a named need (`soldier_jobs.py`): to equal the strongest rival army beside us, and to take the weakest fort in reach. The rest goes to forts, their laboratories and temples, as many as could each train a mage a month from the income. The orders were read in those saved turns; what it wins has not been measured.
+- Upkeep is a fifteenth of the price a month, half of that for sacred units. Income less that is the gold that really came, within a few percent in nearly all months looked at.
+- Builders held up the forts, not places or gold: there were 4 to 32 places. A local commander for 45 to 110 gold, hired on the spot, can begin the next month.
 - At month 60 there were still 650 to 5,000 gold and 260 to 450 gems unspent, and no game was won yet.
 
 ## Mages in the open

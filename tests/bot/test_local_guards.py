@@ -42,6 +42,6 @@ def test_the_soldiers_do_not_take_the_gold_first(monkeypatch):
     monkeypatch.setattr(recruiting, "offices", lambda m: [])
     monkeypatch.setattr(recruiting.mercenaries, "MERCS", lambda m: SimpleNamespace(first=lambda: None, last=lambda: None))
     monkeypatch.setattr(recruiting.building, "with_idle_gold", lambda m: None)
-    monkeypatch.setattr(recruiting.raise_soldiers, "soldiers", lambda m: setattr(m.f, "gold", 0))
+    monkeypatch.setattr(recruiting.raise_soldiers, "soldiers", lambda m, purse: setattr(m.f, "gold", 0))
     recruiting.purse(m)
     assert m.held[2] == 10

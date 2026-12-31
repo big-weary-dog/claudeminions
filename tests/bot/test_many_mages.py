@@ -33,19 +33,20 @@ def test_temples_go_first_where_no_mage_can_be_trained_without(realm):
     assert many_mages.temple_sites(realm) == [2, 3]
 
 
-def test_a_fort_is_begun_when_a_mage_from_each_other_can_still_be_paid(realm, monkeypatch):
-    monkeypatch.setattr(many_mages, "fort_price", lambda nation: 1000)
-    month = lambda gold: SimpleNamespace(view=realm, f=SimpleNamespace(gold=gold, nation=5))        # noqa: E731
+def test_there_are_as_many_forts_as_the_lands_can_pay_mages_for(realm, monkeypatch):
+    """Forts 1, 3 and 4 train mages of 100, 100 and 150 gold, 117 on average."""
+    m = SimpleNamespace(view=realm)
     assert many_mages.month_of_mages(realm) == 350
-    assert many_mages.another_fort(month(1350)) and not many_mages.another_fort(month(1349))
-    realm.mine = set(range(12))                                 # too few lands for a fifth
-    assert not many_mages.another_fort(month(9000))
+    monkeypatch.setattr(many_mages.land_production, "upkeep", lambda v: 200)
+    for income, more in ((1000, 2), (700, 0), (300, 0)):
+        monkeypatch.setattr(many_mages.land_production, "income", lambda v, income=income: income)
+        assert many_mages.forts_to_come(m) == more
 
 
 def test_the_first_year_stays_for_land_while_there_is_free_land():
     month = lambda turn, beside: SimpleNamespace(f=SimpleNamespace(turn=turn), view=SimpleNamespace(mine={1}, near=lambda n: [2], holders={1: 5, 2: beside}))      # noqa: E731
-    assert [many_mages.every_fort(month(t, 0)) for t in (1, 12, 13)] == [False, False, True]
-    assert many_mages.every_fort(month(5, 9))                   # only a rival beside us
+    assert [many_mages.MAGES(month(t, 0)) for t in (1, 12, 13)] == [False, False, True]
+    assert many_mages.MAGES(month(5, 9))                   # only a rival beside us
 
 
 def test_an_idle_captain_comes_from_farther_away_when_the_gold_is_for_mages(monkeypatch):
@@ -57,13 +58,6 @@ def test_an_idle_captain_comes_from_farther_away_when_the_gold_is_for_mages(monk
     size = lambda c: 30                                             # noqa: E731
     assert assign_leaders.fetch(None, go, set(), 0, size) == ([], Counter())                    # one is hired there instead
     assert assign_leaders.fetch(None, go, set(), 0, size, 3) == ([{"do": "move", "who": 7, "to": 2}], Counter({4: 30}))
-
-
-def test_the_ceiling_is_as_before(monkeypatch):
-    monkeypatch.setattr(building, "MAGES", lambda m: False)
-    monkeypatch.setattr(building, "forts", lambda v: [1, 2])
-    monkeypatch.setattr(building, "forts_wanted", lambda *a: 2)
-    assert building.enough(SimpleNamespace(view=None, temper=SimpleNamespace(forts=1, mages=4), dials=None))
 
 
 def test_a_laboratory_goes_to_the_land_whose_mages_bring_the_most_new_magic(monkeypatch):
@@ -103,13 +97,10 @@ def test_the_nearest_captain_without_work_is_called(monkeypatch):
     assert raise_soldiers.nearest(None, [far], 9) is None                                   # too far: one is hired
 
 
-def test_what_is_left_is_kept_while_a_fort_or_temple_is_wanted(realm, monkeypatch):
-    m = SimpleNamespace(view=realm, temples=[])
-    monkeypatch.setattr(many_mages, "MAGES", lambda m: True)
-    assert many_mages.saves(m)                                  # 20 lands have room for a fifth fort
-    realm.mine = set(range(12))
-    assert not many_mages.saves(m)
-    m.temples = [2]
-    assert many_mages.saves(m)
-    monkeypatch.setattr(many_mages, "MAGES", lambda m: False)
-    assert not many_mages.saves(m)
+def test_what_is_left_is_kept_while_a_fort_or_temple_is_wanted(monkeypatch):
+    m = SimpleNamespace(temples=[])
+    for mages, forts, temples, saves in ((True, 1, [], True), (True, 0, [], False), (True, 0, [2], True), (False, 1, [2], False)):
+        monkeypatch.setattr(many_mages, "MAGES", lambda m, mages=mages: mages)
+        monkeypatch.setattr(many_mages, "forts_to_come", lambda m, forts=forts: forts)
+        m.temples = temples
+        assert many_mages.saves(m) == saves

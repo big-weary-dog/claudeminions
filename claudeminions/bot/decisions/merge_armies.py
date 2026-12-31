@@ -25,7 +25,7 @@ def may_lead(m: Month, c: Commander) -> bool:
     """A captain with no other work: not the god, the prophet or the builder."""
     kind = game_tables.kind(c.unit.kind)
     return (kind.leads >= commander_skills.CAPTAIN and not kind.mage and c.name != m.view.gods.get(m.f.nation)
-            and c.number not in (m.memory.get("mason"), m.memory.get("prophet")))
+            and c.number not in {*building.known_masons(m.memory), m.memory.get("prophet")})
 
 
 def may_merge(m: Month, c: Commander) -> bool:

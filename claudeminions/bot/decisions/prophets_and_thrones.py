@@ -21,7 +21,7 @@ def anybody(m: Month, c) -> bool:
 
 def at_leisure(m: Month, c) -> bool:
     """Neither somebody with an army nor the builder of our forts, who may not build as a prophet."""
-    return anybody(m, c) and not m.f.army(c) and c.number != m.memory.get("mason")
+    return anybody(m, c) and not m.f.army(c) and c.number not in building.known_masons(m.memory)
 
 
 def vacant(view, memory: dict) -> bool:
@@ -55,15 +55,15 @@ def first(m: Month) -> None:
     Asked once the war plan stands, so that it costs no attack. Its armies that wait may still have a prophet made of their leader, but nobody
     whom a person has ordered, nor the builder of our forts."""
     if m.f.turn == 1:
-        ordain(m, lambda c: c.order == order_codes.DEFEND and c.number not in {*m.taken, *m.apart, m.memory.get("mason")})
+        ordain(m, lambda c: c.order == order_codes.DEFEND and c.number not in {*m.taken, *m.apart, *building.known_masons(m.memory)})
 
 
 @FAITH.version("free")
 def faith(m: Month) -> None:
     """Whoever is free becomes a prophet; nobody is called away from an army or from building forts. Whoever can claims the nearest throne."""
     f, v = m.f, m.view
-    builder = building.mason(m)                     # asked now, for one hired last month is not yet noted
-    ordain(m, lambda c: c.number not in m.moved and c.number != builder and at_leisure(m, c))
+    builders = building.masons(m)                    # asked now, for one hired last month is not yet noted
+    ordain(m, lambda c: c.number not in m.moved and c.number not in builders and at_leisure(m, c))
     claimed = m.memory.setdefault("claimed", [])
     thrones = [n for n in v.mine if v.reports[n].throne and n not in claimed]
     for c in f.commanders:

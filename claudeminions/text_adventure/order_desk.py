@@ -11,7 +11,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from ..bot.bot_player import Bot
-from ..bot.decisions import building, win_chances
+from ..bot.decisions import building, many_mages, win_chances
 from ..bot.decisions.month import Month
 from ..bot.questions import (
     buildings, fight_outcome, land_production, options as asking, recruitable_units, situation, unit_strength)
@@ -358,9 +358,10 @@ def _forts(now: Draft) -> dict:
     """What there is, what the steward wants, and what is in the way."""
     v, bot = now.view, now.bot
     have = buildings.forts(v)
-    want = building.forts_wanted(v, bot.temper.forts, bot.temper.mages, bot.month.dials)
+    m = bot.month
+    want = len(have) + (many_mages.forts_to_come(m) if many_mages.MAGES(m) else int(building.wants_first_fort(m)))
     begun = [r for r in now.rows if r["do"]["do"] == "build fort" and r["ok"] and not r["off"]]
-    site = bot.memory.get("site")
+    goals = list(bot.memory.get("masons", {}).values()) or [bot.memory.get("site")]
     if len(have) >= want:
         why = "enough for now"
     elif any(not v.reports[c.unit.province].building for r in begun for c in v.orders.commanders if c.number == r["do"]["who"]):
@@ -369,10 +370,10 @@ def _forts(now: Draft) -> dict:
         why = "no good place for the next one yet"
     elif v.orders.gold < (cost := fort_types.price(v.orders.nation)):
         why = f"not enough gold for the next one: {v.orders.gold} of {cost}"
-    elif not bot.memory.get("mason"):
+    elif not building.known_masons(bot.memory):
         why = "waiting for a builder"
     else:
-        why = f"a builder is on the way to {v.names.get(site if site in sites else sites[0])}"
+        why = f"a builder is on the way to {v.names.get(next((n for n in goals if n in sites), sites[0]))}"
     return {"have": sum(bool(v.reports[n].fort) for n in have), "building": sum(bool(v.reports[n].building) for n in have), "want": want,
             "why": why, "saving": bot.month.saving}
 

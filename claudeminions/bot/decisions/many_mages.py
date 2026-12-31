@@ -5,28 +5,15 @@ from copy import copy
 from dataclasses import replace
 
 from ...dominions import game_tables, order_codes
-from ...dominions.fort_types import price as fort_price
-from ..questions import buildings, mage_value, recruitable_units
+from ..questions import buildings, land_production, mage_value, recruitable_units
 from .march_range import Range
 from .month import Month
-from .swappable_parts import Part
 
 YEAR = 12                       # months: the first year is for land
-LANDS = 4                       # for each fort at the least
 FAR = 99                        # months: there is no way
 
-MAGES = Part("mage_hiring", "how many mages we hire, and what we build for them", usual="every fort")
-
-
-@MAGES.version("ceiling")
-def ceiling(m: Month) -> bool:
-    """So many by the month, and a few more for each fort."""
-    return False
-
-
-@MAGES.version("every fort")
-def every_fort(m: Month) -> bool:
-    """As many as the forts can train, from the second year on, or as soon as no free land is left beside us to spend the gold on."""
+def MAGES(m: Month) -> bool:
+    """Whether the gold goes to mages and what they need: from the second year on, or as soon as no free land is left beside us to spend it on."""
     v = m.view
     return m.f.turn > YEAR or not any(n not in v.mine and v.holders.get(n) in (0, None) for p in v.mine for n in v.near(p))
 
@@ -59,41 +46,49 @@ def month_of_mages(view) -> int:
     return sum(max(trained(view, n).values(), default=0) for n in buildings.forts(view) if view.reports[n].fort and view.reports[n].lab)
 
 
-def another_fort(m: Month) -> bool:
-    """Whether we can pay for a fort and still for a mage from each we have."""
-    return few_forts(m) and m.f.gold >= fort_price(m.f.nation) + month_of_mages(m.view)
-
-
-def few_forts(m: Month) -> bool:
-    """Whether our land has room for another."""
-    return len(buildings.forts(m.view)) < 1 + len(m.view.mine) // LANDS
+def forts_to_come(m: Month) -> int:
+    """How many more forts could train a mage every month from what our lands bring after upkeep."""
+    v = m.view
+    train = [price for n in buildings.forts(v) if v.reports[n].fort and v.reports[n].lab and (price := max(trained(v, n).values(), default=0))]
+    if not train:
+        return 1
+    each = sum(train) / len(train)
+    return max(0, int((land_production.income(v) - land_production.upkeep(v)) // each) - len(buildings.forts(v)))
 
 
 def saves(m: Month) -> bool:
     """Whether what is left of the gold is kept for the next fort or temple, instead of going to local guards far from any rival."""
-    return MAGES(m) and (bool(m.temples) or few_forts(m))
+    return MAGES(m) and (bool(m.temples) or forts_to_come(m) > 0)
 
 
 def temple_sites(view) -> list[int]:
-    """Forts with a laboratory that would train more kinds of mage with a temple: those that train none now first, then the most new kinds."""
+    """Forts that would train more kinds of mage with a temple, as soon as they have a laboratory: those that would train none first, then the most new
+    kinds."""
     out = []
     for n in buildings.forts(view):
         now = view.reports[n]
-        if now.fort and now.lab and not now.temple:
-            then = copy(view)
-            then.reports = {**view.reports, n: replace(now, temple=True)}
-            old, new = trained(view, n), trained(then, n)
+        if now.fort and not now.temple:
+            bare, then = copy(view), copy(view)
+            bare.reports = {**view.reports, n: replace(now, lab=True)}
+            then.reports = {**view.reports, n: replace(now, lab=True, temple=True)}
+            old, new = trained(bare, n), trained(then, n)
             if len(new) > len(old):
                 out.append((bool(old), len(old) - len(new), n))
     return [n for *_, n in sorted(out)]
+
+
+def temple_builders(m: Month) -> list:
+    """Priests without soldiers, mages or not: anybody with a holy level can build a temple."""
+    f, v = m.f, m.view
+    return [c for c in f.commanders if f.levels(c).get("holy") and not f.army(c) and c.unit.province in v.mine
+            and c.name != v.gods.get(f.nation) and c.number != m.memory.get("prophet")]
 
 
 def temples(m: Month) -> None:
     """Priests without soldiers go and build them, each the nearest that nobody else goes to. `hire_mages` hires a priest if there is none."""
     f, v, go = m.f, m.view, Range(m)
     m.temples = temple_sites(v)
-    can = [c for c in f.commanders if f.levels(c).get("holy") and c.number not in m.moved and not f.army(c) and c.unit.province in v.mine
-           and c.name != v.gods.get(f.nation) and c.number != m.memory.get("prophet")]
+    can = [c for c in temple_builders(m) if c.number not in m.moved]
     for n in m.temples:
         near = min(can, key=lambda c: (go.paths(n, [c]).get(c.unit.province, (FAR,))[0], game_tables.gold(c.unit.kind, True), c.number), default=None)
         way = go.paths(n, [near]).get(near.unit.province) if near else None

@@ -1,6 +1,6 @@
 """Our god as a fighter, once he is awake.
 
-    fights(view, who)      # whether this commander is our god and can walk
+    fights(view, who)      # whether this commander is our god, alive, and can walk
     in_front(view, team)   # him, if he goes without men: then a forecast counts him as a soldier. Beside men he stays behind them and casts, a leader
     awake(view)            # him, if he stands in one of our lands, else None
     dead(view)             # whether he has fallen: then priests can call him back. He is not dead while he has yet to awaken
@@ -27,7 +27,7 @@ ON_HIMSELF = ("Body Ethereal", "Personal Ironskin", "Personal Stoneskin", "Perso
 
 
 def fights(view, who: Commander) -> bool:
-    return who.name == view.gods.get(view.orders.nation) and game_tables.kind(who.unit.kind).map_move >= pretender.MOVES
+    return who.name == view.gods.get(view.orders.nation) and who.unit.health > 0 and game_tables.kind(who.unit.kind).map_move >= pretender.MOVES
 
 
 def in_front(view, team: list[Commander], more: Counter = Counter()) -> list[Commander]:

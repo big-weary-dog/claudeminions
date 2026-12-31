@@ -85,10 +85,10 @@ def test_it_is_weighed(month, monkeypatch, worth, merged):
 @pytest.mark.parametrize("gold, builder", [(2000, 2), (50, 1)])
 def test_a_freed_captain_nearer_the_site_becomes_the_builder(month, monkeypatch, gold, builder):
     monkeypatch.setattr(building, "fort_sites", lambda view, crowded=False: [3])
-    monkeypatch.setattr(building, "forts_wanted", lambda *a: 3)
     monkeypatch.setattr(building, "forts", lambda view: [1, 9])
     monkeypatch.setattr(building, "unfinished", lambda view: [])
     m = month({1: (1, 0), 2: (3, 0)}, gold=gold)
+    monkeypatch.setattr(building, "wants_first_fort", lambda m: True)
     m.memory["mason"] = 1
     building.nearer_builder(m, {2})
     assert m.memory["mason"] == builder                                                              # without the gold he is worth more as a captain

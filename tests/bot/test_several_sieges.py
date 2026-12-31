@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from claudeminions.bot.decisions import campaign
 from claudeminions.bot.decisions.campaign import Campaign
 
 
@@ -17,7 +18,7 @@ def plan():
     made.go = SimpleNamespace(paths=lambda goal, team: {x: (abs(x - goal), 0) for x in {*made.mine, goal}}, near=lambda team, x: [x - 1, x + 1])
     made.m = SimpleNamespace(dials=SimpleNamespace(patience=0.85))
     made.fall = lambda n, some: (0.0, (1000.0 + len(some)) * 0.85 ** max(away for away, _ in some) if len(some) > 1 else 0.0)
-    made.hope = lambda n, gold: (500.0, 0.9) if gold > 150 else (0.0, 0.0)
+    made.hope = lambda n, gold, who: (500.0, 0.9) if gold > 150 else (0.0, 0.0)
     return made
 
 
@@ -52,8 +53,26 @@ def test_nobody_is_meant_for_a_land_that_is_attacked_now(plan):
 
 
 def test_our_god_is_at_risk_later_as_he_is_now(plan):
-    plan.hope, plan.gods = lambda n, gold: (500.0, 0.9), 0
+    plan.hope, plan.gods = lambda n, gold, who: (500.0, 0.9), 0
     plan.mourned = {(1, (0,), 0.9): 200.0}
     plan.storms = {}
-    assert plan.promise(1, [(1, 0)]) == pytest.approx(0.85 * 300)
-    assert plan.promise(1, [(1, 1)]) == pytest.approx(0.85 * 500)
+    assert plan.promise(1, [(1, 0)]) == pytest.approx(300 / 2)
+    assert plan.promise(1, [(1, 1)]) == pytest.approx(500 / 2)
+
+
+def test_the_same_attack_looks_no_better_later_than_now(plan, monkeypatch):
+    """Squad 0 has poor soldiers, squad 3 is the strongest: what 0 would win in a month follows from its own."""
+    del plan.hope
+    plan.ours = [SimpleNamespace(land=5, gold=100.0, team=("poor",)), SimpleNamespace(land=5, gold=400.0, team=("good",))]
+    plan.m = SimpleNamespace(view=SimpleNamespace(holders={}), caution=1.0, dials=SimpleNamespace(patience=0.85, blood=0.5))
+    plan.storms, plan.known, plan.hoped, plan.forecasts, plan.price = {}, {}, {}, {}, 1.0
+    curve = SimpleNamespace(chance=lambda odds, home, men: min(1.0, odds / 2), losses=lambda odds, home, men: 0.1)
+    monkeypatch.setattr(campaign.Army, "of", lambda view, team: team)
+    monkeypatch.setattr(campaign.win_chances.Foe, "of", lambda m, land: land)
+    monkeypatch.setattr(campaign.win_chances, "against", lambda m, us, foe: SimpleNamespace(odds={"poor": 0.4, "good": 1.8}[us[0]], curve=curve))
+    monkeypatch.setattr(campaign.win_chances, "care", lambda m, t: 1.0)
+    monkeypatch.setattr(campaign.unit_strength, "men", lambda view, team: 20)
+    monkeypatch.setattr(campaign.god_life, "mourning", lambda *a: 0.0)
+    for i in (0, 1):
+        now, _, chance = plan.against_tribes(1, (i,))
+        assert plan.hope(1, plan.ours[i].gold, (i,)) == pytest.approx((now, chance))

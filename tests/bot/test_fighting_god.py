@@ -18,7 +18,7 @@ def realm(monkeypatch):
     """A god and a captain with two soldiers in our land 1. *steps* is where everyone's orders end up."""
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(map_move=16, mage=k == LION, leads=80, health=10, crew=(), rides=0))
     monkeypatch.setattr(game_tables, "gold", lambda k, commander=False: 100 if commander else 10)
-    god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
+    god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k, health=10)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
     monkeypatch.setattr(fighting_god, "stands", lambda view, c, men=False: c.unit.kind)
     orders = SimpleNamespace(nation=5, commanders=[god, captain], army=lambda c: [SimpleNamespace(kind=40, rider=0)] * 2 if c is captain else [])
     return SimpleNamespace(orders=orders, gods={5: "Leo"}, mine={1}, news=(), scores={}), god, captain
@@ -47,9 +47,16 @@ def test_he_is_a_soldier_by_himself_and_a_leader_where_men_go_with_him(realm, mo
 def test_he_is_counted_once(monkeypatch):
     view = SimpleNamespace(orders=SimpleNamespace(nation=5, army=lambda c: []), gods={5: "Leo"})
     monkeypatch.setattr(fighting_god, "stands", lambda view, c, men=False: c.unit.kind)
-    alone = SimpleNamespace(name="Leo", unit=SimpleNamespace(kind=LION))
+    alone = SimpleNamespace(name="Leo", unit=SimpleNamespace(kind=LION, health=10))
     us = fight_outcome.Army.of(view, [alone])
     assert us.men == 1 and {g.kind: g.count for g in us.line} == {LION: 1}
+
+
+def test_a_dead_god_is_no_fighter(realm):
+    view, god, _ = realm
+    assert fighting_god.fights(view, god)
+    god.unit.health = -8
+    assert not fighting_god.fights(view, god)
 
 
 def test_a_god_who_cannot_walk_is_no_fighter(realm, monkeypatch):
@@ -188,7 +195,7 @@ def test_he_stays_behind_soldiers_who_come_from_another_land(realm, monkeypatch,
     squads = [SimpleNamespace(land=c.unit.province, team=[c], mages=[]) for c in (god, captain)]
     monkeypatch.setattr(campaign, "squads", lambda m, teams: squads)
     monkeypatch.setattr(campaign, "mages", lambda m: [])
-    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, sieges=set(), shut_in=set(), best=lambda: [9, theirs], worth_of_sappers=lambda orders: {},
+    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(worth=1.0, sieges=set(), shut_in=set(), best=lambda: [9, theirs], worth_of_sappers=lambda orders: {},
                                                                            brought=lambda n, orders: 0))
     monkeypatch.setattr(campaign, "Range", lambda m: None)
     monkeypatch.setattr(campaign.commander_skills, "armies", lambda view, least: [[captain]])

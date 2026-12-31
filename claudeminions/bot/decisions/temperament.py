@@ -20,7 +20,6 @@ class Temper:
     scouts: int
     mercs: float                        # chance to bid when a company is free
     defence: int                        # province defence on the border
-    forts: int
     split: bool                         # send commanders to different places when each is strong enough
     betray: float                       # chance a month to break a treaty with a weak neighbour
     schools: tuple[str, ...]
@@ -38,26 +37,26 @@ class Temper:
 
 
 TEMPERS = {t.name: t for t in (
-    Temper("raider", "strikes first and counts later", 1.15, 1.6, 0.1, 1, 0, 1, 0.3, 0, 0, True, 0.15,
+    Temper("raider", "strikes first and counts later", 1.15, 1.6, 0.1, 1, 0, 1, 0.3, 0, True, 0.15,
            ("Alteration", "Evocation", "Construction"), "attack",
            "Nice land you have there. We will be over shortly.", "That was easy. More, please.", "You hit back! Good. I was getting bored.",
            line_shape="skirmish"),
-    Temper("turtle", "never leaves home without locking the door twice", 1.8, 0.8, 0.95, 2, 1, 1, 0.1, 15, 2, False, 0.0,
+    Temper("turtle", "never leaves home without locking the door twice", 1.8, 0.8, 0.95, 2, 1, 1, 0.1, 15, False, 0.0,
            ("Construction", "Enchantment", "Alteration"), "hold and attack",
            "Greetings. Please note the walls. They are for looking at.", "Kindly stay on your own side.", "This will be remembered. In writing.",
            line_shape="double line"),
-    Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 6, 0, 1, 0.1, 5, 1, False, 0.0,
+    Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 6, 0, 1, 0.1, 5, False, 0.0,
            ("Conjuration", "Evocation", "Thaumaturgy", "Enchantment"), "hold and attack",
            "You are interrupting my research. Is it important?", "An instructive experiment.", "Fascinating. I must have misread a page.",
            casts=0.9),
-    Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 2, 0, 4, 0.8, 5, 0, True, 0.25,
+    Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 2, 0, 4, 0.8, 5, True, 0.25,
            ("Thaumaturgy", "Conjuration", "Evocation"), "attack",
            "My dear friend! I have heard so much about you. From inside your palace.", "Nothing personal, dear friend.",
            "I am hurt. I thought we had something special.", casts=0.4),
-    Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 1, 5, 1, 0.2, 3, 0, False, 0.05,
+    Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 1, 5, 1, 0.2, 3, False, 0.05,
            ("Enchantment", "Evocation", "Construction"), "attack",
            "Repent! Or do not. The fire is the same size.", "The faithful prevail.", "You will burn twice for this.", casts=0.4),
-    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 2, 1, 1, 0.6, 2, 0, True, 0.1,
+    Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 2, 1, 1, 0.6, 2, True, 0.1,
            tuple(SCHOOLS[:6]), "attack",
            "Who are you? Who am I? Bring wine, we shall find out.", "Did we win something? Splendid.", "Ow. Was that you?",
            line_shape="any", casts=0.5, whim=8),
@@ -66,7 +65,7 @@ TEMPERS = {t.name: t for t in (
 
 # a capable, even-handed manager for a person's own nation. The adventure adjusts it with the priorities they choose.
 # A person speaks for themselves and picks their own wars, so it writes to nobody, and it does the same every time.
-STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 4, 1, 2, 0.35, 5, 1, True, 0.0,
+STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 4, 1, 2, 0.35, 5, True, 0.0,
                  ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "",
                  parts={"talk": "silent"}, whim=1, only_provoked=True, steady=True)
 

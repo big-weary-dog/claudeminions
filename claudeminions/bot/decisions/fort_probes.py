@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from ...battles import fort_sieges
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import fight_outcome, situation, unit_strength
@@ -52,6 +53,11 @@ def god(m: Month, land: int) -> float:
         return 0.0
     alone = sum((seen(m, land) or {}).values()) == 1
     return (fight_outcome.GOD_ALONE if alone else fight_outcome.GOD) * unit_strength.PER_HEALTH / unit_strength.WORTH_OF_GOLD
+
+
+def holds(m: Month, land: int) -> float:
+    """What a rival's fort holds against a storm, in gold of soldiers."""
+    return fort_sieges.defence(m.view.reports[land].fort, soldiers(m, land), mages(m, land)) + god(m, land)
 
 
 def holder(m: Month, land: int) -> int | None:

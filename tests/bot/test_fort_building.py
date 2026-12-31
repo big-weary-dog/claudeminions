@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import assign_leaders, building, march_range, prophets_and_thrones
+from claudeminions.bot.decisions import assign_leaders, budget, building, march_range, prophets_and_thrones
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import buildings, situation, travel
@@ -19,10 +19,10 @@ def commander(number, land, order=order_codes.DEFEND):
 @pytest.fixture
 def month(monkeypatch):
     """Three lands in a row, a fort in the first and another begun in the third. All the forts that are wanted."""
+    monkeypatch.setattr(budget, "upkeep", lambda view: 200)
     monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=False, stealthy=False, leads=40))
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    monkeypatch.setattr(building, "forts_wanted", lambda *a: 2)
     monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
     land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True, fort_holder=None)                      # noqa: E731
     f = SimpleNamespace(nation=5, turn=12, gold=300, commanders=[], army=lambda c: [], levels=lambda c: {})
@@ -67,11 +67,11 @@ def test_a_builder_is_given_no_soldiers(month, monkeypatch):
 @pytest.mark.parametrize("left, leads", [(None, True), (1, False)])
 def test_the_builder_takes_a_crowd_along_unless_the_first_new_fort_waits_for_him(month, monkeypatch, left, leads):
     now = month(commander(7, 3))
-    monkeypatch.setattr(building, "mason", lambda m: 7)
+    monkeypatch.setattr(building, "masons", lambda m: {7})
     monkeypatch.setattr(building, "time_left", lambda m: left)
     monkeypatch.setattr(situation, "idle_troops", lambda view, n, special=False: [])
     monkeypatch.setattr(assign_leaders, "worth", lambda view, n: assign_leaders.CROWD)
-    monkeypatch.setattr(assign_leaders, "muster", lambda view, spare=0, apart=(): [] if spare == 7 else [{"do": "gather", "who": 7}])
+    monkeypatch.setattr(assign_leaders, "muster", lambda view, apart=(): [] if 7 in apart else [{"do": "gather", "who": 7}])
     assign_leaders.fill(now)
     assert bool(now.given) == leads
 
@@ -97,7 +97,7 @@ def dated(month, monkeypatch):
 
 @pytest.mark.parametrize("turn, gold, kept", [(5, 900, 0), (6, 900, 0), (7, 900, 400), (7, 300, 300)])
 def test_only_what_next_months_will_not_bring_is_kept_for_the_first_fort(dated, turn, gold, kept):
-    """800 of the income are sure next month and 900 the month after, and 200 of it go to mages and captains each time."""
+    """1,000 gold come in a month. 200 of it go to upkeep and 200 to mages and captains."""
     building.BUILD(m := dated(turn, gold, commander(7, 3)))
     assert (m.saving, m.due) == (kept, kept) and m.given == []
 
@@ -171,7 +171,6 @@ def test_a_captain_may_build_if_a_stealthy_one_leads_the_army(dated, monkeypatch
 
 
 def test_a_captain_at_work_on_a_fort_does_not_lead_the_army(month, monkeypatch):
-    monkeypatch.setattr(building, "forts_wanted", lambda *a: 3)
     now = month(commander(7, 3, order_codes.FORT), commander(8, 1))
     assert now.on_site == {7} and building.mason(now) == 0
 

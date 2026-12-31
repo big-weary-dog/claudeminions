@@ -41,7 +41,6 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/commander_skills.py` | Who is good at what, and who leads whom? |
 | `questions/army_future.py` | How many lands all our soldiers would win in the months to come, and what one more of a type adds |
 | `questions/magic_sites.py` | How many gems a month a search by a mage of some level can still bring |
-| `questions/soldiers_needed.py` | How much gold for soldiers we lack against everybody whom our armies can get at |
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
 | `questions/spells.py` | Which spells and items are within reach? |
@@ -90,7 +89,8 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
 | `decisions/look_ahead.py` | The same, looking months further |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
-| `decisions/many_mages.py` | Whether every fort trains a mage each month, where temples and forts for more of them go, and which foreign mages bring new magic |
+| `decisions/many_mages.py` | Whether the gold goes to mages, how many more forts could train one every month, who builds temples and where, and which foreign mages bring new magic |
+| `decisions/soldier_jobs.py` | The gold for the soldiers we lack to hold against the strongest rival army beside us, and to take the weakest rival fort |
 | `decisions/feeding.py` | Which armies without a task go where there is food |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |

@@ -58,7 +58,7 @@ def test_the_docs_list_every_part_and_version():
 
 def test_today_s_bot_has_the_usual_versions():
     assert {name: part.usual for name, part in PARTS.items() if len(part.versions) > 1} == {
-        "battle_mages": "called", "distant_search": "worth it", "diving": "who can", "feeding": "spread", "forecast": "learned", "fort_probes": "one captain", "lone_fighters": "none", "lone_mages": "run away", "mage_hiring": "every fort", "mage_strength": "counted", "mercenaries": "leftover", "merge": "weighed", "plan": "ahead", "rings": "none", "siege": "by odds", "site_search": "where they stand", "soldier_gold": "all", "split": "weighed", "spying": "next door", "summoned": "gifted", "talk": "moody", "war": "plays"}
+        "battle_mages": "called", "distant_search": "worth it", "diving": "who can", "feeding": "spread", "forecast": "learned", "fort_probes": "one captain", "lone_fighters": "none", "lone_mages": "run away", "mage_strength": "counted", "mercenaries": "leftover", "merge": "weighed", "plan": "ahead", "rings": "none", "siege": "by odds", "site_search": "where they stand", "split": "weighed", "spying": "next door", "summoned": "gifted", "talk": "moody", "war": "plays"}
 
 
 @pytest.fixture(scope="module")

@@ -161,7 +161,9 @@ class Campaign:
         self.value = {n: worth_of(win_chances.Target(n, 0, 1.0, None, None if n in v.mine else v.holders.get(n), True)) for n in self.guards}
         self.walls = {n: (CAPITAL if n == v.home or self.last_fort(n) else FORT) if v.reports[n].fort else 0 for n in self.guards}
         self.storms = {n: self.storm(n) for n in self.guards if self.walls[n] and n not in self.mine and n not in self.shut_in}
-        self.price, self.bounty, taken = self.soldiers_worth()
+        self.worth, theirs, taken = self.soldiers_worth()
+        self.price = m.dials.mourned(1)                 # what a dead one costs: the plan itself misses him next month, so only what he would have won after that
+        self.bounty = self.price * theirs / self.worth
         for n in self.guards:                           # what we lose there he wins, and the other way round
             if n in self.mine and any(rival(x) or x in self.sieges for x in v.near(n)) or n in self.sieges or rival(n):
                 self.value[n], self.walls[n] = self.value[n] * taken, self.walls[n] * taken
@@ -179,10 +181,9 @@ class Campaign:
         self.fallen: dict = {}
         self.marches: dict[tuple[int, int, int], float] = {}
         self.aims: dict[int, int] = {}
-        self.first = max(ours, key=lambda s: s.gold)
         self.away = [self.lost_study(s) for s in ours]
-        self.forecasts: dict[int, tuple[float, win_chances.Target]] = {}
-        self.hoped: dict[tuple[int, int], float] = {}
+        self.forecasts: dict[tuple[int, tuple[int, ...]], tuple] = {}
+        self.hoped: dict[tuple[int, float, tuple[int, ...]], tuple[float, float]] = {}
         self.options = [self.ways(s) for s in ours]
         self.ways_to = {n: [self.go.paths(n, list(s.team)) for s in ours] for n in self.storms}
 
@@ -258,7 +259,7 @@ class Campaign:
         """(what a rival's fort holds against a storm, whether its walls are down)."""
         m = self.m
         there = [c for c in m.f.commanders if c.unit.province == n]
-        return fort_sieges.defence(m.view.reports[n].fort, fort_probes.soldiers(m, n), fort_probes.mages(m, n)) + fort_probes.god(m, n), bool(n in self.sieges and there and sieges.breached(m, there))
+        return fort_probes.holds(m, n), bool(n in self.sieges and there and sieges.breached(m, there))
 
     def brought(self, n: int, to: list[int]) -> float:
         """How strong all are together whom these orders bring to this land, in gold of soldiers."""
@@ -349,18 +350,19 @@ class Campaign:
         return self.marches[key]
 
     def promise(self, n: int, some: list[tuple[int, int]], alive: dict[int, float] | None = None) -> float:
-        """What these squads bring us at a land or fort which each reaches in so many months. What comes later counts less, for each his own share:
-        so every step on the way is worth something."""
+        """What these squads bring us at a land or fort which each reaches in so many months. A land is divided by the months that it takes, for each his
+        own share: who goes for a land two months away could have taken three nearer ones. So every step on the way is worth something, and nobody
+        waits for ever."""
         if n in self.storms:
             return max(self.fall(n, tuple((away and away + 1, i) for away, i in some)))            # he leaves next month
         gold = {i: alive[i] if alive else self.ours[i].gold for _, i in some}
         whole = sum(gold.values())
         if whole <= 0:
             return 0.0
-        worth, held = self.hope(n, whole)
+        worth, held = self.hope(n, whole, tuple(sorted(i for _, i in some)))
         if worth <= 0 or (worth := worth - self.mourning(n, tuple(i for _, i in some), held)) <= 0:
             return 0.0
-        return worth * sum(gold[i] * self.m.dials.patience ** away for away, i in some) / whole
+        return worth * sum(gold[i] / (away + 1) for away, i in some) / whole
 
     def besiegers(self, to: list[int]) -> dict[int, tuple[tuple[int, int], ...]]:
         """Who is there for which fort if everybody goes where these orders say: {fort: ((months until he is there, squad), ..)}. Whoever stands before
@@ -523,7 +525,7 @@ class Campaign:
             t, men, gold = win_chances.against(m, Army.of(m.view, team), win_chances.Foe.of(m, land)), unit_strength.men(m.view, team), sum(self.ours[i].gold for i in who)
             odds = t.odds * (1 + aid / max(gold, mage_strength.LEAST)) / m.caution / win_chances.care(m, t)
             p, lost = t.curve.chance(odds, False, men), t.curve.losses(odds, False, men)
-            worth = p * self.value[land] - lost * gold * max(self.price, m.dials.blood) - god_life.mourning(m, team, land, p)
+            worth = p * self.value[land] - lost * gold * self.price - god_life.mourning(m, team, land, p)
             self.known[key] = worth, (1 - lost) * gold, p
         return self.known[key]
 
@@ -610,22 +612,25 @@ class Campaign:
                 groups.setdefault(n, []).append((away, i))
         return sum(self.promise(n, some, alive) for n, some in groups.items())
 
-    def hope(self, land: int, gold: float) -> tuple[float, float]:
-        """(what so much of ours would win in this land in a later month, less its dead, how likely it is ours then), by the same forecasts as this month."""
+    def hope(self, land: int, gold: float, who: tuple[int, ...]) -> tuple[float, float]:
+        """(what these squads would win in this land in a later month if they are worth so much then, less their dead, how likely it is ours then). It is
+        the forecast of this month, with their own soldiers: if a later attack looks better than the same one now, everybody waits for ever."""
         gold = float(f"{gold:.2g}")                     # a few sizes for each land, so that most of them are known already
-        key = land, gold
+        key = land, gold, who
         if key not in self.hoped:
             m = self.m
             if (m.view.holders.get(land) or 0) > 4:
                 worth, _, p = self.month(land, gold)
             else:
-                if land not in self.forecasts:
-                    t = win_chances.against(m, Army.of(m.view, list(self.first.team)), win_chances.Foe.of(m, land))
-                    self.forecasts[land] = t.odds / m.caution / win_chances.care(m, t) / max(1, self.first.gold), t
-                each, t = self.forecasts[land]
-                men = max(1, round(unit_strength.men(m.view, list(self.first.team)) * gold / max(1, self.first.gold)))
-                p = t.curve.chance(each * gold, False, men)
-                worth = p * self.value[land] - t.curve.losses(each * gold, False, men) * gold * max(self.price, m.dials.blood)
+                if (land, who) not in self.forecasts:
+                    team = [c for i in who for c in self.ours[i].team]
+                    t = win_chances.against(m, Army.of(m.view, team), win_chances.Foe.of(m, land))
+                    self.forecasts[land, who] = t.odds / m.caution / win_chances.care(m, t), unit_strength.men(m.view, team), t.curve
+                odds, men, curve = self.forecasts[land, who]
+                share = gold / sum(self.ours[i].gold for i in who)
+                men = max(1, round(men * share))
+                p = curve.chance(odds * share, False, men)
+                worth = p * self.value[land] - curve.losses(odds * share, False, men) * gold * self.price
             self.hoped[key] = worth, p
         return self.hoped[key]
 
@@ -720,7 +725,7 @@ def war(m: Month) -> None:
     lot += mages(m)
     goals: dict[tuple[int, int], list[Commander]] = {}
     plan = Campaign(m, lot)
-    m.soldier_worth = m.memory["soldier worth"] = round(plan.price, 2)
+    m.soldier_worth = m.memory["soldier worth"] = round(plan.worth, 2)
     orders = plan.best()
     m.memory["sappers"] = {str(n): [round(x, 1) for x in worths] for n, worths in plan.worth_of_sappers(orders).items()}      # for `raise_soldiers`
     for s, n in zip(lot, orders):
