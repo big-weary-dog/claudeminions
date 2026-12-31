@@ -54,7 +54,7 @@ def commander_options(view, c: o.Commander) -> dict:
         elif name == "cast":
             row["spells"] = [] if busy else [
                 {"id": s.number, "name": s.name, "gems": {next(iter(s.needs), "astral"): s.gems}, "reach": s.reach}
-                for s in f.rituals if strong(f, c, s.needs) and s.gems <= f.gems.get(next(iter(s.needs), "astral"), 0)]
+                for s in f.rituals if strong(f, c, s.needs) and s.castable_on(f.ground.get(here, 0)) and s.gems <= f.gems.get(next(iter(s.needs), "astral"), 0)]
             if not row["spells"]:
                 cannot[name] = "is busy with paid magic already" if busy else "knows no ritual you can pay for"
                 continue

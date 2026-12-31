@@ -19,7 +19,7 @@ def month(gold, saving=0, rival=RIVAL, defence=1):
     def do(order, quiet=False):
         orders.gold -= sum(range(held[order["at"]] + 1, order["level"] + 1))
         held[order["at"]] = order["level"]
-    return SimpleNamespace(f=orders, view=view, saving=saving, due=0, memory={}, do=do, temper=STEWARD, held=held)
+    return SimpleNamespace(f=orders, view=view, saving=saving, due=0, memory={}, do=do, temper=STEWARD, held=held, temples=[True])
 
 
 @pytest.mark.parametrize("gold, saving, rival, level", [

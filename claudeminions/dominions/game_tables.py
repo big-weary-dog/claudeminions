@@ -15,6 +15,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 
+from .constants import SEA
+
 PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood", "holy")
 SCHOOL_NAMES = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood", "Divine")
 SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4: "shield", 5: "armor", 6: "helmet",
@@ -755,6 +757,9 @@ def gold(number: int, commander: bool = False) -> int:
     return price - price % 5 if commander or price > 30 else price
 
 
+UNDER_WATER, ONLY_UNDER_WATER = 23, 25          # among a spell's marks
+
+
 @dataclass(frozen=True)
 class Spell:
     number: int
@@ -776,6 +781,14 @@ class Spell:
     distance: int = 0               # how far in battle, 5000 more where a stronger caster reaches farther
     precision: int = 0
     marks: frozenset = field(default=frozenset(), repr=False)       # its special attributes, by the numbers in the modding manual, "Spec bitmask"
+    only_on: int = 0                # the kinds of ground from which alone it can be cast, as in a map file; 0 for any
+    never_on: int = 0               # and those from which it cannot
+
+    def castable_on(self, ground: int) -> bool:
+        """Whether the game lets a mage cast it who stands on this kind of ground, given as in a map file. It takes the gems for others and nothing happens."""
+        if UNDER_WATER not in self.marks if ground & SEA else ONLY_UNDER_WATER in self.marks:
+            return False
+        return not ground & self.never_on and (not self.only_on or bool(ground & self.only_on))
 
     def open_to(self, number: int) -> bool:
         """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
@@ -799,7 +812,8 @@ def spell(number: int) -> Spell:
     return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
                  effect >= 10000, effect % 1000, _read("q", at + 56)[0],
                  next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)),
-                 area, _read("H", at + 64)[0], distance, precision, frozenset(i for i in range(64) if _read("Q", at + 80)[0] >> i & 1))
+                 area, _read("H", at + 64)[0], distance, precision, frozenset(i for i in range(64) if _read("Q", at + 80)[0] >> i & 1),
+                 next((v for k, v in special if k == 702), 0), next((v for k, v in special if k == 703), 0))
 
 
 @lru_cache(1)

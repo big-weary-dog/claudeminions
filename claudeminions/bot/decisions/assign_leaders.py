@@ -7,11 +7,12 @@ from __future__ import annotations
 from collections import Counter
 from typing import Callable
 
+from ...battles import fort_sieges
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander, Unit
 from ..questions import commander_skills, situation, travel, unit_strength
 from ..questions.leaderless_soldiers import affordable, crowds, free, room, worth
-from . import building, water_breathing
+from . import building, sieges, water_breathing
 from .many_mages import MAGES
 from .march_range import Range
 from .month import Month
@@ -85,7 +86,7 @@ def unled(m: Month) -> None:
 
 @SUMMONED.version("gifted")
 def gifted(m: Month) -> None:
-    """Whoever in the land can lead them. Captains first; a mage leaves the books only for soldiers worth at least what he costs himself, those who
+    """Whoever in the land can lead them. Captains first; a mage leaves the books only for soldiers worth at least what he costs himself, in a fight and at a rival's walls, those who
     lead the most for their price first. One who can go under water takes only soldiers who can as well, if there are a few: together they reach the sea."""
     f, v = m.f, m.view
     busy = m.moved | m.on_site | set(m.apart) | {building.mason(m)}
@@ -99,7 +100,8 @@ def gifted(m: Month) -> None:
                 his, wet = situation.led(v, c), [k for k in men if travel.dives(k)]
                 diver = travel.breathes(f, c) and all(travel.dives(u.kind) for u in his) and (his or len(wet) >= FEW)
                 some = Counter((wet if diver else sorted(men, key=travel.dives))[:room])
-                if some and sum(unit_strength.stake(k) * many for k, many in some.items()) >= price(c):
+                walls = sieges.worth_at_walls(m, n, fort_sieges.pull(some)) / m.soldier_worth
+                if some and sum(unit_strength.stake(k) * many for k, many in some.items()) + walls >= price(c):
                     m.do({"do": "gather", "who": c.number, "troops": {str(k): many for k, many in some.items()}}, quiet=True)
                     men = list((Counter(men) - some).elements())
 

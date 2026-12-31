@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..ai_wars.save_file import MAGIC, MASK, VERSION  # noqa: F403 - the order names
 from . import fort_types, game_tables  # noqa: F403 - the order names
+from .constants import FOREST
 from .order_codes import *  # noqa: F403 - the order names
 from .special_orders import Actions  # noqa: F403 - the order names
 
@@ -312,7 +313,7 @@ def facts(record: bytes) -> dict:
 
 class OrderFile(Actions):
     def __init__(self, data: bytes):
-        self.forests: frozenset[int] = frozenset()      # View fills this in from the map. Some nations build cheaper there
+        self.ground: dict[int, int] = {}                # the kind of ground of each province. View fills this in from the map
         self.body = bytearray(_opened(data))
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
@@ -496,7 +497,7 @@ class OrderFile(Actions):
 
     def walls(self, province: int) -> int:
         """What is left of the walls of the fort there, 0 once it is breached and can be stormed. The file is exact also for a rival's fort that we
-        besiege, but the game tells a besieger only in words how badly they are damaged, and when they are breached: the number is not ours to know."""
+        besiege, but the game shows a besieger only whether it is breached: more than that is not ours to know."""
         if province not in self._land:
             raise OrderError(f"Province {province} is not yours.")
         start, stop = self._land[province]
@@ -523,7 +524,7 @@ class OrderFile(Actions):
     def bill(self, province: int, what: int) -> int:
         """What a LAB, a TEMPLE or the next step of a FORT costs there. Nothing for a fort that is begun and paid for."""
         if what != FORT:
-            return fort_types.house(self.nation, "lab" if what == LAB else "temple", province in self.forests)
+            return fort_types.house(self.nation, "lab" if what == LAB else "temple", bool(self.ground.get(province, 0) & FOREST))
         now = self.facts(province)
         return 0 if now["building"] else fort_types.price(self.nation, now["fort"])
 

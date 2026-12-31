@@ -17,7 +17,20 @@ SURE, WANTED = 0.7, 0.8         # the chance from which we storm, and the one fo
 FAR = 3                         # months that the others may march
 UNHARMED = "is unharmed, we need more men to breach it"      # what the game tells us in every month in which our siege does nothing to the walls
 
+DAMAGED = {"unharmed": (0.97, 1.0), "going very slowly": (0.97, 1.0), "undamaged": (0.97, 1.0), "hardly damaged": (0.95, 0.98), "lightly damaged": (0.85, 0.95),
+           "moderately damaged": (0.5, 0.85), "severely damaged": (0.15, 0.5), "critically damaged": (0.01, 0.15)}     # and what is left of them, by its words (99 months of sieges)
+
 SIEGE = Part("siege", "whether an army before a rival's fort storms, waits, or leaves, and whether others come to help", usual="by odds")
+PULLS = 40                  # portions in which campaign.py says what tearing down walls is worth
+
+
+def worth_at_walls(m: Month, land: int, pull: float) -> float:
+    """What it is worth, on the scale of the war plan, to have so much more *pull* at a rival's walls from this land. Every further portion less."""
+    out = 0.0
+    for each in m.memory.get("sappers", {}).get(str(land), []):
+        out += each * min(pull, PULLS)
+        pull -= min(pull, PULLS)
+    return out
 
 
 def men(m: Month, team: list[Commander]) -> Counter:
@@ -33,8 +46,18 @@ def hopeless(m: Month, land: int) -> bool:
     return fort_sieges.months_to_breach(m.f.facts(land)["fort"], ours) is None
 
 
+def damage(m: Month, land: int) -> tuple[float, float] | None:
+    """Between which shares of a rival's walls what we besiege has left, as the game tells us each month. None if it says nothing of it."""
+    return next((share for n in m.view.news if n.province == land for words, share in DAMAGED.items() if words in n.text), None)
+
+
+def mended_faster(m: Month, land: int) -> bool:
+    return any(n.province == land and "repairing the fort faster" in n.text for n in m.view.news)
+
+
 def breached(m: Month, team: list[Commander]) -> bool:
-    return not m.f.why_not(team[0], order_codes.STORM)
+    land = team[0].unit.province
+    return not m.f.why_not(team[0], order_codes.STORM) and not damage(m, land) and not mended_faster(m, land)
 
 
 def lined_up(m: Month, team: list[Commander]) -> bool:

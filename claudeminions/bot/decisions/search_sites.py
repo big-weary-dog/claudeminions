@@ -17,7 +17,7 @@ GEM = 4                         # what the first gem of a path is worth in resea
 PLENTY = 50                     # with so many in store another one is worth half
 OUT = 1 / 3                     # of the mages with nothing else to do are away from their books at once, at the most
 
-SITE_SEARCH = Part("site_search", "which mages look for magic sites, and where", keeps=("searched", "looked"))
+SITE_SEARCH = Part("site_search", "which mages look for magic sites, and where", keeps=("searched", "searched paths"))
 
 
 @SITE_SEARCH.version("where they stand")
@@ -42,14 +42,14 @@ def sent_out(m: Month, c: Commander) -> None:
         m.all([c], "move", to=step)
     elif m.do({"do": "search", "who": c.number}, quiet=True):
         m.moved.add(c.number)
-        seen = m.memory.setdefault("looked", {}).setdefault(str(land), {})
+        seen = m.memory.setdefault("searched paths", {}).setdefault(str(land), {})
         for p, n in magic_sites.paths(m.f.levels(c)).items():
             seen[p] = max(n, seen.get(p, 0))
 
 
 def worth(m: Month, land: int, levels: dict[str, int]) -> float:
     """A search of this land by somebody with these *levels*, in research."""
-    seen, divined = m.memory.get("looked", {}).get(str(land), {}), m.memory.get("divined", ())
+    seen, divined = m.memory.get("searched paths", {}).get(str(land), {}), m.memory.get("divined", ())
     return HELD * sum(magic_sites.gems(p, seen.get(p, 0), n) * price(m, p) for p, n in levels.items() if f"{p} {land}" not in divined)
 
 

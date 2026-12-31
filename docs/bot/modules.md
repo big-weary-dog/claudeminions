@@ -126,6 +126,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/fort_sieges.py` | How long until a fort is breached, and how much gold in soldiers does it take to storm it? |
+| `battles/soldier_worth.py` | What does one soldier count for, whoever he meets, and what does losing him cost? |
 | `battles/spell_effects.py` | What does one hit of a battle spell do to one sort of soldier? |
 | `battles/spell_worth.py` | What is a battle spell worth against exactly this enemy, and what should a mage be told to cast? |
 | `battles/staged_storms.py` | Storms of forts and battles in the open, staged in the real game, with mages, their gems and the spells they were taught |

@@ -26,8 +26,9 @@ def ceiling(m: Month) -> bool:
 
 @MAGES.version("every fort")
 def every_fort(m: Month) -> bool:
-    """As many as the forts can train, from the second year on."""
-    return m.f.turn > YEAR
+    """As many as the forts can train, from the second year on, or as soon as no free land is left beside us to spend the gold on."""
+    v = m.view
+    return m.f.turn > YEAR or not any(n not in v.mine and v.holders.get(n) in (0, None) for p in v.mine for n in v.near(p))
 
 
 def trained(view, n: int) -> dict[int, int]:

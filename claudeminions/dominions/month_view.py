@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import order_file as o
-from .constants import CAVE, FOREST
+from .constants import CAVE
 from .monthly_news import read_news
 from .player_knowledge import blessings, companies, enchantments, gods, hall_of_fame, look, scores, treaties
 
@@ -59,7 +59,7 @@ class View:
         self.reports = look(data, links, self.news)
         # the kind of ground, as the bits of a map file, but as the game has it where we see it. A turn file holds the lowest 32 of them
         self.terrain = (terrain or {}) | {n: (terrain or {}).get(n, 0) >> 32 << 32 | r.ground for n, r in self.reports.items() if r.ground is not None}
-        self.orders.forests = frozenset(n for n, bits in self.terrain.items() if bits & FOREST)
+        self.orders.ground = self.terrain
         # the scores are month by month, and the rivals' only if the game shows them
         self.companies, self.enchantments, self.treaties, self.gods, self.fame, self.scores, self.blessings = deepcopy(_shown(data))
         self.holders = {n: r.holder for n, r in self.reports.items() if r.holder is not None}

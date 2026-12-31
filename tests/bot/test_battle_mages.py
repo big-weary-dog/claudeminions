@@ -51,9 +51,9 @@ def test_a_sure_fight_calls_nobody_and_a_close_one_as_many_as_pay(month):
 
 def test_ten_go_together_where_one_alone_would_change_nothing(month):
     m, mages = month({i: {} for i in range(1, 31)})
-    assert called(m, mages, lambda aid: 5000 if aid > 2.15 else 0) == 10
-    assert called(m, mages, lambda aid: 500 if aid > 2.15 else 0) == 0           # not for so little
-    assert called(m, mages[10:], lambda aid: 5000 if aid > 2.15 else 0, there=mages[:4]) == 6
+    assert called(m, mages, lambda aid: 5000 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0) == 10
+    assert called(m, mages, lambda aid: 500 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0) == 0           # not for so little
+    assert called(m, mages[10:], lambda aid: 5000 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0, there=mages[:4]) == 6
 
 
 def test_the_farther_the_way_the_fewer_go(month):

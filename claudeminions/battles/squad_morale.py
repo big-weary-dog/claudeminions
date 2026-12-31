@@ -62,8 +62,7 @@ def shared(men: Mapping[int, float], formation: str = "line", garrison: bool = F
 def morale(men: Mapping[int, float], leader: int, squads: int = 1, formation: str = "line", guarding: bool = False, garrison: bool = False,
            ground: int = 0) -> int:
     """The morale of a squad, {type: how many}, whose *leader* has so many *squads*. In a *garrison* of independents every type is a squad.
-    *ground* is 1 for defenders in their own nation's land (independents too; by the manual only in the unit's home province, not yet tried),
-    1 more in friendly dominion and 1 less in a foe's."""
+    *ground* is 1 in the province of the squad's own nation (independents too), 1 more in friendly dominion and 1 less in a foe's."""
     return int(average(men, leader, guarding) + led(leader, squads) + shared(men, formation, garrison) + ground + 0.5)
 
 

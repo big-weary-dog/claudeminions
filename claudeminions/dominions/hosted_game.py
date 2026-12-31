@@ -225,8 +225,8 @@ class Match:
         view = View(self.turn_file(nation), g.links, g.blocked, g.names, g.borders, g.terrain)
         view.silent = set(self.about.get("silent", []))
         view.home = self.about.get("homes", {}).get(str(view.orders.nation), 0)
-        forests, view.orders = view.orders.forests, self._saved(view.orders)
-        view.orders.forests = forests
+        ground, view.orders = view.orders.ground, self._saved(view.orders)
+        view.orders.ground = ground
         return view
 
     def _saved(self, blank: OrderFile) -> OrderFile:

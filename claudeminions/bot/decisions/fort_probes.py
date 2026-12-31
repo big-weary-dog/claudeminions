@@ -18,7 +18,7 @@ FRESH = 3                       # months for which we believe what we saw
 MAGES_A_MONTH = 0.08            # so many mages more are in a rival's fort with every month of the game, on average
 TYPICAL = 330                   # gold in soldiers that a mage is as good as, if we have none of our own to compare with
 
-FORT_PROBES = Part("fort_probes", "whether somebody looks into a fort before it is stormed", keeps=("inside", "looked", "probing"), usual="one captain")
+FORT_PROBES = Part("fort_probes", "whether somebody looks into a fort before it is stormed", keeps=("inside", "looked inside", "sent inside", "storming", "probing"), usual="one captain")
 
 
 def seen(m: Month, land: int) -> Counter | None:
@@ -32,21 +32,28 @@ def soldiers(m: Month, land: int) -> Counter:
 
 
 def mages(m: Month, land: int) -> float:
-    """The gold in soldiers that the mages inside are as good as. We don't know their research and take ours."""
+    """The gold in soldiers that the mages inside are as good as. Until we have seen them, he is taken to have as many for
+    his income of all months as we have for ours, shared out over the forts that the graphs count. Without graphs, as many as rivals usually have. We
+    don't know their spells and take ours."""
     if (there := seen(m, land)) is not None:
         return sum(n * mage_strength.skill(m, game_tables.kind(k).levels) for k, n in there.items() if game_tables.kind(k).mage)
     own = [mage_strength.worth(m, c) for c in (m.casters or {}).values()]
+    v = m.view
+    holder = v.holders.get(land) if land not in v.mine else m.f.facts(land)["fort_holder"]
+    earned = lambda nation: sum(row.income or 0 for row in v.scores.get(nation, ()))       # noqa: E731
+    if own and earned(holder) and earned(m.f.nation):
+        return sum(own) * earned(holder) / earned(m.f.nation) / max(1, v.scores[holder][-1].forts)
     return MAGES_A_MONTH * m.f.turn * (sum(own) / len(own) if own else TYPICAL)
 
 
 def looked(m: Month, land: int) -> bool:
-    """Whether somebody of ours went in lately."""
-    return m.f.turn - m.memory.get("looked", {}).get(str(land), -FRESH - 1) <= FRESH
+    """Whether somebody of ours went in lately. Now and then the game reports no fight of a captain alone: then nobody is sent after him, and we go by the guess."""
+    return m.f.turn - max(m.memory.get(what, {}).get(str(land), -FRESH - 1) for what in ("looked inside", "sent inside")) <= FRESH
 
 
 def goes_in(m: Month, land: int) -> None:
-    """Whoever storms sees who is there."""
-    m.memory.setdefault("looked", {})[str(land)] = m.f.turn
+    """Whoever storms sees who is there, if it comes to the storm: `learn_from_battles` writes it into "looked inside"."""
+    m.memory.setdefault("storming", {})[str(land)] = m.f.turn
 
 
 @FORT_PROBES.version("nobody")
@@ -79,6 +86,7 @@ def one_captain(m: Month, team: list[Commander]) -> bool:
         return False
     goes_in(m, land)
     m.memory.setdefault("probing", []).append(who.number)
+    m.memory.setdefault("sent inside", {})[str(land)] = m.f.turn
     return True
 
 

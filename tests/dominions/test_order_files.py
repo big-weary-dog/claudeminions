@@ -390,7 +390,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     """Some nations build cheaper there, also when the month's orders were saved before."""
     from claudeminions.dominions import hosted_game
     fresh = o.OrderFile(order_file())
-    fresh.forests = frozenset({3})
+    fresh.ground = {3: FOREST}
     ground = type("G", (), dict.fromkeys(("links", "blocked", "names", "borders", "terrain")))()
     monkeypatch.setattr(hosted_game.Ground, "read", lambda _: ground)
     monkeypatch.setattr(hosted_game, "View", lambda *_: type("V", (), {"orders": fresh})())
@@ -399,7 +399,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     fresh.write(game.order_file(60))
     game.turn_file(60).write_bytes(b"")                      # still in the game
     again = game.view(60).orders
-    assert again is not fresh and again.forests == {3}
+    assert again is not fresh and again.ground == {3: FOREST}
 
 
 @needs_game

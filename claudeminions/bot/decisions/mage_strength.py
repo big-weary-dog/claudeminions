@@ -15,7 +15,8 @@ from .swappable_parts import Part
 
 WORTH = 109                     # gold in soldiers that a mage is as good as, for each level that his best spells are above `USELESS` on average
 USELESS = 1.7                   # with such spells he adds nothing
-IN_STORM = 1.6                  # and so many times as much where they storm a fort behind their soldiers
+IN_WAR = 0.75                   # and so much of it showed in 1,066 battles of small wars
+IN_STORM = 1.3                  # and so many times as much where they storm a fort behind their soldiers
 BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
 SCREEN, SCREEN_IN_STORM = 100, 20           # gold in soldiers who stand before each mage: nobody has tried with fewer
@@ -61,7 +62,7 @@ def counted(m: Month, team: list[Commander], more: Counter = Counter(), storm: b
 def aid(worths: list[float], ours: float, storm: bool = False) -> float:
     """The gold in soldiers that mages worth so much are as good as behind an army of *ours* gold."""
     room = int(ours // (SCREEN_IN_STORM if storm else SCREEN))
-    return sum(sorted(worths, reverse=True)[:room]) * (IN_STORM if storm else 1)
+    return sum(sorted(worths, reverse=True)[:room]) * (IN_STORM if storm else IN_WAR)
 
 
 def with_them(m: Month, team: list[Commander]) -> list[float]:

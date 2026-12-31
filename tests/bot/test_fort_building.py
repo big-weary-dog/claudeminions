@@ -9,7 +9,7 @@ from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import buildings, situation, travel
 from claudeminions.dominions import game_tables, order_codes
 
-LINKS = {1: [2], 2: [1, 3], 3: [2]}
+LINKS = {1: [2], 2: [1, 3], 3: [2, 4]}                # nobody holds the last
 
 
 def commander(number, land, order=order_codes.DEFEND):
@@ -26,7 +26,7 @@ def month(monkeypatch):
     monkeypatch.setattr(buildings, "lab_sites", lambda view: [])
     land = lambda fort, building: SimpleNamespace(fort=fort, building=building, lab=True, fort_holder=None)                      # noqa: E731
     f = SimpleNamespace(nation=5, turn=12, gold=300, commanders=[], army=lambda c: [], levels=lambda c: {})
-    view = SimpleNamespace(mine=[1, 2, 3], borders={}, near=LINKS.get, home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
+    view = SimpleNamespace(mine=[1, 2, 3], borders={}, holders={}, near=LINKS.get, home=1, gods={}, orders=f, reports={1: land(1, 0), 2: land(0, 0), 3: land(0, 1)},
                            paths=lambda to: {p: (abs(p - to), p + (to > p) - (to < p)) for p in LINKS})
 
     def people(*them):

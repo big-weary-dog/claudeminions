@@ -1138,7 +1138,8 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 
 - The rule: 1.67 x (fort + k x gold inside) / q; without the 1.67 it is an even chance. The fort is worth 450, 1,050, 2,300, 2,750 gold (x or / 1.2 to 1.3).
 - k: archers 2.1, fliers 1.5, foot 1.15, riders 1.1, tramplers 0.8 (x or / 1.3 to 1.5). q: archers with foot 1.5, foot 0.95, fliers 0.75, riders and tramplers 0.55 (x or / 1.1 to 1.2). Large foot counts as foot. Archers alone were not tried.
-- q falls with the number of types, to the power -0.31 ± 0.04: seven types need 1.8 times the gold. More than two types had only the computer players' armies, so it may be these armies and not the mixing.
+- An army as we have it in a war, of 2 to 28 types, is worth half of what its types promise. Before, that was a power of the number of types (-0.31 ± 0.04), but only the computer players' armies had more than two, so it may be those armies and not the mixing.
+- Creatures that nobody hires used to count for nothing, inside and out. Now they count what soldiers as good would cost. 384 storms of a fortress say that this is right within about 2.6 times either way: too little for mantises and crocodiles inside, too much for those who storm. Hired foot misses by as much.
 - Fitted on the first 940 storms alone, it said 53% for 240 new ones, of which 48% were won. A first version without the number of types said 65% where 47% were won.
 - Gold lost where the rule says 70 to 90%: 18% when won, 57% when lost. Below 20%: 60% when lost.
 - The province defence fights outside, before the siege, and has no part in the storm.
@@ -1153,6 +1154,7 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 
 **The siege.**
 
+- **Our own besieged forts were taken for a rival's.** The land counts as his during a siege, and the report didn't say that the fort is ours. So the war plan wanted to storm it, and nobody inside was ever told to break the siege. In 24 of 25 long games forts of ours were besieged, 0.6 of them in an average month; in one of five cases there were soldiers inside, in two of three mages. In one game 5,800 gold of soldiers and 13 mages stood behind walls that 190 besiegers couldn't harm. Now the plan weighs going out against staying, and whoever is inside joins those who come to relieve them. Armies can also simply march out of a besieged fort: about 130 commanders did in four games.
 - **The bot forgot rivals' forts.** Only somebody standing in the land sees its fort (manual, "Scouting and Scrying"), and the plans read this month's reports alone. So a fort was an open land again as soon as the scout walked on or the siege broke. In five of six long games it had seen about 1.5 to 7 forts of rivals but knew of only 1 to 2.5 in a month. Now a fort once seen is known until somebody sees it gone (`remembered_forts.py`).
 
 - Walls 200, 500, 1,000, 1,500. A month takes off strength² / 100 for each man outside, less half of that for each man inside, less 27, 53, 79, 105 for the fort's own men. A hundred men of strength 11 breach a palisade in 3 months and a castle in 24, and 20 of them never breach a fortress. It fits 14 staged sieges to within 3 points a month. That fliers count twice is from the manual; engines, spells and commanders are not counted.
@@ -1186,6 +1188,25 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 - Not tried: Rigor Mortis, which no national mage of the era casts alone. Fog Warriors, Marble Warriors, Curse of Stones and the elementals need a mage with a lucky pick, except for Agartha's Oracle in earth magic.
 
 **What stops the elementals.** 80 storms with them, 69% won. For about 700 gold more the defenders cut that by: two mages with Horde of Skeletons 36 ± 11 points, no gems; large foot (Jotun Spearmen) 35 ± 12; elementals of their own 28 ± 11; more of the same soldiers 20 ± 10; archers 20 ± 10; Falling Fires 14 ± 10; Foul Vapors 9 ± 13. The first two beat more of the same by 16 ± 10 and 15 ± 9. Not repeated on fresh storms.
+
+## Many against few
+
+`soldier_worth.worth` says what one soldier counts for, whoever he meets. It used to overrate a few dear ones: in 1,829 battles of wars the number of soldiers said something beyond their worth. So who lasts and strikes twice as well now counts for about one and a half of the others, not for 1.8.
+
+- The powers were fitted to 4,797 staged fights without province defence: how long he lasts 0.32, what he deals 0.26, morale 0.43, what is special about him 1.4 times. The error in telling the winner fell from 0.626 to 0.603 (log loss).
+- On 353 battles of wars that the fit had not seen it tells the winner better too: 0.393 instead of 0.414, in the first two months 0.356 instead of 0.424.
+- In 24 small wars that alone changed nothing in who won.
+
+## Battles of small wars
+
+A small war is two nations of a second year on a small map, us with 1.3 times his army, played for 12 to 24 months. `campaign.py` reckons with these numbers.
+
+- **The chance to win.** 1,066 battles: its logit is 3.0 times the logarithm of the odds in gold of soldiers, less 0.73 for whoever comes. A captain is as good as 32 gold of soldiers, and a mage shows 0.75 of what he is worth in staged fights. A later count of 1,612 attacks of ours says a mage is as good as 75 gold (50 to 100), where the plan takes 122.
+- **Province defence is seen by nobody but a spy or a scrying** (manual, "Scouting and Scrying"). Scouts had told of 0 to 5 men in 67 lands of the rival; 14 to 26 men of province defence stood in every one. So attacks that the plan called 96% sure were won in 74%. Now each such land counts 160 gold of it, and in 24 new wars attacks said to be 94% sure were won in 94%.
+- **What a victory costs the winner** (811 battles): 1.3 x / (x + 3) of his army, where x is the loser's strength for each of the winner's. The formula before made him lose far too much against a weak enemy (3.9% where it was 0.7%), so that tiny parties seemed worth sending.
+- **Mages die with a beaten army:** 110 of 240 in lost battles, 12 of 482 in won ones.
+- **Mages without gems do nearly as well as with them.** 1,259 staged battles, twelve mages a side at the research of a second year: no mages 25% won, mages without gems 48%, as they are 50%, one school of magic studied deeper 53 to 64%, all six battle schools at level 6 71%.
+- **A small war is no judge of the whole bot.** Many ended by dominion or with the rival in his last fort, and the same dice don't give the same war twice: rounds of 24 swing by 2 to 4 wins. A living god, remembered forts and mages sent together each did what they were built for, and none won more wars.
 
 ## An army left alone
 

@@ -21,7 +21,7 @@ def realm(monkeypatch):
     god, captain = (SimpleNamespace(number=n, name=name, order=0, unit=SimpleNamespace(province=1, kind=k)) for n, name, k in ((1, "Leo", LION), (2, "Tom", CAPTAIN)))
     monkeypatch.setattr(fighting_god, "stands", lambda view, c, men=False: c.unit.kind)
     orders = SimpleNamespace(nation=5, commanders=[god, captain], army=lambda c: [SimpleNamespace(kind=40, rider=0)] * 2 if c is captain else [])
-    return SimpleNamespace(orders=orders, gods={5: "Leo"}, mine={1}), god, captain
+    return SimpleNamespace(orders=orders, gods={5: "Leo"}, mine={1}, news=(), scores={}), god, captain
 
 
 def test_a_god_fights_from_the_month_he_is_awake(realm):
@@ -187,7 +187,7 @@ def test_he_stays_behind_soldiers_who_come_from_another_land(realm, monkeypatch,
     squads = [SimpleNamespace(land=c.unit.province, team=[c], mages=[]) for c in (god, captain)]
     monkeypatch.setattr(campaign, "squads", lambda m, teams: squads)
     monkeypatch.setattr(campaign, "mages", lambda m: [])
-    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, best=lambda: [9, theirs]))
+    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, sieges=set(), shut_in=set(), best=lambda: [9, theirs], worth_of_sappers=lambda orders: {}))
     monkeypatch.setattr(campaign, "Range", lambda m: None)
     monkeypatch.setattr(campaign.commander_skills, "armies", lambda view, least: [[captain]])
     monkeypatch.setattr(campaign.battle_mages, "free", lambda m: [])
@@ -228,7 +228,7 @@ def test_he_besieges_a_fort_with_the_men_who_stand_there_and_storms_it_once_it_i
     monkeypatch.setattr(sieges.fort_sieges, "chance_to_storm", lambda *_: 0.9)
     monkeypatch.setattr(sieges.fort_probes, "looked", lambda m, land: True)
     view.orders.turn = 30
-    view.orders.facts = lambda land: {"fort": 1}
+    view.orders.facts = lambda land: {"fort": 1, "fort_holder": 9}
     view.orders.besieges = lambda land: siege
     view.orders.why_not = lambda c, order: "the walls still stand" if walls else ""
     m = SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), mark=lambda name: None, casters=None, short={}, temper=STEWARD)

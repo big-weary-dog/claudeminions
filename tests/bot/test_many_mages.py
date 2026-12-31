@@ -42,8 +42,10 @@ def test_a_fort_is_begun_when_a_mage_from_each_other_can_still_be_paid(realm, mo
     assert not many_mages.another_fort(month(9000))
 
 
-def test_the_first_year_stays_for_land():
-    assert [many_mages.every_fort(SimpleNamespace(f=SimpleNamespace(turn=t))) for t in (1, 12, 13)] == [False, False, True]
+def test_the_first_year_stays_for_land_while_there_is_free_land():
+    month = lambda turn, beside: SimpleNamespace(f=SimpleNamespace(turn=turn), view=SimpleNamespace(mine={1}, near=lambda n: [2], holders={1: 5, 2: beside}))      # noqa: E731
+    assert [many_mages.every_fort(month(t, 0)) for t in (1, 12, 13)] == [False, False, True]
+    assert many_mages.every_fort(month(5, 9))                   # only a rival beside us
 
 
 def test_an_idle_captain_comes_from_farther_away_when_the_gold_is_for_mages(monkeypatch):

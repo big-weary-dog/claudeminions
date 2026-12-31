@@ -18,46 +18,62 @@ from __future__ import annotations
 
 import math
 import random
+from collections import Counter
 from dataclasses import dataclass
 
-from ...dominions import game_tables
+from ...battles import fort_sieges
+from ...dominions import fort_types, game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, fighting_god, unit_strength
+from ..questions import commander_skills, fighting_god, land_production, unit_strength
 from ..questions.fight_outcome import Army
-from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, mage_strength, recruiting, sieges, win_chances
+from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, mage_strength, raise_soldiers, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 
-FORT, CAPITAL = 1500, 5000      # gold more for a fort, and for a capital with its recruits
-BREACH = 6000                   # so much gold of soldiers would breach a fort's walls (500) in one month; fewer take as much longer (findings.md, walls)
+FORT, CAPITAL = 1500, 5000      # gold more for a fort, and for a capital with its recruits, or whatever fort is a rival's last
+STORM_WON, STORM_LOST = 0.38, 0.54              # the share of the soldiers that a storm of a fort full of mages costs (findings.md, "Storming a fort")
+MAGES_WON, MAGES_LOST = 0.08, 0.25              # and of our mages in it. Of theirs a failed storm kills nobody, so weak storms wear nobody down
 BEFORE_WALLS = 2                # months of income that a land counts for while its fort holds: the fort takes it back when the siege ends
+LONGEST = 20                    # months that we look ahead for walls to fall
+STEPS = 4                       # portions of `sieges.PULLS` in which the sappers of a month are weighed
 REPLIES = 40                    # enemy months that we play against
 LATER = 0.5                     # how much of a land that somebody may take from us next month counts as lost
 SQUADS = 4                      # into how many parts an army in one land may go
 CIRCLES = 3                     # the same for the mages in one land
 GUARD = 6                       # gold of soldiers for each point of province defence
 LOCAL = 160                     # gold of soldiers met, in the middle, in a rival's land where scouts saw 6 to 12 men: its province defence, which does not march
-ARMIES = 3                      # into how many armies the unseen soldiers of a nation are split at the most
 
 
-# Measured on the 2,600 battles against nations in our kept wars, and on the 10,000 armies of theirs that stood beside us in a month.
-BENT, STEEP = 0.45, 1.6         # our chance to win: the logit is BENT + STEEP * ln(odds)
-SPENT, EASED = 0.18, 0.55       # what a victory costs the winner: SPENT / odds ** EASED
-COME_HOME = 0.17                # how many of the beaten are alive afterwards
+# Measured on 1,066 battles of small wars (what a battle costs: on the 2,600 of our kept wars), and on the 10,000 armies of theirs that stood beside us in a month.
+ATTACKS, STEEP = -0.73, 3.0     # our chance to win: the logit is STEEP * ln(odds), and so much less for whoever comes (findings.md, "Battles of small wars")
+CAPTAIN, WITH_THEM = 32, 0.15   # gold in soldiers that a captain of ours is as good as, and what theirs add to each gold piece of their soldiers
+ARMY_COUNTS = 1.2               # how much more the logarithm of the armies' ratio says about the end of a war than that of the incomes (254 small wars)
+SPENT, STRONG = 1.3, 3.0        # what a victory costs the winner: SPENT * x / (x + STRONG), where x is the loser's strength for each of the winner's (811 battles)
+COME_HOME = 0.32                # how many of the beaten are alive afterwards
+MAGES_BEATEN = 0.46             # the share of the mages who die with a beaten army (110 of 240; in battles won 12 of 482)
+AT_BORDER = 3                   # so many times as many unseen soldiers stand in a land beside ours as in one farther back
 MISJUDGED = 0.5                 # how far scouts are off: the spread of ln(met / seen)
 COMES, BOLDER, RICHER = -1.73, 0.25, 0.18      # how a computer player's army picks a land of ours: by ln(odds) up to 3, and ln(people); staying is 0
 SHIFTS = 0.2                    # of those that do not attack, how many go to another land of theirs
 
 
-def win(ours: float, theirs: float) -> float:
+def all_troops(nation: int) -> set[int]:
+    """Some nations have no soldiers but those of the capital."""
+    n = game_tables.nation(nation)
+    return {*n.troops, *n.home_troops, *n.open_troops}
+
+
+def win(ours: float, theirs: float, side: float = 0.0) -> float:
+    """How likely we win: *side* is `ATTACKS` where we come to them, and nothing where they come to us. Mages and captains count in *ours*."""
     if ours <= 0:
         return 0.0
-    return 1 / (1 + math.exp(-BENT) * (max(theirs, 1) / ours) ** STEEP)
+    return 1 / (1 + math.exp(-side) * (max(theirs, 1) * (1 + WITH_THEM) / ours) ** STEEP)
 
 
 def left(ours: float, theirs: float, p: float) -> float:
     """The share of *ours* that is alive after a battle that we win with the chance *p*."""
-    return p * (1 - min(0.5, SPENT * (theirs / max(ours, 1)) ** EASED)) + (1 - p) * COME_HOME
+    against = theirs / max(ours, 1)
+    return p * (1 - min(0.5, SPENT * against / (against + STRONG))) + (1 - p) * COME_HOME
 
 
 @dataclass(frozen=True)
@@ -66,6 +82,8 @@ class Squad:
     land: int
     gold: float
     mages: tuple[float, ...] = ()           # what each of them is as good as, if they are battle mages and not an army
+    pull: float = 0.0                       # what they take off walls in a month
+    storming: float = 0.0                   # and what they count for in a storm
 
 
 @dataclass(frozen=True)
@@ -83,7 +101,9 @@ def squads(m: Month, teams: list[list[Commander]]) -> list[Squad]:
         parts: list[list[Commander]] = [[] for _ in range(min(SQUADS, len(team)))]
         for c in sorted(team, key=lambda c: -strength([c])):
             min(parts, key=lambda p: strength(p) if p else 0).append(c)
-        out += [Squad(tuple(p), p[0].unit.province, strength(p)) for p in parts if p]
+        for p in filter(None, parts):
+            men = Counter(u.kind for c in p for u in m.f.army(c) if u.number != c.number)
+            out.append(Squad(tuple(p), p[0].unit.province, strength(p), (), fort_sieges.pull(men + Counter(c.unit.kind for c in p)), fort_sieges.attack(men)))
     return out
 
 
@@ -96,20 +116,26 @@ def mages(m: Month) -> list[Squad]:
     for land, some in sorted(here.items()):
         some.sort(key=lambda x: (-x[0], x[1].number))
         size = math.ceil(len(some) / CIRCLES)
-        out += [Squad(tuple(c for _, c in part), land, 0.0, tuple(w for w, _ in part)) for part in (some[i:i + size] for i in range(0, len(some), size))]
+        out += [Squad(tuple(c for _, c in part), land, 0.0, tuple(w for w, _ in part), fort_sieges.pull(Counter(c.unit.kind for _, c in part))) for part in (some[i:i + size] for i in range(0, len(some), size))]
     return out
 
 
 class Campaign:
     def __init__(self, m: Month, ours: list[Squad]):
         self.m, self.ours, v = m, ours, m.view
-        self.raised = {n: sum(unit_strength.worth(k) * many for k, many in lot.items()) / unit_strength.WORTH_OF_GOLD for n, lot in recruiting.next_month(m).items()}
+        lots = recruiting.next_month(m)
+        self.raised = {n: sum(unit_strength.worth(k) * many for k, many in lot.items()) / unit_strength.WORTH_OF_GOLD for n, lot in lots.items()}
+        self.recruits = {n: (self.raised[n], fort_sieges.pull(lot), fort_sieges.attack(lot)) for n, lot in lots.items()}
         self.go, self.home = Range(m), v.home
         self.dice = random.Random(1000 * m.seed + m.f.turn)
         self.mourned: dict[tuple, float] = {}
         self.guards, self.foes = {}, []
+        self.sieges = {n for n in v.mine if m.f.besieges(n)}            # the game calls a land ours while we stand before its fort, but only the fort makes it so
+        self.mine = v.mine - self.sieges
         rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine       # noqa: E731
-        for n in v.mine:
+        self.guards |= {n: 0.0 for n in self.sieges}
+        self.shut_in = {n for n, now in v.reports.items() if n not in v.mine and now.fort and now.fort_holder == m.f.nation}      # our forts that he besieges
+        for n in self.mine:
             self.guards[n] = GUARD * m.f.facts(n)["defence"] + sum(unit_strength.worth(u.kind) for u in m.f.units.values() if u.province == n and u.owner == m.f.nation and not u.rider
                                                                     and u.number not in {x.number for s in ours for c in s.team for x in m.f.army(c)}) / unit_strength.WORTH_OF_GOLD
         for n in v.reports:
@@ -118,18 +144,29 @@ class Campaign:
             foe = win_chances.Foe.of(m, n)
             gold = foe.might / unit_strength.WORTH_OF_GOLD
             seen = bool(v.reports[n].scouted) or n in v.counted
-            stays = gold if not rival(n) else min(gold, LOCAL) if seen else LOCAL
+            stays = 0.0 if n in self.shut_in else LOCAL if rival(n) else gold                 # a scout tells of soldiers, never of the province defence (manual, "Scouting and Scrying")
             self.guards[n] = stays
             if rival(n) and seen and gold > stays:
                 self.foes.append(Enemy(n, gold - stays, tuple(x for x in v.near(n) if x in v.mine or rival(x))))
         self.unseen = self.out_of_sight()
+        self.tears = self.tearing()
         worth_of = land_worth.worth(m)
         self.value = {n: worth_of(win_chances.Target(n, 0, 1.0, None, None if n in v.mine else v.holders.get(n), True)) for n in self.guards}
-        self.walls = {n: (CAPITAL if n == v.home else FORT) if v.reports[n].fort else 0 for n in self.guards}
-        self.price, self.bounty = self.soldiers_worth()
+        self.walls = {n: (CAPITAL if n == v.home or self.last_fort(n) else FORT) if v.reports[n].fort else 0 for n in self.guards}
+        self.storms = {n: self.storm(n) for n in self.guards if self.walls[n] and n not in self.mine and n not in self.shut_in}
+        self.price, self.bounty, taken = self.soldiers_worth()
+        for n in self.guards:                           # what we lose there he wins, and the other way round
+            if n in self.mine and any(rival(x) or x in self.sieges for x in v.near(n)) or n in self.sieges or rival(n):
+                self.value[n], self.walls[n] = self.value[n] * taken, self.walls[n] * taken
+        self.all_of_us = sum(s.gold for s in ours) + mage_strength.aid([w for s in ours for w in s.mages], sum(s.gold for s in ours))
         self.stood: dict[int, float] = {}
+        self.pulled: dict[int, float] = {}
         for s in ours:
             self.stood[s.land] = self.stood.get(s.land, 0) + s.gold
+            self.pulled[s.land] = self.pulled.get(s.land, 0) + s.pull
+        self.left, self.mended = {}, {}
+        for n in self.storms:
+            self.left[n], self.mended[n] = self.standing_walls(n)
         self.replies = [self.reply() for _ in range(REPLIES)]
         self.known: dict = {}
         self.reach: dict[tuple[int, int], list[int]] = {}
@@ -138,6 +175,7 @@ class Campaign:
         self.forecasts: dict[int, tuple[float, win_chances.Target]] = {}
         self.hoped: dict[tuple[int, int], float] = {}
         self.options = [self.ways(s) for s in ours]
+        self.ways_to = {n: [self.go.paths(n, list(s.team)) for s in ours] for n in self.storms}
 
     def out_of_sight(self) -> list[tuple[float, list[int], int]]:
         """For each rival beside us: (gold of soldiers whom the graphs count and we do not see, the lands of his that we do not see, how many more he has).
@@ -147,8 +185,9 @@ class Campaign:
             lands = [n for n, h in v.holders.items() if h == nation]
             rows = v.scores.get(nation)
             types = [k for n in lands for k in (v.counted.get(n) or (v.reports[n].scouted.kinds if v.reports[n].scouted else ())) if not game_tables.kind(k).mage]
-            types = types or [k for k in game_tables.nation(nation).troops if game_tables.gold(k) > 0]
-            each = sum(map(unit_strength.worth, types)) / len(types) / unit_strength.WORTH_OF_GOLD if types else 0
+            types = types or [k for k in all_troops(nation) if game_tables.gold(k) > 0]
+            many = [1 / max(1, unit_strength.stake(k)) for k in types]          # the same gold buys more of the cheap ones, so most of an army are those
+            each = sum(unit_strength.worth(k) * n for k, n in zip(types, many)) / sum(many) / unit_strength.WORTH_OF_GOLD if types else 0
             seen = sum(e.gold for e in self.foes if e.land in lands)
             hidden = [n for n in lands if not v.reports[n].scouted and n not in v.counted]
             told = rows and rows[-1].army
@@ -156,38 +195,154 @@ class Campaign:
                 out.append((gold, hidden, max(0, (rows[-1].provinces if told else len(v.mine)) - len(lands))))
         return out
 
+    def tearing(self) -> float:
+        """What the soldiers of the rivals beside us take off walls in a month for each gold piece that they are worth, the same gold in each kind."""
+        v = self.m.view
+        rivals = {h for h in v.holders.values() if h > 4 and h != self.m.f.nation}
+        types = [k for h in rivals for k in all_troops(h) if unit_strength.worth(k) > 0]
+        each = [fort_sieges.pull({k: 1}) * unit_strength.WORTH_OF_GOLD / unit_strength.worth(k) for k in types]
+        return sum(each) / len(each) if each else 0.0
+
     def hide(self) -> list[Enemy]:
-        """Somewhere that we do not see for each unseen army."""
+        """The unseen soldiers of each nation, spread by chance over all the lands of his that we do not see: nearly none in one of six, three tenths of
+        them or more in one of four, as in 122 attacks that nobody had scouted for (findings.md, "Battles of small wars")."""
         v, out = self.m.view, []
         for gold, lands, farther in self.unseen:
-            many = self.dice.randint(1, ARMIES)
-            for _ in range(many):
-                at = self.dice.randrange(len(lands) + farther) if lands or farther else 0
-                if at < len(lands):
-                    n = lands[at]
-                    out.append(Enemy(n, gold / many, tuple(x for x in v.near(n) if x in v.mine or v.holders.get(x) == v.holders[n])))
+            parts = [self.dice.expovariate(1) * (AT_BORDER if any(x in v.mine for x in v.near(n)) else 1) for n in lands]
+            whole = sum(parts) + sum(self.dice.expovariate(1) for _ in range(farther))
+            out += [Enemy(n, gold * part / whole, tuple(x for x in v.near(n) if x in v.mine or v.holders.get(x) == v.holders[n])) for n, part in zip(lands, parts)]
         return out
 
     def lost_study(self, s: Squad) -> float:
         """What a month without their books costs these mages."""
         return sum(game_tables.gold(c.unit.kind, True) for c in s.team) * battle_mages.STUDY / self.m.dials.months if s.mages else 0.0
 
-    def soldiers_worth(self) -> tuple[float, float]:
-        """What the gold of a soldier of ours and of theirs counts for: who has the greater army takes the lands of the other, so it is how much the
-        chance to win this war moves with him, times all that is at stake. Never less than his price, for he can be bought again."""
-        ours, theirs, v = sum(s.gold for s in self.ours), sum(e.gold for e in self.foes) + sum(gold for gold, *_ in self.unseen), self.m.view
-        if not theirs or not ours:
-            return 1.0, 1.0
-        stake = sum(self.value[n] + self.walls[n] for n in self.guards if n in v.mine or (v.holders.get(n) or 0) > 4)
-        p = win(ours, theirs)
-        moves = stake * STEEP * p * (1 - p)
-        return max(1.0, moves / ours), max(1.0, moves / theirs)
+    def soldiers_worth(self) -> tuple[float, float, float]:
+        """What the gold of a soldier of ours counts for, of one of theirs, and how many times its own gold a land counts for that one side takes from the
+        other. How a war ends follows from the logarithms of both ratios, army and income (`ARMY_COUNTS`): so each soldier matters more the fewer
+        there are on his side, and each land more the poorer the one who loses it. In peace a soldier counts his gold."""
+        v = self.m.view
+        rivals = {h for n in self.guards if (h := v.holders.get(n) or 0) > 4 and n not in v.mine} | {self.m.f.facts(n)["fort_holder"] for n in self.sieges}
+        if not rivals or not self.ours:
+            return 1.0, 1.0, 1.0
+        income = max(1.0, land_production.income(v))
+        theirs = sum(rows[-1].income if (rows := v.scores.get(h)) else income for h in rivals)
+        army, against = sum(s.gold for s in self.ours) + income, sum(e.gold for e in self.foes) + sum(gold for gold, *_ in self.unseen) + max(theirs, income / 10)
+        each = ARMY_COUNTS * self.m.dials.months * income
+        return each / army, each / against, 1 + income / max(theirs, income / 10)
+
+    def last_fort(self, n: int) -> bool:
+        """Whether a rival has no other fort than the one in this land, by the graphs."""
+        v = self.m.view
+        whose = self.m.f.facts(n)["fort_holder"] if n in self.sieges else v.holders.get(n)
+        return n not in self.mine and bool(rows := v.scores.get(whose)) and rows[-1].forts == 1
+
+    def storm(self, n: int) -> tuple[float, bool]:
+        """(what a rival's fort holds against a storm, whether its walls are down)."""
+        m = self.m
+        there = [c for c in m.f.commanders if c.unit.province == n]
+        return fort_sieges.defence(m.view.reports[n].fort, fort_probes.soldiers(m, n), fort_probes.mages(m, n)), bool(n in self.sieges and there and sieges.breached(m, there))
+
+    def standing_walls(self, n: int) -> tuple[float, float]:
+        """(how much of the walls is left, how much of them the people inside mend in a month beyond what the fort's own men do). We count what we pulled
+        and the game says each month in words how damaged they are: where the two differ, somebody inside mends."""
+        kept, turn = self.m.memory.setdefault("walls left", {}), self.m.f.turn
+        if n not in self.sieges:
+            kept.pop(str(n), None)
+            return 1.0, 0.0
+        then, left, mended = kept.get(str(n), (0, 1.0, 0.0))
+        if then != turn:
+            self.mended[n] = mended
+            left = (left if then == turn - 1 else 1.0) - self.breach(n, self.pulled.get(n, 0))
+            before = kept[str(n)][1] if then == turn - 1 else 1.0
+            least, most = (0.0, 0.0) if self.storms[n][1] else (before, 1.0) if sieges.mended_faster(self.m, n) else sieges.damage(self.m, n) or (0.05, 1.0)
+            told = min(most, max(least, left))
+            if then == turn - 1 and least:
+                mended = max(0.0, mended + told - left)
+            left = told
+            kept[str(n)] = turn, left, mended
+        return left, mended
+
+    def fall(self, n: int, to: list[int], sappers: tuple[int, float] | None = None) -> tuple[float, float]:
+        """What this fort is worth to us if those come to it whom these orders bring nearer: (if they storm it now, if they storm it in the best later
+        month). Whoever stays away counts for nothing: if he counted as coming next month, every month would say that waiting is as good as going.
+        Soldiers pull at the walls from the month in which they arrive, the others and the mages are there for the storm. A month is
+        counted in parts, so that whoever pulls at all brings the storm nearer. *sappers* are more to be raised: (land, what they pull)."""
+        holds, down = self.storms[n]
+        left, whole, now, later, months, due = self.left[n], self.value[n] + self.walls[n], 0.0, 0.0, [], 0.0
+        for i, x in enumerate(to):
+            here, ways = self.ours[i].land, self.ways_to[n][i]
+            away = 0 if x == n == here else 1 if x == n else 1 + ways.get(x, (99,))[0]
+            nearer = x == n or ways.get(x, (99,))[0] < ways.get(here, (99,))[0]
+            if nearer and away <= self.m.dials.months:
+                months.append((away, self.ours[i]))
+        walk = lambda x: 1 + self.ways_to[n][0].get(x, (99,))[0]                    # noqa: E731
+        for t in range(LONGEST + 1):
+            gold, storming = (sum(getattr(s, what) for away, s in months if away <= t)
+                              for what in ("gold", "storming"))
+            if left <= 0 and gold and (t or down):
+                circle = [s for away, s in months if away <= t and s.mages]
+                aid = mage_strength.aid([w for s in circle for w in s.mages], gold, storm=True)
+                p = fort_sieges.odds(storming + aid, holds)
+                worth = p * whole - (p * STORM_WON + (1 - p) * STORM_LOST) * gold * self.price
+                worth -= (p * MAGES_WON + (1 - p) * MAGES_LOST) * sum(game_tables.gold(c.unit.kind, True) for s in circle for c in s.team)
+                if n not in self.sieges:
+                    worth *= win(gold + aid, self.after.get(n, 0) + self.guards[n], ATTACKS)
+                if t:
+                    later = max(later, worth * self.m.dials.patience ** max(1, due or t))
+                else:
+                    now = max(0.0, worth)
+                due = 0.0
+                if t >= self.m.dials.months:
+                    break
+            pull = sum(s.pull for away, s in months if away <= t + 1) * any(s.gold for away, s in months if away <= t + 1)
+            if sappers and walk(sappers[0]) + 1 <= t + 1:
+                pull += sappers[1]
+            taken = self.breach(n, pull)
+            if 0 < left <= taken:
+                due = t + left / taken
+            left -= taken
+        return now, later
+
+    def worth_of_sappers(self, to: list[int]) -> dict[int, list[float]]:
+        """For each land that can raise soldiers what one point of pulling at the walls is worth, of the first, second.. `sieges.PULLS` that are bought there."""
+        if not self.storms:
+            return {}
+        n = max(self.storms, key=lambda n: max(self.fall(n, to)))
+        out = {}
+        for x in self.mine:
+            if self.ways_to[n][0].get(x, (99,))[0] <= self.m.dials.months:
+                worths = [max(self.fall(n, to, (x, i * sieges.PULLS))) for i in range(STEPS + 1)]
+                if worths[-1] > worths[0]:
+                    out[x] = [max(0.0, more - less) / sieges.PULLS for less, more in zip(worths, worths[1:])]
+        return out
+
+    def storms_now(self, n: int, to: list[int]) -> bool:
+        now, later = self.fall(n, to)
+        return now > later
+
+    def breach(self, n: int, pull: float) -> float:
+        """How much of the walls falls in a month to those who pull so much. The fort's own men and whoever is inside mend them, so that few soldiers do nothing."""
+        fort = self.m.view.reports[n].fort
+        return min(1.0, max(0.0, (pull - fort_sieges.mending(fort)) / fort_types.kind(fort).walls - self.mended.get(n, 0)))
 
     def prize(self, n: int, gold: float) -> float:
-        """What winning the battle in this land brings an army of so much, in one month. The fort falls bit by bit."""
+        """What winning the battle in this land brings an army of so much, in one month. Of a rival's fort only the open land: the rest is in `fall`."""
         if not self.walls[n]:
             return self.value[n]
-        return self.value[n] * BEFORE_WALLS / self.m.dials.months + (self.value[n] + self.walls[n]) * min(0.5, gold / BREACH)
+        if n in self.shut_in:               # whoever beats the besiegers has the whole land again, and its fort does not fall
+            return self.value[n] + self.fort_lost(n, self.after.get(n, 0))
+        open_land = self.value[n] * BEFORE_WALLS / self.m.dials.months
+        return open_land + self.fort_lost(n, gold) if n in self.mine else open_land
+
+    def fort_lost(self, n: int, gold: float) -> float:
+        """What a siege of our fort by so many of his costs us: the fort, if its walls fall before we drive him off. Until then it is a siege of so many
+        months in which all our armies may come."""
+        if not (taken := self.breach(n, gold * self.tears)):
+            return 0.0
+        months = math.ceil(1 / taken)
+        relieved = win(self.all_of_us, gold, ATTACKS) if months > 1 else 0.0
+        return (self.value[n] + self.walls[n]) * (1 - relieved) * self.m.dials.patience ** (months - 1)
 
     def ways(self, s: Squad) -> list[int]:
         near = self.go.near(list(s.team))
@@ -221,17 +376,17 @@ class Campaign:
         key = land, round(gold), round(aid)
         if key in self.known:
             return self.known[key]
-        mine, guard, worth, alive, held = land in self.m.view.mine, self.guards.get(land, 0), 0.0, 0.0, 0.0
+        mine, guard, worth, alive, held = land in self.mine, self.guards.get(land, 0), 0.0, 0.0, 0.0
         for comes, stands, off in self.replies:
             if mine:
                 foe, us = comes.get(land, 0), gold + aid + guard
             elif gold:
-                foe, us = stands.get(land, 0) + guard * off[land], gold + aid
+                foe, us = comes.get(land, 0) if land in self.sieges else stands.get(land, 0) + guard * off[land], gold + aid
             else:
                 continue
-            p = win(us, foe) if foe else 1.0
+            p = win(us, foe, 0.0 if mine or land in self.sieges else ATTACKS) if foe else 1.0
             share = left(us, foe, p) if foe else 1.0
-            worth += p * self.prize(land, gold + aid) if not mine else -(1 - p) * self.prize(land, foe)
+            worth += p * self.prize(land, gold) if not mine else -(1 - p) * self.prize(land, foe)
             held += p
             alive += share * gold
             worth -= (1 - share) * gold * self.price - (1 - left(foe, us, 1 - p)) * foe * self.bounty if foe else 0
@@ -262,6 +417,20 @@ class Campaign:
             self.mourned[key] = god_life.staked(self.m, god, team, alone, held)
         return self.mourned[key]
 
+    def breaks_out(self, land: int, to: list[int]) -> bool:
+        """Whether whoever is inside a fort of ours fights the besiegers: when others come to relieve it, or when that is worth more than to stay behind
+        the walls."""
+        here = [i for i, n in enumerate(to) if n == land]
+        who = tuple(i for i in here if not self.ours[i].mages)
+        if not who:
+            return False
+        if any(self.ours[i].land != land for i in who):
+            return True
+        gold = sum(self.ours[i].gold for i in who)
+        aid = mage_strength.aid([w for i in here for w in self.ours[i].mages], gold) + CAPTAIN * sum(len(self.ours[i].team) for i in who)
+        worth, _, held = self.month(land, gold, aid)
+        return worth > self.mourning(land, who, held)
+
     def total(self, to: list[int]) -> float:
         """What these orders bring, now and next month."""
         there: dict[int, float] = {}
@@ -276,26 +445,34 @@ class Campaign:
             else:
                 there[n] = there.get(n, 0) + s.gold
                 who[n] = *who.get(n, ()), i
-        aid = {n: mage_strength.aid(some, there.get(n, 0) + (self.guards[n] if n in v.mine else 0)) for n, some in circles.items()}
-        for n in v.mine | set(there) | set(circles):
+        aid = {n: mage_strength.aid(some, there.get(n, 0) + (self.guards[n] if n in self.mine else 0)) for n, some in circles.items()}
+        captains = {n: CAPTAIN * sum(len(self.ours[i].team) for i in some) for n, some in who.items()}
+        for n in self.mine | set(there) | set(circles):
             gold = there.get(n, 0)
+            if n in self.sieges and not gold:
+                continue
+            if n in self.shut_in and not self.breaks_out(n, to):
+                if any(x == n != s.land for s, x in zip(self.ours, to)):
+                    return -math.inf            # nobody comes to a siege without soldiers
+                stand[n] = gold                 # behind our walls nobody has to fight
+                continue
             if n not in v.mine and not gold:
                 return -math.inf                # mages alone attack nobody
             tribes = n not in v.mine and (v.holders.get(n) or 0) <= 4
-            worth, alive, held = self.against_tribes(n, who[n], aid.get(n, 0)) if tribes else self.month(n, gold, aid.get(n, 0))
+            worth, alive, held = self.against_tribes(n, who[n], aid.get(n, 0)) if tribes else self.month(n, gold, aid.get(n, 0) + captains.get(n, 0))
             out += worth
             if not tribes and n in who:
                 out -= self.mourning(n, who[n], held)
-            if n in circles and (n not in v.mine or n in self.threat):
-                fought = 1 if n not in v.mine else self.threat[n][0]
-                out -= fought * battle_mages.FALL * sum(self.away[i] for i, x in enumerate(to) if x == n) * self.m.dials.months / battle_mages.STUDY
+            if n in circles:                    # mages die with a beaten army and hardly ever behind one that wins
+                out -= (1 - held) * MAGES_BEATEN * sum(self.away[i] for i, x in enumerate(to) if x == n) * self.m.dials.months / battle_mages.STUDY
             stand[n] = alive
         help_: dict[int, float] = {}                    # who could be in each land next month
         for n in stand:
-            stand[n] += self.raised.get(n, 0) if n in v.mine else 0
+            stand[n] += self.raised.get(n, 0) if n in self.mine else 0
             for x in {n, *v.near(n)} if stand[n] else ():
                 help_[x] = help_.get(x, 0) + stand[n]
-        risks = sum(often * self.prize(n, gold) * (1 - win((stand.get(n, 0) + help_.get(n, 0)) / 2 + self.guards[n], gold)) for n, (often, gold) in self.threat.items())
+        risks = sum(often * self.prize(n, gold) * (1 - win((stand.get(n, 0) + help_.get(n, 0)) / 2 + self.guards[n], gold)) for n, (often, gold) in self.threat.items() if n in self.mine)
+        out += max((max(self.fall(n, to)) for n in self.storms), default=0.0)        # one at a time: everybody can go to only one
         return out - LATER * risks + self.m.dials.patience * self.next_month(to, there, stand, aid)
 
     def next_month(self, to: list[int], there: dict[int, float], stand: dict[int, float], aid: dict[int, float]) -> float:
@@ -307,7 +484,7 @@ class Campaign:
         near: dict[int, list[int]] = {}
         for i in sorted(alive, key=lambda i: -alive[i]):
             if (i, to[i]) not in self.reach:
-                self.reach[i, to[i]] = [n for n in self.go.near(list(self.ours[i].team), to[i]) if n not in self.m.view.mine and self.value.get(n)]
+                self.reach[i, to[i]] = [n for n in self.go.near(list(self.ours[i].team), to[i]) if n not in self.mine and self.value.get(n)]
             for n in self.reach[i, to[i]] if alive[i] else ():
                 if n not in takes:
                     near.setdefault(n, []).append(i)
@@ -326,8 +503,8 @@ class Campaign:
             m = self.m
             if (m.view.holders.get(land) or 0) > 4:
                 foe = self.after.get(land, 0) + self.guards[land]
-                p = win(gold, foe)
-                self.hoped[key] = p * self.prize(land, gold) - (1 - left(gold, foe, p)) * gold * self.price
+                p = win(gold, foe, ATTACKS)
+                self.hoped[key] = p * self.prize(land, gold) - (1 - left(gold, foe, p)) * gold * self.price + (1 - left(foe, gold, 1 - p)) * foe * self.bounty
             else:
                 if land not in self.forecasts:
                     t = win_chances.against(m, Army.of(m.view, list(self.first.team)), win_chances.Foe.of(m, land))
@@ -337,8 +514,19 @@ class Campaign:
                 self.hoped[key] = t.curve.chance(each * gold, False, men) * self.value[land] - t.curve.losses(each * gold, False, men) * gold * max(self.price, m.dials.blood)
         return self.hoped[key]
 
+    def beginnings(self) -> list[list[int]]:
+        out = [[s.land for s in self.ours]]
+        for n, ways in self.ways_to.items():
+            steps = [way.get(s.land, (99, 0)) for way, s in zip(ways, self.ours)]
+            for far in sorted({months for months, _ in steps if 0 < months < 99}):
+                for fighters in (False, True):              # with the mages or without
+                    out.append([step if 0 < months <= far and step in options and not (fighters and s.mages) else s.land
+                                for (months, step), s, options in zip(steps, self.ours, self.options)])
+        return out
+
     def best(self) -> list[int]:
-        """Improved squad by squad until nothing helps, from where they stand and from everybody's own best. Those of one army may also go together."""
+        """Improved squad by squad until nothing helps. Those of one army may also go together. It begins with nobody moving or, if that is worth more, with
+        all who are near enough on the way to one of the forts: a siege by one squad alone is worth nothing."""
         self.after: dict[int, float] = {}               # what stands in each land of theirs, on average
         for _, stands, _ in self.replies:
             for n, g in stands.items():
@@ -355,8 +543,11 @@ class Campaign:
             together.setdefault(s.land, []).append(i)
         groups = [[i] for i in range(len(self.ours))] + [g for g in together.values() if len(g) > 1]
         groups += [g[:n] for g in together.values() for n in range(2, len(g))]
-        groups += [[*g, i] for g in together.values() for i, s in enumerate(self.ours) if s.mages and s.land == self.ours[g[0]].land]
-        to = [s.land for s in self.ours]
+        circles = {land: [i for i, s in enumerate(self.ours) if s.mages and s.land == land] for land in {s.land for s in self.ours if s.mages}}
+        some = [[i] for c in circles.values() for i in c] + [c for c in circles.values() if len(c) > 1]
+        groups += some[len(some) - sum(len(c) > 1 for c in circles.values()):] + [[*g, *c] for g in groups[:] if not any(self.ours[i].mages for i in g) for c in some]
+        towards = self.towards()
+        to = max(self.beginnings(), key=self.total)
         most, better = self.total(to), True
         while better:
             better = False
@@ -366,7 +557,23 @@ class Campaign:
                         tried = [n if i in group else x for i, x in enumerate(to)]
                         if (worth := self.total(tried)) > most + 1:
                             to, most, better = tried, worth, True
+            for steps in towards:                       # half of the mages before a fort are worth nothing, so they are tried together
+                tried = [steps.get(i, x) for i, x in enumerate(to)]
+                if tried != to and (worth := self.total(tried)) > most + 1:
+                    to, most, better = tried, worth, True
         return to
+
+    def towards(self) -> list[dict[int, int]]:
+        """One step towards each fort for all mages together, for those of each land, and for whoever is in one land: {squad: land}."""
+        out = []
+        for n, ways in self.ways_to.items():
+            steps = {i: step for i, (way, s) in enumerate(zip(ways, self.ours))
+                     for step in [n if s.land == n else way.get(s.land, (99, 0))[1]] if step in self.options[i]}
+            circles = [i for i in steps if self.ours[i].mages]
+            lands = {self.ours[i].land for i in steps}
+            groups = [circles, *([i for i in some if self.ours[i].land == x] for x in lands for some in (circles, steps))]
+            out += [{i: steps[i] for i in some} for some in groups if some]
+        return out
 
 
 @choose_attacks.WAR.version("campaign")
@@ -389,15 +596,25 @@ def war(m: Month) -> None:
     goals: dict[tuple[int, int], list[Commander]] = {}
     plan = Campaign(m, lot)
     m.soldier_worth = m.memory["soldier worth"] = round(plan.price, 2)
-    for s, n in zip(lot, plan.best()):
+    orders = plan.best()
+    m.memory["sappers"] = {str(n): [round(x, 1) for x in worths] for n, worths in plan.worth_of_sappers(orders).items()}      # for `raise_soldiers`
+    for s, n in zip(lot, orders):
         goals.setdefault((n, s.land), []).extend(s.team)
     casters, m.casters = m.casters or {}, {}            # the plan has said who goes along
     besieging = []
     men = {n for (n, _), team in goals.items() if any(m.f.army(c) for c in team)}          # where soldiers will be, from whichever land they come
     for (n, here), team in goals.items():
         circle, team = [c for c in team if c.number in casters], [c for c in team if c.number not in casters]
-        if n == here and here not in v.mine:
+        if n == here and n in plan.sieges:
             besieging.append((team, circle))
+        elif n == here and n in plan.shut_in:
+            if plan.breaks_out(n, orders):
+                for c in team:
+                    army_moves.arrange(m, c, n, men=n in men)
+                battle_mages.prepare(m, circle, team, n)
+                m.all(team + circle, "break siege")
+            else:
+                m.all(team, "defend")
         elif n in v.mine:
             for c in team:
                 army_moves.arrange(m, c, men=n in men)
@@ -417,10 +634,16 @@ def war(m: Month) -> None:
             m.all(circle, "move", to=n)
     m.casters = {k: c for k, c in casters.items() if k not in m.moved}
     for team, circle in besieging:
-        if team and not sieges.SIEGE(m, team):
-            for c in team:
-                army_moves.arrange(m, c, men=team[0].unit.province in men)
-            m.all(team, "defend")
+        here = (team + circle)[0].unit.province
+        for c in team:
+            army_moves.arrange(m, c, men=here in men)
+        if team and circle:
+            battle_mages.prepare(m, circle, team, here)
+        if team and plan.storms[here][1] and not fort_probes.FORT_PROBES(m, team) and plan.storms_now(here, orders):
+            fort_probes.goes_in(m, here)
+            m.all(team + circle, "storm")
+        else:
+            m.all([c for c in team + circle if c.number not in m.moved], "defend")
     go = Range(m)
     for c in battle_mages.free(m):
         if not battle_mages.studies(m, c.unit.province):

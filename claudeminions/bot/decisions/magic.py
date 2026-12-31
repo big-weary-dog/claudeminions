@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import fighting_god, mage_value, magic_sites, options, situation
-from . import arming, research, search_sites
+from ...battles import fort_sieges
+from ..questions import fighting_god, mage_value, magic_sites, options, situation, unit_strength
+from . import arming, battle_mages, research, search_sites, sieges
 from .month import Month
 from .swappable_parts import Part
 
@@ -89,20 +90,52 @@ def magic(m: Month) -> None:
             works(m, c)
 
 
+def summoned(spell: game_tables.Spell, levels: dict[str, int]) -> dict[int, int]:
+    """Whom this ritual brings to a caster of these levels: from 500 on half a one more for each level, from 1000 on so many thousands more for each."""
+    path, many = next(iter(spell.needs), ""), spell.shots
+    level = levels.get(path, 0)
+    if many >= 1000:
+        many = many % 1000 + many // 1000 * level
+    elif many >= 500:
+        many = many - 500 + level // 2
+    return {spell.amount: max(1, many)}
+
+
+def gain(m: Month, spell: game_tables.Spell, c: Commander) -> float:
+    """What a summoning brings, on the scale of the war plan: how the creatures fight, and how much sooner a rival's walls fall to them. Off go the
+    gems and the mage's month, both counted as research. Beings that he could not lead himself are worth nothing."""
+    creatures = summoned(spell, m.f.levels(c))
+    kind, study = game_tables.kind(spell.amount), mage_value.research(game_tables.kind(c.unit.kind))
+    if not kind.map_move or kind.needs_leader_for and not kind.leads and situation.leads_summoned(m.view, c, kind.needs_leader_for) < sum(creatures.values()):
+        return -1.0
+    fights = sum(unit_strength.worth(k) * n for k, n in creatures.items()) / unit_strength.WORTH_OF_GOLD * m.soldier_worth
+    walls = sieges.worth_at_walls(m, c.unit.province, fort_sieges.pull(creatures))
+    month = game_tables.gold(c.unit.kind, True) * battle_mages.STUDY / m.dials.months
+    gems = spell.gems * search_sites.price(m, next(iter(spell.needs))) / max(1, study) * month
+    return fights + walls - gems - month
+
+
+def summon(m: Month, c: Commander) -> bool:
+    """The ritual that brings the most, if it is worth his month and the gems."""
+    if m.f.why_not(c, order_codes.CAST):
+        return False
+    known = next((r["spells"] for r in options.commander_options(m.view, c)["can"] if r["do"] == "cast"), [])
+    calls = [s for s in map(lambda s: game_tables.spell(s["id"]), known) if s.reach == 0 and s.effect == research.SOLDIERS and s.needs and s.amount > 0]
+    best = max(calls, key=lambda s: gain(m, s, c), default=None)
+    if not best or gain(m, best, c) <= 0 or not m.do({"do": "cast", "who": c.number, "spell": best.number}):
+        return False
+    if m.memory.get("sappers"):                  # those who are bought after them find less to do
+        m.memory["sappers"] = {n: steps[round(fort_sieges.pull(summoned(best, m.f.levels(c))) / sieges.PULLS):] or [0.0]
+                               for n, steps in m.memory["sappers"].items()}
+    return True
+
+
 def works(m: Month, c: Commander) -> None:
-    """Sometimes a summoning, else an item or a ritual in the laboratory, else a look around for magic sites."""
-    f, v, here = m.f, m.view, c.unit.province
-    if c.number in m.moved or f.army(c) or here not in v.mine or set(f.levels(c)) <= {"holy"}:
+    """A summoning if it is worth it, else an item or a ritual in the laboratory, else a look around for magic sites."""
+    here = c.unit.province
+    if c.number in m.moved or m.f.army(c) or here not in m.view.mine or set(m.f.levels(c)) <= {"holy"}:
         return
-    if m.chance(m.temper.casts) and not f.why_not(c, order_codes.CAST):
-        known = next((r["spells"] for r in options.commander_options(v, c)["can"] if r["do"] == "cast"), [])
-        calls = [s for s in known if s["reach"] == 0 and game_tables.spell(s["id"]).effect in research.SUMMONS]
-        if calls:
-            best = m.dice.choice(sorted(calls, key=lambda s: -game_tables.spell(s["id"]).level)[:3])
-            if m.do({"do": "cast", "who": c.number, "spell": best["id"]}):
-                m.moved.add(c.number)
-                return
-    if v.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
+    if summon(m, c) or m.view.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
         m.moved.add(c.number)
         return
     search_sites.SITE_SEARCH(m, c)

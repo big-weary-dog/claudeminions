@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ...battles import fort_sieges
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import army_future, commander_skills, recruitable_units, situation, soldiers_needed
 from ..questions.land_production import beside, in_time, late, left, means, places
-from . import assign_leaders
+from . import assign_leaders, sieges
 from .budget import allowance
 from .choose_soldiers import MOST_A_MONTH, Offer, useful
 from .many_mages import MAGES, YEAR
@@ -138,28 +139,30 @@ def able(m: Month) -> list[Land]:
     return out
 
 
-def rate(lands: list[Land], likes: dict[int, float]) -> None:
-    """Say what one more of each type adds."""
-    for on_offer in (o for land in lands for o in (land.offer, land.after) if o):
-        on_offer.likes = [likes[k.number] for k in on_offer.kinds]
-
-
 def purchase(m: Month, lands: list[Land], purse: int) -> list[Lot]:
-    """What to raise in each land."""
+    """What to raise in each land. In a war the best fighter for his gold is worth `Month.soldier_worth`, the others in proportion, and whoever tears
+    down walls brings the fall of the rival's fort nearer besides: what that is worth campaign.py has said, less the more of them there are."""
     prices = {k.number: price for land in lands for k, price in zip(land.offer.kinds, land.offer.prices)}
     ours, head = army_future.force(m.view), army_future.chief(m.view)
     lines = army_future.foes(m.view, m.dials, ours, head)
-    best, most, half = [Lot() for _ in lands], -1.0, dict(ours)
+    walls: dict[str, list[float]] = m.memory.get("sappers", {})
+    best, most, half, pulled, scale = [Lot() for _ in lands], -1.0, dict(ours), 0.0, 0.0
     for _ in range(ROUNDS):
-        rate(lands, army_future.each(half, prices, head, lines, prices))
+        fights = army_future.each(half, prices, head, lines, prices)
+        scale = scale or m.soldier_worth / max(1e-9, max((fights[k] / max(1, price) for k, price in prices.items()), default=1.0))
+        falls = [steps[min(int(pulled / 2 / sieges.PULLS), len(steps) - 1)] if (steps := walls.get(str(land.number))) else 0.0 for land in lands]
+        for land, fall in zip(lands, falls):
+            for on_offer in filter(None, (land.offer, land.after)):
+                on_offer.likes = [fights[k.number] * scale + fall * fort_sieges.pull({k.number: 1}) for k in on_offer.kinds]
         lots = share_out(lands, purse)
         more: dict[int, float] = dict(ours)
         for lot in lots:
             for k, n in lot.troops.items():
                 more[k] = more.get(k, 0) + n
-        if (wins := army_future.lands(more, head, lines)) > most:
+        torn = [fort_sieges.pull(lot.troops) for lot in lots]
+        if (wins := army_future.lands(more, head, lines) * scale + sum(x * fall for x, fall in zip(torn, falls))) > most:
             best, most = lots, wins
-        half = {k: (half.get(k, 0) + n) / 2 for k, n in more.items()}
+        half, pulled = {k: (half.get(k, 0) + n) / 2 for k, n in more.items()}, sum(torn)
     return best
 
 

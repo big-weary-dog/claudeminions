@@ -19,7 +19,7 @@ def test_an_army_before_a_fort_stays_there_and_storms_only_a_breached_one(monkey
     monkeypatch.setattr(sieges, "hopeless", lambda m, land: False)
     orders = SimpleNamespace(turn=30, army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
     given = []
-    m = SimpleNamespace(casters=None, f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what), memory={})
+    m = SimpleNamespace(casters=None, f=orders, view=SimpleNamespace(news=()), chance=lambda share: False, all=lambda team, what: given.append(what), memory={})
     team = [SimpleNamespace(unit=SimpleNamespace(province=3))]
     assert sieges.at_once(m, team) == before_a_fort                 # whoever is not besieging is free for the plan
     assert given == ([order] if order else [])
@@ -62,7 +62,7 @@ class Field:
             army=lambda c: [SimpleNamespace(kind=k, number=1000) for k in self.armies[c.number]], why_not=lambda c, what: "" if breached else "walls")
         self.temper = STEWARD
         self.view, self.casters, self.short, self.orders = SimpleNamespace(news=()), None, {}, {}
-        self.memory = {"looked": {"1": 0}, "inside": {"1": inside or {}}}
+        self.memory = {"looked inside": {"1": 0}, "inside": {"1": inside or {}}}
 
     def all(self, team, order, to=0):
         self.orders |= {c.number: (order, to) if to else order for c in team}
@@ -80,16 +80,16 @@ def in_a_row(monkeypatch):
 
 
 def test_enough_men_storm_and_nobody_is_called():
-    assert Field((1, 120), (2, 50)).month() == ({0: "storm"}, [1])
-    assert Field((1, 120), (2, 50), breached=False).month() == ({0: "defend"}, [1])
+    assert Field((1, 240), (2, 50)).month() == ({0: "storm"}, [1])
+    assert Field((1, 240), (2, 50), breached=False).month() == ({0: "defend"}, [1])
 
 
 def test_too_few_wait_for_the_nearest_who_suffice():
-    assert Field((1, 30), (4, 100), (2, 100), (5, 100)).month() == ({0: "defend", 2: ("move", 1)}, [1, 3])
+    assert Field((1, 30), (4, 220), (2, 220), (5, 220)).month() == ({0: "defend", 2: ("move", 1)}, [1, 3])
 
 
 def test_who_beat_us_off_there_counts():
-    assert Field((1, 120), (2, 200), inside={str(HEAVY): 100}).month() == ({0: "defend", 1: ("move", 1)}, [])
+    assert Field((1, 240), (2, 400), inside={str(HEAVY): 100}).month() == ({0: "defend", 1: ("move", 1)}, [])
 
 
 def test_nobody_is_called_in_vain():
@@ -99,7 +99,7 @@ def test_nobody_is_called_in_vain():
 
 def test_a_siege_that_can_never_breach_the_walls_is_kept_only_if_help_comes():
     assert Field((1, 5), (3, 5), breached=False).month() == ({}, [0, 1])
-    assert Field((1, 5), (3, 150), breached=False).month() == ({0: "defend", 1: ("move", 2)}, [])
+    assert Field((1, 5), (3, 300), breached=False).month() == ({0: "defend", 1: ("move", 2)}, [])
 
 
 def test_a_rival_who_beats_us_off_is_remembered_until_we_win_there():
@@ -108,6 +108,10 @@ def test_a_rival_who_beats_us_off_is_remembered_until_we_win_there():
                                             rounds=[SimpleNamespace(deaths=[(0, 1), (0, 6)], health={"defender": 40})])
     memory = {}
     learn_from_battles.learn(memory, STEWARD, 5, [battle(9)])
-    assert memory["inside"] == {"1": {str(HEAVY): 4}}
+    assert "inside" not in memory or not memory["inside"]                    # a battle before the walls shows nobody inside
+    memory["storming"] = {"1": 7}
+    learn_from_battles.learn(memory, STEWARD, 5, [battle(9)])
+    assert memory["inside"] == {"1": {str(HEAVY): 4}} and memory["looked inside"] == {"1": 7}
+    memory["storming"] = {"1": 8}
     learn_from_battles.learn(memory, STEWARD, 5, [battle(5)])
     assert memory["inside"] == {}

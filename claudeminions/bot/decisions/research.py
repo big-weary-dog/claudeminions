@@ -9,7 +9,8 @@ from . import arming
 from .month import Month
 from .swappable_parts import Part
 
-SUMMONS = {1, 21}           # effects of rituals that bring troops, or a commander, to where the caster is
+SOLDIERS, LEADER = 1, 21    # effects of rituals that bring troops, or a commander, to where the caster is
+SUMMONS = {SOLDIERS, LEADER}
 # Spells worth working towards, and how much. The ones a computer player casts well by itself count most:
 # straight damage, raising soldiers, and blessings for a whole army.
 BATTLE = {

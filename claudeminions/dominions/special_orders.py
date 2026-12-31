@@ -204,6 +204,8 @@ class Actions:
         ritual = self._spell(spell, who)
         if not ritual.ritual:
             raise _error(f"{ritual.name} can only be cast in battle.")
+        if not ritual.castable_on(self.ground.get(who.unit.province, 0)):
+            raise _error(f"{ritual.name} cannot be cast on this kind of ground.")
         bill = max(gems, ritual.gems)
         if bill:
             self._spend({next(iter(ritual.needs)): bill})

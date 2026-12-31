@@ -11,6 +11,7 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
     """Puts what nation *me* saw in this month's battles into *memory*."""
     guard, fought = memory.setdefault("guard", {}), memory.setdefault("fought", [])
     memory["fields"] = sorted({b.province for b in battles if me in b.sides})       # where we fought last month
+    storming = memory.pop("storming", {})                   # forts that we meant to storm: a relief may have come between
     for b in battles:
         if me not in b.sides:
             continue
@@ -23,10 +24,13 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
         if b.winner != me and temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
             memory["foes"].append(foe)                      # they came to us
         inside = memory.setdefault("inside", {})
-        inside.pop(str(b.province), None)
-        if foe > 4 and b.attacker == me and b.winner != me and b.certain:
-            gone = {n for r in b.rounds for _, n, *_ in r.deaths}           # of a rival who beat us off, we know who is left
-            inside[str(b.province)] = dict(Counter(str(u.kind) for u in b.units if u.owner == foe and u.number not in gone))
+        if b.attacker == me and (turn := storming.get(str(b.province))):       # only a storm shows who is inside
+            memory.setdefault("looked inside", {})[str(b.province)] = turn
+            if b.winner == me or b.certain:
+                inside.pop(str(b.province), None)
+            if b.winner != me and b.certain:
+                gone = {n for r in b.rounds for _, n, *_ in r.deaths}
+                inside[str(b.province)] = dict(Counter(str(u.kind) for u in b.units if u.owner == foe and u.number not in gone))
         if foe > 4 and not (b.attacker == me and sum(u.owner == me for u in b.units) == 1):       # one who only looked into a fort lost no battle
             fought.append([foe, b.winner == me])
 

@@ -38,11 +38,11 @@ def test_he_searches_where_he_is_and_then_goes_to_the_next_land_away_from_rivals
     who = mage(1, 1, fire=2, earth=2)
     month.f.commanders = [who]
     search_sites.sent_out(month, who)
-    assert month.given == [{"do": "search", "who": 1}] and month.memory["looked"] == {"1": {"fire": 2, "earth": 2}}
+    assert month.given == [{"do": "search", "who": 1}] and month.memory["searched paths"] == {"1": {"fire": 2, "earth": 2}}
     month.moved, month.searchers, month.given = set(), None, []
     search_sites.sent_out(month, who)
     assert month.given == [{"do": "move", "who": 1, "to": 2}]
-    month.memory["looked"]["2"] = {"fire": 2, "earth": 2}                       # only the land beside the rival is left
+    month.memory["searched paths"]["2"] = {"fire": 2, "earth": 2}                       # only the land beside the rival is left
     month.searchers = None
     assert search_sites.plan(month) == {}
 

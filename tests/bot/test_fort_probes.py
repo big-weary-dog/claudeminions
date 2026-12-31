@@ -21,7 +21,7 @@ def month(monkeypatch):
         monkeypatch.setattr(fort_probes.situation, "led", lambda view, c: soldiers(c))
         monkeypatch.setattr(fort_probes, "room", lambda m, c: room - len(men[c.number]))
         heads = [SimpleNamespace(number=n, name=f"c{n}", unit=SimpleNamespace(kind=CAPTAIN, province=3)) for n in men]
-        m = SimpleNamespace(f=SimpleNamespace(turn=40, nation=5, commanders=heads, army=soldiers), view=SimpleNamespace(gods={}), memory=memory or {},
+        m = SimpleNamespace(f=SimpleNamespace(turn=40, nation=5, commanders=heads, army=soldiers), view=SimpleNamespace(gods={}, mine=set(), holders={3: 9}, scores={}), memory=memory or {},
                             moved=set(), casters=None, did=[])
 
         def do(*actions, quiet=False):
@@ -82,6 +82,6 @@ def test_mages_inside_are_expected_until_somebody_has_looked(month, monkeypatch)
 def test_a_look_into_a_fort_is_remembered_and_no_lost_battle():
     units = [SimpleNamespace(kind=MAGE, owner=9, number=1), SimpleNamespace(kind=CAPTAIN, owner=5, number=2)]
     battle = SimpleNamespace(province=1, sides=(5, 9), attacker=5, defender=9, winner=9, certain=True, units=units, rounds=[])
-    memory = {}
+    memory = {"storming": {"1": 7}}
     learn_from_battles.learn(memory, STEWARD, 5, [battle])
     assert memory["inside"] == {"1": {str(MAGE): 1}} and memory["fought"] == []

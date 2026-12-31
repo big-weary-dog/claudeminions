@@ -25,13 +25,13 @@ def month(monkeypatch):
 def test_mages_are_shared_between_the_armies_where_they_stand(month):
     m, (small, large) = month
     assert mage_strength.with_them(m, small) == [100] * 2 and mage_strength.with_them(m, large) == [100] * 4
-    assert mage_strength.counted(m, small + large) == 1 + 600 / 1500
+    assert mage_strength.counted(m, small + large) == 1 + 600 / 1500 * mage_strength.IN_WAR
 
 
 def test_only_as_many_count_as_have_soldiers_before_them(month):
     m, (small, _) = month
     m.casters = {n: person(n, 1) for n in range(10, 100)}
-    assert mage_strength.counted(m, small) == 1 + 500 // mage_strength.SCREEN * 100 / 500
+    assert mage_strength.counted(m, small) == 1 + 500 // mage_strength.SCREEN * 100 / 500 * mage_strength.IN_WAR
 
 
 def test_who_has_orders_already_no_longer_counts(month):
