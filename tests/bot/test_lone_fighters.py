@@ -120,7 +120,7 @@ def test_nor_does_he_go_where_we_have_a_treaty_or_were_beaten_or_somebody_else_g
 def test_a_fort_we_know_of_keeps_him_away_and_one_nobody_told_of_does_not(month):
     month.view.reports[RIVAL].fort = None
     assert lone_fighters.chance(month, RIVAL, FEARED)
-    month.memory["forts"] = {str(RIVAL): 6}
+    month.view.reports[RIVAL].fort = 3                      # seen now, or remembered: `remembered_forts.py`
     assert not lone_fighters.chance(month, RIVAL, FEARED)
 
 

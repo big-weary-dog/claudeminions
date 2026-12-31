@@ -135,7 +135,7 @@ def chance(m: Month, land: int, known: Record) -> float:
     seen = now.scouted if now else None
     counted = v.counted.get(land)
     if holder > fight_outcome.INDEPENDENTS:
-        fort = now is None or now.fort or now.building or str(land) in m.memory.get("forts", {})      # unknown is as good as none: 14 of 464 had one
+        fort = now is None or now.fort or now.building      # unknown is as good as none: 14 of 464 had one
         kinds = {*(seen.kinds if seen else ()), *(counted or ()), *map(int, m.memory.get("inside", {}).get(str(land), {}))}
         if fort or seen and seen.units > FEW or any(k and (game_tables.kind(k).mage or heavy(k)) for k in kinds):
             return 0.0

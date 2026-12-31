@@ -1,4 +1,4 @@
-"""Who looks around far from home, and what we remember of the forts seen there.
+"""Who looks around far from home.
 
 Lands beside ours are reported without a scout, so scouts are for whatever lies behind them: where rivals have their forts, and what comes from there.
 """
@@ -17,7 +17,7 @@ STALE = 12                      # months after which a land is worth another loo
 FAR = 2                         # lands from ours where scouts are needed: what is nearer gets reported anyway
 RIVALS = 2                      # a rival's land is worth so many looks at one of independents or of nobody we know
 
-SPYING = Part("spying", "how many scouts there are, where they go, and which forts of rivals we remember", scores="Scouting", keeps=("looked", "forts"))
+SPYING = Part("spying", "how many scouts there are, and where they go", scores="Scouting", keeps=("looked",))
 
 
 @SPYING.version("next door")
@@ -42,16 +42,11 @@ def far(m: Month) -> None:
 
 
 def note(m: Month) -> None:
-    """When each land was last seen, and which rival's forts we know: {land: holder}, until somebody sees that it is no longer so."""
-    looked, forts = m.memory.setdefault("looked", {}), m.memory.setdefault("forts", {})
+    """When each land was last seen."""
+    looked = m.memory.setdefault("looked", {})
     for n, now in m.view.reports.items():
-        holder = m.view.holders.get(n)
         if n in m.view.mine or now.scouted:
             looked[str(n)] = m.f.turn
-        if now.fort and (now.fort_holder or holder or 0) > NATION and now.fort_holder != m.f.nation:
-            forts[str(n)] = now.fort_holder or holder
-        elif n in m.view.mine or now.scouted:
-            forts.pop(str(n), None)
 
 
 def steps(near: Callable[[int], Iterable[int] | None], start: Iterable[int]) -> dict[int, int]:

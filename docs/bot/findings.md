@@ -1153,6 +1153,8 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 
 **The siege.**
 
+- **The bot forgot rivals' forts.** Only somebody standing in the land sees its fort (manual, "Scouting and Scrying"), and the plans read this month's reports alone. So a fort was an open land again as soon as the scout walked on or the siege broke. In five of six long games it had seen about 1.5 to 7 forts of rivals but knew of only 1 to 2.5 in a month. Now a fort once seen is known until somebody sees it gone (`remembered_forts.py`).
+
 - Walls 200, 500, 1,000, 1,500. A month takes off strength² / 100 for each man outside, less half of that for each man inside, less 27, 53, 79, 105 for the fort's own men. A hundred men of strength 11 breach a palisade in 3 months and a castle in 24, and 20 of them never breach a fortress. It fits 14 staged sieges to within 3 points a month. That fliers count twice is from the manual; engines, spells and commanders are not counted.
 - Our own turn file has the exact walls of a fort we besiege (40 of 40 months), 0 in the month of the message "has been breached" (4 of 4). The game tells a besieger in words whether the walls are lightly, severely or critically damaged or breached, never the number.
 - The monthly words, against the exact numbers of 99 months: undamaged, 97% or more is left; hardly 95 to 98; lightly 86 to 94; moderately 52 to 83; severely 15 to 47; critically under 14. The bot goes by the words, since a player sees no number.

@@ -68,7 +68,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/battle_mages.py` | Which mages go with which army, with how many gems, and what they cast there |
 | `decisions/mage_strength.py` | How much stronger do its mages make an army? |
-| `decisions/spying.py` | How many scouts there are, where they go, and which forts of rivals we remember |
+| `decisions/spying.py` | How many scouts there are, and where they go |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
 | `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |
 | `decisions/choose_soldiers.py` | Which soldiers a land raises |
@@ -80,6 +80,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/split_armies.py` | Whether flyers leave behind the soldiers who walk, and who leads those from then on |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
+| `decisions/remembered_forts.py` | Which rivals' forts do we know of, though nobody of ours stands there now? |
 | `decisions/win_chances.py` | Which forecast to go by |
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
