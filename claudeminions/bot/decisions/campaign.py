@@ -25,6 +25,7 @@ from ...battles import fort_sieges
 from ...dominions import fort_types, game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, land_production, unit_strength
+from ..questions import fight_outcome
 from ..questions.fight_outcome import Army
 from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, learn_from_battles, mage_strength, raise_soldiers, recruiting, sieges, win_chances
 from .march_range import Range
@@ -149,6 +150,8 @@ class Campaign:
             if rival(n) and seen and gold > stays:
                 self.foes.append(Enemy(n, gold - stays, tuple(x for x in v.near(n) if x in v.mine or rival(x))))
         self.beat_us = {n: row for n in v.reports if rival(n) and (row := m.memory.get("beat us", {}).get(str(n)))}
+        lone = lambda n: n in self.beat_us and self.beat_us[n].get("alone") or (now := v.reports[n].scouted) and now.powerful and now.alone      # noqa: E731
+        self.giants = {n: fight_outcome.GOD_ALONE * unit_strength.PER_HEALTH / unit_strength.WORTH_OF_GOLD for n in v.reports if rival(n) and lone(n)}      # gods who stand there alone
         self.unseen = self.out_of_sight()
         self.tears = self.tearing()
         worth_of = land_worth.worth(m)
@@ -379,19 +382,28 @@ class Campaign:
 
     def reply(self) -> tuple[dict[int, float], dict[int, float], dict[int, float]]:
         """One month of theirs: who comes to each land of ours, who then stands in each of theirs, and how far off our scouts were."""
-        comes, stands, mine, lifted = {}, {}, self.m.view.mine, set()
+        comes, stands, mine = {}, {}, self.m.view.mine
         off = {n: math.exp(self.dice.gauss(0, MISJUDGED)) for n in self.guards if n not in mine}
         for e in [*self.met(), *self.hide()]:
-            pulls = self.pulls(e)
+            siege = self.besieges(e.land)               # besiegers attack nobody else. Before our forts 7 of 1,617 left without a battle, before others' 138 of 644
+            pulls = {} if siege else self.pulls(e)
             to = self.dice.choices([e.land, *pulls], [1, *pulls.values()])[0]
             theirs = [n for n in e.reach if n not in mine]
-            if to == e.land and theirs and not self.m.view.reports[e.land].fort and self.dice.random() < SHIFTS:
+            if to == e.land and theirs and e.land not in self.shut_in and (siege or not self.m.view.reports[e.land].fort) and self.dice.random() < SHIFTS:
                 to = self.dice.choice(theirs)
             where = comes if to in mine else stands
             where[to] = where.get(to, 0) + e.gold * off.get(e.land, 1)
-            if e.land in self.shut_in and to != e.land:
-                lifted.add(e.land)
-        return comes, {n: gold for n, gold in stands.items() if n not in lifted}, off            # a siege is over when the besieger goes, whoever walks by
+        return comes, stands, off
+
+    def besieges(self, n: int) -> bool:
+        """Whether the rival who stands in this land has a fort before him, ours or somebody else's."""
+        now = self.m.view.reports[n]
+        return n in self.shut_in or bool(now.scouted and now.scouted.besieging)
+
+    def killed(self, land: int, foe: float, us: float, p: float) -> float:
+        """How much of the enemy there dies on average if we win with the chance *p*. Beaten armies kill some of those who beat them, but whoever stands
+        alone is dead or well again the month after."""
+        return p * min(foe, self.giants[land]) if land in self.giants else (1 - left(foe, us, 1 - p)) * foe
 
     def month(self, land: int, gold: float, aid: float = 0) -> tuple[float, float, float]:
         """(worth of what happens in this land with so much of ours there, how much of ours is left, how likely it is ours), over all replies."""
@@ -406,7 +418,7 @@ class Campaign:
                 foe, us = comes.get(land, 0) if land in self.sieges else stands.get(land, 0) + guard * off[land], gold + aid
             else:
                 continue
-            if land in self.shut_in and not foe:        # he went by himself, and whoever stayed behind the walls has the land back as well
+            if land in self.shut_in and not foe:        # nobody knows of anybody there, so marching out wins nothing that the walls don't give
                 alive, held = alive + gold, held + 1
                 continue
             p = win(us, foe, 0.0 if mine or land in self.sieges else ATTACKS) if foe else 1.0
@@ -414,7 +426,7 @@ class Campaign:
             worth += p * self.prize(land, gold) if not mine else -(1 - p) * self.prize(land, foe)
             held += p
             alive += share * gold
-            worth -= (1 - share) * gold * self.price - (1 - left(foe, us, 1 - p)) * foe * self.bounty if foe else 0
+            worth -= (1 - share) * gold * self.price - self.killed(land, foe, us, p) * self.bounty if foe else 0
         n = len(self.replies)
         self.known[key] = worth / n, alive / n, held / n
         return self.known[key]
@@ -529,7 +541,7 @@ class Campaign:
             if (m.view.holders.get(land) or 0) > 4:
                 foe = self.after.get(land, 0) + self.guards[land]
                 p = win(gold, foe, ATTACKS)
-                self.hoped[key] = p * self.prize(land, gold) - (1 - left(gold, foe, p)) * gold * self.price + (1 - left(foe, gold, 1 - p)) * foe * self.bounty
+                self.hoped[key] = p * self.prize(land, gold) - (1 - left(gold, foe, p)) * gold * self.price + self.killed(land, foe, gold, p) * self.bounty
             else:
                 if land not in self.forecasts:
                     t = win_chances.against(m, Army.of(m.view, list(self.first.team)), win_chances.Foe.of(m, land))

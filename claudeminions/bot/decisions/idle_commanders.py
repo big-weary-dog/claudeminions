@@ -77,11 +77,10 @@ def errands(m: Month) -> None:
     for c in lost if v.home in v.mine else ():          # leaders without soldiers go home to fetch some
         if c.unit.province in (way := go.paths(v.home, [c])):
             m.do({"do": "move", "who": c.number, "to": way[c.unit.province][1]}, quiet=True)
-    busy = {c.unit.province for c in f.commanders if f.army(c)}
-    for c in f.commanders:                              # mages left behind by an army look for the nearest laboratory
+    for c in f.commanders:                              # mages whom nobody needs here look for the nearest laboratory, those too who preach
         here = c.unit.province
         if c.number in m.moved or not game_tables.kind(c.unit.kind).mage or f.army(c) or here not in v.mine or v.reports[here].lab \
-                or here in busy or c.order != order_codes.DEFEND:
+                or c.order not in (order_codes.DEFEND, order_codes.PREACH):
             continue
         if labs := [(way[here][0], n) for n in v.mine if v.reports[n].lab and here in (way := go.paths(n, [c]))]:
             m.do({"do": "move", "who": c.number, "to": go.paths(min(labs)[1], [c])[here][1]}, quiet=True)

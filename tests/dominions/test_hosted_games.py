@@ -203,7 +203,7 @@ def test_more_soldiers_make_better_odds_and_doubt_about_a_report_does_not_change
     from claudeminions.bot.questions import travel
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    seen = SimpleNamespace(units=40, kinds=(28,))
+    seen = SimpleNamespace(units=40, kinds=(28,), powerful=False)
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(name="Tom", unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(gods={}, near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={}, leaders={},

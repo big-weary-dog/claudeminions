@@ -6,6 +6,7 @@ from collections import Counter
 from ..questions import garrisons, unit_strength
 from .temperament import Temper
 
+ALONE = 4                       # and whoever beat an army all alone is as good as so many of it: of 17 armies up to that size that came again one won
 STILL_THERE = 0.5               # how often whoever beat us in a land of his is there a month later (findings.md, "Battles of small wars")
 
 
@@ -31,7 +32,8 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
         elif b.winner == me:
             memory.get("beat us", {}).pop(str(b.province), None)
         elif foe > 4 and (row := brought.get(str(b.province))):
-            remember_defeat(memory.setdefault("beat us", {}), str(b.province), row)
+            alone = sum(u.owner == foe for u in b.units) == 1
+            remember_defeat(memory.setdefault("beat us", {}), str(b.province), row | {"alone": alone, "gold": row["gold"] * (ALONE if alone else 1)})
         inside = memory.setdefault("inside", {})
         if b.attacker == me and (turn := storming.get(str(b.province))):       # only a storm shows who is inside
             memory.setdefault("looked inside", {})[str(b.province)] = turn

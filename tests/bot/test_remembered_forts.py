@@ -7,9 +7,9 @@ US, THEM, OTHERS = 60, 52, 53
 CASTLE = 3
 
 
-def month(fort, fort_holder=None, holder=THEM, memory=None):
+def month(fort, fort_holder=None, holder=THEM, memory=None, scouted=None):
     """What we see of land 6. *fort* is None while nobody of ours stands there."""
-    m = SimpleNamespace(view=SimpleNamespace(reports={6: SimpleNamespace(fort=fort, fort_holder=fort_holder)}, holders={6: holder}), f=SimpleNamespace(nation=US), memory={} if memory is None else memory)
+    m = SimpleNamespace(view=SimpleNamespace(reports={6: SimpleNamespace(fort=fort, fort_holder=fort_holder, scouted=scouted)}, holders={6: holder}, mine={6} if holder == US else set()), f=SimpleNamespace(nation=US), memory={} if memory is None else memory)
     remembered_forts.remember(m)
     return m.view.reports[6], m.memory
 
@@ -38,3 +38,21 @@ def test_somebody_else_may_hold_it_later():
 def test_while_we_stand_before_it_the_land_counts_as_ours_and_the_fort_does_not():
     _, memory = month(CASTLE, THEM, holder=US)
     assert month(None, memory=memory)[0].fort_holder == THEM
+
+
+def told(kind, besieging=False):
+    return SimpleNamespace(fort=kind, besieging=besieging)
+
+
+def test_scouts_next_door_name_a_fort():
+    now, memory = month(None, scouted=told(CASTLE))
+    assert (now.fort, now.fort_holder) == (CASTLE, THEM)
+    assert month(None, memory=memory)[0].fort == CASTLE
+
+
+def test_who_stands_before_a_fort_does_not_hold_it():
+    _, memory = month(None, holder=OTHERS, scouted=told(CASTLE))
+    assert month(None, holder=THEM, memory=memory, scouted=told(CASTLE, True))[0].fort_holder == OTHERS
+    now, memory = month(None, holder=THEM, scouted=told(CASTLE, True))          # nobody knows whose it is
+    assert (now.fort, now.fort_holder) == (CASTLE, None)
+    assert month(None, holder=THEM, memory=memory, scouted=told(CASTLE))[0].fort_holder == THEM       # and then he took it

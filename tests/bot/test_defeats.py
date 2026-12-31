@@ -28,9 +28,9 @@ def month(memory: dict, turn: int, gold: float, winner: int) -> None:
 def test_who_beat_us_is_as_strong_as_what_we_sent():
     memory = {}
     month(memory, 20, 900, RIVAL)
-    assert memory["beat us"] == {"3": {"turn": 20, "gold": 900}}
+    assert memory["beat us"] == {"3": {"turn": 20, "gold": 900, "alone": False}}
     month(memory, 21, 100, RIVAL)
-    assert memory["beat us"]["3"] == {"turn": 21, "gold": 900}                  # a handful more changes nothing
+    assert memory["beat us"]["3"] == {"turn": 21, "gold": 900, "alone": False}                  # a handful more changes nothing
     month(memory, 24, 100, RIVAL)
     assert memory["beat us"]["3"]["gold"] == 225                                # after a while they are probably others
 
@@ -88,3 +88,27 @@ def test_scouts_tell_of_a_god(text, more):
         view = SimpleNamespace(reports={3: now}, counted={}, averages={}, holders={3: RIVAL}, unsure={}, leaders={}, orders=SimpleNamespace(nation=US))
         return Foe.of(view, 3, 50, 0, 1).might
     assert might(text) - might("") == pytest.approx(3 * more)
+
+
+def test_whoever_beat_an_army_alone_is_far_stronger_than_it():
+    memory = {"brought": {"3": {"turn": 20, "gold": 900}}}
+    b = attack(3, RIVAL)
+    b.units = [SimpleNamespace(owner=US, kind=67, number=n) for n in range(9)] + [SimpleNamespace(owner=RIVAL, kind=99, number=9)]
+    learn_from_battles.learn(memory, STEWARD, US, [b])
+    assert memory["beat us"]["3"] == {"turn": 20, "gold": 900 * learn_from_battles.ALONE, "alone": True}
+
+
+def test_a_lost_fight_wears_down_an_army_but_no_giant():
+    plan = Campaign.__new__(Campaign)
+    plan.giants = {3: 1500}
+    assert plan.killed(3, 6000, 600, 0.0) == 0 and plan.killed(3, 6000, 600, 0.5) == 750        # however strong he seems, no more dies than he is
+    assert plan.killed(4, 6000, 6000, 0.0) > 500
+
+
+@pytest.mark.parametrize("said, fort, besieging", [
+    ("The army consists of mainly Hiereias. There is a Fortress located here. The Fortress must be sieged and conquered.", 2, False),
+    ("But Zuher appears to be very powerful none the less. The army is besieging a Giant Castle.", 17, True),
+    ("The province contains about 10 enemy units.", None, False)])
+def test_scouts_name_the_fort_and_say_who_stands_before_it(said, fort, besieging):
+    now = Sighting(3, 30, 10, (67,), said)
+    assert (now.fort, now.besieging) == (fort, besieging)

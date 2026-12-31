@@ -51,3 +51,20 @@ def test_priests_call_a_dead_god_but_not_a_sleeping_one(monkeypatch, health, ord
     f = SimpleNamespace(turn=10, nation=5, commanders=[god, priest], army=lambda c: [], why_not=lambda c, order: "")
     view = SimpleNamespace(orders=f, mine={1}, near={1: [2]}.get, silent=(), gods={5: "Leo"})
     assert [a["do"] for a in idle_commanders.household(view, {})] == does
+
+
+@pytest.mark.parametrize("order, goes", [(order_codes.DEFEND, True), (order_codes.PREACH, True), (order_codes.FORT, False)])
+def test_a_mage_without_a_laboratory_walks_to_one_even_if_he_preached_and_soldiers_stand_there(monkeypatch, order, goes):
+    """Mages who are priests preached for years in lands without a laboratory, and nobody left a land in which soldiers stood."""
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=k == 1, stealthy=False, assassin=False, leads=0))
+    monkeypatch.setattr(idle_commanders.fighting_god, "awake", lambda v: None)
+    monkeypatch.setattr(idle_commanders, "household", lambda v, wandered: [])
+    monkeypatch.setattr(idle_commanders.assign_leaders, "walk", lambda m: None)
+    monkeypatch.setattr(idle_commanders.magic, "hand_out", lambda m: None)
+    monkeypatch.setattr(idle_commanders, "Range", lambda m: SimpleNamespace(paths=lambda to, who: {3: (2, 2)}))
+    mage, captain = (SimpleNamespace(number=n, order=order, unit=SimpleNamespace(province=3, kind=n, health=10)) for n in (1, 2))
+    f = SimpleNamespace(turn=20, commanders=[mage, captain], army=lambda c: [SimpleNamespace(kind=2)] if c is captain else [], levels=lambda c: {})
+    lands = {1: SimpleNamespace(lab=True), 2: SimpleNamespace(lab=False), 3: SimpleNamespace(lab=False)}
+    done = []
+    idle_commanders.errands(SimpleNamespace(f=f, view=SimpleNamespace(orders=f, mine={1, 2, 3}, reports=lands, home=1), memory={}, moved=set(), do=lambda a, quiet: done.append(a)))
+    assert done == ([{"do": "move", "who": 1, "to": 2}] if goes else [])
