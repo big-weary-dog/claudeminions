@@ -22,6 +22,7 @@ THEIRS = {"line": 1.15, "shoot": 2.1, "fly": 1.5, "ride": 1.1, "trample": 0.8}  
 OUR_ARMIES = 0.5                                    # an army as we have it in a war, of 2 to 28 types, is worth this share of what its types promise
 MAGES_INSIDE = 2.0                                  # and the defenders' mages so many times what they are worth in the open
 MINDLESS = 50                                       # their morale
+AGAIN, STEEP_AGAIN = -0.65, 1.27                    # after a lost storm: the logit of the next one as strong, and how it rises (232 storms in 150 games)
 STEEP = 2.7                                         # by how much the odds of a storm rise with the logarithm of what we bring
 
 
@@ -65,9 +66,12 @@ def attack(ours: Mapping[int, int], mages: float = 0.0) -> float:
     return OUR_ARMIES * gold(ours, OURS) + mages
 
 
-def odds(attack: float, defence: float) -> float:
-    """How likely so much attack takes a breached fort."""
-    return 1 / (1 + (defence / attack) ** STEEP) if attack > 0 else 0.0
+def odds(attack: float, defence: float, in_vain: float | None = None) -> float:
+    """How likely so much attack takes a breached fort. *in_vain* is the strongest attack that failed there: that says more than what we think of the defence."""
+    if attack <= 0:
+        return 0.0
+    chance = 1 / (1 + (defence / attack) ** STEEP)
+    return chance if not in_vain else min(chance, 1 / (1 + math.exp(-AGAIN) * (in_vain / attack) ** STEEP_AGAIN))
 
 
 def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, chance: float = 0.8, mages_inside: float = 0.0) -> float:

@@ -20,6 +20,7 @@ UNSEEN = 1.2                # attack as if they were this many times stronger. R
 DUG_IN = 1.34               # an attacker needs this much more for an even chance, so odds of 1 mean half the fights are won
 LEADERS = 2                 # who leads them, where no battle has shown it. They have 2.9 on average; see docs/bot/findings.md for why it stays
 INDEPENDENTS = 4            # a holder with a higher number is a nation
+GOD, GOD_ALONE = 350, 1400  # the health of soldiers that a rival's god is as good as, with an army and without (766 attacks: findings.md, "Battles of small wars")
 THRONE_GUARD = 2.5          # who guards an unclaimed throne fights far better than their equipment says
 # What "played" makes of a fight: 8,829 attacks on independents, and for nations only 61, so that is a rough guess
 PLAYED = Forecast(blend=quick_battle.Blend(0.72, 0.39, -0.38), curve=Curve(even=0.44, steep=1.25, few=0.42, nations=0.3))
@@ -87,7 +88,10 @@ class Foe:
         else:
             share = {k: met[k] / sum(met[x] for x in kinds) if met else 1 / len(kinds) for k in kinds}
         each = sum(unit_strength.mounted(k) * part for k, part in share.items()) if share else unit_strength.FOE_WORTH
-        foes = plain = units * (UNSEEN if looked else 1) * each
+        plain = units * (UNSEEN if looked else 1) * each
+        foes = plain
+        if seen and seen.powerful and (view.holders.get(land) or 0) > INDEPENDENTS:
+            foes += (GOD_ALONE if seen.alone else GOD) * unit_strength.PER_HEALTH
         foes = max(foes, (beaten or 0) * unit_strength.PER_HEALTH)                   # who beat us once is no weaker than they look
         if now and now.throne and view.holders.get(land) == 0:
             foes *= THRONE_GUARD

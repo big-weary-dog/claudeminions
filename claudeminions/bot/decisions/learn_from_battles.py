@@ -6,11 +6,14 @@ from collections import Counter
 from ..questions import garrisons, unit_strength
 from .temperament import Temper
 
+STILL_THERE = 0.5               # how often whoever beat us in a land of his is there a month later (findings.md, "Battles of small wars")
+
 
 def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
     """Puts what nation *me* saw in this month's battles into *memory*."""
     guard, fought = memory.setdefault("guard", {}), memory.setdefault("fought", [])
     memory["fields"] = sorted({b.province for b in battles if me in b.sides})       # where we fought last month
+    brought = memory.pop("brought", {})                     # how strong the armies were that the war plan sent into lands of others
     storming = memory.pop("storming", {})                   # forts that we meant to storm: a relief may have come between
     for b in battles:
         if me not in b.sides:
@@ -23,6 +26,12 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
             beaten(memory, me, b, theirs)
         if b.winner != me and temper.only_provoked and foe > 4 and b.attacker != me and foe not in memory.setdefault("foes", []):
             memory["foes"].append(foe)                      # they came to us
+        if b.attacker == me and str(b.province) in storming and sum(u.owner == me for u in b.units) > 1:
+            remember_storm(memory.setdefault("stormed in vain", {}), str(b.province), None if b.winner == me else brought.get(str(b.province)))
+        elif b.winner == me:
+            memory.get("beat us", {}).pop(str(b.province), None)
+        elif foe > 4 and (row := brought.get(str(b.province))):
+            remember_defeat(memory.setdefault("beat us", {}), str(b.province), row)
         inside = memory.setdefault("inside", {})
         if b.attacker == me and (turn := storming.get(str(b.province))):       # only a storm shows who is inside
             memory.setdefault("looked inside", {})[str(b.province)] = turn
@@ -53,3 +62,18 @@ def beaten(memory: dict, me: int, b, theirs: str) -> None:
     guard[land] = max(150, left[-1] if left else 0) * 1.15
     if b.attacker == me and (sent := memory.get("sent", {}).get(land)):
         guard[land] = max(guard[land], 1.5 * sent / unit_strength.PER_HEALTH)     # never again with so few
+
+
+def remember_defeat(beat_us: dict, land: str, brought: dict) -> None:
+    """Whoever beat an army of ours is about as strong as it was. If they beat a weaker one later, they are as strong as before, as far as they are
+    still the same."""
+    old = beat_us.get(land, brought)
+    beat_us[land] = brought | {"gold": max(brought["gold"], old["gold"] * STILL_THERE ** max(0, brought["turn"] - old["turn"] - 1))}
+
+
+def remember_storm(in_vain: dict, land: str, brought: dict | None) -> None:
+    """The strongest army that failed to storm this fort, until one of ours takes it: whoever is inside stays there."""
+    if brought is None:
+        in_vain.pop(land, None)
+    else:
+        in_vain[land] = max(in_vain.get(land, 0), brought["gold"])

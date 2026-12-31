@@ -26,7 +26,7 @@ from ...dominions import fort_types, game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, land_production, unit_strength
 from ..questions.fight_outcome import Army
-from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, mage_strength, raise_soldiers, recruiting, sieges, win_chances
+from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, learn_from_battles, mage_strength, raise_soldiers, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 
@@ -148,6 +148,7 @@ class Campaign:
             self.guards[n] = stays
             if rival(n) and seen and gold > stays:
                 self.foes.append(Enemy(n, gold - stays, tuple(x for x in v.near(n) if x in v.mine or rival(x))))
+        self.beat_us = {n: row for n in v.reports if rival(n) and (row := m.memory.get("beat us", {}).get(str(n)))}
         self.unseen = self.out_of_sight()
         self.tears = self.tearing()
         worth_of = land_worth.worth(m)
@@ -203,6 +204,14 @@ class Campaign:
         each = [fort_sieges.pull({k: 1}) * unit_strength.WORTH_OF_GOLD / unit_strength.worth(k) for k in types]
         return sum(each) / len(each) if each else 0.0
 
+    def met(self) -> list[Enemy]:
+        """Those whom scouts see, and those who beat us, seen or not: these are as strong as what we sent against them, as long as they are still there."""
+        v, out = self.m.view, {e.land: e for e in self.foes}
+        for n, row in self.beat_us.items():
+            if self.dice.random() < learn_from_battles.STILL_THERE ** (self.m.f.turn - row["turn"] - 1) and row["gold"] > (out[n].gold if n in out else 0):
+                out[n] = Enemy(n, row["gold"], tuple(x for x in v.near(n) if x in v.mine or v.holders.get(x) == v.holders[n]))
+        return list(out.values())
+
     def hide(self) -> list[Enemy]:
         """The unseen soldiers of each nation, spread by chance over all the lands of his that we do not see: nearly none in one of six, three tenths of
         them or more in one of four, as in 122 attacks that nobody had scouted for (findings.md, "Battles of small wars")."""
@@ -242,6 +251,17 @@ class Campaign:
         m = self.m
         there = [c for c in m.f.commanders if c.unit.province == n]
         return fort_sieges.defence(m.view.reports[n].fort, fort_probes.soldiers(m, n), fort_probes.mages(m, n)), bool(n in self.sieges and there and sieges.breached(m, there))
+
+    def brought(self, n: int, to: list[int]) -> float:
+        """How strong all are together whom these orders bring to this land, in gold of soldiers."""
+        some = [s for s, x in zip(self.ours, to) if x == n]
+        gold = sum(s.gold for s in some)
+        return gold + mage_strength.aid([w for s in some for w in s.mages], gold)
+
+    def storming(self, n: int, to: list[int]) -> float:
+        """The same for a storm of the fort there by those who stand before it."""
+        some = [s for s, x in zip(self.ours, to) if x == n == s.land]
+        return sum(s.storming for s in some) + mage_strength.aid([w for s in some for w in s.mages], sum(s.gold for s in some), storm=True)
 
     def standing_walls(self, n: int) -> tuple[float, float]:
         """(how much of the walls is left, how much of them the people inside mend in a month beyond what the fort's own men do). We count what we pulled
@@ -283,7 +303,7 @@ class Campaign:
             if left <= 0 and gold and (t or down):
                 circle = [s for away, s in months if away <= t and s.mages]
                 aid = mage_strength.aid([w for s in circle for w in s.mages], gold, storm=True)
-                p = fort_sieges.odds(storming + aid, holds)
+                p = fort_sieges.odds(storming + aid, holds, self.m.memory.get("stormed in vain", {}).get(str(n)))
                 worth = p * whole - (p * STORM_WON + (1 - p) * STORM_LOST) * gold * self.price
                 worth -= (p * MAGES_WON + (1 - p) * MAGES_LOST) * sum(game_tables.gold(c.unit.kind, True) for s in circle for c in s.team)
                 if n not in self.sieges:
@@ -361,7 +381,7 @@ class Campaign:
         """One month of theirs: who comes to each land of ours, who then stands in each of theirs, and how far off our scouts were."""
         comes, stands, mine, lifted = {}, {}, self.m.view.mine, set()
         off = {n: math.exp(self.dice.gauss(0, MISJUDGED)) for n in self.guards if n not in mine}
-        for e in [*self.foes, *self.hide()]:
+        for e in [*self.met(), *self.hide()]:
             pulls = self.pulls(e)
             to = self.dice.choices([e.land, *pulls], [1, *pulls.values()])[0]
             theirs = [n for n in e.reach if n not in mine]
@@ -605,6 +625,7 @@ def war(m: Month) -> None:
     m.memory["sappers"] = {str(n): [round(x, 1) for x in worths] for n, worths in plan.worth_of_sappers(orders).items()}      # for `raise_soldiers`
     for s, n in zip(lot, orders):
         goals.setdefault((n, s.land), []).extend(s.team)
+    m.memory["brought"] = {str(n): {"turn": v.orders.turn, "gold": gold} for n in set(orders) - v.mine if (gold := plan.brought(n, orders))}      # for what a defeat teaches
     casters, m.casters = m.casters or {}, {}            # the plan has said who goes along
     besieging = []
     men = {n for (n, _), team in goals.items() if any(m.f.army(c) for c in team)}          # where soldiers will be, from whichever land they come
@@ -646,6 +667,7 @@ def war(m: Month) -> None:
             battle_mages.prepare(m, circle, team, here)
         if team and plan.storms[here][1] and not fort_probes.FORT_PROBES(m, team) and plan.storms_now(here, orders):
             fort_probes.goes_in(m, here)
+            m.memory["brought"][str(here)] = {"turn": v.orders.turn, "gold": plan.storming(here, orders)}
             m.all(team + circle, "storm")
         else:
             m.all([c for c in team + circle if c.number not in m.moved], "defend")

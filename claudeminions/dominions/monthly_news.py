@@ -40,6 +40,16 @@ class Sighting:
     kinds: tuple[int, ...]      # the most common unit types
     text: str
 
+    @property
+    def powerful(self) -> bool:
+        """Whether somebody there "radiates power", as the report puts it: nearly always a god."""
+        return bool(re.search(r"radiate[sd] power|very powerful none the less", self.text))
+
+    @property
+    def alone(self) -> bool:
+        """Whether a commander stands there without anybody else."""
+        return "force appears to consist of only" in self.text
+
 
 def _unmasked(b: bytes, at: int) -> tuple[str, int] | None:
     key, out = 0x78, bytearray()

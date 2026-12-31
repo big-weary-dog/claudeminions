@@ -187,7 +187,8 @@ def test_he_stays_behind_soldiers_who_come_from_another_land(realm, monkeypatch,
     squads = [SimpleNamespace(land=c.unit.province, team=[c], mages=[]) for c in (god, captain)]
     monkeypatch.setattr(campaign, "squads", lambda m, teams: squads)
     monkeypatch.setattr(campaign, "mages", lambda m: [])
-    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, sieges=set(), shut_in=set(), best=lambda: [9, theirs], worth_of_sappers=lambda orders: {}))
+    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, sieges=set(), shut_in=set(), best=lambda: [9, theirs], worth_of_sappers=lambda orders: {},
+                                                                           brought=lambda n, orders: 0))
     monkeypatch.setattr(campaign, "Range", lambda m: None)
     monkeypatch.setattr(campaign.commander_skills, "armies", lambda view, least: [[captain]])
     monkeypatch.setattr(campaign.battle_mages, "free", lambda m: [])
