@@ -140,19 +140,20 @@ class Campaign:
         self.options = [self.ways(s) for s in ours]
 
     def out_of_sight(self) -> list[tuple[float, list[int], int]]:
-        """For each rival beside us: (gold of soldiers whom the graphs count and we do not see, the lands of his that we do not see, how many more he has)."""
+        """For each rival beside us: (gold of soldiers whom the graphs count and we do not see, the lands of his that we do not see, how many more he has).
+        Where no graph tells, as in the first month, he is taken to be as strong as we are."""
         v, out = self.m.view, []
         for nation in sorted({h for h in v.holders.values() if h > 4 and h != self.m.f.nation and v.treaties.get(h, 0) >= 0}):
             lands = [n for n, h in v.holders.items() if h == nation]
-            if not (rows := v.scores.get(nation)) or not rows[-1].army:
-                continue
+            rows = v.scores.get(nation)
             types = [k for n in lands for k in (v.counted.get(n) or (v.reports[n].scouted.kinds if v.reports[n].scouted else ())) if not game_tables.kind(k).mage]
             types = types or [k for k in game_tables.nation(nation).troops if game_tables.gold(k) > 0]
             each = sum(map(unit_strength.worth, types)) / len(types) / unit_strength.WORTH_OF_GOLD if types else 0
             seen = sum(e.gold for e in self.foes if e.land in lands)
             hidden = [n for n in lands if not v.reports[n].scouted and n not in v.counted]
-            if (gold := rows[-1].army * each - seen) > LOCAL:
-                out.append((gold, hidden, max(0, rows[-1].provinces - len(lands))))
+            told = rows and rows[-1].army
+            if (gold := (rows[-1].army * each if told else sum(s.gold for s in self.ours)) - seen) > LOCAL:
+                out.append((gold, hidden, max(0, (rows[-1].provinces if told else len(v.mine)) - len(lands))))
         return out
 
     def hide(self) -> list[Enemy]:
