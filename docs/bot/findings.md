@@ -1148,6 +1148,7 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 - In 8 of our 14 kept defeats against the computer we still had 7 to 30 lands and at least one fort in the last month, while our faith was left in 1 to 3 lands with a summed strength of 1 to 4. Abysia went out with 30 lands, 5 forts and the capital. Six of the 8 are Marignon from one start (two of them the same game move for move), so these are three starts, not eight. That dominion ended them is concluded from the rule; the game's own words were not kept.
 - In most long games rivals' faith lay in more of our lands than ours by months 36 to 60. Man had 157 lands and 2 temples in month 100.
 - For a rival's last fort it is a second way in besides the storm. Not tried yet.
+- **A dead god stayed dead.** In 32 of 34 long wars our god fell, half of them by month 22, and none came back: the bot did not know the order "call god". He gives one sure step of dominion and two temple checks a month, a temple gives one (manual, "Increasing your dominion"). Now every priest without soldiers in a land of ours calls him, also those who were preaching or studying. In a real game 26 levels of holy magic brought him back in two months; the manual says about 50 points, one for each level. In the file a dead god and one who has yet to awaken both stand in no land, but only the dead one has no health.
 
 **The siege.**
 

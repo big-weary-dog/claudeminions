@@ -10,13 +10,18 @@ from .swappable_parts import Part
 
 
 def household(view, wandered: dict[str, int]) -> list[dict]:
-    """What everyone does without being asked: mages study, priests preach, scouts look around."""
-    out, f = [], view.orders
+    """What everyone does without being asked: mages study, priests preach, scouts look around. While our god is dead,
+    every priest calls him back, mages too: nobody else spreads our faith as he does (manual, "Call God" and "Increasing your dominion")."""
+    out, f, mourning = [], view.orders, fighting_god.dead(view)
     for c in f.commanders:
-        if f.army(c) or c.order not in (order_codes.DEFEND, order_codes.HIDE):          # who hid last month still has that order, and moves on
-            continue
         kind, here = game_tables.kind(c.unit.kind), c.unit.province
-        if not f.why_not(c, order_codes.RESEARCH):
+        calls = mourning and here in view.mine and not f.why_not(c, order_codes.CALL_GOD)
+        # Orders last until there are new ones. Who hid last month moves on, and who called our god goes back to work once he lives.
+        if f.army(c) or c.order not in (order_codes.DEFEND, order_codes.HIDE, order_codes.CALL_GOD, *((order_codes.PREACH, order_codes.RESEARCH) if calls else ())):
+            continue
+        if calls:
+            out.append({"do": "call god", "who": c.number})
+        elif not f.why_not(c, order_codes.RESEARCH):
             out.append({"do": "research", "who": c.number})
         elif commander_skills.scouting(kind) and view.near(here):
             fresh = [n for n in view.near(here) if n not in view.mine]

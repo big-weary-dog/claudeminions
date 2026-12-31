@@ -3,6 +3,7 @@
     fights(view, who)      # whether this commander is our god and can walk
     in_front(view, team)   # him, if he goes without men: then a forecast counts him as a soldier. Beside men he stays behind them and casts, a leader
     awake(view)            # him, if he stands in one of our lands, else None
+    dead(view)             # whether he has fallen: then priests can call him back. He is not dead while he has yet to awaken
     spells(view, god)      # what he casts on himself before he goes in, by number
     dies(alone, together, health)      # the chance that he falls in a fight, won or lost, behind men or by himself
     stands(view, who)      # the type a forecast is asked about: a god as he stands there, anybody else as his type says
@@ -36,6 +37,10 @@ def in_front(view, team: list[Commander], more: Counter = Counter()) -> list[Com
 
 def awake(view) -> Commander | None:
     return next((c for c in view.orders.commanders if c.unit.province in view.mine and fights(view, c)), None)
+
+
+def dead(view) -> bool:
+    return any(c.name == view.gods.get(view.orders.nation) and c.unit.health <= 0 for c in view.orders.commanders)
 
 
 def _log_odds(chance: float) -> float:
