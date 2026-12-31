@@ -359,7 +359,7 @@ def _forts(now: Draft) -> dict:
     v, bot = now.view, now.bot
     have = buildings.forts(v)
     m = bot.month
-    want = len(have) + (many_mages.forts_to_come(m) if many_mages.MAGES(m) else int(building.wants_first_fort(m)))
+    want = len(have) + (many_mages.places_to_come(m) if many_mages.MAGES(m) else int(building.wants_first_fort(m)))
     begun = [r for r in now.rows if r["do"]["do"] == "build fort" and r["ok"] and not r["off"]]
     goals = list(bot.memory.get("masons", {}).values()) or [bot.memory.get("site")]
     if len(have) >= want:

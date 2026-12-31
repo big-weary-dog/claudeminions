@@ -1254,6 +1254,10 @@ Five games against five normal computer players, maps without water, played twic
 - At that time the number of forts followed a fixed pace, and what the mages left went to soldiers. In saved turns of these games (months 14, 18 and 24, four nations) we had 2 forts with up to 45 lands, and our soldiers were worth 2,900 to 12,800 gold. The strongest army we saw beside us was worth 400 to 2,500 in most of them.
 - So soldiers are now bought for a named need (`soldier_jobs.py`): to equal the strongest rival army beside us, and to take the weakest fort in reach. The rest goes to forts, their laboratories and temples, as many as could each train a mage a month from the income. The orders were read in those saved turns; what it wins has not been measured.
 - Upkeep is a fifteenth of the price a month, half of that for sacred units. Income less that is the gold that really came, within a few percent in nearly all months looked at.
+- **No fort trained a mage every month.** Nearly every mage takes two [places for commanders](#all-of-a-forts-places-for-commanders), a Pan four, and a palisade has one a month: that Pan took four months. So places are counted, not forts.
+- **A palisade made a fortress** has one place more for 600 gold and three months. A new palisade with its laboratory costs 1,500 and five months for the same. The bot had never raised one.
+- Three of these starts, months 13 to 21, before and now: Pangaea 8 and 21 mages, Machaka 10 and 16. Abysia has 19 now. One run each, on the same dice; Pangaea and Machaka held 22 and 25 lands instead of 30 and 22.
+- The laboratory and the temple go up while the fort does. Abysia's new forts used to stand without either, since its mages there need both.
 - Builders held up the forts, not places or gold: there were 4 to 32 places. A local commander for 45 to 110 gold, hired on the spot, can begin the next month.
 - At month 60 there were still 650 to 5,000 gold and 260 to 450 gems unspent, and no game was won yet.
 

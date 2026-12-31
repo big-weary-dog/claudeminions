@@ -12,7 +12,8 @@ MAGE, HOLY_MAGE = 1, 2
 
 @pytest.fixture
 def realm(monkeypatch):
-    """Four forts with laboratories: 1 has a temple, 2 trains nobody without one, 3 trains one mage more with one, 4 gains nothing."""
+    """Four forts with laboratories: 1 has a temple, 2 trains nobody without one, 3 trains one mage more with one, 4 gains nothing. All are palisades, with
+    one place for commanders a month, and a mage takes two."""
     from dataclasses import dataclass
 
     @dataclass
@@ -20,12 +21,15 @@ def realm(monkeypatch):
         fort: int = 1
         lab: bool = True
         temple: bool = False
+        building: int = 0
     view = SimpleNamespace(reports={1: Land(temple=True), 2: Land(), 3: Land(), 4: Land()}, mine=set(range(1, 21)))
     offers = {1: {MAGE: 100}, 2: {}, 3: {MAGE: 100}, 4: {MAGE: 150}}
     monkeypatch.setattr(many_mages.buildings, "forts", lambda v: [1, 2, 3, 4])
     monkeypatch.setattr(many_mages.recruitable_units, "hiring", lambda v, n: {
         "commanders": offers[n] | ({HOLY_MAGE: 300} if v.reports[n].temple and n in (2, 3) else {})})
-    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=True))
+    monkeypatch.setattr(game_tables, "kind", lambda k: SimpleNamespace(mage=True, place=2))
+    monkeypatch.setattr(many_mages.land_production, "places", lambda v, n: 1)
+    monkeypatch.setattr(many_mages.land_production, "free_places", lambda v, n: 0 if n == 1 else 1)
     return view
 
 
@@ -33,14 +37,23 @@ def test_temples_go_first_where_no_mage_can_be_trained_without(realm):
     assert many_mages.temple_sites(realm) == [2, 3]
 
 
-def test_there_are_as_many_forts_as_the_lands_can_pay_mages_for(realm, monkeypatch):
-    """Forts 1, 3 and 4 train mages of 100, 100 and 150 gold, 117 on average."""
+def test_a_temple_goes_up_beside_a_fort_that_is_not_finished(realm):
+    realm.reports[2].fort, realm.reports[2].building = 0, 1
+    assert many_mages.temple_sites(realm) == [2, 3]
+
+
+def test_there_are_as_many_places_as_the_lands_can_pay_mages_for(realm, monkeypatch):
+    """Forts 1, 3 and 4 train mages of 100, 100 and 150 gold, one every second month: 58 gold a place on average. In fort 1 one is on the way."""
     m = SimpleNamespace(view=realm)
-    assert many_mages.month_of_mages(realm) == 350
+    assert many_mages.next_mages(realm) == 250 and many_mages.month_of_mages(realm) == 175
     monkeypatch.setattr(many_mages.land_production, "upkeep", lambda v: 200)
-    for income, more in ((1000, 2), (700, 0), (300, 0)):
+    for income, more in ((1000, 10), (500, 2), (300, 0)):
         monkeypatch.setattr(many_mages.land_production, "income", lambda v, income=income: income)
-        assert many_mages.forts_to_come(m) == more
+        assert many_mages.places_to_come(m) == more
+    realm.reports[2].building = 2                               # one step bigger: a place more is coming already
+    monkeypatch.setattr(many_mages.land_production, "income", lambda v: 500)
+    monkeypatch.setattr(many_mages.fort_types, "kind", lambda k: SimpleNamespace(places=k))
+    assert many_mages.places_to_come(m) == 1
 
 
 def test_the_first_year_stays_for_land_while_there_is_free_land():
@@ -77,8 +90,8 @@ def test_a_laboratory_goes_to_the_land_whose_mages_bring_the_most_new_magic(monk
 
 
 def test_a_mage_with_a_new_path_is_hired_before_a_better_scholar(monkeypatch):
-    scholar = SimpleNamespace(number=1, mage=True, slow=False, levels={"water": 2})
-    wizard = SimpleNamespace(number=2, mage=True, slow=False, levels={"earth": 1})
+    scholar = SimpleNamespace(number=1, mage=True, place=2, levels={"water": 2})
+    wizard = SimpleNamespace(number=2, mage=True, place=2, levels={"earth": 1})
     monkeypatch.setattr(game_tables, "kind", lambda k: {1: scholar, 2: wizard}[k])
     monkeypatch.setattr(hire_mages.recruitable_units, "hiring", lambda v, n: {"commanders": {1: 100, 2: 100}})
     monkeypatch.setattr(hire_mages.mage_value, "research", lambda k: 9 if k is scholar else 7)
@@ -101,6 +114,6 @@ def test_what_is_left_is_kept_while_a_fort_or_temple_is_wanted(monkeypatch):
     m = SimpleNamespace(temples=[])
     for mages, forts, temples, saves in ((True, 1, [], True), (True, 0, [], False), (True, 0, [2], True), (False, 1, [2], False)):
         monkeypatch.setattr(many_mages, "MAGES", lambda m, mages=mages: mages)
-        monkeypatch.setattr(many_mages, "forts_to_come", lambda m, forts=forts: forts)
+        monkeypatch.setattr(many_mages, "places_to_come", lambda m, forts=forts: forts)
         m.temples = temples
         assert many_mages.saves(m) == saves

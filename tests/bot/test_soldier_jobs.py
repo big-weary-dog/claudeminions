@@ -34,7 +34,9 @@ def test_upkeep_is_a_fifteenth_of_the_price_and_half_of_that_for_sacred_units(mo
 @pytest.fixture
 def realm(monkeypatch):
     """Six lands in a row, all of them good places from the first to the last. A fort costs 1,000 gold."""
-    monkeypatch.setattr(building, "fort_price", lambda nation: 1000)
+    monkeypatch.setattr(building, "bill", lambda m, n: 1000)
+    monkeypatch.setattr(building, "ready", lambda m, n: 5)
+    monkeypatch.setattr(building, "raises", lambda view: [])
     monkeypatch.setattr(building, "fort_sites", lambda view: [1, 2, 3, 4, 5, 6])
     monkeypatch.setattr(building, "unfinished", lambda view: [])
     monkeypatch.setattr(building, "Range", lambda m: SimpleNamespace(walk=lambda n, pace: {x: (abs(x - n), n) for x in range(1, 7)}))
@@ -65,6 +67,15 @@ def test_no_two_new_forts_side_by_side_and_whoever_is_on_the_way_goes_on(realm):
 def test_a_fort_that_nobody_works_on_comes_first_and_costs_nothing(realm, monkeypatch):
     monkeypatch.setattr(building, "unfinished", lambda view: [6])
     assert building.assign_masons(realm, people(c1=1), 9, 0, 0)[0] == {6: 1}
+
+
+def test_a_fort_is_made_bigger_before_a_new_one_is_begun(realm, monkeypatch):
+    monkeypatch.setattr(building, "raises", lambda view: [2])
+    monkeypatch.setattr(building, "bill", lambda m, n: 600 if n == 2 else 1000)
+    monkeypatch.setattr(building, "ready", lambda m, n: 3 if n == 2 else 5)
+    monkeypatch.setattr(building, "fort_sites", lambda view: [1, 4])
+    assert building.assign_masons(realm, people(c1=1), 9, 1600, 0)[0] == {2: 1}
+    assert building.assign_masons(realm, people(c1=1, c2=1), 9, 1600, 0)[0] == {2: 1, 1: 2}
 
 
 def test_where_nobody_is_left_a_builder_is_hired_on_the_spot(realm, monkeypatch):

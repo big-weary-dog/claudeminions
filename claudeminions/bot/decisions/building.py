@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 from ...dominions import game_tables
+from ...dominions.fort_types import after as fort_after
 from ...dominions.fort_types import kind as fort_kind
 from ...dominions.fort_types import price as fort_price
 from ...dominions.order_codes import LAB
 from ...dominions.order_file import Commander
 from ..questions import buildings, land_production, mage_value, recruitable_units, travel
-from ..questions.buildings import fort_sites, forts, unfinished
+from ..questions.buildings import fort_sites, forts, raises, unfinished
 from . import soldier_jobs
 from .budget import hold, to_keep
 from .march_range import Range
-from .many_mages import MAGES, forts_to_come, month_of_mages, strangers, temples
+from .many_mages import MAGES, month_of_mages, next_mages, places_to_come, strangers, temples
 from .month import Month
 from .swappable_parts import Part
 
@@ -249,20 +250,22 @@ def with_idle_gold(m: Month) -> None:
 
 def assign_masons(m: Month, people: dict[int, Commander], many: int, gold: int, a_month: int) -> tuple[dict[int, int], dict[int, tuple[int, int, int]]]:
     """Who builds where: ({land: commander}, {land: (type, where he is hired, months until he is there)}). First forts begun that nobody works on, then so
-    many new ones at most, no two of them side by side, as this *gold* pays with what comes in *a_month* until the builders are there. Whoever is on the
-    way goes on; then the place where the work begins first, since each month is a mage more."""
-    f, v, cost, sites, begun, go = m.f, m.view, fort_price(m.f.nation), fort_sites(m.view), unfinished(m.view), Range(m)
-    plan = {n: int(c) for c, n in m.memory.get("masons", {}).items() if int(c) in people and (n in begun or n in sites)}
-    ranks = {n: i for i, n in enumerate([*begun, *sites])}
-    ways = [(n not in begun, months, i, 0, c, n) for n, i in ranks.items() for c in people if (months := walk(m, people[c], n)) < FAR]
-    locals_ = builders_among_locals(m, sites)
+    many places for commanders more at most, as this *gold* pays with what comes in *a_month* until the builders are there: a standing fort made bigger, or
+    a new one, no two of them side by side. Whoever is on the way goes on; then comes what is ready first, since each month is half a mage more."""
+    v, begun, bigger, new, go = m.view, unfinished(m.view), raises(m.view), fort_sites(m.view), Range(m)
+    ranks = {n: i for i, n in enumerate([*begun, *bigger, *new])}
+    work = {n: 0 if n in begun else ready(m, n) for n in ranks}
+    plan = {n: int(c) for c, n in m.memory.get("masons", {}).items() if int(c) in people and n in ranks}
+    ways = [(n not in begun, months + work[n], i, 0, c, n, months) for n, i in ranks.items() for c in people if (months := walk(m, people[c], n)) < FAR]
+    locals_ = builders_among_locals(m, [*bigger, *new])
     roads = {(n, kind): go.walk(n, travel.pace([kind])) for kind in {kind for _, _, kind, _ in locals_} for n in ranks}
-    ways += [(n not in begun, 1 + roads[n, kind][at][0], i, price, (kind, at), n) for n, i in ranks.items() for _, price, kind, at in locals_ if at in roads[n, kind]]
+    ways += [(n not in begun, 1 + roads[n, kind][at][0] + work[n], i, price, (kind, at), n, 1 + roads[n, kind][at][0])
+             for n, i in ranks.items() for _, price, kind, at in locals_ if at in roads[n, kind]]
     hires: dict[int, tuple[int, int, int]] = {}
-    for new, months, _, _, who, n in sorted(ways, key=lambda x: (*x[:4], str(x[4]))):
-        taken = {**plan, **hires}
-        ours = [x for x in taken if x not in begun]
-        if n in taken or new and (len(ours) >= many or (len(ours) + 1) * cost > gold + a_month * months or set(v.near(n)) & set(ours)):
+    for more, _, _, _, who, n, months in sorted(ways, key=lambda x: (*x[:4], str(x[4]), x[5])):
+        ours = [x for x in {**plan, **hires} if x not in begun]
+        if n in plan or n in hires or more and (len(ours) >= many or sum(bill(m, x) for x in [*ours, n]) > gold + a_month * months
+                                                or n in new and set(v.near(n)) & set(ours) & set(new)):
             continue
         if isinstance(who, int):
             if who not in plan.values():
@@ -272,31 +275,39 @@ def assign_masons(m: Month, people: dict[int, Commander], many: int, gold: int, 
     return plan, hires
 
 
+def bill(m: Month, n: int) -> int:
+    """The gold for a new fort in this land, or for the next step of the one there."""
+    return fort_price(m.f.nation, m.view.reports[n].fort or 0)
+
+
+def ready(m: Month, n: int) -> int:
+    """The months it takes to build that."""
+    return fort_kind(fort_after(m.f.nation, m.view.reports[n].fort or 0)).months
+
+
 def more_forts(m: Month, free: list[Commander]) -> None:
-    """After the first year: as many forts at once as the gold pays that is left when a mage from every fort and the soldiers for this month's needs
-    are paid. A captain without soldiers heads for each, or one is hired near the place, and the gold for those that he cannot begin yet is kept."""
-    f, v, cost = m.f, m.view, fort_price(m.f.nation)
+    """After the first year: as many forts at once, new or made bigger, as the gold pays that is left when this month's mages and soldiers are paid. A
+    captain without soldiers heads for each, or one is hired near the place, and the gold for those that he cannot begin yet is kept."""
+    f, v = m.f, m.view
     m.memory.pop("mason", None)
     people = {c.number: c for c in free if not game_tables.kind(c.unit.kind).mage and not game_tables.kind(c.unit.kind).stealthy and c.number != m.memory.get("prophet")}
-    mages = month_of_mages(v)
-    rest = f.gold - m.due - mages - soldier_jobs.to_hold(m) - soldier_jobs.to_take(m)
-    gold, a_month = max(0, rest), max(0, round(land_production.income(v) - land_production.upkeep(v) - mages))
-    begun = unfinished(v)
-    plan, hires = assign_masons(m, people, forts_to_come(m) if rest + a_month > 0 else 0, rest, a_month)
+    rest = f.gold - m.due - next_mages(v) - soldier_jobs.to_hold(m) - soldier_jobs.to_take(m)
+    gold, a_month = max(0, rest), max(0, round(land_production.income(v) - land_production.upkeep(v) - month_of_mages(v)))
+    begun, many = unfinished(v), places_to_come(m)
+    plan, hires = assign_masons(m, people, many if rest + a_month > 0 else 0, rest, a_month)
     m.memory["masons"] = {str(c): n for n, c in plan.items()}
-    m.builder = not plan and not hires and bool(begun or fort_sites(v)) and rest + a_month >= cost
+    m.builder = not plan and not hires and bool(begun or many and (raises(v) or fort_sites(v))) and rest + a_month >= fort_price(f.nation)
     bills = []
     for n, (kind, at, months) in hires.items():
         if m.do({"do": "hire", "at": at, "commanders": {str(kind): 1}}) and n not in begun:
-            bills.append((cost, months))
+            bills.append((bill(m, n), months))
     for n, who in sorted(plan.items(), key=lambda x: (x[0] not in begun, walk(m, people[x[1]], x[0]))):
-        months = walk(m, people[who], n)
+        cost, months = 0 if n in begun else bill(m, n), walk(m, people[who], n)
         here = send(m, [people[who]], n)
-        if n in begun or gold >= cost:
-            if here and m.do({"do": "build fort", "who": who}):
-                gold -= 0 if n in begun else cost
-                continue
-        bills += [(cost, max(1, months))] * (n not in begun)
+        if gold >= cost and here and m.do({"do": "build fort", "who": who}):
+            gold -= cost
+        elif cost:
+            bills.append((cost, max(1, months)))
     m.saving = m.due + min(gold, hold(m, bills))
 
 

@@ -12,6 +12,7 @@ from .month import Month
 SMITHS_UNTIL = 9                # until this month a mage who adds resources comes first: they come every month, so the early ones pay in the first year
 SMITH_ADDS = 8                  # resources a month from which that holds
 
+USUAL_PLACES = 2                # of a fort's month for commanders that nearly every mage takes
 NEW_LEVEL = 5                   # research a month that a level nobody of ours has is worth
 
 
@@ -26,7 +27,8 @@ def magic_of_ours(m: Month) -> dict[str, int]:
 
 
 def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None, best: dict[str, int] | None = None) -> tuple[int, int] | None:
-    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price.
+    """The best mage to hire here. A commander's place is scarce, so with a full purse the strong ones are worth their price, and whoever takes two
+    months of it has to be worth two others.
     With the *best* levels of our mages, whoever goes beyond them is worth more: he opens spells that nobody of ours can cast. Then the gold goes to mages,
     and `building.more_forts` has left enough for the dearest from every fort."""
     can = [(game_tables.kind(k), price) for k, price in recruitable_units.hiring(view, province)["commanders"].items() if price <= purse]
@@ -36,7 +38,7 @@ def mage(view, province: int, purse: int, wanted: dict[str, int] | None = None, 
         k, price = x
         paths = sum(1.5 for p, n in (wanted or {}).items() if k.levels.get(p, 0) >= n)
         paths += 0 if best is None else NEW_LEVEL * news(view, k, best)
-        return (mage_value.research(k) + paths) / (1.6 if k.slow else 1) - dear * price
+        return (mage_value.research(k) + paths) * USUAL_PLACES / k.place - dear * price
     adds = {k.number: land_production.smith(view, province, k) for k, _ in can if k.mage} if view.reports[province].fort else {}
     if view.orders.turn <= SMITHS_UNTIL and max(adds.values(), default=0) >= SMITH_ADDS:
         return max(((k.number, price) for k, price in can if k.mage), key=lambda x: (adds[x[0]], -x[1]))
