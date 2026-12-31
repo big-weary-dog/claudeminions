@@ -132,6 +132,7 @@ class Campaign:
         self.go, self.home = Range(m), v.home
         self.dice = random.Random(1000 * m.seed + m.f.turn)
         self.mourned: dict[tuple, float] = {}
+        self.gods = next((i for i, s in enumerate(ours) if any(fighting_god.fights(v, c) for c in s.team)), None)          # the squad of our god
         self.guards, self.foes = {}, []
         self.sieges = {n for n in v.mine if m.f.besieges(n)}            # the game calls a land ours while we stand before its fort, but only the fort makes it so
         self.mine = v.mine - self.sieges
@@ -354,7 +355,10 @@ class Campaign:
             return max(self.fall(n, tuple((away and away + 1, i) for away, i in some)))            # he leaves next month
         gold = {i: alive[i] if alive else self.ours[i].gold for _, i in some}
         whole = sum(gold.values())
-        if whole <= 0 or (worth := self.hope(n, whole)) <= 0:
+        if whole <= 0:
+            return 0.0
+        worth, held = self.hope(n, whole)
+        if worth <= 0 or (worth := worth - self.mourning(n, tuple(i for _, i in some), held)) <= 0:
             return 0.0
         return worth * sum(gold[i] * self.m.dials.patience ** away for away, i in some) / whole
 
@@ -524,14 +528,17 @@ class Campaign:
         return self.known[key]
 
     def mourning(self, land: int, who: tuple[int, ...], held: float) -> float:
-        """What our god's life costs on average if he is one of them, in a fight against a nation that they win with the chance *held*."""
-        team = [c for i in who for c in self.ours[i].team]
-        god = next((c for c in team if fighting_god.fights(self.m.view, c)), None)
-        if not god:
+        """What our god's life costs on average if he is one of them, in a fight that they win with the chance *held*, now or in a later month."""
+        if self.gods not in who:
             return 0.0
-        if (key := (land, who, round(held, 2))) not in self.mourned:
-            alone = self.month(land, unit_strength.army(self.m.view, [god]) / unit_strength.WORTH_OF_GOLD)[2]
-            self.mourned[key] = god_life.staked(self.m, god, team, alone, held)
+        if (key := (land, tuple(sorted(who)), round(held, 2))) not in self.mourned:
+            team = [c for i in who for c in self.ours[i].team]
+            if land not in self.mine and (self.m.view.holders.get(land) or 0) <= 4:
+                self.mourned[key] = god_life.mourning(self.m, team, land, held)
+            else:
+                god = next(c for c in team if fighting_god.fights(self.m.view, c))
+                alone = self.month(land, unit_strength.army(self.m.view, [god]) / unit_strength.WORTH_OF_GOLD)[2]
+                self.mourned[key] = god_life.staked(self.m, god, team, alone, held)
         return self.mourned[key]
 
     def breaks_out(self, land: int, to: list[int]) -> bool:
@@ -603,22 +610,23 @@ class Campaign:
                 groups.setdefault(n, []).append((away, i))
         return sum(self.promise(n, some, alive) for n, some in groups.items())
 
-    def hope(self, land: int, gold: float) -> float:
-        """What so much of ours would win in this land next month, less its dead, by the same forecasts as this month."""
-        key = land, round(gold / 10)
+    def hope(self, land: int, gold: float) -> tuple[float, float]:
+        """(what so much of ours would win in this land in a later month, less its dead, how likely it is ours then), by the same forecasts as this month."""
+        gold = float(f"{gold:.2g}")                     # a few sizes for each land, so that most of them are known already
+        key = land, gold
         if key not in self.hoped:
             m = self.m
             if (m.view.holders.get(land) or 0) > 4:
-                foe = self.after.get(land, 0) + self.guards[land]
-                p = win(gold, foe, ATTACKS)
-                self.hoped[key] = p * self.prize(land, gold) - (1 - left(gold, foe, p)) * gold * self.price + self.killed(land, foe, gold, p) * self.bounty
+                worth, _, p = self.month(land, gold)
             else:
                 if land not in self.forecasts:
                     t = win_chances.against(m, Army.of(m.view, list(self.first.team)), win_chances.Foe.of(m, land))
                     self.forecasts[land] = t.odds / m.caution / win_chances.care(m, t) / max(1, self.first.gold), t
                 each, t = self.forecasts[land]
                 men = max(1, round(unit_strength.men(m.view, list(self.first.team)) * gold / max(1, self.first.gold)))
-                self.hoped[key] = t.curve.chance(each * gold, False, men) * self.value[land] - t.curve.losses(each * gold, False, men) * gold * max(self.price, m.dials.blood)
+                p = t.curve.chance(each * gold, False, men)
+                worth = p * self.value[land] - t.curve.losses(each * gold, False, men) * gold * max(self.price, m.dials.blood)
+            self.hoped[key] = worth, p
         return self.hoped[key]
 
     def beginnings(self) -> list[list[int]]:

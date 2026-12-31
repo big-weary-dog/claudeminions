@@ -13,11 +13,11 @@ def plan():
     made.ours = [SimpleNamespace(land=5, gold=100 + i, team=()) for i in range(4)]
     made.mine, made.shut_in, made.storms = set(range(2, 9)), set(), {1: (0, False), 9: (0, False)}
     made.guards = made.value = {n: 1000.0 for n in range(1, 10)}
-    made.marches, made.aims = {}, {}
+    made.marches, made.aims, made.gods = {}, {}, None
     made.go = SimpleNamespace(paths=lambda goal, team: {x: (abs(x - goal), 0) for x in {*made.mine, goal}}, near=lambda team, x: [x - 1, x + 1])
     made.m = SimpleNamespace(dials=SimpleNamespace(patience=0.85))
     made.fall = lambda n, some: (0.0, (1000.0 + len(some)) * 0.85 ** max(away for away, _ in some) if len(some) > 1 else 0.0)
-    made.hope = lambda n, gold: 500.0 if gold > 150 else 0.0
+    made.hope = lambda n, gold: (500.0, 0.9) if gold > 150 else (0.0, 0.0)
     return made
 
 
@@ -49,3 +49,11 @@ def test_nobody_is_meant_for_a_land_that_is_attacked_now(plan):
     plan.storms = {}
     plan.share_out([1, 5, 5, 5])
     assert set(plan.aims.values()) == {9}
+
+
+def test_our_god_is_at_risk_later_as_he_is_now(plan):
+    plan.hope, plan.gods = lambda n, gold: (500.0, 0.9), 0
+    plan.mourned = {(1, (0,), 0.9): 200.0}
+    plan.storms = {}
+    assert plan.promise(1, [(1, 0)]) == pytest.approx(0.85 * 300)
+    assert plan.promise(1, [(1, 1)]) == pytest.approx(0.85 * 500)
