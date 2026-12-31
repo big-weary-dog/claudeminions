@@ -104,7 +104,7 @@ def test_a_siege_that_can_never_breach_the_walls_is_kept_only_if_help_comes():
 
 def test_a_rival_who_beats_us_off_is_remembered_until_we_win_there():
     units = [SimpleNamespace(kind=HEAVY, owner=9, number=n) for n in range(5)] + [SimpleNamespace(kind=HEAVY, owner=5, number=n) for n in range(5, 9)]
-    battle = lambda winner: SimpleNamespace(province=1, sides=(5, 9), attacker=5, defender=9, winner=winner, certain=True, units=units,        # noqa: E731
+    battle = lambda winner: SimpleNamespace(province=1, sides=(5, 9), attacker=5, defender=9, winner=winner, certain=True, units=units, leaders=[],        # noqa: E731
                                             rounds=[SimpleNamespace(deaths=[(0, 1), (0, 6)], health={"defender": 40})])
     memory = {}
     learn_from_battles.learn(memory, STEWARD, 5, [battle(9)])

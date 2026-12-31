@@ -258,7 +258,7 @@ class Campaign:
         """(what a rival's fort holds against a storm, whether its walls are down)."""
         m = self.m
         there = [c for c in m.f.commanders if c.unit.province == n]
-        return fort_sieges.defence(m.view.reports[n].fort, fort_probes.soldiers(m, n), fort_probes.mages(m, n)), bool(n in self.sieges and there and sieges.breached(m, there))
+        return fort_sieges.defence(m.view.reports[n].fort, fort_probes.soldiers(m, n), fort_probes.mages(m, n)) + fort_probes.god(m, n), bool(n in self.sieges and there and sieges.breached(m, there))
 
     def brought(self, n: int, to: list[int]) -> float:
         """How strong all are together whom these orders bring to this land, in gold of soldiers."""
@@ -391,7 +391,7 @@ class Campaign:
             if left <= 0 and gold and (t or down):
                 circle = [s for away, s in months if away <= t and s.mages]
                 aid = mage_strength.aid([w for s in circle for w in s.mages], gold, storm=True)
-                p = fort_sieges.odds(storming + aid, holds, self.m.memory.get("stormed in vain", {}).get(str(n)))
+                p = fort_sieges.odds(storming + aid, holds, self.m.memory.get("stormed in vain", {}).get(str(n), ()))
                 worth = p * whole - (p * STORM_WON + (1 - p) * STORM_LOST) * gold * self.price
                 worth -= (p * MAGES_WON + (1 - p) * MAGES_LOST) * sum(game_tables.gold(c.unit.kind, True) for s in circle for c in s.team)
                 if n not in self.sieges:

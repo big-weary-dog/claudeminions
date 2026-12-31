@@ -9,7 +9,7 @@ from collections import Counter
 
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
-from ..questions import situation
+from ..questions import fight_outcome, situation, unit_strength
 from . import mage_strength
 from .month import Month
 from .swappable_parts import Part
@@ -18,7 +18,7 @@ FRESH = 3                       # months for which we believe what we saw
 MAGES_A_MONTH = 0.08            # so many mages more are in a rival's fort with every month of the game, on average
 TYPICAL = 330                   # gold in soldiers that a mage is as good as, if we have none of our own to compare with
 
-FORT_PROBES = Part("fort_probes", "whether somebody looks into a fort before it is stormed", keeps=("inside", "looked inside", "sent inside", "storming", "probing"), usual="one captain")
+FORT_PROBES = Part("fort_probes", "whether somebody looks into a fort before it is stormed", keeps=("inside", "leaders inside", "looked inside", "sent inside", "storming", "probing"), usual="one captain")
 
 
 def seen(m: Month, land: int) -> Counter | None:
@@ -39,11 +39,24 @@ def mages(m: Month, land: int) -> float:
         return sum(n * mage_strength.skill(m, game_tables.kind(k).levels) for k, n in there.items() if game_tables.kind(k).mage)
     own = [mage_strength.worth(m, c) for c in (m.casters or {}).values()]
     v = m.view
-    holder = v.holders.get(land) if land not in v.mine else m.f.facts(land)["fort_holder"]
+    whose = holder(m, land)
     earned = lambda nation: sum(row.income or 0 for row in v.scores.get(nation, ()))       # noqa: E731
-    if own and earned(holder) and earned(m.f.nation):
-        return sum(own) * earned(holder) / earned(m.f.nation) / max(1, v.scores[holder][-1].forts)
+    if own and earned(whose) and earned(m.f.nation):
+        return sum(own) * earned(whose) / earned(m.f.nation) / max(1, v.scores[whose][-1].forts)
     return MAGES_A_MONTH * m.f.turn * (sum(own) / len(own) if own else TYPICAL)
+
+
+def god(m: Month, land: int) -> float:
+    """The gold in soldiers that a rival's god is as good as whom we saw in there, the same as in the open (`fight_outcome.GOD`)."""
+    if m.view.gods.get(holder(m, land)) not in m.memory.get("leaders inside", {}).get(str(land), ()):
+        return 0.0
+    alone = sum((seen(m, land) or {}).values()) == 1
+    return (fight_outcome.GOD_ALONE if alone else fight_outcome.GOD) * unit_strength.PER_HEALTH / unit_strength.WORTH_OF_GOLD
+
+
+def holder(m: Month, land: int) -> int | None:
+    """Whose fort it is: a land that we besiege counts as ours."""
+    return m.view.holders.get(land) if land not in m.view.mine else m.f.facts(land)["fort_holder"]
 
 
 def looked(m: Month, land: int) -> bool:

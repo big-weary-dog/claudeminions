@@ -9,7 +9,7 @@ The numbers and where they come from: docs/bot/findings.md, "Storming a fort".
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from ..dominions import fort_types, game_tables
 from . import unit_roles
@@ -22,7 +22,7 @@ THEIRS = {"line": 1.15, "shoot": 2.1, "fly": 1.5, "ride": 1.1, "trample": 0.8}  
 OUR_ARMIES = 0.5                                    # an army as we have it in a war, of 2 to 28 types, is worth this share of what its types promise
 MAGES_INSIDE = 2.0                                  # and the defenders' mages so many times what they are worth in the open
 MINDLESS = 50                                       # their morale
-AGAIN, STEEP_AGAIN = -0.65, 1.27                    # after a lost storm: the logit of the next one as strong, and how it rises (232 storms in 150 games)
+UNKNOWN = 1.3                                       # how far what a fort really holds lies from what we think: the spread of its logarithm (232 storms after a lost one)
 STEEP = 2.7                                         # by how much the odds of a storm rise with the logarithm of what we bring
 
 
@@ -66,12 +66,17 @@ def attack(ours: Mapping[int, int], mages: float = 0.0) -> float:
     return OUR_ARMIES * gold(ours, OURS) + mages
 
 
-def odds(attack: float, defence: float, in_vain: float | None = None) -> float:
-    """How likely so much attack takes a breached fort. *in_vain* is the strongest attack that failed there: that says more than what we think of the defence."""
+def odds(attack: float, defence: float, in_vain: Sequence[float] = ()) -> float:
+    """How likely so much attack takes a breached fort. *in_vain* are the attacks that failed there: each makes it likelier that whoever is inside is
+    stronger than we think, the more so the stronger it was. So the same army is worth less there with every storm that it loses."""
     if attack <= 0:
         return 0.0
-    chance = 1 / (1 + (defence / attack) ** STEEP)
-    return chance if not in_vain else min(chance, 1 / (1 + math.exp(-AGAIN) * (in_vain / attack) ** STEEP_AGAIN))
+    wins = lambda gold, holds: 1 / (1 + (holds / gold) ** STEEP)       # noqa: E731
+    if not in_vain:
+        return wins(attack, defence)
+    likely = {holds: math.exp(-z * z / 2) * math.prod(1 - wins(gold, holds) for gold in in_vain)
+              for z in (i / 4 for i in range(-16, 17)) for holds in [defence * math.exp(UNKNOWN * z)]}
+    return min(wins(attack, defence), sum(p * wins(attack, holds) for holds, p in likely.items()) / sum(likely.values()))
 
 
 def gold_to_storm(fort: int, ours: Mapping[int, int], inside: Mapping[int, int] = {}, chance: float = 0.8, mages_inside: float = 0.0) -> float:

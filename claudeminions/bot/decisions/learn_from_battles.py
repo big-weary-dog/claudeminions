@@ -34,14 +34,16 @@ def learn(memory: dict, temper: Temper, me: int, battles: list) -> None:
         elif foe > 4 and (row := brought.get(str(b.province))):
             alone = sum(u.owner == foe for u in b.units) == 1
             remember_defeat(memory.setdefault("beat us", {}), str(b.province), row | {"alone": alone, "gold": row["gold"] * (ALONE if alone else 1)})
-        inside = memory.setdefault("inside", {})
+        inside, leaders = memory.setdefault("inside", {}), memory.setdefault("leaders inside", {})
         if b.attacker == me and (turn := storming.get(str(b.province))):       # only a storm shows who is inside
             memory.setdefault("looked inside", {})[str(b.province)] = turn
             if b.winner == me or b.certain:
                 inside.pop(str(b.province), None)
+                leaders.pop(str(b.province), None)
             if b.winner != me and b.certain:
                 gone = {n for r in b.rounds for _, n, *_ in r.deaths}
                 inside[str(b.province)] = dict(Counter(str(u.kind) for u in b.units if u.owner == foe and u.number not in gone))
+                leaders[str(b.province)] = [c.name for c in b.leaders if c.unit.owner == foe and c.unit.number not in gone]
         if foe > 4 and not (b.attacker == me and sum(u.owner == me for u in b.units) == 1):       # one who only looked into a fort lost no battle
             fought.append([foe, b.winner == me])
 
@@ -74,8 +76,8 @@ def remember_defeat(beat_us: dict, land: str, brought: dict) -> None:
 
 
 def remember_storm(in_vain: dict, land: str, brought: dict | None) -> None:
-    """The strongest army that failed to storm this fort, until one of ours takes it: whoever is inside stays there."""
+    """Every army that failed to storm this fort, until one of ours takes it: whoever is inside stays there."""
     if brought is None:
         in_vain.pop(land, None)
     else:
-        in_vain[land] = max(in_vain.get(land, 0), brought["gold"])
+        in_vain.setdefault(land, []).append(brought["gold"])

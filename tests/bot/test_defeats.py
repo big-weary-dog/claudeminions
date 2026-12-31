@@ -71,11 +71,21 @@ def test_a_fort_that_we_stormed_in_vain_is_stronger_than_we_thought():
     memory = {}
     storm(memory, 30, 4000, RIVAL)
     storm(memory, 31, 500, RIVAL)
-    assert memory["stormed in vain"] == {"3": 4000} and not memory.get("beat us")
-    assert fort_sieges.odds(4000, 2000) > 0.8 and fort_sieges.odds(4000, 2000, 4000) == pytest.approx(0.34, abs=0.01)
-    assert fort_sieges.odds(12000, 2000, 4000) > 0.6
+    assert memory["stormed in vain"] == {"3": [4000, 500]} and not memory.get("beat us")
     storm(memory, 32, 9000, US)
     assert memory["stormed in vain"] == {}
+
+
+def test_after_a_lost_storm_the_next_goes_as_in_long_games():
+    """232 storms after a lost one (findings.md, "Storming a fort"); where the first was won in 70% of all cases."""
+    first = 2.1 * 2000
+    for more, won in ((0.35, 0.07), (1, 0.36), (1.55, 0.48), (2.8, 0.58)):
+        assert fort_sieges.odds(more * first, 2000, [first]) == pytest.approx(won, abs=0.11)
+
+
+def test_the_same_army_is_worth_less_with_every_storm_that_it_loses():
+    chances = [fort_sieges.odds(4000, 2000, [4000] * lost) for lost in range(8)]
+    assert chances == sorted(chances, reverse=True) and chances[0] > 0.8 and chances[4] < 0.2 and chances[7] < chances[4]
 
 
 @pytest.mark.parametrize("text, more", [

@@ -81,7 +81,19 @@ def test_mages_inside_are_expected_until_somebody_has_looked(month, monkeypatch)
 
 def test_a_look_into_a_fort_is_remembered_and_no_lost_battle():
     units = [SimpleNamespace(kind=MAGE, owner=9, number=1), SimpleNamespace(kind=CAPTAIN, owner=5, number=2)]
-    battle = SimpleNamespace(province=1, sides=(5, 9), attacker=5, defender=9, winner=9, certain=True, units=units, rounds=[])
+    battle = SimpleNamespace(province=1, sides=(5, 9), attacker=5, defender=9, winner=9, certain=True, units=units, rounds=[],
+                             leaders=[SimpleNamespace(name="Zuher", unit=units[0]), SimpleNamespace(name="Waido", unit=units[1])])
     memory = {"storming": {"1": 7}}
     learn_from_battles.learn(memory, STEWARD, 5, [battle])
-    assert memory["inside"] == {"1": {str(MAGE): 1}} and memory["fought"] == []
+    assert memory["inside"] == {"1": {str(MAGE): 1}} and memory["fought"] == [] and memory["leaders inside"] == {"1": ["Zuher"]}
+
+
+def test_a_god_inside_counts_as_in_the_open(month):
+    m, _ = month(40)
+    m.view.gods = {9: "Zuher"}
+    m.memory |= {"inside": {"3": {str(MAGE): 1}}, "leaders inside": {"3": ["Zuher"]}}
+    alone = fort_probes.god(m, 3)
+    m.memory["inside"] = {"3": {str(MAGE): 1, str(HEAVY): 9}}
+    assert alone == 4 * fort_probes.god(m, 3) > 1000
+    m.memory["leaders inside"] = {"3": ["Thoas"]}
+    assert fort_probes.god(m, 3) == 0
