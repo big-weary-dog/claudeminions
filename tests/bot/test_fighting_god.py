@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, choose_attacks, god_life, idle_commanders, land_worth, magic, sieges, win_chances
+from claudeminions.bot.decisions import army_moves, campaign, choose_attacks, god_life, idle_commanders, land_worth, magic, sieges, win_chances
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
 from claudeminions.dominions import game_tables, pretender
@@ -166,6 +166,37 @@ def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):
     view.orders.army = lambda c: [SimpleNamespace(kind=40, rider=0)] * 2         # or somebody gave him some
     army_moves.arrange(m, god)
     assert said() == behind
+
+
+def test_the_war_plan_stakes_his_life_against_a_nation_too(realm, monkeypatch):
+    view, god, captain = realm
+    monkeypatch.setattr(god_life, "life", lambda m, god: 1000)
+    monkeypatch.setattr(unit_strength, "army", lambda view, team: 50)
+    plan = SimpleNamespace(m=SimpleNamespace(view=view), ours=[SimpleNamespace(team=[god]), SimpleNamespace(team=[captain])], mourned={}, month=lambda land, gold, aid=0: (0, 0, 0.03))
+    staked = lambda who, held: campaign.Campaign.mourning(plan, 9, who, held)       # noqa: E731
+    assert staked((1,), 0.4) == 0                                                   # he is not with them
+    assert staked((0,), 0.03) == pytest.approx(970)                                 # alone he falls whenever he loses
+    assert 0 < staked((0, 1), 0.95) < staked((0, 1), 0.4) < staked((0,), 0.03)
+
+
+@pytest.mark.parametrize("theirs, behind", [(9, True), (8, False)])
+def test_he_stays_behind_soldiers_who_come_from_another_land(realm, monkeypatch, theirs, behind):
+    """He goes to land 9. So does an army from land 2, or it goes elsewhere."""
+    view, god, captain = realm
+    captain.unit.province, told = 2, []
+    squads = [SimpleNamespace(land=c.unit.province, team=[c], mages=[]) for c in (god, captain)]
+    monkeypatch.setattr(campaign, "squads", lambda m, teams: squads)
+    monkeypatch.setattr(campaign, "mages", lambda m: [])
+    monkeypatch.setattr(campaign, "Campaign", lambda m, lot: SimpleNamespace(price=1.0, best=lambda: [9, theirs]))
+    monkeypatch.setattr(campaign, "Range", lambda m: None)
+    monkeypatch.setattr(campaign.commander_skills, "armies", lambda view, least: [[captain]])
+    monkeypatch.setattr(campaign.battle_mages, "free", lambda m: [])
+    monkeypatch.setattr(campaign.fort_probes, "back", lambda m: None)
+    monkeypatch.setattr(army_moves, "errand", lambda m: None)
+    monkeypatch.setattr(army_moves, "staffed", lambda m, team, land: team)
+    monkeypatch.setattr(army_moves, "arrange", lambda m, c, land=0, men=False: told.append((c.name, land, men)))
+    campaign.war(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set(), claimed=set(), casters=None, mark=lambda name: None, all=lambda *a, **k: None))
+    assert told == [("Leo", 9, behind), ("Tom", theirs, True)]
 
 
 def test_before_the_walls_of_a_fort_he_goes_on_with_the_siege(realm, monkeypatch):

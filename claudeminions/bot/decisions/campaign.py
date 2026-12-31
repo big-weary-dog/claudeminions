@@ -106,6 +106,7 @@ class Campaign:
         self.raised = {n: sum(unit_strength.worth(k) * many for k, many in lot.items()) / unit_strength.WORTH_OF_GOLD for n, lot in recruiting.next_month(m).items()}
         self.go, self.home = Range(m), v.home
         self.dice = random.Random(1000 * m.seed + m.f.turn)
+        self.mourned: dict[tuple, float] = {}
         self.guards, self.foes = {}, []
         rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine       # noqa: E731
         for n in v.mine:
@@ -249,6 +250,17 @@ class Campaign:
             self.known[key] = worth, (1 - lost) * gold, p
         return self.known[key]
 
+    def mourning(self, land: int, who: tuple[int, ...], held: float) -> float:
+        """What our god's life costs on average if he is one of them, in a fight against a nation that they win with the chance *held*."""
+        team = [c for i in who for c in self.ours[i].team]
+        god = next((c for c in team if fighting_god.fights(self.m.view, c)), None)
+        if not god:
+            return 0.0
+        if (key := (land, who, round(held, 2))) not in self.mourned:
+            alone = self.month(land, unit_strength.army(self.m.view, [god]) / unit_strength.WORTH_OF_GOLD)[2]
+            self.mourned[key] = god_life.staked(self.m, god, team, alone, held)
+        return self.mourned[key]
+
     def total(self, to: list[int]) -> float:
         """What these orders bring, now and next month."""
         there: dict[int, float] = {}
@@ -271,6 +283,8 @@ class Campaign:
             tribes = n not in v.mine and (v.holders.get(n) or 0) <= 4
             worth, alive, held = self.against_tribes(n, who[n], aid.get(n, 0)) if tribes else self.month(n, gold, aid.get(n, 0))
             out += worth
+            if not tribes and n in who:
+                out -= self.mourning(n, who[n], held)
             if n in circles and (n not in v.mine or n in self.threat):
                 fought = 1 if n not in v.mine else self.threat[n][0]
                 out -= fought * battle_mages.FALL * sum(self.away[i] for i, x in enumerate(to) if x == n) * self.m.dials.months / battle_mages.STUDY
@@ -378,13 +392,14 @@ def war(m: Month) -> None:
         goals.setdefault((n, s.land), []).extend(s.team)
     casters, m.casters = m.casters or {}, {}            # the plan has said who goes along
     besieging = []
+    men = {n for (n, _), team in goals.items() if any(m.f.army(c) for c in team)}          # where soldiers will be, from whichever land they come
     for (n, here), team in goals.items():
         circle, team = [c for c in team if c.number in casters], [c for c in team if c.number not in casters]
         if n == here and here not in v.mine:
             besieging.append((team, circle))
         elif n in v.mine:
             for c in team:
-                army_moves.arrange(m, c)
+                army_moves.arrange(m, c, men=n in men)
             if n != here:
                 m.all(team + circle, "move", to=n)
             else:
@@ -393,7 +408,7 @@ def war(m: Month) -> None:
                 battle_mages.prepare(m, circle, team, n)
                 m.moved |= {c.number for c in circle if n == here and any(s.land == here and not s.mages for s in lot)}
         elif team:
-            army_moves.attack(m, team, n) if any(m.f.army(c) or fighting_god.fights(v, c) for c in team) else army_moves.slip(m, team, n)
+            army_moves.attack(m, team, n, n in men) if any(m.f.army(c) or fighting_god.fights(v, c) for c in team) else army_moves.slip(m, team, n)
     for (n, here), team in goals.items():
         circle = [c for c in team if c.number in casters]
         if n not in v.mine and n != here and circle:
@@ -403,7 +418,7 @@ def war(m: Month) -> None:
     for team, circle in besieging:
         if team and not sieges.SIEGE(m, team):
             for c in team:
-                army_moves.arrange(m, c)
+                army_moves.arrange(m, c, men=team[0].unit.province in men)
             m.all(team, "defend")
     go = Range(m)
     for c in battle_mages.free(m):

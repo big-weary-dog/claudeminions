@@ -58,8 +58,11 @@ def mourning(m: Month, team: Sequence[Commander], land: int, together: float, mo
     """The gold that we lose on average because our god falls there, if he is one of the *team*, who win with the chance *together*.
     *more* are recruits who join them."""
     god = next((c for c in team if fighting_god.fights(m.view, c)), None)
-    if not god:
-        return 0.0
+    return staked(m, god, team, alone(m, god, land, bool(more) or god not in fighting_god.in_front(m.view, list(team)))[1], together, more) if god else 0.0
+
+
+def staked(m: Month, god: Commander, team: Sequence[Commander], alone_wins: float, together: float, more: Counter = Counter()) -> float:
+    """The same for a fight whose chances are known: *alone_wins* is his own, without anybody. The war plan reckons those against a nation by itself."""
     lone = god in fighting_god.in_front(m.view, list(team), more)
     health = sum(n * game_tables.kind(k).health for k, n in unit_strength.soldiers(m.view, team, more).items())
-    return life(m, god) * fighting_god.dies(alone(m, god, land, not lone)[1], None if lone else together, health)
+    return life(m, god) * fighting_god.dies(alone_wins, None if lone else together, health)

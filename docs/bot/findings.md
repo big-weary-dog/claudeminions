@@ -1149,6 +1149,7 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 - In most long games rivals' faith lay in more of our lands than ours by months 36 to 60. Man had 157 lands and 2 temples in month 100.
 - For a rival's last fort it is a second way in besides the storm. Not tried yet.
 - **A dead god stayed dead.** In 32 of 34 long wars our god fell, half of them by month 22, and none came back: the bot did not know the order "call god". He gives one sure step of dominion and two temple checks a month, a temple gives one (manual, "Increasing your dominion"). Now every priest without soldiers in a land of ours calls him, also those who were preaching or studying. In a real game 26 levels of holy magic brought him back in two months; the manual says about 50 points, one for each level. In the file a dead god and one who has yet to awaken both stand in no land, but only the dead one has no health.
+- **Why he fell so early.** In 23 of 24 staged wars he was dead within 12 months, mostly by month 3. The war plan counted him as a few soldiers and his life at nothing against a nation, though not against independents, and sent him alone at a chance of 3%. And beside an army he was still ordered to charge from the front, because only his own soldiers were asked for. Now his life is staked in every fight, defence too, and he stays behind whenever soldiers are there, from whichever land they come: he fell in 3 of 12 wars, on other dice. The first mend alone: 9 of 12.
 
 **The siege.**
 

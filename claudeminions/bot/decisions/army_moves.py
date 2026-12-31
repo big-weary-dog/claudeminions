@@ -40,10 +40,11 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     return team + able
 
 
-def attack(m: Month, team: list[Commander], land: int) -> None:
+def attack(m: Month, team: list[Commander], land: int, men: bool = False) -> None:
+    """*men*: whether soldiers of others get there from elsewhere."""
     m.claimed.add(land)
     for c in team:
-        arrange(m, c, land, any(m.f.army(x) for x in team))
+        arrange(m, c, land, men or any(m.f.army(x) for x in team))
     m.all(staffed(m, team, land), "move", to=land)
 
 
@@ -153,7 +154,7 @@ def watch(m: Month) -> None:
             if len(stay) == len(here) and have > 2 * threat and fit(m, here, m.nerve):
                 stay = []                                       # one strong army: it takes the place next door and is back in time
             for c in stay:                                      # no more than it takes: the others have land to win
-                arrange(m, c)
+                arrange(m, c, men=any(m.f.army(x) for x in stay))
                 m.moved.add(c.number)
             teams.remove(here)
         if have < 0.8 * threat and teams:
@@ -179,7 +180,7 @@ def errand(m: Month) -> None:
         near.sort(key=lambda c: -unit_strength.army(v, [c]))
         party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
         for c in party:
-            arrange(m, c, aim)
+            arrange(m, c, aim, any(m.f.army(x) for x in party))
         m.claimed.add(aim)
         m.all(party, "move", to=aim)
     elif aim not in (go := Range(m)).near(teams[0]) and (step := go.seek(teams[0], lambda p: aim in go.near(teams[0], p))):
