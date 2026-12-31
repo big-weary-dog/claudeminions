@@ -170,6 +170,7 @@ def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):
 
 def test_the_war_plan_stakes_his_life_against_a_nation_too(realm, monkeypatch):
     view, god, captain = realm
+    view.holders = {9: 60}
     monkeypatch.setattr(god_life, "life", lambda m, god: 1000)
     monkeypatch.setattr(unit_strength, "army", lambda view, team: 50)
     plan = SimpleNamespace(m=SimpleNamespace(view=view), ours=[SimpleNamespace(team=[god]), SimpleNamespace(team=[captain])], mourned={}, gods=0, mine=set(), month=lambda land, gold, aid=0: (0, 0, 0.03))
