@@ -359,7 +359,7 @@ class Campaign:
 
     def reply(self) -> tuple[dict[int, float], dict[int, float], dict[int, float]]:
         """One month of theirs: who comes to each land of ours, who then stands in each of theirs, and how far off our scouts were."""
-        comes, stands, mine = {}, {}, self.m.view.mine
+        comes, stands, mine, lifted = {}, {}, self.m.view.mine, set()
         off = {n: math.exp(self.dice.gauss(0, MISJUDGED)) for n in self.guards if n not in mine}
         for e in [*self.foes, *self.hide()]:
             pulls = self.pulls(e)
@@ -369,7 +369,9 @@ class Campaign:
                 to = self.dice.choice(theirs)
             where = comes if to in mine else stands
             where[to] = where.get(to, 0) + e.gold * off.get(e.land, 1)
-        return comes, stands, off
+            if e.land in self.shut_in and to != e.land:
+                lifted.add(e.land)
+        return comes, {n: gold for n, gold in stands.items() if n not in lifted}, off            # a siege is over when the besieger goes, whoever walks by
 
     def month(self, land: int, gold: float, aid: float = 0) -> tuple[float, float, float]:
         """(worth of what happens in this land with so much of ours there, how much of ours is left, how likely it is ours), over all replies."""
@@ -383,6 +385,9 @@ class Campaign:
             elif gold:
                 foe, us = comes.get(land, 0) if land in self.sieges else stands.get(land, 0) + guard * off[land], gold + aid
             else:
+                continue
+            if land in self.shut_in and not foe:        # he went by himself, and whoever stayed behind the walls has the land back as well
+                alive, held = alive + gold, held + 1
                 continue
             p = win(us, foe, 0.0 if mine or land in self.sieges else ATTACKS) if foe else 1.0
             share = left(us, foe, p) if foe else 1.0

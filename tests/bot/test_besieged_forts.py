@@ -41,3 +41,13 @@ def test_a_siege_of_ours_costs_the_fort_only_if_nobody_can_come_in_time(plan):
     assert plan.fort_lost(7, 400) < 50                          # three months, and we are far stronger
     plan.all_of_us = 100
     assert plan.fort_lost(7, 400) > 1600
+
+
+def test_a_besieger_who_goes_by_himself_is_no_gain_of_marching_out(plan):
+    del plan.month
+    plan.known, plan.mine, plan.guards, plan.price, plan.bounty = {}, set(), {7: 0}, 1.0, 1.0
+    plan.prize = lambda land, gold: 2000
+    plan.replies = [({}, {}, {7: 1.0}), ({}, {7: 5000.0}, {7: 1.0})]            # in one of two months he goes, in the other he stays, far stronger
+    assert plan.month(7, 100)[0] < 0
+    plan.known, plan.replies = {}, [({}, {7: 50.0}, {7: 1.0})]
+    assert plan.month(7, 100)[0] > 1000
