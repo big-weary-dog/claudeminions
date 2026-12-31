@@ -1143,10 +1143,16 @@ About 5,000 storms staged in the real game (`battles/staged_storms.py`), conditi
 - Gold lost where the rule says 70 to 90%: 18% when won, 57% when lost. Below 20%: 60% when lost.
 - The province defence fights outside, before the siege, and has no part in the storm.
 
+**A god nobody believes in is out of the game**, however many lands and forts are left (manual, "Dominion victory"), and the bot did nothing about it: it built temples only to unlock mages, and no priest preached against another god.
+
+- In 8 of our 14 kept defeats against the computer we still had 7 to 30 lands and at least one fort in the last month, while our faith was left in 1 to 3 lands with a summed strength of 1 to 4. Abysia went out with 30 lands, 5 forts and the capital. Six of the 8 are Marignon from one start (two of them the same game move for move), so these are three starts, not eight. That dominion ended them is concluded from the rule; the game's own words were not kept.
+- In most long games rivals' faith lay in more of our lands than ours by months 36 to 60. Man had 157 lands and 2 temples in month 100.
+- For a rival's last fort it is a second way in besides the storm. Not tried yet.
+
 **The siege.**
 
 - Walls 200, 500, 1,000, 1,500. A month takes off strength² / 100 for each man outside, less half of that for each man inside, less 27, 53, 79, 105 for the fort's own men. A hundred men of strength 11 breach a palisade in 3 months and a castle in 24, and 20 of them never breach a fortress. It fits 14 staged sieges to within 3 points a month. That fliers count twice is from the manual; engines, spells and commanders are not counted.
-- Our own turn file has the exact walls of a fort we besiege (40 of 40 months), 0 in the month of the message "has been breached" (4 of 4). The game shows a besieger only whether it is breached.
+- Our own turn file has the exact walls of a fort we besiege (40 of 40 months), 0 in the month of the message "has been breached" (4 of 4). The game tells a besieger in words whether the walls are lightly, severely or critically damaged or breached, never the number.
 - **The game hosts a storm on standing walls, but its window does not offer that order** (read from the program: no "Storm Castle" while the walls are above 0). The bot used to do it every month; now it besieges until the breach. An army goes free that is too weak even for the fort's own men, or of which the game says that the fort "is unharmed, we need more men to breach it": that came every month at 5 staged forts whose walls lost nothing, and never at 3 that lost some.
 - **Storming only by the odds** (`siege`, usual) saves armies. Seven games against the computer, months 60 to 100: 35 of 49 storms won instead of 31 of 89, and 2,971 men worth 35,400 gold lost in failed storms instead of 6,993 worth 84,800.
 - Waiting does not make the storm easier. The same 80 storms after 2 more months: +1 ± 8 points; after 5: -4 ± 9. Walls up instead of down: 0 ± 8. Tried in rich land, where the besieged hunger late.
@@ -1258,7 +1264,7 @@ Five games against five normal computer players, maps without water, played twic
 
 **Who casts them without a lucky pick** (middle era): Howl (Conjuration 5) Pangaea, Asphodel, Man; Flaming Arrows (Enchantment 5) and Falling Fires (Evocation 5) Phlegra, Marignon, Abysia, Na'Ba; Horde of Skeletons (Enchantment 5) eight nations; Curse of Stones (Alteration 4), Marble Warriors (Alteration 7) and Summon Earth Elemental (Conjuration 5) Agartha, and eight more have a mage one level short; Fog Warriors (Alteration 7) nobody, Caelum and Phaeacia one level short.
 
-**Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale, for the province is theirs. With captains who give the attackers that point, each side won 10 of 20.
+**Why defenders win between equals.** Of 79 battles between equal armies without mages the defenders won 68, whichever of the two nations it was (16 and 15 of 20 when they changed places). Both lose the same until the eighth round, but the attackers run first: all squads of the defenders have one point more morale. The point was measured, its cause was not: the manual gives +1 in friendly dominion and +1 in a unit's home province, where it was recruited, and nothing for holding or defending a land. With captains who give the attackers that point, each side won 10 of 20.
 
 ## Mages of our own with an army
 

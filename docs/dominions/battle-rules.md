@@ -206,7 +206,7 @@ it was right for 100 of our 108 squads (99 before Moose Riders were put right), 
 | Undisciplined troops take no orders and no formation, unless the leader has `undisleader` | not a matter of M | manual |
 | `bodyguard` | its value while told to guard the commander, otherwise nothing | measured |
 | Undead beside the living, demons beside others | -1 | measured. `tolerateund` prevents it: manual |
-| The province of their own nation, garrisons of independents too | +1 | measured |
+| Defenders placed in their own nation's land, garrisons of independents too. The manual gives this point for the unit's home province, where it was recruited, not for holding the land | +1 | measured; whether soldiers who marched in get it was not tried |
 | Friendly dominion, a foe's dominion | +1, -1 | measured |
 | `berserk` | a squad in rage rises by several points: Maenads (15) to 20 and more | measured, not in the function |
 | Fear | not in the function: about -1 near mummies or beasts with fear 5. More with stronger fear, and it wears off by 1 in about 2 rounds | first part measured in few fights, the rest manual |

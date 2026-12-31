@@ -496,7 +496,7 @@ class OrderFile(Actions):
 
     def walls(self, province: int) -> int:
         """What is left of the walls of the fort there, 0 once it is breached and can be stormed. The file is exact also for a rival's fort that we
-        besiege, but the game shows a besieger only whether it is breached: more than that is not ours to know."""
+        besiege, but the game tells a besieger only in words how badly they are damaged, and when they are breached: the number is not ours to know."""
         if province not in self._land:
             raise OrderError(f"Province {province} is not yours.")
         start, stop = self._land[province]
