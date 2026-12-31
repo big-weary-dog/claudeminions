@@ -13,6 +13,7 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
 | `merge` | which small armies go over to the captain beside them | **`weighed`**: plans the whole month again for each merger. `none` |
 | `split` | whether flyers leave behind the soldiers who walk | **`weighed`**, in the same way. `none` |
+| `war` | the orders of all armies | **`plays`**: attack by attack, by `plan`, `merge`, `split`, `siege` and `onward`. `campaign`: one plan for all squads and mages together, weighed against what the rivals may do in the same month |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
 | `fort_probes` | whether somebody looks into a rival's fort before the storm | **`one captain`**: the one whom the army misses least goes in alone and [runs at once](findings.md#one-captain-looks-into-a-fort). `nobody` |
 | `siege` | what an army before a rival's fort does | **`by odds`**: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one. `at once`: storms when the walls are breached |

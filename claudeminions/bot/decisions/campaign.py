@@ -12,7 +12,7 @@ Strengths are gold of soldiers (`unit_strength.worth` over `WORTH_OF_GOLD`), so 
 are squads of their own: behind soldiers each is as good as some more of them (`mage_strength.worth`), and what he costs are the months without his books.
 
 An army of theirs that nobody sees is not gone. The game's graphs show how many soldiers each nation has, so those whom we do not see stand in lands that
-we do not see (`Campaign.unseen`), somewhere else in each reply.
+we do not see (`Campaign.out_of_sight`), somewhere else in each reply.
 """
 from __future__ import annotations
 

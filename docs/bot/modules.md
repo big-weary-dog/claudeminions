@@ -83,6 +83,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/win_chances.py` | Which forecast to go by |
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
+| `decisions/campaign.py` | Where does every army go, planned for all at once against what the rivals may do in the same month? |
 | `decisions/water_breathing.py` | Which mage gets a ring to lead soldiers under water, and who forges it |
 | `decisions/fort_probes.py` | Who holds a rival's fort, what are the mages inside worth, and who goes in to look? |
 | `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
