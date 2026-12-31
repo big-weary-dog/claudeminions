@@ -40,6 +40,7 @@ STEPS = 4                       # portions of `sieges.PULLS` in which the sapper
 REPLIES = 40                    # enemy months that we play against
 LATER = 0.5                     # how much of a land that somebody may take from us next month counts as lost
 SQUADS = 4                      # into how many parts an army in one land may go
+NEAREST = 3                     # forts that somebody on the way may be meant for
 CIRCLES = 3                     # the same for the mages in one land
 GUARD = 6                       # gold of soldiers for each point of province defence
 LOCAL = 160                     # gold of soldiers met, in the middle, in a rival's land where scouts saw 6 to 12 men: its province defence, which does not march
@@ -173,6 +174,7 @@ class Campaign:
             self.left[n], self.mended[n] = self.standing_walls(n)
         self.replies = [self.reply() for _ in range(REPLIES)]
         self.known: dict = {}
+        self.fallen: dict = {}
         self.reach: dict[tuple[int, int], list[int]] = {}
         self.first = max(ours, key=lambda s: s.gold)
         self.away = [self.lost_study(s) for s in ours]
@@ -286,20 +288,42 @@ class Campaign:
             kept[str(n)] = turn, left, mended
         return left, mended
 
-    def fall(self, n: int, to: list[int], sappers: tuple[int, float] | None = None) -> tuple[float, float]:
-        """What this fort is worth to us if those come to it whom these orders bring nearer: (if they storm it now, if they storm it in the best later
+    def besiegers(self, to: list[int]) -> dict[int, tuple[tuple[int, int], ...]]:
+        """Who is there for which fort if everybody goes where these orders say: {fort: ((months until he is there, squad), ..)}. Whoever stands before
+        a fort is there for that one. Those on the way come for the one, of the nearest that they get nearer to, where they add most, the strongest first."""
+        out: dict[int, tuple] = {n: () for n in self.storms}
+        coming: dict[int, list[int]] = {}
+        for i, x in enumerate(to):
+            if x in out:
+                out[x] += ((0 if x == self.ours[i].land else 1, i),)
+            elif x != self.ours[i].land:
+                coming.setdefault(x, []).append(i)
+        for x, some in sorted(coming.items(), key=lambda way: (-sum(self.ours[i].gold for i in way[1]), way[0])):
+            offers = []
+            for n in out:
+                months = 1 + self.ways_to[n][some[0]].get(x, (99,))[0]
+                nearer = [i for i in some if months <= self.ways_to[n][i].get(self.ours[i].land, (99,))[0]]
+                if nearer and months <= self.m.dials.months:
+                    offers.append((months, n, out[n] + tuple((months, i) for i in nearer)))
+            offers = [(max(self.fall(n, some)) - max(self.fall(n, out[n])), -months, n, some) for months, n, some in sorted(offers)[:NEAREST]]
+            if offers:
+                *_, n, some = max(offers)
+                out[n] = some
+        return out
+
+    def fall(self, n: int, months: tuple[tuple[int, int], ...], sappers: tuple[int, float] | None = None) -> tuple[float, float]:
+        """What this fort is worth to us if these squads come to it, each in so many *months*: (if they storm it now, if they storm it in the best later
         month). Whoever stays away counts for nothing: if he counted as coming next month, every month would say that waiting is as good as going.
         Soldiers pull at the walls from the month in which they arrive, the others and the mages are there for the storm. A month is
-        counted in parts, so that whoever pulls at all brings the storm nearer. *sappers* are more to be raised: (land, what they pull)."""
+        counted in parts, so that whoever pulls at all brings the storm nearer. *sappers* are more to be raised: (months until they are there, what they pull)."""
+        key = n, tuple(sorted(months)), sappers
+        if key not in self.fallen:
+            self.fallen[key] = self._fall(n, [(away, self.ours[i]) for away, i in months], sappers)
+        return self.fallen[key]
+
+    def _fall(self, n: int, months: list[tuple[int, Squad]], sappers: tuple[int, float] | None) -> tuple[float, float]:
         holds, down = self.storms[n]
-        left, whole, now, later, months, due = self.left[n], self.value[n] + self.walls[n], 0.0, 0.0, [], 0.0
-        for i, x in enumerate(to):
-            here, ways = self.ours[i].land, self.ways_to[n][i]
-            away = 0 if x == n == here else 1 if x == n else 1 + ways.get(x, (99,))[0]
-            nearer = x == n or ways.get(x, (99,))[0] < ways.get(here, (99,))[0]
-            if nearer and away <= self.m.dials.months:
-                months.append((away, self.ours[i]))
-        walk = lambda x: 1 + self.ways_to[n][0].get(x, (99,))[0]                    # noqa: E731
+        left, whole, now, later, due = self.left[n], self.value[n] + self.walls[n], 0.0, 0.0, 0.0
         for t in range(LONGEST + 1):
             gold, storming = (sum(getattr(s, what) for away, s in months if away <= t)
                               for what in ("gold", "storming"))
@@ -319,7 +343,7 @@ class Campaign:
                 if t >= self.m.dials.months:
                     break
             pull = sum(s.pull for away, s in months if away <= t + 1) * any(s.gold for away, s in months if away <= t + 1)
-            if sappers and walk(sappers[0]) + 1 <= t + 1:
+            if sappers and sappers[0] <= t:
                 pull += sappers[1]
             taken = self.breach(n, pull)
             if 0 < left <= taken:
@@ -328,20 +352,19 @@ class Campaign:
         return now, later
 
     def worth_of_sappers(self, to: list[int]) -> dict[int, list[float]]:
-        """For each land that can raise soldiers what one point of pulling at the walls is worth, of the first, second.. `sieges.PULLS` that are bought there."""
-        if not self.storms:
-            return {}
-        n = max(self.storms, key=lambda n: max(self.fall(n, to)))
-        out = {}
-        for x in self.mine:
-            if self.ways_to[n][0].get(x, (99,))[0] <= self.m.dials.months:
-                worths = [max(self.fall(n, to, (x, i * sieges.PULLS))) for i in range(STEPS + 1)]
-                if worths[-1] > worths[0]:
-                    out[x] = [max(0.0, more - less) / sieges.PULLS for less, more in zip(worths, worths[1:])]
+        """For each land that can raise soldiers what one point of pulling at the walls is worth, of the first, second.. `sieges.PULLS` that are bought there,
+        for the fort where they do most."""
+        out: dict[int, list[float]] = {}
+        for n, some in self.besiegers(to).items():
+            for x in self.mine:
+                if (months := 1 + self.ways_to[n][0].get(x, (99,))[0]) <= self.m.dials.months + 1:
+                    worths = [max(self.fall(n, some, (months, i * sieges.PULLS))) for i in range(STEPS + 1)]
+                    if worths[-1] - worths[0] > sum(out.get(x, ())) * sieges.PULLS:
+                        out[x] = [max(0.0, more - less) / sieges.PULLS for less, more in zip(worths, worths[1:])]
         return out
 
     def storms_now(self, n: int, to: list[int]) -> bool:
-        now, later = self.fall(n, to)
+        now, later = self.fall(n, self.besiegers(to)[n])
         return now > later
 
     def breach(self, n: int, pull: float) -> float:
@@ -509,7 +532,7 @@ class Campaign:
             for x in {n, *v.near(n)} if stand[n] else ():
                 help_[x] = help_.get(x, 0) + stand[n]
         risks = sum(often * self.prize(n, gold) * (1 - win((stand.get(n, 0) + help_.get(n, 0)) / 2 + self.guards[n], gold)) for n, (often, gold) in self.threat.items() if n in self.mine)
-        out += max((max(self.fall(n, to)) for n in self.storms), default=0.0)        # one at a time: everybody can go to only one
+        out += sum(max(self.fall(n, some)) for n, some in self.besiegers(to).items() if some)
         return out - LATER * risks + self.m.dials.patience * self.next_month(to, there, stand, aid)
 
     def next_month(self, to: list[int], there: dict[int, float], stand: dict[int, float], aid: dict[int, float]) -> float:

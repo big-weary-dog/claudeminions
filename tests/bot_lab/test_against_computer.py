@@ -25,3 +25,9 @@ def test_the_log_calls_a_caster_by_name_and_kind():
     b = SimpleNamespace(province=7, attacker=57, defender=60, winner=57, full_health={"attacker": 10, "defender": 5},
                         rounds=[SimpleNamespace(spells=[("Fodla the Man-made Mage", "Howl"), ("Radan the Wolf Tribe Shaman", "Barkskin")])])
     assert against_computer._fight(b, 57, {"Fodla"})["cast"] == {"Howl": 1}
+
+
+def test_a_rival_shut_in_his_last_fort_still_lives():
+    assert not against_computer._beaten({"rivals": {"50": 0, "51": 0}, "their_forts": {"50": 1, "51": 0}})
+    assert not against_computer._beaten({"rivals": {"50": 2}, "their_forts": {"50": 0}})
+    assert against_computer._beaten({"rivals": {"50": 0, "51": 0}, "their_forts": {"50": 0}})

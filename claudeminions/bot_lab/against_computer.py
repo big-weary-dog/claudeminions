@@ -50,7 +50,7 @@ def play(world: Path, nation: int, seed: int, settings: dict, level: str = "norm
             if pack:
                 pack.writestr(f"{month}.trn", match.turn_file(nation).read_bytes())
             rows.append(_row(view, rivals))
-            if month > 2 and not any(rows[-1]["rivals"].values()):
+            if month > 2 and _beaten(rows[-1]):
                 result = "won"
                 break
             start = time.time()
@@ -61,7 +61,7 @@ def play(world: Path, nation: int, seed: int, settings: dict, level: str = "norm
             bot.learn(nation, done.battles)
             rows[-1] |= {"hosted": done.seconds, "fights": [_fight(b, nation, {c.name for c in view.orders.commanders}) for b in done.battles]}
             if done.ended:
-                result = "won" if not any(rows[-1]["rivals"].values()) else f"month {month}: {done.ended}"
+                result = "won" if _beaten(rows[-1]) else f"month {month}: {done.ended}"
                 break
         if pack:
             pack.close()
@@ -72,11 +72,17 @@ def play(world: Path, nation: int, seed: int, settings: dict, level: str = "norm
             "rows": rows, "seconds": round(time.time() - began)}
 
 
+def _beaten(row: dict) -> bool:
+    """Whether no rival has a land or a fort left: one who is shut in his last fort holds no land, and lives."""
+    return not any(row["rivals"].values()) and not any(row["their_forts"].values())
+
+
 def _row(view, rivals: list[int]) -> dict:
     """How we stand, and how many lands everybody had last month."""
     f = view.orders
     last = {n: rows[-1] for n, rows in view.scores.items() if rows}
     return {"month": f.turn, "lands": len(view.mine), "rivals": {str(n): last[n].provinces if n in last and len(view.scores[n]) == len(view.scores.get(f.nation, ())) else 0 for n in rivals},
+            "their_forts": {str(n): last[n].forts for n in rivals if n in last},
             "armies": {str(n): s.army for n, s in last.items()}, "incomes": {str(n): s.income for n, s in last.items()}, "studied": {str(n): s.research for n, s in last.items()},
             "gold": f.gold, "gems": sum(f.gems.values()), "soldiers": sum(len(f.army(c)) for c in f.commanders),
             "mages": sum(game_tables.kind(c.unit.kind).mage for c in f.commanders), "forts": sum(bool(view.reports[n].fort) for n in view.mine),
