@@ -83,10 +83,13 @@ class Range:
 
     def walk(self, goal: int, who: travel.Pace) -> Paths:
         """Month by month backwards from *goal*."""
-        into: dict[int, list[int]] = {}
-        for p in sorted(self.view.mine):
-            for n in self.reach(p, who):
-                into.setdefault(n, []).append(p)
+        if ("into", who) not in self.m.reaches:
+            into: dict[int, list[int]] = {}
+            for p in sorted(self.view.mine):
+                for n in self.reach(p, who):
+                    into.setdefault(n, []).append(p)
+            self.m.reaches["into", who] = into
+        into = self.m.reaches["into", who]
         out, queue = {goal: (0, goal)}, deque([goal])
         while queue:
             p = queue.popleft()

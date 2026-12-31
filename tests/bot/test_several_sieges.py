@@ -1,4 +1,4 @@
-"""Several forts are besieged at once, each squad before one of them."""
+"""Everybody is there for one land or fort, however far away it is."""
 from types import SimpleNamespace
 
 import pytest
@@ -8,23 +8,44 @@ from claudeminions.bot.decisions.campaign import Campaign
 
 @pytest.fixture
 def plan():
-    """Forts 1 and 9 at the ends of a row of lands, and squads of ours in land 5. A fort falls to two squads, and more of them add little."""
+    """Lands 1 to 9 in a row, forts of theirs in 1 and 9, ours between them, and four squads in land 5. A fort falls to two squads, more add little."""
     made = Campaign.__new__(Campaign)
-    made.ours = [SimpleNamespace(land=5, gold=100 + i) for i in range(4)]
-    made.storms = {1: (0, False), 9: (0, False)}
-    made.ways_to = {n: [{x: (abs(x - n), 0) for x in range(1, 10)}] * 4 for n in made.storms}
-    made.m = SimpleNamespace(dials=SimpleNamespace(months=8))
-    made.fall = lambda n, some: (0.0, 1000.0 + len(some) if len(some) > 1 else 0.0)
+    made.ours = [SimpleNamespace(land=5, gold=100 + i, team=()) for i in range(4)]
+    made.mine, made.shut_in, made.storms = set(range(2, 9)), set(), {1: (0, False), 9: (0, False)}
+    made.guards = made.value = {n: 1000.0 for n in range(1, 10)}
+    made.marches, made.aims = {}, {}
+    made.go = SimpleNamespace(paths=lambda goal, team: {x: (abs(x - goal), 0) for x in {*made.mine, goal}}, near=lambda team, x: [x - 1, x + 1])
+    made.m = SimpleNamespace(dials=SimpleNamespace(patience=0.85))
+    made.fall = lambda n, some: (0.0, (1000.0 + len(some)) * 0.85 ** max(away for away, _ in some) if len(some) > 1 else 0.0)
+    made.hope = lambda n, gold: 500.0 if gold > 150 else 0.0
     return made
 
 
-def test_whoever_stands_before_a_fort_counts_for_it_and_those_on_the_way_for_the_fort_they_get_nearer_to(plan):
-    assert plan.besiegers([1, 1, 9, 5]) == {1: ((1, 0), (1, 1)), 9: ((1, 2),)}
-    assert plan.besiegers([4, 4, 6, 6]) == {1: ((4, 0), (4, 1)), 9: ((4, 2), (4, 3))}
-    assert plan.besiegers([5, 5, 5, 5]) == {1: (), 9: ()}
+def test_forts_far_away_are_shared_out(plan):
+    plan.share_out([5, 5, 5, 5])
+    assert sorted(plan.aims.values()) == [1, 1, 9, 9]
 
 
-def test_those_on_the_way_go_where_they_add_most(plan):
-    plan.ours[0].land = plan.ours[1].land = 1               # these two are enough for fort 1
-    plan.ways_to[9] = [{x: (abs(x - 1) + 1, 0) for x in range(1, 10)}] * 4         # the other fort now lies on the same way
-    assert plan.besiegers([1, 1, 4, 4]) == {1: ((0, 0), (0, 1)), 9: ((5, 2), (5, 3))}
+def test_whoever_stands_before_a_fort_counts_for_it_and_the_others_for_the_one_they_are_meant_for(plan):
+    plan.aims = {0: 1, 1: 1, 2: 1, 3: 9}
+    assert plan.besiegers([1, 4, 9, 5]) == {1: ((1, 0), (4, 1)), 9: ((1, 2), (5, 3))}
+
+
+def test_each_step_towards_a_land_far_away_is_worth_something(plan):
+    plan.storms = {}
+    plan.share_out([5, 5, 5, 5])
+    who = [i for i, n in plan.aims.items() if n == 1]
+    assert len(who) == 2
+    worth = []
+    for x in (5, 4, 3):
+        to = [5, 5, 5, 5]
+        to[who[0]] = x                                  # one alone goes ahead, the other stays
+        there = {n: sum(s.gold for s, y in zip(plan.ours, to) if y == n) for n in to}
+        worth.append(plan.later_months(to, there, there, {}))
+    assert worth[0] < worth[1] < worth[2]
+
+
+def test_nobody_is_meant_for_a_land_that_is_attacked_now(plan):
+    plan.storms = {}
+    plan.share_out([1, 5, 5, 5])
+    assert set(plan.aims.values()) == {9}

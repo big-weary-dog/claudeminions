@@ -3,10 +3,11 @@
     orders = Campaign(m, squads).best()     # squad -> land
 
 All players move at once. Whoever marches within their own lands arrives first, then come the attacks, then the battles. So an army is worth something
-where it stands, where it could help, and where it attacks, and each land it leaves is open. It is also worth what it could take a month later, with
-whoever else can be there and with the soldiers raised until then, so nobody attacks with half an army when the other half is on its way. Orders for all squads together are played against many
+where it stands, where it could help, and where it attacks, and each land it leaves is open. It is also worth what it is meant for in later months, a
+land or a fort that may lie many months away (`Campaign.share_out`): so nobody stands idle behind the front, and nobody attacks with half an army when the
+other half is on its way. Orders for all squads together are played against many
 `Enemy` replies, each army of theirs doing what computer players' armies did in our kept wars; they do not see our orders either. What is left
-afterwards is counted in gold: lands and forts held, soldiers alive on both sides, and what either side could take in the month after.
+afterwards is counted in gold: lands and forts held, soldiers alive on both sides, what he could take in the month after, and what we could take later.
 
 Strengths are gold of soldiers (`unit_strength.worth` over `WORTH_OF_GOLD`), so creatures that nobody pays for count by how they fight. Battle mages
 are squads of their own: behind soldiers each is as good as some more of them (`mage_strength.worth`), and what he costs are the months without his books.
@@ -16,6 +17,7 @@ we do not see (`Campaign.out_of_sight`), somewhere else in each reply.
 """
 from __future__ import annotations
 
+import heapq
 import math
 import random
 from collections import Counter
@@ -40,7 +42,6 @@ STEPS = 4                       # portions of `sieges.PULLS` in which the sapper
 REPLIES = 40                    # enemy months that we play against
 LATER = 0.5                     # how much of a land that somebody may take from us next month counts as lost
 SQUADS = 4                      # into how many parts an army in one land may go
-NEAREST = 3                     # forts that somebody on the way may be meant for
 CIRCLES = 3                     # the same for the mages in one land
 GUARD = 6                       # gold of soldiers for each point of province defence
 LOCAL = 160                     # gold of soldiers met, in the middle, in a rival's land where scouts saw 6 to 12 men: its province defence, which does not march
@@ -175,7 +176,8 @@ class Campaign:
         self.replies = [self.reply() for _ in range(REPLIES)]
         self.known: dict = {}
         self.fallen: dict = {}
-        self.reach: dict[tuple[int, int], list[int]] = {}
+        self.marches: dict[tuple[int, int, int], float] = {}
+        self.aims: dict[int, int] = {}
         self.first = max(ours, key=lambda s: s.gold)
         self.away = [self.lost_study(s) for s in ours]
         self.forecasts: dict[int, tuple[float, win_chances.Target]] = {}
@@ -288,27 +290,82 @@ class Campaign:
             kept[str(n)] = turn, left, mended
         return left, mended
 
+    def share_out(self, to: list[int]) -> None:
+        """Gives everybody what he is there for in the months after these orders, however far away it is: `aims`, one land or fort for each squad. The most
+        worth for its gold comes first, with as few of the nearest as make the most of their gold there. Whoever is left goes where he adds most."""
+        gone, months = set(to) - self.mine - set(self.storms), {}
+        fighters = [i for i, s in enumerate(self.ours) if s.gold > 0]
+        for n in self.guards:
+            if n not in self.mine and n not in gone and n not in self.shut_in and self.value.get(n):
+                ways = sorted((away, -self.ours[i].gold, i) for i in fighters if (away := self.months(i, to[i], n)) < math.inf)
+                if ways:
+                    months[n] = [(away, i) for away, _, i in ways]
+        used: set[int] = set()
+
+        def best(n: int) -> tuple[float, int, tuple[int, ...]]:
+            some, gold, most = [], 0.0, (0.0, n, ())
+            for away, i in months[n]:
+                if i not in used:
+                    some.append((away, i))
+                    gold += self.ours[i].gold
+                    most = max(most, (self.promise(n, some) / gold, n, tuple(some)), key=lambda x: x[0])
+            return most
+
+        offers = [(-worth, n, some) for worth, n, some in map(best, months) if some]
+        heapq.heapify(offers)
+        groups: dict[int, list[tuple[int, int]]] = {}
+        while offers:
+            _, n, some = heapq.heappop(offers)
+            if any(i in used for _, i in some):
+                worth, _, some = best(n)
+                if some:
+                    heapq.heappush(offers, (-worth, n, some))
+                continue
+            groups[n] = list(some)
+            used |= {i for _, i in some}
+        adds = {n: self.promise(n, some) for n, some in groups.items()}
+        ways_of: dict[int, list[tuple[int, int]]] = {}
+        for n in groups:
+            for away, i in months[n]:
+                ways_of.setdefault(i, []).append((away, n))
+        for i in sorted(set(fighters) - used, key=lambda i: -self.ours[i].gold):
+            more, away, n = max(((self.promise(n, groups[n] + [(away, i)]) - adds[n], -away, n) for away, n in ways_of.get(i, ())), default=(0.0, 0, 0))
+            if more > 0:
+                groups[n].append((-away, i))
+                adds[n] += more
+        self.aims = {i: n for n, some in groups.items() for _, i in some}
+
+    def months(self, i: int, land: int, goal: int) -> float:
+        """How many months this squad needs from this land to the *goal*, through our own lands."""
+        if (key := (i, land, goal)) not in self.marches:
+            team = list(self.ours[i].team)
+            ways = self.go.paths(goal, team)
+            if land in ways:
+                self.marches[key] = ways[land][0]
+            else:                                       # a land that he only takes now
+                near = self.go.near(team, land)
+                self.marches[key] = 1 if goal in near else 1 + min((ways[x][0] for x in near if x in ways), default=math.inf)
+        return self.marches[key]
+
+    def promise(self, n: int, some: list[tuple[int, int]], alive: dict[int, float] | None = None) -> float:
+        """What these squads bring us at a land or fort which each reaches in so many months. What comes later counts less, for each his own share:
+        so every step on the way is worth something."""
+        if n in self.storms:
+            return max(self.fall(n, tuple((away and away + 1, i) for away, i in some)))            # he leaves next month
+        gold = {i: alive[i] if alive else self.ours[i].gold for _, i in some}
+        whole = sum(gold.values())
+        if whole <= 0 or (worth := self.hope(n, whole)) <= 0:
+            return 0.0
+        return worth * sum(gold[i] * self.m.dials.patience ** away for away, i in some) / whole
+
     def besiegers(self, to: list[int]) -> dict[int, tuple[tuple[int, int], ...]]:
         """Who is there for which fort if everybody goes where these orders say: {fort: ((months until he is there, squad), ..)}. Whoever stands before
-        a fort is there for that one. Those on the way come for the one, of the nearest that they get nearer to, where they add most, the strongest first."""
+        a fort is there for that one, everybody else for the one that he is meant for."""
         out: dict[int, tuple] = {n: () for n in self.storms}
-        coming: dict[int, list[int]] = {}
         for i, x in enumerate(to):
-            if x in out:
-                out[x] += ((0 if x == self.ours[i].land else 1, i),)
-            elif x != self.ours[i].land:
-                coming.setdefault(x, []).append(i)
-        for x, some in sorted(coming.items(), key=lambda way: (-sum(self.ours[i].gold for i in way[1]), way[0])):
-            offers = []
-            for n in out:
-                months = 1 + self.ways_to[n][some[0]].get(x, (99,))[0]
-                nearer = [i for i in some if months <= self.ways_to[n][i].get(self.ours[i].land, (99,))[0]]
-                if nearer and months <= self.m.dials.months:
-                    offers.append((months, n, out[n] + tuple((months, i) for i in nearer)))
-            offers = [(max(self.fall(n, some)) - max(self.fall(n, out[n])), -months, n, some) for months, n, some in sorted(offers)[:NEAREST]]
-            if offers:
-                *_, n, some = max(offers)
-                out[n] = some
+            n = x if x in out else self.aims.get(i)
+            if n in out and (away := int(n != self.ours[i].land) if x == n else 1 + self.months(i, x, n)) < math.inf:
+                out[n] += ((away, i),)
         return out
 
     def fall(self, n: int, months: tuple[tuple[int, int], ...], sappers: tuple[int, float] | None = None) -> tuple[float, float]:
@@ -533,28 +590,18 @@ class Campaign:
                 help_[x] = help_.get(x, 0) + stand[n]
         risks = sum(often * self.prize(n, gold) * (1 - win((stand.get(n, 0) + help_.get(n, 0)) / 2 + self.guards[n], gold)) for n, (often, gold) in self.threat.items() if n in self.mine)
         out += sum(max(self.fall(n, some)) for n, some in self.besiegers(to).items() if some)
-        return out - LATER * risks + self.m.dials.patience * self.next_month(to, there, stand, aid)
+        return out - LATER * risks + self.later_months(to, there, stand, aid)
 
-    def next_month(self, to: list[int], there: dict[int, float], stand: dict[int, float], aid: dict[int, float]) -> float:
-        """What our squads could take in the month after these orders, with whom they leave alive and the soldiers raised where they stand. Each goes
-        once and no land is taken twice, the best first."""
-        alive, out, takes = {}, 0.0, set(there) - self.m.view.mine
-        for i, n in enumerate(to):
-            alive[i] = (stand[n] + aid.get(n, 0)) * self.ours[i].gold / there[n] if there.get(n) else 0           # their mages go with them
-        near: dict[int, list[int]] = {}
-        for i in sorted(alive, key=lambda i: -alive[i]):
-            if (i, to[i]) not in self.reach:
-                self.reach[i, to[i]] = [n for n in self.go.near(list(self.ours[i].team), to[i]) if n not in self.mine and self.value.get(n)]
-            for n in self.reach[i, to[i]] if alive[i] else ():
-                if n not in takes:
-                    near.setdefault(n, []).append(i)
-        while near:
-            worth, land, who = max(((self.hope(n, sum(alive[i] for i in some[:k])), n, some[:k]) for n, some in near.items() for k in range(1, len(some) + 1)), key=lambda x: x[0])
-            if worth <= 0:
-                break
-            out += worth
-            near = {n: rest for n, some in near.items() if n != land and (rest := [i for i in some if i not in who])}
-        return out
+    def later_months(self, to: list[int], there: dict[int, float], stand: dict[int, float], aid: dict[int, float]) -> float:
+        """What everybody who leaves these orders alive brings where he is meant for, forts apart."""
+        groups: dict[int, list[tuple[int, int]]] = {}
+        alive: dict[int, float] = {}
+        for i, n in self.aims.items():
+            x = to[i]
+            if n not in self.storms and x not in self.storms and n not in there and there.get(x) and (away := self.months(i, x, n)) < math.inf:
+                alive[i] = (stand[x] + aid.get(x, 0)) * self.ours[i].gold / there[x]            # their mages go with them
+                groups.setdefault(n, []).append((away, i))
+        return sum(self.promise(n, some, alive) for n, some in groups.items())
 
     def hope(self, land: int, gold: float) -> float:
         """What so much of ours would win in this land next month, less its dead, by the same forecasts as this month."""
@@ -606,8 +653,18 @@ class Campaign:
         circles = {land: [i for i, s in enumerate(self.ours) if s.mages and s.land == land] for land in {s.land for s in self.ours if s.mages}}
         some = [[i] for c in circles.values() for i in c] + [c for c in circles.values() if len(c) > 1]
         groups += some[len(some) - sum(len(c) > 1 for c in circles.values()):] + [[*g, *c] for g in groups[:] if not any(self.ours[i].mages for i in g) for c in some]
-        towards = self.towards()
-        to = max(self.beginnings(), key=self.total)
+        towards, to = self.towards(), [s.land for s in self.ours]
+        for _ in range(2):                              # what everybody is there for later follows from where he goes now, and the other way round
+            self.share_out(to)
+            steps = {i: step for i, n in self.aims.items() if (step := self.go.paths(n, list(self.ours[i].team)).get(self.ours[i].land, (0, 0))[1]) in self.options[i]}
+            marching: dict[int, dict[int, int]] = {}
+            for i, step in steps.items():
+                marching.setdefault(self.aims[i], {})[i] = step
+            to = self.climb(max([to, [steps.get(i, x) for i, x in enumerate(to)], *self.beginnings()], key=self.total), groups, [*towards, *marching.values()])
+        return to
+
+    def climb(self, to: list[int], groups: list[list[int]], together: list[dict[int, int]]) -> list[int]:
+        """Changes orders as long as that helps: of one group at a time, and of all who march together."""
         most, better = self.total(to), True
         while better:
             better = False
@@ -617,7 +674,7 @@ class Campaign:
                         tried = [n if i in group else x for i, x in enumerate(to)]
                         if (worth := self.total(tried)) > most + 1:
                             to, most, better = tried, worth, True
-            for steps in towards:                       # half of the mages before a fort are worth nothing, so they are tried together
+            for steps in together:                      # half of the mages before a fort are worth nothing, so they are tried together
                 tried = [steps.get(i, x) for i, x in enumerate(to)]
                 if tried != to and (worth := self.total(tried)) > most + 1:
                     to, most, better = tried, worth, True
