@@ -138,7 +138,7 @@ An army larger than its fight could be two armies that take two lands. The part 
 - **Higher chances bring more attacks, dealing hardly any.** With 80% read as 92%, the same recorded turns of months 3 to 6 give Jotunheim 1.4 attacks instead of 1.1, armies as they stand. Dealing adds at most 0.05 to that for either nation. With the
   [forecast learned from staged fights](#a-forecast-learned-from-staged-fights-land-for-jotunheim-none-for-caelum) in place of that guess it adds 0.04 in months 3 to 10 (margins 0.06 and 0.04).
 
-**Joining armies only to free a captain is usual now** (`merge_armies.py`), as it saves captains and costs no land: in 60 games of Caelum with the older way of buying soldiers, +0.05 ± 0.58 lands in month 13, +0.34 ± 0.36 mages, 7.8 captains hired a game against 8.7, and a second fort in 29 games against 22. Those games came before a fix: a fort with places for two commanders could still hire a captain although a freed one was on his way. A fuller version, which also moved soldiers to refill armies, was tried and dropped: -0.23 ± 0.25 lands in month 7, -0.25 ± 0.57 in month 13, and slow.
+**Joining armies only to free a captain is usual** (`merge_armies.py`): small armies that the plan sends the same way join, if nobody gets slower. Until January 2027 each merger was judged by planning the month again, which took 4 to 9 minutes in months 24 to 38 of long games and joined none to three armies there. The older numbers: it saves captains and costs no land: in 60 games of Caelum with the older way of buying soldiers, +0.05 ± 0.58 lands in month 13, +0.34 ± 0.36 mages, 7.8 captains hired a game against 8.7, and a second fort in 29 games against 22. Those games came before a fix: a fort with places for two commanders could still hire a captain although a freed one was on his way. A fuller version, which also moved soldiers to refill armies, was tried and dropped: -0.23 ± 0.25 lands in month 7, -0.25 ± 0.57 in month 13, and slow.
 
 **Flyers may leave behind the soldiers who walk** (`split_armies.py`), weighed like joining. Of 36 such partings in 12 games of Caelum, each game was copied at that turn and played on for four months three times with the parting and three times without. Lands after one month +0.22 ± 0.18, after four +0.10 ± 0.37. Where the plan promised most (the upper half, 913 gold on average) +0.44 ± 0.25 and +0.43 ± 0.43; in the lower half (232 gold) 0.00 ± 0.22 and -0.22 ± 0.57. So a large promise is kept and a small one is worth nothing: the plan promises too much, one reason being that an army that stays together may still part a month later. Soldiers left without a captain cost no land that can be seen.
 
@@ -1342,7 +1342,19 @@ Eight mages with three gems of each path, a research of about month 30 and 2,400
 - **In fights that are won anyway it only costs mages**: against three tenths of our gold 97% were won from either place, with 0.22 and 0.47 mages dead. So the bot weighs both places for every attack. At x 19 more of them die, and no more battles are won.
 - From the front mages add twice as much strength: our soldiers alone are even with 0.50 times their gold, with mages at x -7 with 0.92, at x 14 with 1.35.
 - The script beat own choice at x 14 by 7.5 ± 1.3 points, by nation from -10 (Pangaea, the only one clearly worse) to +23 (Marignon).
-- Not tried: storms, where they stay behind the soldiers, and armies with beasts that trample.
+- Not tried: armies with beasts that trample.
+
+Storms of a breached fortress by 2,400 gold of soldiers and the same eight mages, with a quarter or half as much gold and three mages inside; 12 nations against 6, 576 storms each:
+
+| | Won | Dead of 8 mages when won | when lost |
+| --- | --- | --- | --- |
+| Own choice, x -7 | 42% | 0.1 | 0.8 |
+| The script, x -7 | 44% | 0.1 | 0.7 |
+| The script, x 5 | 58% | 0.3 | 1.3 |
+| The script, x 14 | 67% | 0.2 | 2.0 |
+
+- **In storms they always stand at the front**: 22 ± 2 points more, none of the 12 nations worse. Where the storm is won it costs hardly a mage more.
+- In the rule of `battles/fort_sieges.py` they count 0.8 times what `mage_strength` says from x -7, and 1.25 times from x 14.
 
 ### Great spells turn battles
 

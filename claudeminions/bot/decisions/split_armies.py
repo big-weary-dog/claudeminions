@@ -1,15 +1,17 @@
-"""Flyers held up by soldiers who walk: they may go on alone. It is weighed like a merger, never forced: only if the month brings more that way.
+"""Flyers held up by soldiers who walk: they may go on alone. It is weighed, never forced: only if the month brings more that way.
 
 Whoever leads both keeps those who move as he does. The others go to a captain beside him, or wait in the land for the next one.
 """
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from typing import NamedTuple
 
+from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import situation, travel
-from . import merge_armies
+from ..questions import commander_skills, situation, travel
+from . import arming, building, choose_attacks, idle_commanders, magic, merge_armies, recruiting
 from .month import Month
 from .swappable_parts import Part
 
@@ -58,6 +60,22 @@ def carry_out(m: Month, some: list[Split]) -> None:
         m.do(*orders, quiet=True)
 
 
+def month_worth(m: Month, change: Callable[[Month], None]) -> float:
+    """What the month brings in gold after this change of who leads whom: the war plan, less the price of the captains hired. Rehearsed."""
+    trial = m.rehearsal()
+    change(trial)
+    building.BUILD(trial)
+    arming.arm(trial)
+    choose_attacks.WAR(trial)
+    magic.MAGIC(trial)
+    idle_commanders.ERRANDS(trial)
+    before = len(trial.given)
+    recruiting.RECRUIT(trial)
+    hired = Counter({int(k): n for a in trial.given[before:] if a["do"] == "hire" for k, n in a.get("commanders", {}).items()})
+    return trial.worth - sum(game_tables.gold(k, True) * n for k, n in hired.items() if (
+        kind := game_tables.kind(k)).leads >= commander_skills.CAPTAIN and not kind.mage)
+
+
 SPLIT = Part("split", "whether flyers leave behind the soldiers who walk")
 
 
@@ -67,9 +85,9 @@ def split(m: Month) -> None:
     options = splits(m)
     if not options:
         return
-    keep, best = [], merge_armies.month_worth(m, lambda trial: None)
+    keep, best = [], month_worth(m, lambda trial: None)
     for s in options:
-        if (worth := merge_armies.month_worth(m, lambda trial, s=s: carry_out(trial, [*keep, s]))) > best + GAIN:
+        if (worth := month_worth(m, lambda trial, s=s: carry_out(trial, [*keep, s]))) > best + GAIN:
             keep, best = [*keep, s], worth
     m.splits = keep
     carry_out(m, keep)

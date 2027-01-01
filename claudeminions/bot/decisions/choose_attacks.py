@@ -217,7 +217,7 @@ def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
                 m.all([c], "move", to=way[c.unit.province][1])
 
 
-WAR = Part("war", "the orders of all armies", usual="plays")
+WAR = Part("war", "the orders of all armies", usual="campaign")
 
 
 @WAR.version("plays")
@@ -243,6 +243,7 @@ def war(m: Month) -> None:
     parties, options = follow_up_attack.added(m, parties, PLAN(m, parties, worth_of), worth_of)
     m.parties = parties
     m.chosen = best(options)
+    m.worth = altogether(tuple(m.chosen))
     for p in m.chosen:
         carry_out(m, p, [parties[i] for i in sorted(p.party)])
     m.mark("plan")

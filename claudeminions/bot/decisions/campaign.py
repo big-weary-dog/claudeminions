@@ -29,7 +29,7 @@ from ...dominions.order_file import Commander
 from ..questions import commander_skills, fighting_god, land_production, unit_strength
 from ..questions import fight_outcome
 from ..questions.fight_outcome import Army
-from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, learn_from_battles, mage_strength, raise_soldiers, recruiting, sieges, win_chances
+from . import army_moves, battle_mages, choose_attacks, fort_probes, god_life, land_worth, learn_from_battles, mage_strength, merge_armies, raise_soldiers, recruiting, sieges, win_chances
 from .march_range import Range
 from .month import Month
 
@@ -727,10 +727,14 @@ def war(m: Month) -> None:
     plan = Campaign(m, lot)
     m.soldier_worth = m.memory["soldier worth"] = round(plan.worth, 2)
     orders = plan.best()
+    m.worth = plan.total(orders)
     m.memory["sappers"] = {str(n): [round(x, 1) for x in worths] for n, worths in plan.worth_of_sappers(orders).items()}      # for `raise_soldiers`
     for s, n in zip(lot, orders):
         goals.setdefault((n, s.land), []).extend(s.team)
     m.memory["brought"] = {str(n): {"turn": v.orders.turn, "gold": gold} for n in set(orders) - v.mine if (gold := plan.brought(n, orders))}      # for what a defeat teaches
+    for (n, here), team in goals.items():
+        if here in v.mine:
+            goals[n, here] = merge_armies.join(m, team)
     casters, m.casters = m.casters or {}, {}            # the plan has said who goes along
     besieging = []
     men = {n for (n, _), team in goals.items() if any(m.f.army(c) for c in team)}          # where soldiers will be, from whichever land they come

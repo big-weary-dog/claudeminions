@@ -116,7 +116,7 @@ def test_they_stand_at_the_front_only_where_that_wins_more_than_it_costs(month, 
     assert x(lambda aid: 1 - 0.5 / aid) == {battle_mages.IN_STORM.x}
 
 
-def test_in_a_storm_they_stay_behind_the_soldiers():
+def test_in_a_storm_they_stand_at_the_front():
     storm = battle_mages.Fight(3, 2500, lambda aid: 3000 * aid, lambda aid: 1 - 0.5 / aid, True)
     assert storm.best([300] * 8, 1600)[1] == battle_mages.IN_STORM
 

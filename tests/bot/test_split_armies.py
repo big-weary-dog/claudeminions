@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import merge_armies, split_armies
+from claudeminions.bot.decisions import split_armies
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import travel
@@ -48,7 +48,7 @@ def test_it_is_weighed(month, monkeypatch, gain, parted):
         trial = month({1: (True, 5, 3)})
         change(trial)
         return 100 + gain * bool(trial.given)
-    monkeypatch.setattr(merge_armies, "month_worth", month_worth)
+    monkeypatch.setattr(split_armies, "month_worth", month_worth)
     m = month({1: (True, 5, 3)})
     split_armies.split(m)
     assert bool(m.splits) == bool(m.given) == parted

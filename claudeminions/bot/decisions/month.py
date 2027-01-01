@@ -53,6 +53,7 @@ class Month:
         self.parties: list = []                                         # what the war plan had to work with,
         self.tried: list = []                                           # every `choose_attacks.Play` it weighed,
         self.chosen: list = []                                          # and those that it carried out
+        self.worth = 0.0                                                # what the orders of all armies bring, in gold, as the war plan reckons
         self.promised: dict[str, float] = {}                            # part -> the gold that its choice should add to doing as usual
 
     def rehearsal(self) -> Month:

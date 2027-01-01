@@ -1,4 +1,4 @@
-"""A small army goes over to the captain beside it if the month is worth no less, and the captain it frees saves the price of another."""
+"""A small army goes over to the captain who goes the same way, and the captain it frees saves the price of another."""
 from types import SimpleNamespace
 
 import pytest
@@ -41,45 +41,46 @@ def month(monkeypatch):
     return make
 
 
+def pairs(m):
+    """Of all who stand in land 2, as if they went the same way."""
+    return merge_armies.pairs(m, [c for c in m.f.commanders if c.unit.province == 2])
+
+
 def test_the_small_armies_of_a_land_go_to_its_strongest_captain(month):
-    assert merge_armies.pairs(month({1: (2, 20), 2: (2, 6), 3: (2, 4), 4: (3, 5)})) == [(1, 3), (1, 2)]
+    assert pairs(month({1: (2, 20), 2: (2, 6), 3: (2, 4), 4: (3, 5)})) == [(1, 3), (1, 2)]
 
 
 def test_an_army_goes_over_whole_or_not_at_all(month):
     most = game_tables.kind(COMMANDER).leads
-    assert merge_armies.pairs(month({1: (2, most - 8), 2: (2, 9), 3: (2, 8)})) == [(1, 3)]
+    assert pairs(month({1: (2, most - 8), 2: (2, 9), 3: (2, 8)})) == [(1, 3)]
 
 
 def test_who_has_other_work_or_a_real_army_keeps_the_soldiers(month, monkeypatch):
     busy = month({1: (2, 20), 2: (2, 5), 3: (2, 5), 4: (2, 5)})
     busy.memory["mason"], busy.apart = 2, {3}
     busy.moved.add(4)
-    assert merge_armies.pairs(busy) == []
+    assert pairs(busy) == []
     monkeypatch.setattr(merge_armies, "REMNANT", 5 * game_tables.gold(SPEAR))
-    assert merge_armies.pairs(month({1: (2, 20), 2: (2, 5), 3: (2, 4)})) == [(1, 3)]
+    assert pairs(month({1: (2, 20), 2: (2, 5), 3: (2, 4)})) == [(1, 3)]
 
 
 def test_the_prophet_keeps_his_army(month):
     m = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
     m.memory["prophet"] = 3
-    assert merge_armies.pairs(m) == [(1, 2)]
+    assert pairs(m) == [(1, 2)]
 
 
-@pytest.mark.parametrize("worth, merged", [
-    ({(): 100, (2,): 100, (2, 3): 100}, {2, 3}),
-    ({(): 100, (3,): 90, (2,): 100, (2, 3): 90}, {2}),
-    ({(): 100, (3,): 90, (2,): 90, (2, 3): 90}, set())])
-def test_it_is_weighed(month, monkeypatch, worth, merged):
-    def month_worth(m, change):
-        trial = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
-        change(trial)
-        return worth[tuple(sorted(a["who"] for a in trial.given if a["do"] == "dismiss"))]
-    monkeypatch.setattr(merge_armies, "month_worth", month_worth)
+def test_who_is_slower_or_walks_does_not_hold_up_the_others(month, monkeypatch):
+    m = month({1: (2, 20), 2: (2, 6), 3: (2, 4), 4: (2, 3)})
+    monkeypatch.setattr(merge_armies, "pace", lambda m, c: {1: (False, 16), 2: (False, 12), 3: (True, 16), 4: (False, 20)}[c.number])
+    assert pairs(m) == [(1, 4)]
+
+
+def test_the_soldiers_change_hands_and_their_captain_stays(month, monkeypatch):
     monkeypatch.setattr(building, "nearer_builder", lambda m, others: None)
     m = month({1: (2, 20), 2: (2, 6), 3: (2, 4)})
-    merge_armies.merge(m)
-    assert m.freed == merged == {a["who"] for a in m.given if a["do"] == "dismiss"}
-    assert sum(sum(a["troops"].values()) for a in m.given if a["do"] == "gather") == sum({2: 6, 3: 4}[n] for n in merged)
+    assert [c.number for c in merge_armies.join(m, m.f.commanders)] == [1] and m.freed == {2, 3} == {a["who"] for a in m.given if a["do"] == "dismiss"}
+    assert [(a["who"], sum(a["troops"].values())) for a in m.given if a["do"] == "gather"] == [(1, 4), (1, 6)]
 
 
 @pytest.mark.parametrize("gold, builder", [(2000, 2), (50, 1)])

@@ -1,19 +1,16 @@
-"""Small armies whose soldiers go over to a stronger captain beside them. That frees a captain: he begins the next fort, or leads the soldiers
-for whom one would have been hired. It is weighed, never forced: only if the month is worth no less with it."""
+"""Small armies whose soldiers go over to a stronger captain who goes the same way. That frees a captain: he begins the next fort, or leads the soldiers
+for whom one would have been hired. The plan of the month is made before, so no army goes elsewhere or is weaker for it."""
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, situation
-from . import arming, building, choose_attacks, idle_commanders, magic, recruiting
+from ..questions import commander_skills, situation, travel
+from . import building
 from .month import Month
-from .swappable_parts import Part
 
 REMNANT = 320                   # gold of soldiers: whoever leads less may give them away
-SAME = 1                        # gold: a month that is worth so much less is worth the same
 
 
 def worth_of(m: Month, c: Commander) -> int:
@@ -36,70 +33,36 @@ def may_merge(m: Month, c: Commander) -> bool:
     return bool(men) and c.number not in m.moved | m.on_site | set(m.apart) and all(k.map_move and not k.needs_leader_for for k in men)
 
 
-def pairs(m: Month) -> list[tuple[int, int]]:
-    """Who could take over whose soldiers, as (strong, weak): in each land the strongest takes all of a small army or none, the smallest first."""
-    out = []
-    for n in sorted(m.view.mine):
-        heads = sorted((c for c in m.f.commanders if c.unit.province == n and may_merge(m, c)), key=lambda c: (worth_of(m, c), c.number))
-        if len(heads) < 2:
-            continue
-        strong = heads.pop()
-        left = situation.leads(m.view, strong) - len(situation.led(m.view, strong))
-        for c in heads:
-            many = len(situation.led(m.view, c))
-            if worth_of(m, c) < REMNANT and many <= left:
-                left -= many
-                out.append((strong.number, c.number))
+def pace(m: Month, c: Commander) -> tuple[bool, int]:
+    """Whether all of them fly, and how far the slowest gets."""
+    kinds = {c.unit.kind} | {u.kind for u in situation.led(m.view, c)}
+    return all(map(travel.flies, kinds)), min(game_tables.kind(k).map_move for k in kinds)
+
+
+def pairs(m: Month, team: list[Commander]) -> list[tuple[int, int]]:
+    """Who of this team in one land could take over whose soldiers, as (strong, weak): the strongest takes all of a small army or none, the smallest
+    first, and nobody who would slow him down."""
+    heads = sorted((c for c in team if may_merge(m, c)), key=lambda c: (worth_of(m, c), c.number))
+    if len(heads) < 2:
+        return []
+    strong, out = heads.pop(), []
+    (flies, far), left = pace(m, strong), situation.leads(m.view, strong) - len(situation.led(m.view, strong))
+    for c in heads:
+        many, (also, as_far) = len(situation.led(m.view, c)), pace(m, c)
+        if worth_of(m, c) < REMNANT and many <= left and also == flies and as_far >= far:
+            left -= many
+            out.append((strong.number, c.number))
     return out
 
 
-def carry_out(m: Month, some: list[tuple[int, int]]) -> None:
-    """The soldiers change hands, and whoever is free may become the builder."""
-    who = {c.number: c for c in m.f.commanders}
+def join(m: Month, team: list[Commander]) -> list[Commander]:
+    """The soldiers of those who go the same way change hands. Returns who still goes: whoever is free stays, and may become the builder."""
+    who, some = {c.number: c for c in team}, pairs(m, team)
     for strong, weak in some:
         men = Counter(u.kind for u in situation.led(m.view, who[weak]))
         m.do({"do": "dismiss", "who": weak}, {"do": "gather", "who": strong, "troops": {str(k): n for k, n in men.items()}}, quiet=True)
-    m.freed = {weak for _, weak in some}
-    if some:
-        building.nearer_builder(m, m.freed)
-
-
-def month_worth(m: Month, change: Callable[[Month], None]) -> float:
-    """What the month brings in gold after this change of who leads whom: the attack plan, less the price of the captains hired. Rehearsed."""
-    trial = m.rehearsal()
-    change(trial)
-    building.BUILD(trial)
-    arming.arm(trial)
-    choose_attacks.war(trial)
-    magic.MAGIC(trial)
-    idle_commanders.ERRANDS(trial)
-    before = len(trial.given)
-    recruiting.RECRUIT(trial)
-    hired = Counter({int(k): n for a in trial.given[before:] if a["do"] == "hire" for k, n in a.get("commanders", {}).items()})
-    return choose_attacks.altogether(tuple(trial.chosen)) - sum(game_tables.gold(k, True) * n for k, n in hired.items() if (
-        kind := game_tables.kind(k)).leads >= commander_skills.CAPTAIN and not kind.mage)
-
-
-MERGE = Part("merge", "which small armies go over to the captain beside them")
-
-
-@MERGE.version("weighed")
-def merge(m: Month) -> None:
-    """All pairs merge if the month is worth no less for it, or else those of them, one after the other, for which that holds."""
-    some = pairs(m)
-    if not some:
-        return
-    usual = month_worth(m, lambda trial: carry_out(trial, []))
-    if month_worth(m, lambda trial: carry_out(trial, some)) < usual - SAME:
-        keep = []
-        for pair in some if len(some) > 1 else []:
-            if keep + [pair] != some and (worth := month_worth(m, lambda trial, pair=pair: carry_out(trial, keep + [pair]))) >= usual - SAME:
-                keep, usual = keep + [pair], max(usual, worth)
-        some = keep
-    carry_out(m, some)
-
-
-@MERGE.version("none")
-def apart(m: Month) -> None:
-    """Everybody keeps his own. The others plan the whole month again for each merger, which costs most of the thinking."""
-    carry_out(m, [])
+    free = {weak for _, weak in some}
+    if free:
+        m.freed |= free
+        building.nearer_builder(m, free)
+    return [c for c in team if c.number not in free]
