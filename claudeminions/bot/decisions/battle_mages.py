@@ -32,13 +32,13 @@ GEMS = 3                        # of each of his paths, for one fight
 class Place(NamedTuple):
     """Where the mages stand, as measured in 2,304 staged fights and as many storms: docs/bot/findings.md, "Where mages stand"."""
     x: int
-    strength: float             # how many times as much they do as from behind the foot
+    strength: float             # how much of what they do at the front (`mage_strength.aid`)
     fall_if_won: float          # the share of them who die
     fall_if_lost: float
 
 
-BEHIND, FRONT = Place(-7, 1.0, 0.01, 0.11), Place(14, 2.0, 0.04, 0.36)
-IN_STORM = Place(14, 1.25, 0.03, 0.25)      # always at the front: in a storm that we win hardly more of them die there than behind
+BEHIND, FRONT = Place(-7, 0.5, 0.01, 0.11), Place(14, 1.0, 0.04, 0.36)
+IN_STORM = Place(14, 1.0, 0.03, 0.25)      # always at the front: in a storm that we win hardly more of them die there than behind
 
 BATTLE_MAGES = Part("battle_mages", "which mages go with the armies, their gems and what they cast", usual="called", keeps=("besieging",))
 
@@ -74,7 +74,7 @@ class Fight:
     wins: Callable[[float], float]
     storm: bool = False
 
-    def aid(self, worths: list[float], place: Place = BEHIND) -> float:
+    def aid(self, worths: list[float], place: Place) -> float:
         """How many times as strong these mages make us."""
         return 1 + place.strength * mage_strength.aid(worths, self.gold, self.storm) / self.gold
 

@@ -1354,7 +1354,7 @@ Storms of a breached fortress by 2,400 gold of soldiers and the same eight mages
 | The script, x 14 | 67% | 0.2 | 2.0 |
 
 - **In storms they always stand at the front**: 22 ± 2 points more, none of the 12 nations worse. Where the storm is won it costs hardly a mage more.
-- In the rule of `battles/fort_sieges.py` they count 0.8 times what `mage_strength` says from x -7, and 1.25 times from x 14.
+- In the rule of `battles/fort_sieges.py` they count about as much as 109 gold for each level above 1.7 from x -7 (1.04 times), and 1.6 times that from x 14.
 
 ### Great spells turn battles
 
@@ -1408,7 +1408,7 @@ Storms of a breached fortress by 2,400 gold of soldiers and the same eight mages
 | 4 | 12 of 20 | 9 | 19 | 15 |
 | as in month 50 | 28 of 40 | 19 | 35 | 35 |
 
-- **What tells most is what he himself can cast**: the mean level of the five deepest battle spells that he knows and stays awake for. Over 490 of these fights, on nations not seen, it misses by 0.574, his deepest spell by 0.594, our best school by 0.626, the average of the schools by 0.654, heads by 0.674. He counts for 109 gold for each level above 1.7 (`decisions/mage_strength.py`).
+- **What tells most is what he himself can cast**: the mean level of the five deepest battle spells that he knows and stays awake for. Over 490 of these fights, on nations not seen, it misses by 0.574, his deepest spell by 0.594, our best school by 0.626, the average of the schools by 0.654, heads by 0.674. He counts for 109 gold for each level above 1.7 from behind the foot, and twice as much at the front ("Where mages stand"), which is what `decisions/mage_strength.py` takes.
 - Worse than heads were their levels of magic, their price, and the gold that `battles/spell_worth.py` expects of their spells. So that module is no measure of a mage.
 - Most against giants, least against heavy foot and knights; Abysia's mages were worth least.
 

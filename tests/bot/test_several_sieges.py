@@ -11,7 +11,7 @@ from claudeminions.bot.decisions.campaign import Campaign
 def plan():
     """Lands 1 to 9 in a row, forts of theirs in 1 and 9, ours between them, and four squads in land 5. A fort falls to two squads, more add little."""
     made = Campaign.__new__(Campaign)
-    made.ours = [SimpleNamespace(land=5, gold=100 + i, team=()) for i in range(4)]
+    made.ours = [SimpleNamespace(land=5, gold=100 + i, team=(), mages=()) for i in range(4)]
     made.mine, made.shut_in, made.storms = set(range(2, 9)), set(), {1: (0, False), 9: (0, False)}
     made.guards = made.value = {n: 1000.0 for n in range(1, 10)}
     made.marches, made.aims, made.gods = {}, {}, None
@@ -63,7 +63,7 @@ def test_our_god_is_at_risk_later_as_he_is_now(plan):
 def test_the_same_attack_looks_no_better_later_than_now(plan, monkeypatch):
     """Squad 0 has poor soldiers, squad 3 is the strongest: what 0 would win in a month follows from its own."""
     del plan.hope
-    plan.ours = [SimpleNamespace(land=5, gold=100.0, team=("poor",)), SimpleNamespace(land=5, gold=400.0, team=("good",))]
+    plan.ours = [SimpleNamespace(land=5, gold=100.0, team=("poor",), mages=()), SimpleNamespace(land=5, gold=400.0, team=("good",), mages=())]
     plan.m = SimpleNamespace(view=SimpleNamespace(holders={}), caution=1.0, dials=SimpleNamespace(patience=0.85, blood=0.5))
     plan.storms, plan.known, plan.hoped, plan.forecasts, plan.price = {}, {}, {}, {}, 1.0
     curve = SimpleNamespace(chance=lambda odds, home, men: min(1.0, odds / 2), losses=lambda odds, home, men: 0.1)
@@ -76,3 +76,13 @@ def test_the_same_attack_looks_no_better_later_than_now(plan, monkeypatch):
     for i in (0, 1):
         now, _, chance = plan.against_tribes(1, (i,))
         assert plan.hope(1, plan.ours[i].gold, (i,)) == pytest.approx((now, chance))
+
+
+@pytest.mark.parametrize("study, called", [(10.0, {4: 1}), (1000.0, {})])
+def test_a_siege_calls_mages_from_far_away_if_they_add_more_than_their_study_is_worth(plan, study, called):
+    """The mage in land 5 needs four months to the siege of fort 1, which without him takes the fort half as often."""
+    plan.ours = [SimpleNamespace(land=1, gold=100, team=(), mages=()) for _ in range(4)] + [SimpleNamespace(land=5, gold=0, team=(), mages=(1.0,))]
+    plan.away = [0, 0, 0, 0, study]
+    plan.besiegers = lambda to: {1: ((1, 0), (1, 1), (1, 2), (1, 3))}
+    plan.fall = lambda n, some: (0.0, 2000.0 if any(i == 4 for _, i in some) else 1000.0)
+    assert plan.called([1, 1, 1, 1, 5]) == called

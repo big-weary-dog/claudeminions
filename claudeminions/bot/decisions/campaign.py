@@ -10,7 +10,7 @@ other half is on its way. Orders for all squads together are played against many
 afterwards is counted in gold: lands and forts held, soldiers alive on both sides, what he could take in the month after, and what we could take later.
 
 Strengths are gold of soldiers (`unit_strength.worth` over `WORTH_OF_GOLD`), so creatures that nobody pays for count by how they fight. Battle mages
-are squads of their own: behind soldiers each is as good as some more of them (`mage_strength.worth`), and what he costs are the months without his books.
+are squads of their own: with soldiers each is as good as some more of them (`mage_strength.worth`), and what he costs are the months without his books.
 
 An army of theirs that nobody sees is not gone. The game's graphs show how many soldiers each nation has, so those whom we do not see stand in lands that
 we do not see (`Campaign.out_of_sight`), somewhere else in each reply.
@@ -35,7 +35,7 @@ from .month import Month
 
 FORT, CAPITAL = 1500, 5000      # gold more for a fort, and for a capital with its recruits, or whatever fort is a rival's last
 STORM_WON, STORM_LOST = 0.38, 0.54              # the share of the soldiers that a storm of a fort full of mages costs (findings.md, "Storming a fort")
-MAGES_WON, MAGES_LOST = 0.08, 0.25              # and of our mages in it. Of theirs a failed storm kills nobody, so weak storms wear nobody down
+                                                # Of their mages a failed storm kills nobody, so weak storms wear nobody down
 BEFORE_WALLS = 2                # months of income that a land counts for while its fort holds: the fort takes it back when the siege ends
 LONGEST = 20                    # months that we look ahead for walls to fall
 STEPS = 4                       # portions of `sieges.PULLS` in which the sappers of a month are weighed
@@ -53,7 +53,7 @@ CAPTAIN, WITH_THEM = 32, 0.15   # gold in soldiers that a captain of ours is as 
 ARMY_COUNTS = 1.2               # how much more the logarithm of the armies' ratio says about the end of a war than that of the incomes (254 small wars)
 SPENT, STRONG = 1.3, 3.0        # what a victory costs the winner: SPENT * x / (x + STRONG), where x is the loser's strength for each of the winner's (811 battles)
 COME_HOME = 0.32                # how many of the beaten are alive afterwards
-MAGES_BEATEN = 0.46             # the share of the mages who die with a beaten army (110 of 240; in battles won 12 of 482)
+MAGES_BEATEN = 0.61             # the share of the mages who die with a beaten army: behind the foot 0.46 (110 of 240; in battles won 12 of 482), and more at the front (`battle_mages.FRONT`)
 AT_BORDER = 3                   # so many times as many unseen soldiers stand in a land beside ours as in one farther back
 MISJUDGED = 0.5                 # how far scouts are off: the spread of ln(met / seen)
 COMES, BOLDER, RICHER = -1.73, 0.25, 0.18      # how a computer player's army picks a land of ours: by ln(odds) up to 3, and ln(people); staying is 0
@@ -336,6 +336,28 @@ class Campaign:
                 groups[n].append((-away, i))
                 adds[n] += more
         self.aims = {i: n for n, some in groups.items() for _, i in some}
+        self.aims |= self.called(to)
+
+    def called(self, to: list[int]) -> dict[int, int]:
+        """The mages whom the storms of forts call for, however far away they stand, {squad: fort}: as many of the nearest as add more to a storm than they
+        cost, the months on the way there and back and the one there. The fort for which that is most comes first."""
+        out: dict[int, int] = {}
+        there = {n: some for n, some in self.besiegers(to).items() if any(self.ours[i].gold for _, i in some)}
+        while there:
+            best = 0.0, 0, ()
+            for n, some in there.items():
+                without, paid, more = max(self.fall(n, some)), 0.0, ()
+                ways = sorted((away, -sum(s.mages), i) for i, s in enumerate(self.ours) if s.mages and i not in out and to[i] not in self.storms
+                              and (away := self.months(i, to[i], n)) < math.inf)
+                for away, _, i in ways:
+                    more += ((1 + away, i),)
+                    paid += self.away[i] * (2 * away + 1)
+                    best = max(best, (max(self.fall(n, some + more)) - without - paid, n, tuple(i for _, i in more)))
+            if best[0] <= 0:
+                break
+            out |= dict.fromkeys(best[2], best[1])
+            del there[best[1]]
+        return out
 
     def months(self, i: int, land: int, goal: int) -> float:
         """How many months this squad needs from this land to the *goal*, through our own lands."""
@@ -395,7 +417,7 @@ class Campaign:
                 aid = mage_strength.aid([w for s in circle for w in s.mages], gold, storm=True)
                 p = fort_sieges.odds(storming + aid, holds, self.m.memory.get("stormed in vain", {}).get(str(n), ()))
                 worth = p * whole - (p * STORM_WON + (1 - p) * STORM_LOST) * gold * self.price
-                worth -= (p * MAGES_WON + (1 - p) * MAGES_LOST) * sum(game_tables.gold(c.unit.kind, True) for s in circle for c in s.team)
+                worth -= (p * battle_mages.IN_STORM.fall_if_won + (1 - p) * battle_mages.IN_STORM.fall_if_lost) * sum(game_tables.gold(c.unit.kind, True) for s in circle for c in s.team)
                 if n not in self.sieges:
                     worth *= win(gold + aid, self.after.get(n, 0) + self.guards[n], ATTACKS)
                 if t:
@@ -566,8 +588,9 @@ class Campaign:
         for i, (s, n) in enumerate(zip(self.ours, to)):
             if s.mages:
                 circles.setdefault(n, []).extend(s.mages)
-                reads = battle_mages.studies(self.m, n)
-                out -= self.away[i] * ((n != s.land or not reads) + self.m.dials.patience * (not reads))
+                reads, goal = battle_mages.studies(self.m, n), self.aims.get(i)
+                ahead = self.months(i, n, goal) if goal and n not in self.storms else math.inf             # the way that is left costs the same study now or later
+                out -= self.away[i] * ((n != s.land or not reads) + (ahead if ahead < math.inf else self.m.dials.patience * (not reads)))
             else:
                 there[n] = there.get(n, 0) + s.gold
                 who[n] = *who.get(n, ()), i
@@ -670,9 +693,10 @@ class Campaign:
         for _ in range(2):                              # what everybody is there for later follows from where he goes now, and the other way round
             self.share_out(to)
             steps = {i: step for i, n in self.aims.items() if (step := self.go.paths(n, list(self.ours[i].team)).get(self.ours[i].land, (0, 0))[1]) in self.options[i]}
-            marching: dict[int, dict[int, int]] = {}
+            marching: dict[tuple[int, bool | None], dict[int, int]] = {}
             for i, step in steps.items():
-                marching.setdefault(self.aims[i], {})[i] = step
+                for who in (None, bool(self.ours[i].mages)):                # all who go there, and the mages by themselves
+                    marching.setdefault((self.aims[i], who), {})[i] = step
             to = self.climb(max([to, [steps.get(i, x) for i, x in enumerate(to)], *self.beginnings()], key=self.total), groups, [*towards, *marching.values()])
         return to
 

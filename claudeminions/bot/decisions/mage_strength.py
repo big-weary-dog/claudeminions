@@ -15,10 +15,10 @@ from . import great_casters
 from .month import Month
 from .swappable_parts import Part
 
-WORTH = 109                     # gold in soldiers that a mage is as good as, for each level that his best spells are above `USELESS` on average
+WORTH = 218                     # gold in soldiers that a mage at the front is as good as, for each level that his best spells are above `USELESS` on average
 USELESS = 1.7                   # with such spells he adds nothing
 IN_WAR = 0.75                   # and so much of it showed in 1,066 battles of small wars
-IN_STORM = 1.3                  # and so many times as much where they storm a fort behind their soldiers
+IN_STORM = 0.8                  # and where they storm a fort (576 storms from the front)
 BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
 ORDINARY = WORTH * (9 - USELESS)                        # the most that anybody is good for without a great spell
@@ -64,7 +64,7 @@ def counted(m: Month, team: list[Commander], more: Counter = Counter(), storm: b
 
 
 def aid(worths: list[float], ours: float, storm: bool = False) -> float:
-    """The gold in soldiers that mages worth so much are as good as behind an army of *ours* gold. More great casters than were ever tried count
+    """The gold in soldiers that mages worth so much are as good as at the front of an army of *ours* gold. More great casters than were ever tried count
     as ordinary mages: a second Army of Gold changes nothing."""
     room = int(ours // (SCREEN_IN_STORM if storm else SCREEN))
     behind = sorted(worths, reverse=True)[:room]

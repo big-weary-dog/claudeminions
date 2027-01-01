@@ -17,7 +17,7 @@ from .swappable_parts import Part
 
 FRESH = 3                       # months for which we believe what we saw
 MAGES_A_MONTH = 0.08            # so many mages more are in a rival's fort with every month of the game, on average
-TYPICAL = 330                   # gold in soldiers that a mage is as good as, if we have none of our own to compare with
+TYPICAL = 660                   # gold in soldiers that a mage is as good as, if we have none of our own to compare with
 
 FORT_PROBES = Part("fort_probes", "whether somebody looks into a fort before it is stormed", keeps=("inside", "leaders inside", "looked inside", "sent inside", "storming", "probing"), usual="one captain")
 
