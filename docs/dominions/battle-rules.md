@@ -16,6 +16,9 @@ program, which was not changed. "Checked" means compared with logs of real fight
 A fixed table of 500 numbers, started from the battle's seed, which is in the log (`createvcr ... seedN`). Checked: it gives the "rand"
 value in the log of 63 battles out of 63. Not found yet: where the starting delays of the squads are rolled.
 
+The game repeats itself exactly. One month with 21 mage battles, hosted twelve times from the same files with `fixed_dice.py`, twelve games at once: all
+231 repeated battles had every checksum of the first. With 24 other dice each pair of armies fought 24 different battles.
+
 ## Time
 
 - A round is 7,500 ticks. The clock moves 10 ticks at a time, and a soldier acts when their delay has run out.
