@@ -1318,9 +1318,31 @@ Five games against five normal computer players, maps without water, played twic
 | 20 | 112 | 109 |
 
 - Few of them die: of 20 left to themselves 3 or 4, most of these for the reason below.
-- **Telling them what to cast is no better than their own choice** (with fatigue counted right: +175 ± 82 gold for 8, -30 ± 91 for 20, 60 pairs each), so they are left alone.
+- **Telling them what to cast is no better than their own choice** (with fatigue counted right: +175 ± 82 gold for 8, -30 ± 91 for 20, 60 pairs each), which was the place: from x -7 half of it reaches nobody. [At the front](#where-mages-stand) scripts win more.
 - **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
 - **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
+
+### Where mages stand
+
+Eight mages with three gems of each path, a research of about month 30 and 2,400 gold of soldiers of their nation, against armies of other nations with five mages. The foot starts at x 5. All arms of a row were fought side by side in the same games.
+
+| | x -15 | x -7 | x -1 | x 5 | x 9 | x 14 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Won, own choice, 4 nations, 576 battles each | 51% | 52% | 57% | 58% | 58% | 67% |
+
+| 12 nations, 1,152 battles each | Won | Dead of 8 mages | Steps of the script really cast |
+| --- | --- | --- | --- |
+| Own choice, x -7 | 59% | 0.4 | |
+| Script of `battles/spell_worth.py`, x -7 | 60% | 0.4 | 49% |
+| Own choice, x 14 | 70% | 0.8 | |
+| The same script, x 14 | 77% | 0.9 | 91% |
+
+- **It is their spells, which reach sooner.** Captains without magic in their places won 80% at x 14 and 81% at x -7 (1,224 battles each).
+- It held for eight nations and ten enemies that had no part in picking the place (47% against 57%, 1,368 battles each), attacking and holding.
+- **In fights that are won anyway it only costs mages**: against three tenths of our gold 97% were won from either place, with 0.22 and 0.47 mages dead. So the bot weighs both places for every attack. At x 19 more of them die, and no more battles are won.
+- From the front mages add twice as much strength: our soldiers alone are even with 0.50 times their gold, with mages at x -7 with 0.92, at x 14 with 1.35.
+- The script beat own choice at x 14 by 7.5 ± 1.3 points, by nation from -10 (Pangaea, the only one clearly worse) to +23 (Marignon).
+- Not tried: storms, where they stay behind the soldiers, and armies with beasts that trample.
 
 ### Great spells turn battles
 

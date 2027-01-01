@@ -3,13 +3,14 @@
 There is no share of mages who fight. Every fight calls for them: the attacks of this month (`along`), those that the war plan has set for later and
 those that an idle army could win with them (`follow`), and the storms of forts (`to_sieges`). It gets as many as raise what it is worth to us by more
 than they cost: the months that they do not study, and those of them who fall. Everybody else studies, and goes home for it.
-Most mages are told nothing: they choose better than we do. Who has to be told: docs/bot/findings.md, "Mages of our own with an army".
+They are told what to cast (`spell_worth.script`) where we know the enemy: docs/bot/findings.md, "Where mages stand".
 """
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from ...battles import fort_sieges, spell_worth
 from ...dominions import game_tables, order_codes
@@ -21,13 +22,23 @@ from .month import Month
 from .swappable_parts import Part
 
 STUDY = 1.0                     # how dear a month without study is. At 1 a mage's price is worth as many months of study as a land pays us income
-FALL, FALL_IN_STORM = 0.17, 0.06            # the share of the mages who die in a fight: behind the soldiers in a storm hardly anybody reaches them
 STORM = 0.7                     # the chance from which we storm
 DEAD_IF_WON, DEAD_IF_LOST = 0.2, 0.5        # soldiers who die in a storm: for each gold piece that an even chance would take, and for each of ours
 FORT = 1000                     # gold that a fort is worth besides its land: what a new one costs us
 FAR = 6                         # months that a mage walks to a fight at the most
 GEMS = 3                        # of each of his paths, for one fight
-PLACE = -7                      # close behind the foot: from farther back he reaches nobody
+
+
+class Place(NamedTuple):
+    """Where the mages stand, as measured in 2,304 staged fights: docs/bot/findings.md, "Where mages stand"."""
+    x: int
+    strength: float             # how many times as much they do as from behind the foot
+    fall_if_won: float          # the share of them who die
+    fall_if_lost: float
+
+
+BEHIND, FRONT = Place(-7, 1.0, 0.01, 0.11), Place(14, 2.0, 0.04, 0.36)
+IN_STORM = Place(-7, 1.0, 0.06, 0.06)       # behind the soldiers in a storm hardly anybody reaches them. Farther forward was not tried
 
 BATTLE_MAGES = Part("battle_mages", "which mages go with the armies, their gems and what they cast", usual="called", keeps=("besieging",))
 
@@ -56,15 +67,25 @@ def called(m: Month) -> None:
 
 @dataclass
 class Fight:
-    """One that may be fought. *gain* says what it is worth in gold if the mages make us so many times as strong."""
+    """One that may be fought. *gain* says what it is worth in gold if the mages make us so many times as strong, *wins* how likely we win it then."""
     land: int
     gold: float                 # our soldiers there
     gain: Callable[[float], float]
+    wins: Callable[[float], float]
     storm: bool = False
 
-    def aid(self, worths: list[float]) -> float:
+    def aid(self, worths: list[float], place: Place = BEHIND) -> float:
         """How many times as strong these mages make us."""
-        return 1 + mage_strength.aid(worths, self.gold, self.storm) / self.gold
+        return 1 + place.strength * mage_strength.aid(worths, self.gold, self.storm) / self.gold
+
+    def best(self, worths: list[float], price: float) -> tuple[float, Place]:
+        """What the fight is worth with mages of this *price* in gold, less those who fall, and where they should stand for it."""
+        def net(place: Place) -> float:
+            aid = self.aid(worths, place)
+            won = self.wins(aid)
+            return self.gain(aid) - price * (won * place.fall_if_won + (1 - won) * place.fall_if_lost)
+        place = max((IN_STORM,) if self.storm else (BEHIND, FRONT), key=net)
+        return net(place), place
 
 
 def open_field(m: Month, team: list[Commander], land: int, start: int = 0, months: int = 0) -> Fight:
@@ -73,7 +94,8 @@ def open_field(m: Month, team: list[Commander], land: int, start: int = 0, month
     us, soldiers = fight_outcome.Army.of(view, team), mage_strength.gold(m, team)
     t = win_chances.against(m, us, win_chances.Foe.of(m, land))
     odds, prize, later = t.odds / m.caution / win_chances.care(m, t), prize_of(m, t), m.dials.patience ** months
-    return Fight(land, soldiers, lambda aid: later * max(0.0, t.curve.gain(odds * aid, us.men, prize, soldiers, mourned(m), nation)))
+    return Fight(land, soldiers, lambda aid: later * max(0.0, t.curve.gain(odds * aid, us.men, prize, soldiers, mourned(m), nation)),
+                 lambda aid: t.curve.chance(odds * aid, nation, us.men))
 
 
 def mourned(m: Month) -> float:
@@ -88,11 +110,14 @@ def storm(m: Month, land: int, ours: Counter, inside: Counter) -> Fight:
     prize = FORT + prize_of(m, win_chances.Target(land, 0, 1.0, None, m.view.holders.get(land), True))
     even = fort_sieges.gold_to_storm(fort, ours, inside, 0.5, theirs) if fort_sieges.gold(ours) else 0.0
 
+    def wins(aid: float) -> float:
+        return fort_sieges.chance_to_storm(fort, ours, inside, (aid - 1) * soldiers, theirs)
+
     def gain(aid: float) -> float:
-        won = fort_sieges.chance_to_storm(fort, ours, inside, (aid - 1) * soldiers, theirs)
+        won = wins(aid)
         dead = won * DEAD_IF_WON * even + (1 - won) * DEAD_IF_LOST * soldiers
         return max(0.0, won * prize - dead * mourned(m)) if won >= STORM else 0.0
-    return Fight(land, soldiers, gain, True)
+    return Fight(land, soldiers, gain, wins, True)
 
 
 def prize_of(m: Month, t: win_chances.Target) -> float:
@@ -103,10 +128,13 @@ def prize_of(m: Month, t: win_chances.Target) -> float:
     return gold
 
 
-def costs(m: Month, c: Commander, months: float, falls: float) -> float:
-    """What it costs to send this mage to a fight: the months away from his books, and that he may fall."""
-    price = game_tables.gold(c.unit.kind, True)
-    return max(1.0, price * (STUDY * months / m.dials.months + falls))
+def price(c: Commander) -> float:
+    return game_tables.gold(c.unit.kind, True)
+
+
+def costs(m: Month, c: Commander, months: float) -> float:
+    """What the months away from his books cost."""
+    return max(1.0, price(c) * STUDY * months / m.dials.months)
 
 
 def studies(m: Month, land: int) -> bool:
@@ -116,13 +144,15 @@ def studies(m: Month, land: int) -> bool:
 def choose(m: Month, fight: Fight, there: list[Commander], can: list[tuple[Commander, float]]) -> list[Commander]:
     """Those of *can*, as (mage, months that it takes him), with whom the fight gains most, less what they cost. One mage alone may change nothing where ten
     win it, so all numbers are tried, those first who do most for their price. Who is *there* already is no longer asked."""
-    offers = sorted(((mage_strength.worth(m, c), costs(m, c, months, FALL_IN_STORM if fight.storm else FALL), c) for c, months in can), key=lambda x: (-x[0] / x[1], x[2].number))
-    worths, paid, best, take = [mage_strength.worth(m, c) for c in there], 0.0, 0.0, 0
-    before = fight.gain(fight.aid(worths))
-    for i, (worth, cost, _) in enumerate(offers, 1):
+    offers = sorted(((mage_strength.worth(m, c), costs(m, c, months), c) for c, months in can),
+                    key=lambda x: (-x[0] / (x[1] + price(x[2]) * BEHIND.fall_if_lost), x[2].number))
+    worths, paid, risked, best, take = [mage_strength.worth(m, c) for c in there], 0.0, sum(price(c) for c in there), 0.0, 0
+    before = fight.best(worths, risked)[0]
+    for i, (worth, cost, c) in enumerate(offers, 1):
         worths.append(worth)
         paid += cost
-        if (net := fight.gain(fight.aid(worths)) - before - paid) > best:
+        risked += price(c)
+        if (net := fight.best(worths, risked)[0] - before - paid) > best:
             best, take = net, i
     return [c for *_, c in offers[:take]]
 
@@ -212,7 +242,7 @@ def send(m: Month, go: Range, team: list[Commander], meet: int, months: int, lan
     for land in lands if can else ():
         fight = open_field(m, team, land, meet, max(months, 1))
         chosen = choose(m, fight, [], [(c, away) for c, away, _ in can])
-        gain = fight.gain(fight.aid([mage_strength.worth(m, c) for c in chosen])) - fight.gain(1)
+        gain = fight.best([mage_strength.worth(m, c) for c in chosen], sum(map(price, chosen)))[0] - fight.gain(1)
         if chosen and gain > most:
             best, most = chosen, gain
     steps = {c.number: step for c, _, step in can}
@@ -235,15 +265,26 @@ def supply(m: Month, c: Commander) -> None:
             m.do({"do": "give gems", "who": c.number, "path": path, "gems": more}, quiet=True)
 
 
+def place(m: Month, mages: list[Commander], team: list[Commander], to: int) -> Place:
+    """Where these mages stand. At the front their spells reach sooner, and more of them fall: an attack that we win anyway isn't worth that.
+    Whoever comes to us thinks that he can win, so there they stand at the front."""
+    if m.f.besieges(to):
+        return IN_STORM
+    if to in m.view.mine or all(c.unit.province == to for c in team) or not any(situation.led(m.view, c) for c in team):
+        return FRONT
+    return open_field(m, team, to).best([mage_strength.worth(m, c) for c in mages], sum(map(price, mages)))[1]
+
+
 def prepare(m: Month, mages: list[Commander], team: list[Commander], to: int) -> None:
-    """Their places, their gems, and a script for whoever would give himself up for the others."""
+    """Their places, their gems, and a script against an enemy whom we know, or for whoever would give himself up for the others."""
+    stand = place(m, mages, team, to) if mages else BEHIND
     ours, enemy = Counter(u.kind for c in team for u in situation.led(m.view, c)), facing(m, to) if mages else {}
     for i, c in enumerate(mages):
         supply(m, c)
         known, levels, steps = spells.for_battle(m.view, c), m.f.skill(c), []
         if enemy or any(spell_worth.gives_himself_up(s) for s in known):
             steps = [s.number for s in spell_worth.script(known, levels, m.f.battle_gems(c), enemy, ours)]
-        great, x = great_casters.script(m, c) or ([], PLACE)
+        great, x = great_casters.script(m, c) or ([], stand.x)
         steps = [*great, *steps][:spell_worth.STEPS]
         m.do({"do": "battle place", "who": c.number, "order": "cast spells", "x": x, "y": (i % 9 - 4) * 2},
              {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)

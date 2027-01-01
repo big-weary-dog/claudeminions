@@ -24,9 +24,10 @@ def month(monkeypatch):
         monkeypatch.setattr(battle_mages.great_casters, "best", lambda m, c: None)
         monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [SimpleNamespace(kind=1)] * men)
         monkeypatch.setattr(battle_mages, "facing", lambda m, land: {2: 40})
+        monkeypatch.setattr(battle_mages, "open_field", lambda m, team, land, start=0, months=0: fight(lambda aid: 0))
         monkeypatch.setattr(battle_mages.game_tables, "gold", lambda kind, leader=False: 200)
         monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3], paths=lambda goal, team: {n: (abs(goal - n), n + (goal > n) - (goal < n)) for n in range(1, 9)}))
-        f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, skill=lambda c: {"earth": 2, "holy": 1}, battle_gems=lambda c: carried[c.number], gems={"earth": treasury}, commanders=mages)
+        f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, skill=lambda c: {"earth": 2, "holy": 1}, battle_gems=lambda c: carried[c.number], gems={"earth": treasury}, commanders=mages, besieges=lambda land: False)
         view = SimpleNamespace(mine={1, 2}, holders={3: 7}, reports={n: SimpleNamespace(lab=lab) for n in (1, 2)})
         m = SimpleNamespace(f=f, view=view, moved=set(), casters={c.number: c for c in mages}, orders=[], dials=SimpleNamespace(months=8), chosen=[], parties=[], went={})
         m.do = lambda *a, quiet=False: m.orders.extend(a) or True
@@ -35,8 +36,8 @@ def month(monkeypatch):
     return make
 
 
-def fight(gain, gold=2500):
-    return battle_mages.Fight(3, gold, gain)
+def fight(gain, gold=2500, wins=lambda aid: 0.9):
+    return battle_mages.Fight(3, gold, gain, wins)
 
 
 def called(m, mages, gain, months=2, there=(), gold=2500):
@@ -52,9 +53,10 @@ def test_a_sure_fight_calls_nobody_and_a_close_one_as_many_as_pay(month):
 
 def test_ten_go_together_where_one_alone_would_change_nothing(month):
     m, mages = month({i: {} for i in range(1, 31)})
-    assert called(m, mages, lambda aid: 5000 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0) == 10
-    assert called(m, mages, lambda aid: 500 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0) == 0           # not for so little
-    assert called(m, mages[10:], lambda aid: 5000 if aid > 1 + 1.15 * mage_strength.IN_WAR else 0, there=mages[:4]) == 6
+    ten = 1 + 1.15 * mage_strength.IN_WAR * battle_mages.FRONT.strength             # with ten at the front, not with nine
+    assert called(m, mages, lambda aid: 5000 if aid > ten else 0) == 10
+    assert called(m, mages, lambda aid: 500 if aid > ten else 0) == 0           # not for so little
+    assert called(m, mages[10:], lambda aid: 5000 if aid > ten else 0, there=mages[:4]) == 6
 
 
 def test_the_farther_the_way_the_fewer_go(month):
@@ -97,6 +99,26 @@ def test_mages_leave_for_a_siege_only_when_it_is_time(month):
     assert not m.went
     battle_mages.to_siege(m, 4, mages, 3)
     assert m.went == {1: 2}
+
+
+def test_they_stand_at_the_front_only_where_that_wins_more_than_it_costs(month, monkeypatch):
+    m, mages = month({i: {} for i in range(1, 9)})
+
+    def x(wins, land=3):
+        monkeypatch.setattr(battle_mages, "open_field", lambda *_: fight(lambda aid: 3000 * wins(aid), wins=wins))
+        m.orders.clear()
+        battle_mages.prepare(m, mages, [person(99, 1)], land)
+        return {o["x"] for o in m.orders if o["do"] == "battle place"}
+    assert x(lambda aid: 1 - 0.5 / aid) == {battle_mages.FRONT.x}
+    assert x(lambda aid: 0.99) == {battle_mages.BEHIND.x}                       # won anyway: there they only die
+    assert x(lambda aid: 0.99, land=2) == {battle_mages.FRONT.x}                # whoever comes to us thinks that he can win
+    m.f.besieges = lambda land: True
+    assert x(lambda aid: 1 - 0.5 / aid) == {battle_mages.IN_STORM.x}
+
+
+def test_in_a_storm_they_stay_behind_the_soldiers():
+    storm = battle_mages.Fight(3, 2500, lambda aid: 3000 * aid, lambda aid: 1 - 0.5 / aid, True)
+    assert storm.best([300] * 8, 1600)[1] == battle_mages.IN_STORM
 
 
 def test_they_choose_their_spells_themselves(month):
