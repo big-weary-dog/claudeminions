@@ -19,7 +19,7 @@ class Orders:
         self.magic, self.on = {1: own, 2: smith}, []
 
     worn = lambda self, c: dict(enumerate(self.on)) if c is self.god else {}             # noqa: E731
-    levels = lambda self, c: self.magic[c.number]                                         # noqa: E731
+    levels = skill = lambda self, c: self.magic[c.number]                                 # noqa: E731
     army = lambda self, c: []                                                             # noqa: E731
     why_not = lambda self, c, order: "" if c.unit.province == HOME else "no laboratory"   # noqa: E731
 

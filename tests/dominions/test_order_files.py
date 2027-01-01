@@ -456,6 +456,27 @@ def test_magic_is_paid_for_and_needs_the_skill():
 
 
 @needs_game
+def test_a_booster_and_a_gem_lift_a_mage_to_a_great_spell(monkeypatch):
+    """He has earth 2 and Marble Army takes earth 4: boots for one level and a gem for the other. Neither gives him a path that he lacks."""
+    f, who = smith()
+    monkeypatch.setattr(type(f), "research", property(lambda self: dict.fromkeys(o.SCHOOLS, 9)))
+    marble = next(s for s in game_tables.spells() if s.name == "Marble Army")
+    boots, staff = (next(i.number for i in game_tables.items() if i.name == n) for n in ("Earth Boots", "Thistle Mace"))
+    f.give_gems(who, "earth", 4)
+    with pytest.raises(o.OrderError, match="cannot cast Marble Army"):
+        f.script(who, [marble.number])
+    f._put_away(-1, boots)
+    f._put_away(-1, staff)
+    f.equip(who, boots)
+    f.equip(who, staff)
+    assert f.levels(who) == {"fire": 1, "earth": 2} and f.skill(who) == {"fire": 1, "earth": 3}
+    f.script(who, [marble.number])
+    f.give_gems(who, "earth", -4)
+    with pytest.raises(o.OrderError, match="cannot cast Marble Army"):
+        f.script(who, [marble.number])
+
+
+@needs_game
 def test_items_move_between_the_treasury_and_a_commander():
     f, who = smith()
     with pytest.raises(o.OrderError, match="in the treasury"):

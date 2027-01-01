@@ -88,7 +88,7 @@ def craftsmen(m: Month, *spared: Commander) -> list[Commander]:
 
 
 def forges(m: Month, c: Commander, item: game_tables.Item) -> bool:
-    return all(m.f.levels(c).get(p, 0) >= n for p, n in item.needs.items())
+    return all(m.f.skill(c).get(p, 0) >= n for p, n in item.needs.items())
 
 
 def smith_for(m: Month, item: game_tables.Item, smiths: list[Commander]) -> Commander | None:

@@ -26,7 +26,7 @@ MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make a
 
 def worth(m: Month, c: Commander) -> float:
     """The gold in soldiers that this mage is as good as, by the deepest battle spells that he can cast without falling asleep."""
-    return skill(m, m.f.levels(c))
+    return skill(m, m.f.skill(c))
 
 
 def skill(m: Month, levels: dict[str, int]) -> float:

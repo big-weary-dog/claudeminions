@@ -846,6 +846,20 @@ class Item:
         return bool(dict(self.values).get(BERSERK_AT_ONCE))
 
     @property
+    def lifts(self) -> dict[str, int]:
+        """By how many levels it raises its bearer in each path. Only paths count in which he has magic of his own."""
+        out: dict[str, int] = defaultdict(int)
+        for mark, n in self.values:
+            for p in LIFTS.get(mark, ()):
+                out[p] += n
+        return dict(out)
+
+    @property
+    def battle_gems(self) -> dict[str, int]:
+        """The gems that it gives its bearer in every battle."""
+        return {p: n for p in PATHS[:9] if (n := self.abilities.get(f"tmp{p}gems", 0))}
+
+    @property
     def gems(self) -> dict[str, int]:
         """What forging it costs, before any discount."""
         return self.price()
@@ -864,6 +878,8 @@ class Item:
         return out
 
 
+# Which paths an item raises: one of them, the elements, the sorceries, or all but holy. The manual's table of boosters agrees.
+LIFTS = {10 + i: (p,) for i, p in enumerate(PATHS)} | {20: PATHS[:4], 21: PATHS[4:8], 22: PATHS[:9]}
 ITEM_GEMS = {1: 5, 2: 10, 3: 15, 4: 25, 5: 40, 6: 60, 7: 80, 8: 100, 9: 120}
 
 

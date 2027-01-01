@@ -31,7 +31,7 @@ def reach(view) -> dict[str, int]:
     """The highest level in each path among our mages and those we could hire now."""
     best: Counter = Counter()
     for c in situation.present(view):
-        for p, n in view.orders.levels(c).items():
+        for p, n in view.orders.skill(c).items():
             best[p] = max(best[p], n)
     for n in view.mine:
         if view.reports[n].lab:

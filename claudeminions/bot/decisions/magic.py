@@ -20,7 +20,7 @@ def scholars_item(m: Month, c: Commander) -> bool:
     have = sum(map(helps, f.treasury)) + sum(helps(i) for x in situation.present(m.view) for i in f.worn(x).values()) + m.memory.get("forging", {}).get(str(f.turn), 0)
     if have >= readers:
         return False
-    levels = f.levels(c)
+    levels = f.skill(c)
     can = [i for i in game_tables.items() if 0 < i.level <= f.research["Construction"] and not i.nations and i.abilities.get("researchbonus", 0) > 3
            and all(levels.get(p, 0) >= n for p, n in i.needs.items()) and all(f.gems.get(p, 0) >= n for p, n in i.price(f.nation).items())]
     best = max(can, key=lambda i: i.abilities["researchbonus"] / sum(i.price(f.nation).values()), default=None)
@@ -51,7 +51,7 @@ def look_from_afar(m: Month, c: Commander) -> bool:
     f, v, seen = m.f, m.view, m.memory.setdefault("divined", [])
     if f.why_not(c, order_codes.CAST):
         return False
-    levels = f.levels(c)
+    levels = f.skill(c)
     for s in f.rituals:
         path = next(iter(s.needs), "")
         if s.name not in research.SEARCHES or any(levels.get(p, 0) < n for p, n in s.needs.items()) or f.gems.get(path, 0) < s.gems + 3:

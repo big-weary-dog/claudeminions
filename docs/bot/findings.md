@@ -1322,6 +1322,25 @@ Five games against five normal computer players, maps without water, played twic
 - **Except those who know Communion Slave**: left alone they become slaves and nearly all slaves die, 8 to 12 of 20 in most battles of Abysia and Marignon. Told what to cast, they lost 3 mages where 14 died before, counting one battle with 8 and one with 20 together, and won 39 of 48 battles instead of 38.
 - **A gem is a hundred fatigue.** A mage without a level to spare who casts a spell of one gem falls asleep over it.
 
+### Great spells turn battles
+
+2,400 gold of our soldiers with casters, boosters and gems, against enemies of other sizes with mages of a second year; 63 fights for each number. It is the enemy, in times our soldiers' gold, against whom half the fights are won. The scenes were picked to suit the spells, and the deep school also gave the mages its other spells of levels 5 to 8.
+
+| Spell | Casters and boosters | No mages | They with a second year's research | With that school at 8 or 9, own choice | The same, told to cast it |
+| --- | --- | --- | --- | --- | --- |
+| Master Enslave | an Astrologer with Starshine Skullcap and Ring of Sorcery, 8 Mystics in communion | 0.70 | 0.67 | 0.95 | over 8, all 63 won |
+| Flame Storm | 3 Anathemant Dragons, Flame Helmets | 1.65 | 2.34 | 4.06 | 4.26 |
+| Lightning Field | 3 Seraphs, Winged Helmets, Horns of Storms, 12 places farther forward | 1.00 | 1.16 | 3.16 | 2.59 |
+| Army of Mist | a Seraph, Winged Helmet | 0.90 | 0.86 | 2.46 | 2.12 |
+| Marble Army | a Pan, Earth Boots, Blood Stone | 0.74 | 0.86 | 1.11 | 1.82 |
+| Army Regeneration | a Pan, Thistle Mace, before Satyrs and Centaurs | 0.90 | 1.00 | 1.05 | 1.05 |
+| Army Regeneration | the same before Minotaurs | 0.52 | 0.61 | 0.52 | 0.74 |
+
+- **A gem lifts a mage one level for one spell**, and a booster one more, as the manual says: that is how these casters reach them.
+- **Left alone they cast** Flame Storm and Army of Mist in every fight, but Marble Army in 18 of 63 and Master Enslave in 13: these have to be told.
+- **The place counts.** From x -7 Lightning Field, which reaches 30 squares, was cast in 33 of 63 fights and hardly helped (1.42 against 1.16); from x 5 in 49.
+- Fire Fend showed nothing: both enemies with 8 fire mages beat its side in every arm.
+
 ### What mages are worth to an army
 
 330 more staged battles with the same five armies and enemies, against larger forces. 1 is an even fight for the soldiers alone, without a doubt about their number.

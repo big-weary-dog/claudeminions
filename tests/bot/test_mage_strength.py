@@ -51,7 +51,7 @@ def test_a_mage_is_worth_more_the_deeper_the_spells_he_can_cast(monkeypatch):
     spell = lambda level, fatigue=10: SimpleNamespace(level=level, gems=0, fatigue=fatigue, needs={"fire": 1})        # noqa: E731
     known = []
     monkeypatch.setattr(mage_strength.spells, "for_battle", lambda view, c: known)
-    ask = lambda: mage_strength.worth(SimpleNamespace(view=None, f=SimpleNamespace(levels=lambda c: {"fire": 1, "air": 0})), person(1, 1))       # noqa: E731
+    ask = lambda: mage_strength.worth(SimpleNamespace(view=None, f=SimpleNamespace(skill=lambda c: {"fire": 1, "air": 0})), person(1, 1))       # noqa: E731
     known[:] = [spell(1)] * 9
     assert ask() == 0
     known += [spell(5)] * 5 + [spell(9, 200)] * 5                               # he would fall asleep over the deepest

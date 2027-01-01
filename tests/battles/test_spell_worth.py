@@ -41,3 +41,20 @@ def test_what_reaches_nobody_from_behind_the_foot_is_worth_nothing():
 
 def test_who_becomes_a_slave():
     assert [n for n in ("Communion Master", "Communion Slave", "Body Ethereal") if spell_worth.gives_himself_up(spell(n))] == ["Communion Slave"]
+
+
+def test_one_gem_lifts_a_mage_by_one_level_and_never_by_more():
+    storm = spell("Flame Storm")                                                                    # fire 5, and a gem for its own fatigue
+    assert spell_worth.gem_bill(storm, {"fire": 5}) == {"fire": storm.gems}
+    assert spell_worth.gem_bill(storm, {"fire": 4}) == {"fire": storm.gems + 1}
+    assert spell_worth.gem_bill(storm, {"fire": 3}) is None and spell_worth.gem_bill(storm, {"air": 9}) is None
+
+
+def test_a_script_pays_for_the_gem_that_lifts_him():
+    bolt = spell("Lightning Bolt")                                                                  # air 2
+    assert [len(spell_worth.script([bolt], {"air": 1}, {"air": n}, KNIGHTS, OURS)) for n in (0, 1, 2)] == [0, 1, 2]
+    assert len(spell_worth.script([bolt], {"air": 2}, {}, KNIGHTS, OURS)) == spell_worth.STEPS
+
+
+def test_there_are_no_holy_gems():
+    assert spell_worth.gem_bill(next(s for s in game_tables.spells() if s.name == "Smite" and "holy" in s.needs), {"holy": 2}) is None

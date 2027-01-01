@@ -117,7 +117,7 @@ def _raises(view) -> bool:
 
 
 def strong(f, c, needs: dict[str, int]) -> bool:
-    have = f.levels(c)
+    have = f.skill(c)
     return all(have.get(p, 0) >= n for p, n in needs.items())
 
 

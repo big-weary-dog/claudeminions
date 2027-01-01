@@ -25,7 +25,7 @@ def month(monkeypatch):
         monkeypatch.setattr(battle_mages, "facing", lambda m, land: {2: 40})
         monkeypatch.setattr(battle_mages.game_tables, "gold", lambda kind, leader=False: 200)
         monkeypatch.setattr(battle_mages, "Range", lambda m: SimpleNamespace(near=lambda team: [3], paths=lambda goal, team: {n: (abs(goal - n), n + (goal > n) - (goal < n)) for n in range(1, 9)}))
-        f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, gems={"earth": treasury}, commanders=mages)
+        f = SimpleNamespace(carried=lambda c: carried[c.number], levels=lambda c: {"earth": 2, "holy": 1}, skill=lambda c: {"earth": 2, "holy": 1}, battle_gems=lambda c: carried[c.number], gems={"earth": treasury}, commanders=mages)
         view = SimpleNamespace(mine={1, 2}, holders={3: 7}, reports={n: SimpleNamespace(lab=lab) for n in (1, 2)})
         m = SimpleNamespace(f=f, view=view, moved=set(), casters={c.number: c for c in mages}, orders=[], dials=SimpleNamespace(months=8), chosen=[], parties=[], went={})
         m.do = lambda *a, quiet=False: m.orders.extend(a) or True

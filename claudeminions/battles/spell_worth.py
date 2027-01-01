@@ -59,6 +59,20 @@ def tires(spell: game_tables.Spell, level: int) -> float:
     return (100 * spell.gems + spell.fatigue) / (1 + max(0, level - next(iter(spell.needs.values()))))
 
 
+def gem_bill(spell: game_tables.Spell, levels: Mapping[str, int]) -> dict[str, int] | None:
+    """The gems that one cast takes him: the spell's own, and one in each path where he is a level short. None if he can't cast it with any number:
+    gems lift nobody by more than a level, or in a path he does not have, or in holy magic, and nobody can use more at once than his level."""
+    bill = {}
+    for i, (path, need) in enumerate(spell.needs.items()):
+        have = levels.get(path, 0)
+        if not have or need > have + (path != "holy"):
+            return None
+        bill[path] = (0 if i else spell.gems) + (need > have)
+        if bill[path] > have and need > have:
+            return None
+    return bill
+
+
 def script(known: Iterable[game_tables.Spell], levels: Mapping[str, int], gems: Mapping[str, int], enemy: Army, ours: Army) -> list[game_tables.Spell]:
     """What is worth most, step by step, as far as his gems go and he stays awake: enough strength is left for the cheapest spell in every later step.
     Creatures come first: strikes wait until the enemy is near."""
@@ -66,17 +80,18 @@ def script(known: Iterable[game_tables.Spell], levels: Mapping[str, int], gems: 
     offers = []
     for s in known:
         path = next(iter(s.needs))
-        if (good := worth(s, levels.get(path, 0), enemy, ours)) > 0:
-            offers.append((good, -s.number, s, path, tires(s, levels.get(path, 0))))
+        if (good := worth(s, max(levels.get(path, 0), s.needs[path]), enemy, ours)) > 0:
+            offers.append((good, -s.number, s, gem_bill(s, levels) or {path: s.gems}, tires(s, levels.get(path, 0))))
     offers.sort(key=lambda x: x[:2], reverse=True)
     least = min((x[4] for x in offers if not x[2].gems), default=0.0)
     for later in range(STEPS - 1, -1, -1):
-        can = [x for x in offers if left.get(x[3], 0) >= x[2].gems and x[4] <= strength - later * least]
+        can = [x for x in offers if all(left.get(p, 0) >= n for p, n in x[3].items()) and x[4] <= strength - later * least]
         if not can:
             break
-        _, _, s, path, tired = can[0]
+        _, _, s, bill, tired = can[0]
         steps.append(s)
-        left[path] = left.get(path, 0) - s.gems
+        for path, n in bill.items():
+            left[path] = left.get(path, 0) - n
         strength -= tired
     return sorted(steps, key=lambda s: s.effect not in SUMMONS)
 

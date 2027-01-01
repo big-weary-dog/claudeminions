@@ -58,7 +58,7 @@ def month(monkeypatch):
     f = SimpleNamespace(nation=5, commanders=team, treasury=[], gems=dict.fromkeys(("earth", "water", "nature", "death"), 30), research={"Construction": 5},
                         army=lambda c: [], worn=lambda c: {i: number(n) for i, n in enumerate(sorted(c.worn))}, afflictions=lambda unit: next(c.wounds for c in team if c.unit is unit),
                         why_not=lambda c, order: "" if c.unit.kind == MAGE or order == order_codes.RESEARCH else "no",
-                        levels=lambda c: {"earth": 3, "water": 3, "nature": 3, "death": 3})
+                        **dict.fromkeys(("levels", "skill"), lambda c: {"earth": 3, "water": 3, "nature": 3, "death": 3}))
     m = SimpleNamespace(view=view, f=f, memory={}, moved=set(), apart=set(), claimed=set(), guard={}, notes=[], given=[], dials=SimpleNamespace(months=8), giant=giant, smith=smith,
                         temper=None, mark=lambda stage: None)
 
@@ -215,7 +215,7 @@ def test_every_name_is_the_games():
 
 def test_the_smith_with_the_least_other_magic_forges(month):
     levels = {1: {"earth": 2, "fire": 5}, 2: {"earth": 2}}
-    month.f.levels = lambda c: levels[c.number]
+    month.f.levels = month.f.skill = lambda c: levels[c.number]
     assert arming.smith_for(month, lone_fighters.pieces()[PLATE], month.f.commanders) is month.smith
 
 

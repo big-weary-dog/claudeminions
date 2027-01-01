@@ -21,7 +21,7 @@ def realm(*people, idle=None, nation=52):
     why_not = lambda c, what: "" if what == order_codes.PREACH and game_tables.kind(c.unit.kind).priest else "no"             # noqa: E731
     soldiers = {n: SimpleNamespace(number=n, province=land, squad=-1, owner=nation, kind=18, rider=0)
                 for n, land in enumerate(land for land, many in (idle or {}).items() for _ in range(many))}
-    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {}, march=lambda c: 1000)
+    f = SimpleNamespace(turn=5, nation=nation, gold=200, provinces={n: SimpleNamespace(commanders=[]) for n in range(1, 7)}, commanders=list(people), units=soldiers, army=lambda c: [], why_not=why_not, levels=lambda c: {}, skill=lambda c: {}, march=lambda c: 1000)
     mine = {1, 2, 3, 4, 5}
     reports = {n: SimpleNamespace(fort=n == 1, fort_holder=nation) for n in range(1, 7)}
     return SimpleNamespace(orders=f, mine=mine, reports=reports, home=1, silent=set(), gods={}, borders={}, near=lambda n: [m for m in (n - 1, n + 1) if 1 <= m <= 6],
@@ -40,7 +40,7 @@ def test_a_sleeping_god_and_the_dead_do_not_count():
     """The turn file lists both in land -7."""
     god, mage = next(k.number for k in game_tables.kinds() if k.name == "Teotl of the Sky"), 42
     view = realm(someone(1, god, -7), someone(2, mage, 1), someone(3, mage, -7))
-    view.orders.levels = lambda c: {"fire": 1} if c.unit.kind == god else {"astral": 2}
+    view.orders.levels = view.orders.skill = lambda c: {"fire": 1} if c.unit.kind == god else {"astral": 2}
     for n in view.reports.values():
         n.lab = False
     assert commander_skills.ours(view, lambda k: k.mage) == 1 and mage_value.reach(view) == {"astral": 2}

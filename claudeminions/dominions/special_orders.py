@@ -67,6 +67,23 @@ class Actions:
         """The commander's own magic, with what they got at random or by empowering."""
         return {p: n for p, n in zip(PATHS, self.body[who.at + LEVELS:who.at + LEVELS + 10]) if n}
 
+    def skill(self, who) -> dict[str, int]:
+        """The same with what his items add, as it counts for rituals, at the forge and in battle."""
+        own = self.levels(who)
+        for i in self.worn(who).values():
+            for p, n in game_tables.item(i).lifts.items():
+                if p in own:
+                    own[p] += n
+        return own
+
+    def battle_gems(self, who) -> dict[str, int]:
+        """The gems that he can use in the next battle: those he carries and those that his items give him there."""
+        out = self.carried(who)
+        for i in self.worn(who).values():
+            for p, n in game_tables.item(i).battle_gems.items():
+                out[p] = out.get(p, 0) + n
+        return out
+
     def why_not(self, who, what: int) -> str:
         """Why the game would not offer *who* this order, or "" if it would, as far as the file shows."""
         kind, levels = game_tables.kind(who.unit.kind), self.levels(who)
@@ -186,14 +203,16 @@ class Actions:
                 and known.get(s.school, 0) >= s.level]
 
     def _spell(self, number: int, who) -> game_tables.Spell:
+        """One that he can cast. In battle a gem lifts him by one level for one spell, never by more, and only in a path that he has."""
         spell = next((s for s in self.spells if s.number == number), None)
         if not spell:
             holy = game_tables.spell(number)
             if holy.school != "Divine" and list(holy.needs) != ["holy"]:
                 raise _error(f"{holy.name} has not been learned.")
             spell = holy
-        have = self.levels(who)
-        if lacking := [f"{p} {n}" for p, n in spell.needs.items() if have.get(p, 0) < n]:
+        have = self.skill(who)
+        gems = {} if spell.ritual else self.battle_gems(who)
+        if lacking := [f"{p} {n}" for p, n in spell.needs.items() if have.get(p, 0) + bool(have.get(p) and gems.get(p)) < n]:
             raise _error(f"{who.name} cannot cast {spell.name}: it takes {' and '.join(lacking)}.")
         return spell
 
@@ -216,7 +235,7 @@ class Actions:
         """Make a magic item. It is in the treasury next turn. Returns the gems it cost."""
         what = FORGE_MONTHLY if monthly else FORGE
         self._able_to(who, what)
-        thing, have = game_tables.item(item), self.levels(who)
+        thing, have = game_tables.item(item), self.skill(who)
         if thing.level < 0 or thing.nations and self.nation not in thing.nations:
             raise _error(f"{thing.name} cannot be forged by this nation.")
         if thing.level > self.research["Construction"]:
