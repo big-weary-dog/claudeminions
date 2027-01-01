@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claudeminions.bot.decisions import army_moves, campaign, choose_attacks, god_life, idle_commanders, land_worth, magic, sieges, win_chances
+from claudeminions.bot.decisions import army_moves, campaign, choose_attacks, god_life, land_worth, sieges, win_chances
 from claudeminions.bot.decisions.temperament import STEWARD
 from claudeminions.bot.questions import fight_outcome, fighting_god, unit_strength
 from claudeminions.dominions import game_tables, pretender
@@ -130,27 +130,6 @@ def test_he_falls_where_the_battle_is_lost_and_sooner_behind_few_men():
     assert fighting_god.dies(0.1, together=1, health=70) < 0.01
     few, usual, many = (fighting_god.dies(0.1, together=0.5, health=men * 12) for men in (6, 25, 100))
     assert 0.4 > few > usual > many > 0.05
-
-
-def test_the_attack_plan_has_him_before_the_search_for_sites(realm, monkeypatch):
-    """He used to search every land that he had just taken, and so he fought every second month only."""
-    view, _, _ = realm
-    worked = []
-    monkeypatch.setattr(magic, "works", lambda m, c: worked.append(c.name))
-    monkeypatch.setattr(magic.arming, "arm", lambda m: None)
-    magic.magic(SimpleNamespace(view=view, f=view.orders))
-    assert worked == ["Tom"]
-
-
-def test_he_works_if_there_is_nothing_to_attack(realm, monkeypatch):
-    view, _, _ = realm
-    worked = []
-    monkeypatch.setattr(magic, "works", lambda m, c: worked.append(c.name))
-    monkeypatch.setattr(idle_commanders, "household", lambda view, wandered: 1 / 0)          # what comes after is not asked here
-    with pytest.raises(ZeroDivisionError):
-        view.orders.levels = lambda c: {}
-        idle_commanders.errands(SimpleNamespace(view=view, f=view.orders, memory={}, moved=set()))
-    assert worked == ["Leo"]
 
 
 def test_he_attacks_by_himself_and_stays_behind_men(realm, monkeypatch):

@@ -4,8 +4,8 @@ from __future__ import annotations
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ...battles import fort_sieges
-from ..questions import fighting_god, mage_value, magic_sites, options, situation, unit_strength
-from . import arming, battle_mages, research, search_sites, sieges
+from ..questions import mage_value, magic_sites, options, situation, unit_strength
+from . import battle_mages, great_casters, research, search_sites, sieges
 from .month import Month
 from .swappable_parts import Part
 
@@ -77,17 +77,14 @@ def hand_out(m: Month) -> None:
                 spare.pop(0)
 
 
-MAGIC = Part("magic", "rituals and forging", keeps=("divined", "forging"))
+MAGIC = Part("magic", "rituals and forging", keeps=("divined", "forging", "boosters"))
 
 
 @MAGIC.version("eager")
 def magic(m: Month) -> None:
-    """Everyone's `works`, but not a god's who may go to war: the attack plan has him first, and `errands` lets him work if it needs him nowhere."""
-    arming.arm(m)
-    fighter = fighting_god.awake(m.view)
+    """The `works` of everyone whom the war plan, which comes first, needs nowhere."""
     for c in m.f.commanders:
-        if c is not fighter:
-            works(m, c)
+        works(m, c)
 
 
 def summoned(spell: game_tables.Spell, levels: dict[str, int]) -> dict[int, int]:
@@ -135,7 +132,7 @@ def works(m: Month, c: Commander) -> None:
     here = c.unit.province
     if c.number in m.moved or m.f.army(c) or here not in m.view.mine or set(m.f.levels(c)) <= {"holy"}:
         return
-    if summon(m, c) or m.view.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
+    if m.view.reports[here].lab and great_casters.forge(m, c) or summon(m, c) or m.view.reports[here].lab and (scholars_item(m, c) or look_from_afar(m, c)):
         m.moved.add(c.number)
         return
     search_sites.SITE_SEARCH(m, c)

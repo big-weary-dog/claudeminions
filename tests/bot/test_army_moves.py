@@ -144,7 +144,7 @@ def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
     people = [SimpleNamespace(number=n, name=str(n), unit=SimpleNamespace(province=1 if n == 1 else 2, kind=n)) for n in (1, 2, *magic)]
     monkeypatch.setattr(game_tables, "kind", lambda kind: SimpleNamespace(mage=kind in magic))
     monkeypatch.setattr(army_moves.situation, "led", lambda view, c: [0] * 15)
-    monkeypatch.setattr(army_moves.research, "battle_magic", lambda view, c: magic[c.number])
+    monkeypatch.setattr(army_moves.mage_strength, "worth", lambda m, c: magic[c.number])
     monkeypatch.setattr(army_moves, "Range", lambda m: SimpleNamespace(near=lambda team: [4]))
     orders = SimpleNamespace(nation=5, commanders=people, army=lambda c: [1] if c.number < 3 else [])
     view = SimpleNamespace(orders=orders, mine={1, 2}, gods={}, reports={1: SimpleNamespace(lab=False), 2: SimpleNamespace(lab=True)})
@@ -221,3 +221,15 @@ def test_a_rehearsal_changes_nothing(realm, monkeypatch):
     assert recruiting.next_month(m) == {3: Counter({7: 2})}
     assert (view.orders.gold, view.orders.queue, m.saving, m.memory, m.moved, m.given) == (500, [1], 300, {"queued": {"1": [2]}}, set(), [])
     assert m.view is view and m.f is view.orders and m.dice.getstate() == dice
+
+
+def test_a_rehearsal_moves_the_mages_along_when_its_file_grows(realm):
+    """Where they stand in the file was read before somebody was hired: whose magic was read there then was somebody else's."""
+    view, _ = realm
+    who = SimpleNamespace(number=4, at=100, order=0)
+    view.orders = SimpleNamespace(commanders=[who], turn=1)
+    m = Month(view, STEWARD, {})
+    m.casters = {4: who}
+    trial = m.rehearsal()
+    trial.f.commanders[0].at = 148
+    assert (trial.casters[4].at, m.casters[4].at) == (148, 100)

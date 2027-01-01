@@ -4,7 +4,7 @@ from __future__ import annotations
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import buildings, commander_skills, fight_outcome, fighting_god, situation, unit_strength
-from . import battle_mages, formations, research, win_chances
+from . import battle_mages, formations, mage_strength, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -33,7 +33,7 @@ def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
         return team
     mages = [c for c in situation.present(v) if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
     able = [c for c in mages if c.unit.province in here and c.number not in m.moved and not f.army(c) and c not in team]
-    able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in Range(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
+    able = sorted((c for c in able if mage_strength.worth(m, c) > 0 and to in Range(m).near([c])), key=lambda c: -mage_strength.worth(m, c))[:2]
     if any(v.reports[c.unit.province].lab for c in able) and len(mages) - len(able) < 4:
         return team
     m.do(*({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12} for c in able), quiet=True)

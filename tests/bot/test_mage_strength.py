@@ -48,6 +48,7 @@ def test_without_battle_mages_the_odds_are_those_of_the_soldiers(month):
 
 
 def test_a_mage_is_worth_more_the_deeper_the_spells_he_can_cast(monkeypatch):
+    monkeypatch.setattr(mage_strength.great_casters, "worth", lambda m, c: 0)
     spell = lambda level, fatigue=10: SimpleNamespace(level=level, gems=0, fatigue=fatigue, needs={"fire": 1})        # noqa: E731
     known = []
     monkeypatch.setattr(mage_strength.spells, "for_battle", lambda view, c: known)
@@ -56,3 +57,8 @@ def test_a_mage_is_worth_more_the_deeper_the_spells_he_can_cast(monkeypatch):
     assert ask() == 0
     known += [spell(5)] * 5 + [spell(9, 200)] * 5                               # he would fall asleep over the deepest
     assert ask() == mage_strength.WORTH * (5 - mage_strength.USELESS)
+
+
+def test_a_fourth_great_caster_counts_as_an_ordinary_mage():
+    great, ordinary = 3000.0, mage_strength.ORDINARY
+    assert mage_strength.aid([great] * 5, 10_000) == (3 * great + 2 * ordinary) * mage_strength.IN_WAR

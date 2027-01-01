@@ -10,6 +10,8 @@ from ...battles import spell_worth
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, situation, spells, unit_strength
+from ..questions.great_spells import CASTERS
+from . import great_casters
 from .month import Month
 from .swappable_parts import Part
 
@@ -19,14 +21,16 @@ IN_WAR = 0.75                   # and so much of it showed in 1,066 battles of s
 IN_STORM = 1.3                  # and so many times as much where they storm a fort behind their soldiers
 BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
+ORDINARY = WORTH * (9 - USELESS)                        # the most that anybody is good for without a great spell
 SCREEN, SCREEN_IN_STORM = 100, 20           # gold in soldiers who stand before each mage: nobody has tried with fewer
 
 MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make an army", scores="Odds, real attacks", usual="counted")
 
 
 def worth(m: Month, c: Commander) -> float:
-    """The gold in soldiers that this mage is as good as, by the deepest battle spells that he can cast without falling asleep."""
-    return skill(m, m.f.skill(c))
+    """The gold in soldiers that this mage is as good as, by the deepest battle spells that he can cast without falling asleep,
+    or by a great one that he has the gems and boosters for."""
+    return max(skill(m, m.f.skill(c)), great_casters.worth(m, c))
 
 
 def skill(m: Month, levels: dict[str, int]) -> float:
@@ -60,9 +64,11 @@ def counted(m: Month, team: list[Commander], more: Counter = Counter(), storm: b
 
 
 def aid(worths: list[float], ours: float, storm: bool = False) -> float:
-    """The gold in soldiers that mages worth so much are as good as behind an army of *ours* gold."""
+    """The gold in soldiers that mages worth so much are as good as behind an army of *ours* gold. More great casters than were ever tried count
+    as ordinary mages: a second Army of Gold changes nothing."""
     room = int(ours // (SCREEN_IN_STORM if storm else SCREEN))
-    return sum(sorted(worths, reverse=True)[:room]) * (IN_STORM if storm else IN_WAR)
+    behind = sorted(worths, reverse=True)[:room]
+    return (sum(behind[:CASTERS]) + sum(min(w, ORDINARY) for w in behind[CASTERS:])) * (IN_STORM if storm else IN_WAR)
 
 
 def with_them(m: Month, team: list[Commander]) -> list[float]:

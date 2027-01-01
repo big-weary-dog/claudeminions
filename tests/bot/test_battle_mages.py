@@ -21,6 +21,7 @@ def month(monkeypatch):
         mages = [person(i) for i in carried]
         monkeypatch.setattr(mage_strength, "worth", lambda m, c: worth)
         monkeypatch.setattr(battle_mages.spells, "for_battle", lambda view, c: list(known))
+        monkeypatch.setattr(battle_mages.great_casters, "best", lambda m, c: None)
         monkeypatch.setattr(battle_mages.situation, "led", lambda view, c: [SimpleNamespace(kind=1)] * men)
         monkeypatch.setattr(battle_mages, "facing", lambda m, land: {2: 40})
         monkeypatch.setattr(battle_mages.game_tables, "gold", lambda kind, leader=False: 200)
@@ -88,15 +89,6 @@ def test_whoever_reaches_the_attack_goes_along(month, monkeypatch):
     assert battle_mages.along(m, ARMY, 4) == ARMY                               # out of his reach
     m.moved = {1}
     assert battle_mages.along(m, ARMY, 3) == ARMY
-
-
-def test_who_is_wanted_nowhere_goes_home_to_study(month, monkeypatch):
-    m, mages = month({1: {}, 2: {}})
-    monkeypatch.setattr(battle_mages.commander_skills, "armies", lambda view, least: [])
-    m.view.reports[2].lab = True
-    mages[1].unit.province = 2
-    battle_mages.follow(m)
-    assert m.went == {1: 2}
 
 
 def test_mages_leave_for_a_siege_only_when_it_is_time(month):

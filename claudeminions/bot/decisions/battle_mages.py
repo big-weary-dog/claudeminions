@@ -15,7 +15,7 @@ from ...battles import fort_sieges, spell_worth
 from ...dominions import game_tables, order_codes
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, fight_outcome, situation, spells
-from . import fort_probes, land_worth, mage_strength, win_chances
+from . import fort_probes, great_casters, land_worth, mage_strength, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -183,7 +183,7 @@ def to_siege(m: Month, land: int, mages: list[Commander], breached_in: int) -> N
 
 def follow(m: Month) -> None:
     """After the armies have their orders: mages walk to where the war plan meets for a later attack, and to idle armies that could win something with
-    them. Whoever is wanted nowhere goes home to study."""
+    them. Whoever is wanted nowhere works (`magic.py`) or goes home (`idle_commanders.py`)."""
     if not free(m):
         return
     go, parties = Range(m), m.parties
@@ -196,9 +196,6 @@ def follow(m: Month) -> None:
             waiting.append((team, ahead, 0, [t.land for t in win_chances.targets(m, team, ahead) if t.land not in m.claimed]))
     for team, meet, months, lands in waiting:
         send(m, go, team, meet, months, lands)
-    for c in free(m):
-        if not studies(m, c.unit.province):
-            home(m, go, c)
 
 
 def send(m: Month, go: Range, team: list[Commander], meet: int, months: int, lands: list[int]) -> None:
@@ -227,21 +224,11 @@ def send(m: Month, go: Range, team: list[Commander], meet: int, months: int, lan
             m.all([c], "move", to=steps[c.number])
 
 
-def home(m: Month, go: Range, c: Commander) -> None:
-    """To the nearest laboratory, also out of a siege."""
-    here = c.unit.province
-    steps = [here] if here in m.view.mine else [n for n in go.near([c]) if n in m.view.mine]
-    if not steps:
-        return
-    ways = [(way[0], step if step != here else way[1]) for lab in m.view.mine if studies(m, lab) for step in steps if (way := go.paths(lab, [c]).get(step))]
-    if ways:
-        m.all([c], "move", to=min(ways)[1])
-
-
 def supply(m: Month, c: Commander) -> None:
-    """A few gems of each of his paths, if he stands in a laboratory."""
+    """What he needs for a great spell, and a few gems of each of his paths, if he stands in a laboratory."""
     if not studies(m, c.unit.province):
         return
+    great_casters.equip(m, c)
     for path in m.f.levels(c):
         more = min(GEMS - m.f.carried(c).get(path, 0), m.f.gems.get(path, 0)) if path != "holy" else 0
         if more > 0:
@@ -256,7 +243,9 @@ def prepare(m: Month, mages: list[Commander], team: list[Commander], to: int) ->
         known, levels, steps = spells.for_battle(m.view, c), m.f.skill(c), []
         if enemy or any(spell_worth.gives_himself_up(s) for s in known):
             steps = [s.number for s in spell_worth.script(known, levels, m.f.battle_gems(c), enemy, ours)]
-        m.do({"do": "battle place", "who": c.number, "order": "cast spells", "x": PLACE, "y": (i % 9 - 4) * 2},
+        great, x = great_casters.script(m, c) or ([], PLACE)
+        steps = [*great, *steps][:spell_worth.STEPS]
+        m.do({"do": "battle place", "who": c.number, "order": "cast spells", "x": x, "y": (i % 9 - 4) * 2},
              {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)
 
 

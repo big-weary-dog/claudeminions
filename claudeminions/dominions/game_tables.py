@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import struct
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 
@@ -21,6 +22,7 @@ PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour"
 SCHOOL_NAMES = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood", "Divine")
 SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4: "shield", 5: "armor", 6: "helmet",
          7: "boots", 8: "misc", 9: "barding"}
+HANDS = {"shield": 1, "one-handed weapon": 1, "two-handed weapon": 2}           # how many hands it takes
 
 UNIT, SPELL, ITEM, WEAPON, ARMOR, SITE, NATION = 888, 280, 528, 152, 104, 312, 3000
 # leadership: which flag gives how many troops a commander can lead
@@ -545,6 +547,13 @@ class Kind:
         """How many items of each sort it can use."""
         mask = self.value(SLOT_MASK) or DEFAULT_SLOTS
         return {name: sum(mask >> b & 1 for b in bits) for name, bits in SLOT_BITS.items()}
+
+    def can_wear(self, items: Iterable[Item]) -> bool:
+        """Whether it has room for all of them at once."""
+        used: dict[str, int] = defaultdict(int)
+        for i in items:
+            used["hand" if i.slot in HANDS else i.slot] += HANDS.get(i.slot, 1)
+        return all(n <= self.slots.get(slot, 0) for slot, n in used.items())
 
     @property
     def levels(self) -> dict[str, int]:

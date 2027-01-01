@@ -21,8 +21,7 @@ from .month import Month
 
 MONTHS = 6                      # for so long a piece is reckoned to serve him, a guess: later the easy lands are gone
 LEAST = 0.03                    # a smaller rise is not worth gems or a mage's month
-VALUE = 50                      # what a land more in a month counts for in research.py, where a good battle spell counts 5 to 10
-HANDS = {"shield": 1, "one-handed weapon": 1, "two-handed weapon": 2}
+VALUE = 3000                    # gold that a land more in a month counts for in research.py, a guess
 
 
 def prospects(m: Month, god: Commander, items: tuple[int, ...] = (), casts: tuple[str, ...] = ()) -> float:
@@ -62,14 +61,11 @@ def prospects(m: Month, god: Commander, items: tuple[int, ...] = (), casts: tupl
 
 def is_arms(item: game_tables.Item) -> bool:
     """Nothing that makes him berserk at once: he would leave his men and run at the enemy, where he falls."""
-    return (item.slot in ("armor", "helmet") or item.slot in HANDS) and not item.frenzied
+    return (item.slot in ("armor", "helmet") or item.slot in game_tables.HANDS) and not item.frenzied
 
 
 def has_room(god: Commander, carried: list[int], item: game_tables.Item) -> bool:
-    slots, used = game_tables.kind(god.unit.kind).slots, Counter()
-    for i in [*map(game_tables.item, carried), item]:
-        used["hand" if i.slot in HANDS else i.slot] += HANDS.get(i.slot, 1)
-    return all(n <= slots.get(slot, 0) for slot, n in used.items())
+    return game_tables.kind(god.unit.kind).can_wear([*map(game_tables.item, carried), item])
 
 
 def pays(rise: float, now: float, away: int) -> bool:

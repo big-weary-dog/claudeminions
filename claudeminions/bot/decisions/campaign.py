@@ -776,9 +776,5 @@ def war(m: Month) -> None:
             m.all(team + circle, "storm")
         else:
             m.all([c for c in team + circle if c.number not in m.moved], "defend")
-    go = Range(m)
-    for c in battle_mages.free(m):
-        if not battle_mages.studies(m, c.unit.province):
-            battle_mages.home(m, go, c)
     m.casters = {}
     m.mark("plan")

@@ -59,7 +59,9 @@ class Month:
         """The same month to try orders on. Nothing done to it changes this one: not the orders, the gold, the memory or the dice."""
         view = copy(self.view)
         view.orders = pickle.loads(pickle.dumps(self.f))                # many times faster than deepcopy
-        return deepcopy(self, {id(self.view): view, id(self.f): view.orders, id(self.temper): self.temper, id(self.dials): self.dials, id(self.reaches): self.reaches})
+        new = {c.number: c for c in view.orders.commanders}
+        same = {id(c): new[c.number] for c in self.f.commanders}        # whoever is named in our notes stays the one in the file, where only he is moved along
+        return deepcopy(self, same | {id(self.view): view, id(self.f): view.orders, id(self.temper): self.temper, id(self.dials): self.dials, id(self.reaches): self.reaches})
 
     @property
     def guard(self) -> dict[str, float]:

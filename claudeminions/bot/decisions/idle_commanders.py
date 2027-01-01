@@ -53,8 +53,6 @@ def errands(m: Month) -> None:
     """The household goes about its work, and whoever was left behind goes where they are of use."""
     f, v = m.f, m.view
     wandered = m.memory.setdefault("wandered", {})
-    if god := fighting_god.awake(v):                    # the attack plan had nothing for him
-        magic.works(m, god)
     priests = [c for c in f.commanders if f.levels(c).get("holy") and c.number not in m.moved and c.unit.province in v.mine
                and not f.army(c)]
     for c in priests:                                   # those who love temples build them away from home

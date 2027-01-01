@@ -16,7 +16,7 @@ from dataclasses import asdict
 
 from ..dominions import order_codes
 from .decisions import (
-    assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_fighters, lone_mages, magic, mercenaries, merge_armies,
+    arming, assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_fighters, lone_mages, magic, mercenaries, merge_armies,
     split_armies, prophets_and_thrones, recruiting, remembered_forts, remembered_garrisons, research, spying)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
@@ -55,10 +55,11 @@ class Bot:
         merge_armies.MERGE(m)
         split_armies.SPLIT(m)
         building.BUILD(m)
-        magic.MAGIC(m)
+        arming.arm(m)
         spying.SPYING(m)
         choose_attacks.WAR(m)
         battle_mages.follow(m)
+        magic.MAGIC(m)                                  # whom no fight needs: a ritual never takes a battle mage from an army
         if not asks:
             prophets_and_thrones.first(m)
             m.mark("faith")

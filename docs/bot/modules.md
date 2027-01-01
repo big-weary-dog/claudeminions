@@ -44,6 +44,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
 | `questions/spells.py` | Which spells and items are within reach? |
+| `questions/great_spells.py` | How could a mage of ours get to a spell that is too high for him: boosters, gems, research? |
 | `questions/food.py` | How many men does a land feed, and how many will eat there? |
 | `questions/travel.py` | How far does an army get in a month? |
 | `questions/unit_strength.py` | What is a soldier worth in battle? |
@@ -66,6 +67,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
 | `decisions/battle_mages.py` | Which mages go with which army, with how many gems, and what they cast there |
+| `decisions/great_casters.py` | Who can cast a great spell in the next battle, what is that worth, and what does he need for it: gems, boosters, place, script? |
 | `decisions/mage_strength.py` | How much stronger do its mages make an army? |
 | `decisions/spying.py` | How many scouts there are, and where they go |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
@@ -94,7 +96,7 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/feeding.py` | Which armies without a task go where there is food |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
-| `decisions/research.py` | What mages research |
+| `decisions/research.py` | What mages research: the school that brings most over the next two years |
 | `decisions/magic.py` | Rituals, forging |
 | `decisions/search_sites.py` | Which mages look for magic sites, and where |
 | `decisions/lone_fighters.py` | Who is armed to take lands alone, which piece is forged next, and which land he takes |

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
 from ..questions import commander_skills, situation
-from . import building, choose_attacks, idle_commanders, magic, recruiting
+from . import arming, building, choose_attacks, idle_commanders, magic, recruiting
 from .month import Month
 from .swappable_parts import Part
 
@@ -69,8 +69,9 @@ def month_worth(m: Month, change: Callable[[Month], None]) -> float:
     trial = m.rehearsal()
     change(trial)
     building.BUILD(trial)
-    magic.MAGIC(trial)
+    arming.arm(trial)
     choose_attacks.war(trial)
+    magic.MAGIC(trial)
     idle_commanders.ERRANDS(trial)
     before = len(trial.given)
     recruiting.RECRUIT(trial)
