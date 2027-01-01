@@ -21,7 +21,6 @@ from ..bot.decisions.temperament import STEWARD, tuned
 from ..dominions import game_tables
 from ..dominions.hosted_game import Match
 
-WAR = {"only_provoked": False}   # the steward of the text adventure waits until somebody comes for him: here that would be half a game
 MEMORY = "memory.json"           # what the bot remembers, beside a game that was left
 RIVAL = 4                       # nations up to this number are independents
 
@@ -40,7 +39,7 @@ def play(world: Path, nation: int, seed: int, settings: dict, level: str = "norm
             match = Match.create(Path(place) / "game", world, [nation], level=level, scores=True, seed=seed, god=god)
         match.dice = f"{world.name} {seed} {luck}".strip()
         memory = json.loads((start / MEMORY).read_text("utf-8")) if start else {"month": 1, "bot": {}}
-        bot, rivals = Bot(tuned(STEWARD, WAR | settings), seed + nation, memory["bot"]), match.about["rivals"]
+        bot, rivals = Bot(tuned(STEWARD, settings), seed + nation, memory["bot"]), match.about["rivals"]
         pack = zipfile.ZipFile(keep, "w", zipfile.ZIP_DEFLATED) if keep else None
         for month in range(memory["month"], months + 1):
             view, why = match.look(nation, month)

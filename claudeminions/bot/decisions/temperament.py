@@ -64,10 +64,10 @@ TEMPERS = {t.name: t for t in (
 
 
 # a capable, even-handed manager for a person's own nation. The adventure adjusts it with the priorities they choose.
-# A person speaks for themselves and picks their own wars, so it writes to nobody, and it does the same every time.
+# A person speaks for themselves, so it writes to nobody, and it does the same every time.
 STEWARD = Temper("steward", "keeps the realm in order", 1.2, 1.0, 0.0, 4, 1, 2, 0.35, 5, True, 0.0,
                  ("Construction", "Evocation", "Conjuration", "Alteration"), "hold and attack", "", "", "",
-                 parts={"talk": "silent"}, whim=1, only_provoked=True, steady=True)
+                 parts={"talk": "silent"}, whim=1, steady=True)
 
 
 def tuned(temper: Temper, settings: dict) -> Temper:
