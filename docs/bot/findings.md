@@ -1341,6 +1341,20 @@ Five games against five normal computer players, maps without water, played twic
 - **The place counts.** From x -7 Lightning Field, which reaches 30 squares, was cast in 33 of 63 fights and hardly helped (1.42 against 1.16); from x 5 in 49.
 - Fire Fend showed nothing: both enemies with 8 fire mages beat its side in every arm.
 
+**Most of it is the deep research with its boosters, not the order to cast.** Every spell of level 8 or 9 that three buyable mages of ten nations reach, and the area spells of level 6 and up, each fought by the same mages with the same research, items and place, once told and once left alone:
+
+- A school at 9 with the mages left to themselves beats an enemy 2 to 6 times as large as a second year's research does. Alteration 9: Man 6.1, Asphodel 5.0, Pangaea and Machaka 3.7, Abysia and Ind 3.3, Phlegra 2.9, Arcoscephale and Marignon 2.6. Evocation 9: Abysia 3.5, Caelum 3.2, Machaka 2.7, Ind 2.1.
+- Being told adds to it with Fields of the Dead (2.3 times), Astral Tempest (2.1), Flame Storm, Marble Warriors, Army of Bronze and Pillar of Fire (1.3 to 1.4) and Niefel Flames (1.2).
+- Being told does harm with Iron Warriors (0.8 after three casts each, 0.9 after one), Giant Warriors, Steel Slice Warriors, Eagle-eyed Warriors and Wave Warriors. Iron Warriors is a strong spell all the same: who knows it and is left alone beats 1.8 to 2.1 times as much.
+- Resistances for a whole army showed nothing here because no enemy used that element. They are not judged.
+- Awaken Forest is not cast in 9 of 100 battles, and then by none of its casters, whatever the land, the enemy or the nation (587 fights). Why is not known.
+
+`questions/great_spells.py` holds what each is worth.
+
+**Level 9 is far away.** One school from 0 to 9 costs 17,650 points, its last level 8,100. With as many mages as the bot had in month 18 (12 to 14, 150 to 200 points a month if all study) none of five nations gets there by month 52, even in a straight line. So more mages who study come first.
+
+**Who is asked first decides.** In three real turns of month 45 rituals, forging and searches had their orders before the war plan, and took the best battle mages: one of 17 of Machaka's was left for it, and of Pangaea's three who knew Awaken Forest none. With the war plan first 14 of Machaka's stand with armies, and by the plan's own reckoning that month is worth 18,000 gold in place of 11,500.
+
 ### What mages are worth to an army
 
 330 more staged battles with the same five armies and enemies, against larger forces. 1 is an even fight for the soldiers alone, without a doubt about their number.

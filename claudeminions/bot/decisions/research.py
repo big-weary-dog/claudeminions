@@ -155,7 +155,7 @@ def queue(view, school: str, level: int) -> list[str]:
 STUDY = Part("study", "which spell or item the research is for", keeps=("goal",))
 
 
-@STUDY.version("liked")
+@STUDY.version("most gold")
 def study(m: Month) -> None:
     """Work towards one good spell at a time. memory["goal"] is [its name, school, level]; a person may have picked it."""
     f, goal = m.f, m.memory.get("goal")
