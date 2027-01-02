@@ -29,6 +29,11 @@ def test_he_stays_awake_until_his_last_step():
         assert steps and sum(spell_worth.tires(s, level) for s in steps[:-1]) < 100
 
 
+def test_who_has_no_strength_for_five_casts_is_told_fewer():
+    for name, path, casts in (("Fire Darts", "fire", 4), ("Animate Dead", "death", 4), ("Flying Shards", "earth", 3)):           # 20, 20 and 30 fatigue
+        assert spell_worth.script([spell(name)], {path: 1}, {}, KNIGHTS, OURS, 14) == [spell(name)] * casts
+
+
 def test_a_creature_that_costs_him_all_his_strength_is_his_last_step():
     creature = spell("Summon Lesser Earth Elemental")                                               # a hundred fatigue for a mage of level 1
     assert spell_worth.script([creature], {"earth": 1}, {"earth": 3}, KNIGHTS, OURS, 14) == [creature]
