@@ -188,7 +188,7 @@ def best(options: list[Play]) -> list[Play]:
 
 def gathered(m: Month, teams: list[list[Commander]], levies: dict[int, Counter]) -> list[Party]:
     """The parties that these teams make, and next month's recruits of each land."""
-    out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.split else [team])]
+    out = [Party(tuple(some), some[0].unit.province) for team in teams for some in ([[c] for c in team] if m.temper.separate else [team])]
     out += [Party((captain,), captain.unit.province, men, True) for captain, men in assign_leaders.to_come(m)]
     return out + [Party((), n, lot) for n, lot in levies.items()]
 
@@ -217,7 +217,7 @@ def gather(m: Month, land: int, meet: int, parties: list[Party]) -> None:
                 m.all([c], "move", to=way[c.unit.province][1])
 
 
-WAR = Part("war", "the orders of all armies", usual="campaign")
+WAR = Part("war", "the orders of all armies", keeps=("road", "brought", "sappers", "soldier worth", "walls left"), usual="campaign")
 
 
 @WAR.version("plays")

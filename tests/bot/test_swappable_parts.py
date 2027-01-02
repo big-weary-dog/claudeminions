@@ -5,21 +5,23 @@ import json
 import pickle
 import re
 from collections import Counter
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
 from claudeminions.bot.bot_player import Bot
+from claudeminions.bot.bot_settings import OWN
 from claudeminions.bot.decisions import swappable_parts
 from claudeminions.bot.decisions.swappable_parts import PARTS
-from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, setting, tuned
+from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, Temper, setting, tuned
 from claudeminions.bot.questions import land_production
 from claudeminions.bot_lab import measured_game
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View
 
 MONTHS = sorted((Path(__file__).parents[2] / "out" / "same_orders").glob("*.pickle"))           # from scripts/check_same_orders.py record
-SHARED = {"sent", "aim", "bold", "foes", "marches"}                                         # written by Month, by Bot and by whoever gives us errands
+SHARED = {"sent", "aim", "bold", "foes", "marches", "fields", "stormed in vain", "beat us", "forts"}      # written by Month, by Bot (battles, forts seen) and by whoever gives us errands
 
 
 def test_nothing_set_changes_nothing():
@@ -29,6 +31,11 @@ def test_nothing_set_changes_nothing():
 def test_unknown_names_say_what_there_is():
     with pytest.raises(ValueError, match="nerve"):
         tuned(STEWARD, {"nonsense": 1})
+
+
+def test_a_setting_means_one_thing():
+    traits = {f.name for f in fields(Temper)}
+    assert not (traits | OWN) & set(PARTS) and not traits & OWN
 
 
 def test_a_part_asks_the_version_of_the_temper(monkeypatch):

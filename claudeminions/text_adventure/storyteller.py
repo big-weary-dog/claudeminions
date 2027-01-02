@@ -65,7 +65,7 @@ COURSES = {
     "study": Course("the mages first", "Put the mages first", "The tower gets the gold, and the cook complains.",
                     replace(REALM, nerve=1.35, mages=9)),
     "guard": Course("safety first", "Guard what you have", "The gates are doubled, and the watch too.",
-                    replace(REALM, nerve=1.7, split=False, defence=15)),
+                    replace(REALM, nerve=1.7, separate=False, defence=15)),
     "war": Course("the war first", "Put the war first", "The smiths work through the night.",
                   replace(REALM, nerve=1.15, spite=2.0, mercs=1.0))}
 HELP = ("Your steward runs the realm. People come to you when something needs a god: pick a number, or type one of these.",

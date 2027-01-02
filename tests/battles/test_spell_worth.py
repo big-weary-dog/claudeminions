@@ -45,6 +45,14 @@ def test_no_more_casts_than_gems_and_creatures_first():
     assert steps[:2] == ["Summon Lesser Earth Elemental"] * 2 and set(steps[2:]) == {"Magma Bolts"}
 
 
+def test_with_all_research_done_he_is_told_to_use_his_gems():
+    for levels in (game_tables.kind(202).levels, game_tables.kind(203).levels):                     # the seraphs of Caelum
+        known = [s for s in game_tables.spells() if s.school and not s.ritual and s.needs and not s.nations and spell_worth.gem_bill(s, levels)]
+        bare, rich = (spell_worth.script(known, levels, dict.fromkeys(levels, n), KNIGHTS, OURS, 14) for n in (0, 3))
+        assert bare and not any(s.gems for s in bare) and any(s.gems for s in rich)
+        assert sum(spell_worth.tires(s, levels[next(iter(s.needs))]) for s in rich[:-1]) < 100
+
+
 def test_from_farther_forward_he_needs_less_reach():
     near, far = spell("Flame Eruption"), spell("Lightning Bolt")
     assert [spell_worth.worth(near, 3, KNIGHTS, OURS, x) > 0 for x in (-7, 14, 20)] == [False, False, True]

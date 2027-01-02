@@ -9,12 +9,13 @@ import pytest
 from claudeminions.bot.bot_player import Bot
 from claudeminions.bot.decisions import follow_up_attack
 from claudeminions.bot.decisions.month import Month
-from claudeminions.bot.decisions.temperament import STEWARD
+from claudeminions.bot.decisions.temperament import STEWARD, tuned
 from claudeminions.bot.questions import commander_skills
 from claudeminions.dominions import game_tables
 from claudeminions.dominions.month_view import View
 
 MONTHS = sorted((Path(__file__).parents[2] / "out" / "same_orders").glob("*.pickle"))
+OLD_PLAN = tuned(STEWARD, {"war": "plays"})                         # the only one that goes after them
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +43,7 @@ def given(turn, *lands):
         memory.setdefault("seen", {})[str(n)] = {"holder": view.holders[n], "low": many, "high": many, "looks": 1, "mean": many, "turn": 0,
                                                  "kinds": {"40": many}, "leaders": 0}
         memory.setdefault("guard", {})[str(n)] = 10_000                 # they beat us there
-    bot = Bot(STEWARD, seed, memory)
+    bot = Bot(OLD_PLAN, seed, memory)
     bot.turn(view)
     return bot
 
@@ -50,7 +51,7 @@ def given(turn, *lands):
 def free(turn):
     """Lands of independents that somebody without soldiers could go to, and who that is: {land: numbers of commanders}."""
     look, memory, seed = turn
-    m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
+    m = Month(look(), OLD_PLAN, json.loads(json.dumps(memory)), seed)
     near = {n: {c.number for c in follow_up_attack.spare(m) if follow_up_attack.reaches(m, [c], n)} for n, holder in m.view.holders.items() if holder <= 4}
     return {n: who for n, who in near.items() if who}
 
@@ -87,7 +88,7 @@ def test_who_hides_there_attacks_where_they_stand(turns):
     went = 0
     for turn in turns:
         look, memory, seed = turn
-        m = Month(look(), STEWARD, json.loads(json.dumps(memory)), seed)
+        m = Month(look(), OLD_PLAN, json.loads(json.dumps(memory)), seed)
         for c in follow_up_attack.spare(m):
             land = c.unit.province
             if land not in m.view.holders or m.view.holders[land] > 4 or land in m.view.mine:

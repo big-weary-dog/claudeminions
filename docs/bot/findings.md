@@ -197,7 +197,7 @@ A mage from every fort every month brought more lands than a ceiling on mages in
 A script is a request: a mage who has no enemy in reach casts something else, and the step is gone. After the script he chooses for himself, and does so well.
 
 - **Creatures and strikes again and again**, creatures first.
-- **What protects or arms our own men is left to their own choice.** After the first round most casts are wasted on men who have it: told five times they did worse by 519 ± 106 gold.
+- **What protects or arms our own men is left to their own choice.** After the first round most casts are wasted on men who have it or have walked out of reach: of 480 soldiers a cast covers 28 in round 1, 9 in round 3 and 1 in round 5. Told five times they did worse by 519 ± 106 gold, told just enough in round 1 no better than by their own choice. **Open:** no soldier waits for such a spell. The foot holds for two rounds, riders and flyers go at once, and a full script of creatures and strikes puts the mage's own choice after all that.
 - **A gem is a hundred fatigue**, divided by 1 and his levels to spare. With 100 he falls asleep, so a spell that tires him so far can only be his last step. As last step, and with reach reckoned from his place, scripts left 330 ± 136 gold more in 240 pairs of fights and won 126 instead of 120. Not everywhere: with one of five nations' mages they did worse (-288 ± 284), and with another 1.4 more mages of eight died.
 - Against knights Cloud of Death, Blast of Unlife, Stellar Cascades and Torpor are worth telling, against crowds Curse of the Desert, Fire Cloud and Poison Cloud, against mammoths Mass Confusion, against crossbowmen Rain of Stones.
 

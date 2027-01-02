@@ -68,7 +68,7 @@ KNOBS = (                           # the first ones belong to the temper
     Knob("mages", "mages wanted in the first year", 1, 8),
     Knob("scouts", "scouts to keep", 0, 5),
     Knob("defence", "province defence on the border", 0, 15),
-    Knob("split", "armies split up when each is strong enough", words=("weighed", "none")),
+    Knob("separate", "commanders go to different places when each is strong enough", words=(True, False)),
     Knob("stance", "orders of the infantry", words=("hold and attack", "attack")),
     Knob("unseen_care", "extra caution where nobody has looked", 1.0, 2.0),
     Knob("months", "months of income a land is worth", 2, 20),

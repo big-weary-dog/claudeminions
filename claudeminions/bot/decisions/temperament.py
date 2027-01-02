@@ -20,7 +20,7 @@ class Temper:
     scouts: int
     mercs: float                        # chance to bid when a company is free
     defence: int                        # province defence on the border
-    split: bool                         # send commanders to different places when each is strong enough
+    separate: bool                      # send commanders to different places when each is strong enough
     betray: float                       # chance a month to break a treaty with a weak neighbour
     schools: tuple[str, ...]
     stance: str                         # how their soldiers fight
@@ -30,7 +30,6 @@ class Temper:
     dials: Dials = Dials()              # what is the same for everybody, until somebody tunes it
     parts: dict[str, str] = field(default_factory=dict)     # parts of the bot that are not the usual version: {"plan": "together"}
     line_shape: str = ""                # how their front line stands: a formation, "any" for whatever comes to mind, empty for as the dials say
-    casts: float = 0.25                 # chance a month that a free mage tries a ritual that brings troops
     whim: int = 3                       # how many of the best research goals they pick between, by chance
     only_provoked: bool = False         # fights only rivals who came for us, or whose land the player picked: no war that nobody asked for
     steady: bool = False                # nerve exactly as written here, not a little different for each bot
@@ -47,19 +46,18 @@ TEMPERS = {t.name: t for t in (
            line_shape="double line"),
     Temper("sage", "has not looked up from a book in years", 1.55, 0.9, 0.75, 6, 0, 1, 0.1, 5, False, 0.0,
            ("Conjuration", "Evocation", "Thaumaturgy", "Enchantment"), "hold and attack",
-           "You are interrupting my research. Is it important?", "An instructive experiment.", "Fascinating. I must have misread a page.",
-           casts=0.9),
+           "You are interrupting my research. Is it important?", "An instructive experiment.", "Fascinating. I must have misread a page."),
     Temper("schemer", "smiles at everyone and means none of it", 1.4, 1.5, 1.0, 2, 0, 4, 0.8, 5, True, 0.25,
            ("Thaumaturgy", "Conjuration", "Evocation"), "attack",
            "My dear friend! I have heard so much about you. From inside your palace.", "Nothing personal, dear friend.",
-           "I am hurt. I thought we had something special.", casts=0.4),
+           "I am hurt. I thought we had something special."),
     Temper("zealot", "hears a voice, and it is their own", 1.3, 1.3, 0.35, 1, 5, 1, 0.2, 3, False, 0.05,
            ("Enchantment", "Evocation", "Construction"), "attack",
-           "Repent! Or do not. The fire is the same size.", "The faithful prevail.", "You will burn twice for this.", casts=0.4),
+           "Repent! Or do not. The fire is the same size.", "The faithful prevail.", "You will burn twice for this."),
     Temper("reveller", "decides everything by whatever happens to be nearest the cup", 1.25, 1.0, 0.5, 2, 1, 1, 0.6, 2, True, 0.1,
            tuple(SCHOOLS[:6]), "attack",
            "Who are you? Who am I? Bring wine, we shall find out.", "Did we win something? Splendid.", "Ow. Was that you?",
-           line_shape="any", casts=0.5, whim=8),
+           line_shape="any", whim=8),
 )}
 
 
