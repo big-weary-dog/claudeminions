@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from claudeminions.battles import arrange_army, matchups, soldier_battle, squad_morale
+from claudeminions.battles import matchups, soldier_battle, squad_morale
 from claudeminions.battles.soldier_battle_men import BLOW, GAME, RULES, Dice, Man, Squad as Company, body
 from claudeminions.battles.soldier_battle_rules import CHARGE, LOOSED, TOLD, Field, _meets_mount
 from claudeminions.battles.staged_battles import Squad
@@ -218,26 +218,6 @@ def test_harassment_wears_off():
     man.pressed[0] = 4
     field.now = BLOW
     assert field._pressed(man, 0) == 4 * RULES.easing
-
-
-def test_a_changed_way_keeps_everybody_and_asks_no_more_of_the_commanders_than_they_can():
-    men, dice = {HEAVY: 20, ARCHER: 15}, random.Random(2)
-    way = arrange_army.usual(men)
-    for _ in range(300):
-        way = arrange_army._changed(way, 1, False, dice)
-        assert {k: sum(s.count for s in way if s.kind == k) for k in men} == men
-        assert len(way) <= arrange_army.MOST
-        assert all(matchups.shoots(s.kind) for s in way if s.order.startswith("fire"))
-
-
-def test_the_search_judges_both_ways_afresh(monkeypatch):
-    monkeypatch.setattr(arrange_army, "ROUNDS", 1)
-    monkeypatch.setattr(arrange_army, "TRIED", 4)
-    monkeypatch.setattr(arrange_army, "PROOF", 30)
-    found = arrange_army.search({HEAVY: 8}, 1, {HEAVY: 8}, [LEADER])
-    assert found.usual.squads == arrange_army.usual({HEAVY: 8})
-    assert found.best.battles == found.usual.battles == 30
-    assert found.best.worth >= found.usual.worth
 
 
 def test_javelins_fly_on_the_order_to_fire_and_late_from_those_who_held_but_never_on_the_attack():

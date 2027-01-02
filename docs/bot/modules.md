@@ -125,7 +125,6 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/unit_lessons.py` | What recorded fights taught about unit types |
 | `battles/unit_roles.py` | Where each sort of soldier stands, and its orders |
 | `battles/battle_lines.py` | How armies line up and what orders mean |
-| `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/fort_sieges.py` | How long until a fort is breached, and how much gold in soldiers does it take to storm it? |
 | `battles/soldier_worth.py` | What does one soldier count for, whoever he meets, and what does losing him cost? |
@@ -161,7 +160,6 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/random_battles.py` | Random armies, to test forecasts on the unforeseen |
 | `bot_lab/fight_collection.py` | Which fights part the causes of a wrong forecast, and which armies does the bot really weigh? |
 | `bot_lab/forecast_check.py` | Is the stated chance right, from easy fights to hard ones? |
-| `bot_lab/dominion_of_lands.py` | Which lands had our dominion, among those attacked and those refused? From saved turns |
 | `bot_lab/real_armies.py` | Is the bot's chance right for its own mixed armies, on attacks it made and on those it refused? |
 | `bot_lab/learn_unit_lessons.py` | How good is each unit type, from recorded attacks? |
 | `bot_lab/learn_odds.py` | Scouting and battle, learned and judged apart |
