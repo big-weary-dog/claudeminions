@@ -14,7 +14,7 @@ from claudeminions.ai_wars.play import ready
 from claudeminions.battles import battle_log
 from claudeminions.battles.battle_log import Battle, Round
 from claudeminions.bot.bot_player import Bot, cast
-from claudeminions.bot.decisions import assign_leaders, building, raise_soldiers, remembered_garrisons, research, win_chances
+from claudeminions.bot.decisions import assign_leaders, budget, building, raise_soldiers, remembered_garrisons, research, win_chances
 from claudeminions.bot.decisions.month import Month
 from claudeminions.bot.decisions.temperament import STEWARD, TEMPERS, tuned
 from claudeminions.bot.questions import buildings, land_production, options, recruitable_units, report, situation, unit_strength
@@ -120,7 +120,8 @@ def test_a_month_recruits_what_we_expect(world, tmp_path):
     match = Match.create(tmp_path / "game", world, seats=[61], seed=2)
     view = match.view()
     month, home = land_production.means(view, view.home), view.home
-    raise_soldiers.soldiers(Month(view))
+    m = Month(view)
+    raise_soldiers.soldiers(m, budget.allowance(m))
     lot = view.orders.provinces[home].troops
     spare = land_production.left(view, home, month)
     assert spare.arms >= 0 and spare.points >= 0 and spare.holy >= 0
