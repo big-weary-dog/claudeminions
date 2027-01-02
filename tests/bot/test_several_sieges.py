@@ -1,4 +1,6 @@
 """Everybody is there for one land or fort, however far away it is."""
+import math
+import random
 from types import SimpleNamespace
 
 import pytest
@@ -89,3 +91,25 @@ def test_a_siege_calls_mages_from_far_away_if_they_add_more_than_their_study_is_
     plan.besiegers = lambda to: {1: ((1, 0), (1, 1), (1, 2), (1, 3))}
     plan.fall = lambda n, some: (0.0, 2000.0 if any(i == 4 for _, i in some) else 1000.0)
     assert plan.called([1, 1, 1, 1, 5]) == called
+
+
+def test_orders_are_worth_the_same_from_whichever_others_they_are_weighed(plan, monkeypatch):
+    """A rival may come to lands 3 and 4, squad 3 are mages, and recruits wait in land 2."""
+    plan.ours[3] = SimpleNamespace(land=5, gold=0, team=("mage",), mages=(40.0,))
+    plan.away, plan.scenes, plan.helped, plan.sieges, plan.tribes, plan.price = [0, 0, 0, 7.0], {}, {}, set(), set(), 1.0
+    plan.raised, plan.threat = {2: 60.0}, {3: (90.0, 150.0), 4: (40.0, 300.0)}
+    plan.m = SimpleNamespace(dials=SimpleNamespace(patience=0.85, months=10), view=SimpleNamespace(mine=plan.mine, near=lambda n: [n - 1, n + 1], holders={}))
+    plan.month = lambda land, gold, aid=0: (gold * land + aid, gold * 0.9, 0.8)
+    monkeypatch.setattr(campaign.battle_mages, "studies", lambda m, land: land == 5)
+    dice = random.Random(3)
+    some = [[dice.randint(1, 9) for _ in plan.ours] for _ in range(60)]
+    plan.mean({0: 1, 1: 1, 2: 6, 3: 9})
+    fresh = []
+    for to in some:
+        plan.held = plan.nobody()
+        fresh.append(plan.total(to))
+    assert len(set(fresh)) > 30 and -math.inf in fresh                              # mages alone attack nobody
+    plan.totals.clear()
+    for to, worth in zip(some, fresh):
+        assert plan.total(to) == pytest.approx(worth)
+        plan.hold(to)

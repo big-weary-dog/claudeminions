@@ -19,18 +19,18 @@ def plan():
 
 
 def test_they_fight_only_if_that_is_worth_more_than_the_walls(plan):
-    assert not plan.breaks_out(7, [7, 7, 8])
+    assert not plan.breaks_out(7, (0, 1))
     plan.fights = 400
-    assert plan.breaks_out(7, [7, 7, 8])
+    assert plan.breaks_out(7, (0, 1))
 
 
 def test_they_come_out_when_others_relieve_the_fort(plan):
-    assert plan.breaks_out(7, [7, 7, 7])
+    assert plan.breaks_out(7, (0, 1, 2))
 
 
 def test_mages_alone_stay_inside(plan):
     plan.fights = -1000
-    assert not plan.breaks_out(7, [8, 7, 8])
+    assert not plan.breaks_out(7, (1,))
 
 
 def test_a_siege_of_ours_costs_the_fort_only_if_nobody_can_come_in_time(plan):
