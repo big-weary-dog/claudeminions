@@ -76,7 +76,11 @@ class Range:
 
     def paths(self, goal: int, team: Team, more: Counter = Counter()) -> Paths:
         """Own lands from which *goal* can be reached through own land: land -> (months, where to go this month)."""
-        who, known = self.pace(team, more), self.m.reaches
+        return self.routes(goal, self.pace(team, more))
+
+    def routes(self, goal: int, who: travel.Pace) -> Paths:
+        """The same for an army of this pace."""
+        known = self.m.reaches
         if ("to", goal, who) not in known:
             known["to", goal, who] = self.walk(goal, who)
         return known["to", goal, who]

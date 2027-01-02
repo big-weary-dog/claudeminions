@@ -37,6 +37,7 @@ class Month:
         self.notes: list[str] = []                                      # the same in words, where it is worth telling
         self.claimed: set[int] = set()                                  # lands that somebody attacks this month or gathers for
         self.reaches: dict = {}                                         # who gets where in a month, for march_range.py: the same all month
+        self.fights: dict = {}                                          # how an army would fare against who may stand in a land, for win_chances.py
         self.short: dict[int, Counter] = {}                             # sieges with too few soldiers for the storm: land -> who is there, from sieges.py
         self.closed: set[tuple[int, int]] = set()                       # (from, to): marches that came to nothing last month, from `Bot`
         self.saving = 0                                                 # gold that is kept back for a building
@@ -62,7 +63,7 @@ class Month:
         view.orders = pickle.loads(pickle.dumps(self.f))                # many times faster than deepcopy
         new = {c.number: c for c in view.orders.commanders}
         same = {id(c): new[c.number] for c in self.f.commanders}        # whoever is named in our notes stays the one in the file, where only he is moved along
-        return deepcopy(self, same | {id(self.view): view, id(self.f): view.orders, id(self.temper): self.temper, id(self.dials): self.dials, id(self.reaches): self.reaches})
+        return deepcopy(self, same | {id(self.view): view, id(self.f): view.orders, id(self.temper): self.temper, id(self.dials): self.dials, id(self.reaches): self.reaches, id(self.fights): self.fights})
 
     @property
     def guard(self) -> dict[str, float]:

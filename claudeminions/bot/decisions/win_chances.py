@@ -67,7 +67,7 @@ def learned(m: Month, us: Army, foe: Foe) -> Guess:
     times = max(1.0, plain.crowd / max(1, plain.units * fight_outcome.UNSEEN))     # more on a throne, or if they beat us once
     known = scouting.remembered(row, now.scouted.kinds if now and now.scouted else row.get("named", ())) if isinstance(row, dict) else scouting.Known()
     looks_empty = known == scouting.Known() and bool(now) and "border" in now.seen and m.view.orders.turn > 1     # nothing is reported in the first turn
-    asked = m.__dict__.setdefault("fights learned", {})                             # a month asks about the same army and land many times
+    asked = m.fights                                                                # a month asks about the same army and land many times
     key = tuple(us.line), us.men, known, looks_empty, round(times, 2), foe.ground
     if key not in asked:
         there = scouting.hidden() if looks_empty else scouting.possible(known)

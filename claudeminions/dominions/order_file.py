@@ -442,9 +442,20 @@ class OrderFile(Actions):
         for i, (before, now) in enumerate(((old.commanders, heads), (old.troops, bodies))):
             if before and now and before[0][0] == now[0][0]:
                 given[i::2] = astuple(old.begun[i])
-        self.body[start:stop] = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
-                                 + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
-        self._read()
+        new = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
+               + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
+        self.body[start:stop] = new
+        self.provinces[province] = _read_province(new)
+        self._shift(start, len(new) - len(record))
+
+    def _shift(self, start: int, by: int) -> None:
+        """The record that begins at *start* has become longer *by* so much: everything behind it has moved along."""
+        self._land = {n: (a + by * (a > start), b + by * (b > start)) for n, (a, b) in self._land.items()}
+        self._page += by * (self._page > start)
+        for u in self.units.values():
+            u.at += by * (u.at > start)
+        for c in self.commanders:
+            c.at, c.start = c.at + by * (c.at > start), c.start + by * (c.start > start)
 
     def line_up(self, province: int, troops: list[int]) -> None:
         """The same soldiers in the queue of a province, in this order: the game equips them one after another."""

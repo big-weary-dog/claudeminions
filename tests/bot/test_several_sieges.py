@@ -14,8 +14,9 @@ def plan():
     made.ours = [SimpleNamespace(land=5, gold=100 + i, team=(), mages=()) for i in range(4)]
     made.mine, made.shut_in, made.storms = set(range(2, 9)), set(), {1: (0, False), 9: (0, False)}
     made.guards = made.value = {n: 1000.0 for n in range(1, 10)}
-    made.marches, made.aims, made.gods = {}, {}, None
-    made.go = SimpleNamespace(paths=lambda goal, team: {x: (abs(x - goal), 0) for x in {*made.mine, goal}}, near=lambda team, x: [x - 1, x + 1])
+    made.marches, made.aims, made.gods, made.paces = {}, {}, None, [None] * 4
+    made.totals, made.studied, made.meant, made.tribes = {}, {}, {}, set(range(1, 10))
+    made.go = SimpleNamespace(routes=lambda goal, who: {x: (abs(x - goal), 0) for x in {*made.mine, goal}}, reach=lambda x, who, won: [x - 1, x + 1])
     made.m = SimpleNamespace(dials=SimpleNamespace(patience=0.85))
     made.fall = lambda n, some: (0.0, (1000.0 + len(some)) * 0.85 ** max(away for away, _ in some) if len(some) > 1 else 0.0)
     made.hope = lambda n, gold, who: (500.0, 0.9) if gold > 150 else (0.0, 0.0)
@@ -28,7 +29,7 @@ def test_forts_far_away_are_shared_out(plan):
 
 
 def test_whoever_stands_before_a_fort_counts_for_it_and_the_others_for_the_one_they_are_meant_for(plan):
-    plan.aims = {0: 1, 1: 1, 2: 1, 3: 9}
+    plan.mean({0: 1, 1: 1, 2: 1, 3: 9})
     assert plan.besiegers([1, 4, 9, 5]) == {1: ((1, 0), (4, 1)), 9: ((1, 2), (5, 3))}
 
 
@@ -42,7 +43,8 @@ def test_each_step_towards_a_land_far_away_is_worth_something(plan):
         to = [5, 5, 5, 5]
         to[who[0]] = x                                  # one alone goes ahead, the other stays
         there = {n: sum(s.gold for s, y in zip(plan.ours, to) if y == n) for n in to}
-        worth.append(plan.later_months(to, there, there, {}))
+        scenes = {n: campaign.Scene(0.0, gold, gold, gold, True) for n, gold in there.items()}
+        worth.append(sum(plan.later(n, to, scenes) for n in plan.meant))
     assert worth[0] < worth[1] < worth[2]
 
 
@@ -65,7 +67,7 @@ def test_the_same_attack_looks_no_better_later_than_now(plan, monkeypatch):
     del plan.hope
     plan.ours = [SimpleNamespace(land=5, gold=100.0, team=("poor",), mages=()), SimpleNamespace(land=5, gold=400.0, team=("good",), mages=())]
     plan.m = SimpleNamespace(view=SimpleNamespace(holders={}), caution=1.0, dials=SimpleNamespace(patience=0.85, blood=0.5))
-    plan.storms, plan.known, plan.hoped, plan.forecasts, plan.price = {}, {}, {}, {}, 1.0
+    plan.storms, plan.known, plan.hoped, plan.forecasts, plan.armies, plan.garrisons, plan.price = {}, {}, {}, {}, {}, {}, 1.0
     curve = SimpleNamespace(chance=lambda odds, home, men: min(1.0, odds / 2), losses=lambda odds, home, men: 0.1)
     monkeypatch.setattr(campaign.Army, "of", lambda view, team: team)
     monkeypatch.setattr(campaign.win_chances.Foe, "of", lambda m, land: land)
@@ -82,6 +84,7 @@ def test_the_same_attack_looks_no_better_later_than_now(plan, monkeypatch):
 def test_a_siege_calls_mages_from_far_away_if_they_add_more_than_their_study_is_worth(plan, study, called):
     """The mage in land 5 needs four months to the siege of fort 1, which without him takes the fort half as often."""
     plan.ours = [SimpleNamespace(land=1, gold=100, team=(), mages=()) for _ in range(4)] + [SimpleNamespace(land=5, gold=0, team=(), mages=(1.0,))]
+    plan.paces = [None] * 5
     plan.away = [0, 0, 0, 0, study]
     plan.besiegers = lambda to: {1: ((1, 0), (1, 1), (1, 2), (1, 3))}
     plan.fall = lambda n, some: (0.0, 2000.0 if any(i == 4 for _, i in some) else 1000.0)

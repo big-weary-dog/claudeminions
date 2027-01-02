@@ -319,6 +319,15 @@ def test_a_commander_is_still_found_after_somebody_is_hired():
 
 
 @needs_game
+def test_after_hiring_everything_is_where_a_new_reader_finds_it():
+    f = o.OrderFile(order_file(gold=1000, commanders=[(114, 95)]))
+    for change in (lambda: f.hire(3, [114], [67, 67]), lambda: f.hire(9, [114]), lambda: f.unhire(3, [114], [67]), lambda: f.unhire(3, [114], [67])):
+        change()
+        again = o.OrderFile(f.data())
+        assert (f.units, f.commanders, f.provinces, f._land, f._page) == (again.units, again.commanders, again.provinces, again._land, again._page)
+
+
+@needs_game
 def test_a_province_queues_ten_commanders_and_no_more():
     f = o.OrderFile(order_file(gold=2000))
     f.hire(3, [114] * 9)
