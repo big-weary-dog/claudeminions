@@ -2,10 +2,10 @@
 
     python scripts/measure_expansion.py play --maps out/mapnuke/* --tag before
     python scripts/measure_expansion.py play --maps out/mapnuke/* --tag nerve --set nerve=1.0
-    python scripts/measure_expansion.py play --maps out/mapnuke/* --tag together --set plan=together   another version of a part of the bot
+    python scripts/measure_expansion.py play --maps out/mapnuke/* --tag plays --set war=plays   another version of a part of the bot
     python scripts/measure_expansion.py show before nerve
-    python scripts/measure_expansion.py ab --maps out/mapnuke/* --tag careful --b plan=careful early=4   two set-ups in the same games, see below
-    python scripts/measure_expansion.py ab --maps out/mapnuke/* --seeds 1 2 --tag careful --b plan=careful --win top=1.0 --keep mages=0.5 armies=0.2
+    python scripts/measure_expansion.py ab --maps out/mapnuke/* --tag careful --a war=plays --b war=plays plan=careful early=4   two set-ups in the same games, see below
+    python scripts/measure_expansion.py ab --maps out/mapnuke/* --seeds 1 2 --tag careful --a war=plays --b war=plays plan=careful --win top=1.0 --keep mages=0.5 armies=0.2
     python scripts/measure_expansion.py versus careful_a careful_b        the table and the verdict again
     python scripts/measure_expansion.py parts                             all parts and their versions
     python scripts/measure_expansion.py play --maps out/mapnuke/* --tag before --trace

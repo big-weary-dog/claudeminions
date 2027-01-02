@@ -69,7 +69,7 @@ def test_gold_kept_for_a_building_is_not_counted_as_soldiers(looks):
     cost, less = lambda lots: sum(game_tables.gold(k) * n for lot in lots.values() for k, n in lot.items()), 0            # noqa: E731
     for look in looks:
         free, saving = look(), look()
-        saving.saving = saving.f.gold
+        saving.saving = saving.due = saving.f.gold                    # for a date: in the first year one without gives way to soldiers
         lots = recruiting.next_month(saving)
         assert lots == raised(saving)
         less += cost(lots) < cost(recruiting.next_month(free))

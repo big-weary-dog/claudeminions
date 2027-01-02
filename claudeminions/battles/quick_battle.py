@@ -292,9 +292,27 @@ class _Squad:
         self.men = self.count * self.alive * self.stay
 
 
-def _strikers(us: list[_Squad], them: list[_Squad]) -> float:
+class _Foes:
+    """What everybody asks about the other side in a round. Nobody there walks or falls before the round is over, so it is the same for all."""
+    __slots__ = ("there", "chiefs", "men", "line", "in_line", "front", "near", "room", "farthest")
+
+    def __init__(self, side: list[_Squad]):
+        self.there = [f for f in side if f.men > NOBODY]
+        self.chiefs = [f for f in self.there if f.chief]
+        self.men = sum([f.men for f in side])
+        soldiers = [f for f in self.there if not f.chief]
+        self.in_line = sum([f.men for f in soldiers])
+        self.front = max([f.at for f in soldiers], default=0.0)
+        self.line = soldiers or self.there
+        foremost = max([f.at for f in self.line], default=0.0)
+        self.near = [f for f in self.line if f.at > foremost - FRONT]
+        self.room = sum([f.men * f.size for f in self.near]) or 1.0
+        self.farthest = max([f.at for f in self.there], default=0.0)
+
+
+def _strikers(us: list[_Squad], them: _Foes) -> float:
     """What share of those at the enemy get a blow in."""
-    many, foes = sum(s.men for s in us if s.volleys <= 0 and not s.chief), sum(f.men for f in them)
+    many, foes = sum(s.men for s in us if s.volleys <= 0 and not s.chief), them.men
     x, y, z = CROWDED
     return min(1.0, x * max(1, many) ** y * max(1, foes) ** z)
 
@@ -309,46 +327,43 @@ def _reaches(s: _Squad, room: float, now: int) -> bool:
     return room <= TOUCH or room - _step(s, room, now) <= TOUCH
 
 
-def _aims(s: _Squad, foes: list[_Squad], t: Tuning) -> list[tuple[_Squad, float]]:
+def _aims(s: _Squad, foes: _Foes, t: Tuning) -> list[tuple[_Squad, float]]:
     """Whom it goes for this round, and with what share of its strength: some get past the line, the others meet who stands nearest."""
-    there = [f for f in foes if f.men > NOBODY]
+    there = foes.there
     if not there:
         return []
-    line = [f for f in there if not f.chief] or there
     out, rest = [], 1.0
-    wish = {"closest": [], "commanders": [f for f in there if f.chief], "archers": [f for f in there if f.volleys]}.get(s.target, line)
+    wish = [] if s.target == "closest" else foes.chiefs if s.target == "commanders" else [f for f in there if f.volleys] if s.target == "archers" else foes.line
     if wish:
         prize = min(wish, key=lambda f: f.at)                           # the one furthest back
         past = 1.0 if len(there) == 1 else t.over if s.flies else t.around
         out.append((prize, past))
         rest -= past
     if rest > 0:
-        foremost = max(f.at for f in line)
-        near = [f for f in line if f.at > foremost - FRONT]
-        room = sum(f.men * f.size for f in near) or 1.0
-        out += [(f, rest * f.men * f.size / room) for f in near]
+        out += [(f, rest * f.men * f.size / foes.room) for f in foes.near]
     return out
 
 
 def _round(now: int, us: list[_Squad], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What *us* does to *them* in one round. Damage goes into *hits*, by squad."""
-    goals = [_aims(s, them, t) if s.men >= NOBODY else [] for s in us]
-    busy = _strikers([s for s, aims in zip(us, goals) if any(_reaches(s, gap - s.at - f.at, now) for f, _ in aims)], them)
+    foes = _Foes(them)
+    goals = [_aims(s, foes, t) if s.men >= NOBODY else [] for s in us]
+    busy = _strikers([s for s, aims in zip(us, goals) if any([_reaches(s, gap - s.at - f.at, now) for f, _ in aims])], foes)
     for s, aims in zip(us, goals):
-        met = any(gap - s.at - f.at <= TOUCH for f, _ in aims)
         if not aims:
             continue
+        met = any([gap - s.at - f.at <= TOUCH for f, _ in aims])
         if s.order == "stay":                                           # a commander only strikes who comes to him
-            _fight(now, s, [(f, part) for f, part in aims if gap - s.at - f.at <= TOUCH], them, t, gap, busy, hits)
+            _fight(now, s, [(f, part) for f, part in aims if gap - s.at - f.at <= TOUCH], foes, t, gap, busy, hits)
         elif s.order == "fire" and s.volleys > 0 and not met:
-            _shoot(s, aims, them, t, gap, hits)
+            _shoot(s, aims, foes, t, gap, hits)
         elif not s.order.startswith("hold") or now >= WAIT or met:
             if s.aboard > 0:
-                _loose(s, aims, them, t, gap, hits)
-            _fight(now, s, aims, them, t, gap, busy, hits)
+                _loose(s, aims, foes, t, gap, hits)
+            _fight(now, s, aims, foes, t, gap, busy, hits)
 
 
-def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
+def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], them: _Foes, t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """One volley, or a walk until the nearest of them are in range."""
     precision, reach = _bow(s.kind)
     short = min(gap - s.at - f.at for f, _ in aims) - reach
@@ -359,7 +374,7 @@ def _shoot(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: T
     _arrows(s, aims, them, precision, t, gap, hits)
 
 
-def _loose(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, hits: dict[int, float]) -> None:
+def _loose(s: _Squad, aims: list[tuple[_Squad, float]], them: _Foes, t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """What the crew of a beast shoots while it walks or tramples."""
     precision, reach = _bow(_crew(s.kind)[0])
     near = [(f, part) for f, part in aims if gap - s.at - f.at <= reach]
@@ -367,14 +382,13 @@ def _loose(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: T
     _arrows(s, near, them, precision, t, gap, hits)
 
 
-def _arrows(s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], precision: float, t: Tuning, gap: float, hits: dict[int, float]) -> None:
+def _arrows(s: _Squad, aims: list[tuple[_Squad, float]], them: _Foes, precision: float, t: Tuning, gap: float, hits: dict[int, float]) -> None:
     """One volley comes down. An arrow meant for the soldiers can stray as far as the commander behind them."""
-    chiefs = [c for c in them if c.chief and c.men > NOBODY]
     for f, part in aims:
         far, shots = max(0, gap - s.at - f.at), part * s.men
         if not f.chief:
             hits[id(f)] = hits.get(id(f), 0) + shots * t.arrow * landing(precision, far, f.men) * _strikes(s.kind, f.kind, 0).shot
-        for c in chiefs:
+        for c in them.chiefs:
             wide = 2 * _stray(precision, far) ** 2
             _wound(c, shots * c.count * math.exp(-(f.at - c.at) ** 2 / wide) / (math.pi * wide), _wounds(s.kind, c.kind, 0), Blows(0, 0, 0, PIERCED, 0))
 
@@ -387,25 +401,22 @@ def _wound(c: _Squad, number: float, each: tuple[tuple[tuple[int, float], ...], 
                 c.wounds[size] = c.wounds.get(size, 0) + number / c.count * weight * wounds
 
 
-def _at_chiefs(s: _Squad, crew: float, them: list[_Squad], busy: float) -> None:
+def _at_chiefs(s: _Squad, crew: float, them: _Foes, busy: float) -> None:
     """Blows that fall on commanders, from a *crew* of so many who strike at their soldiers, and how those who trample walk over them."""
-    line = [f for f in them if not f.chief and f.men > NOBODY]
-    men, foremost = sum(f.men for f in line), max((f.at for f in line), default=0.0)
-    for c in them:
-        if c.chief and c.men > NOBODY:
-            often = AMONG if c.leads and c.at > foremost - FRONT else BEHIND * (s.struck >= PASSED)
-            blows = crew * often * c.count / (men + often * c.count) if often else 0.0
-            _wound(c, blows, _wounds(s.kind, c.kind, 0), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
+    for c in them.chiefs:
+        often = AMONG if c.leads and c.at > them.front - FRONT else BEHIND * (s.struck >= PASSED)
+        if often:
+            _wound(c, crew * often * c.count / (them.in_line + often * c.count), _wounds(s.kind, c.kind, 0), Blows(CUT, s.fresh * CUT, 0, 0, TREAD / busy))
 
 
-def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: list[_Squad], t: Tuning, gap: float, busy: float, hits: dict[int, float]) -> None:
+def _fight(now: int, s: _Squad, aims: list[tuple[_Squad, float]], them: _Foes, t: Tuning, gap: float, busy: float, hits: dict[int, float]) -> None:
     """Walk up to them, and strike those within reach. *busy* is the share that gets a blow in."""
     men, met, at, at_soldiers = s.men, False, s.at, 0.0
     for f, part in aims:
         room = gap - s.at - f.at
         if s.order != "stay" and room > TOUCH:
             step = _step(s, room, now)
-            if f.at + FRONT > max(x.at for x in them if x.men > NOBODY):
+            if f.at + FRONT > them.farthest:
                 at = max(at, s.at + step)
             if not _reaches(s, room, now):
                 continue

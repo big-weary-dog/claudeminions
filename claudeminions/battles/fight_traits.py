@@ -80,7 +80,8 @@ def magic(kind: int) -> float:
     return sum(game_tables.kind(kind).levels.values()) / 5
 
 
-def _soldiers(side: quick_battle.Force) -> dict[int, float]:
+@lru_cache(20_000)
+def _soldiers(side: tuple[quick_battle.Group, ...]) -> dict[int, float]:
     """With the beasts that appear beside somebody, a leader too, when the battle starts."""
     out: Counter = Counter()
     for g in side:
@@ -91,26 +92,39 @@ def _soldiers(side: quick_battle.Force) -> dict[int, float]:
     return matchups.riders(out)
 
 
-def _against(us: dict[int, float], them: dict[int, float]) -> list[float]:
-    log, men, foes = math.log, sum(us.values()), sum(them.values())
-    theirs = max(1.0, sum(n * game_tables.kind(k).endures for k, n in them.items()))
-    how, kills, harmless, each = [0.0] * len(HOW), 0.0, 0.0, []
-    for k, n in us.items():
+def _clash(us: dict[int, float], them: dict[int, float]) -> tuple[list[float], list[float]]:
+    """AGAINST for both sides. What a type of theirs does to one of ours counts for both, so every pair is looked up once."""
+    men, foes = sum(us.values()), sum(them.values())
+    around_us, around_them = {k: crowd(k, men, foes) for k in us}, {k: crowd(k, foes, men) for k in them}
+    ours = {k: [pair(k, foe, many) for foe, many in around_them.items()] for k in us}
+    theirs = {k: [pair(k, foe, many) for foe, many in around_us.items()] for k in them}
+    return _against(us, them, men, foes, ours, theirs), _against(them, us, foes, men, theirs, ours)
+
+
+def _against(us: dict[int, float], them: dict[int, float], men: float, foes: float, ours: dict[int, list[Pair]], theirs: dict[int, list[Pair]]) -> list[float]:
+    """*ours* is what each type of us does to each of them, in their order, and *theirs* the other way round."""
+    log = math.log
+    health = max(1.0, sum(n * game_tables.kind(k).endures for k, n in them.items()))
+    shares = [m / foes for m in them.values()]
+    melee = lance = thrown = shot = trod = kills = harmless = 0.0
+    each, struck = [], list(theirs.values())
+    for at, (k, n) in enumerate(us.items()):
         does = takes = 0.0
-        for foe, m in them.items():
-            share, there = m / foes, pair(k, foe, crowd(foe, foes, men))
-            does, takes = does + share * there.kills, takes + share * pair(foe, k, crowd(k, men, foes)).harm
-            how = [a + n * share * b for a, b in zip(how, there.how)]
+        for share, there, back in zip(shares, ours[k], struck):
+            does, takes, whole = does + share * there.kills, takes + share * back[at].harm, n * share
+            a, b, c, d, e = there.how
+            melee, lance, thrown, shot, trod = melee + whole * a, lance + whole * b, thrown + whole * c, shot + whole * d, trod + whole * e
         kills, harmless = kills + n * does, harmless + n * (does < HARMLESS)
-        around = min(foes, ROOM + game_tables.kind(k).size)
+        kind = game_tables.kind(k)
+        around = min(foes, ROOM + kind.size)
         hurt = max(LEAST, takes) * max(0.5, around)                    # by all who reach him; of that he regrows a share of his health
-        hurt = max(LEAST, hurt - game_tables.kind(k).value(game_tables.REGENERATES) / 100 * game_tables.kind(k).health)
-        each.append((game_tables.kind(k).endures / hurt, does, n))
+        hurt = max(LEAST, hurt - kind.value(game_tables.REGENERATES) / 100 * kind.health)
+        each.append((kind.endures / hurt, does, n))
     stands, strikes, _ = max(each)
     rounds = min(LONG, foes / max(0.01, kills))                         # till all of them have fallen, if ours go on like that
     tired = sum(n * min(2.0, game_tables.kind(k).tires * rounds / FAINTS) for k, n in us.items()) / men
     return [log(1 + men), log(1 + sum(n * game_tables.kind(k).endures for k, n in us.items())), log(0.01 + kills / max(1, foes)),
-            *(log(0.003 + x / theirs) for x in how), log(0.01 + stands), log(0.01 + strikes), log(1 + 1.5 * stands * strikes), harmless / men,
+            *(log(0.003 + x / health) for x in (melee, lance, thrown, shot, trod)), log(0.01 + stands), log(0.01 + strikes), log(1 + 1.5 * stands * strikes), harmless / men,
             sum(n * log(0.02 + lasts) for lasts, _, n in each) / men, tired]
 
 
@@ -144,14 +158,21 @@ def _casters(side: quick_battle.Force) -> list[float]:
             *(sum(g.count * game_tables.kind(g.kind).levels.get(path, 0) for g in heads) / 5 for path in PATHS)]
 
 
+@lru_cache(20_000)
+def _alone(side: tuple[quick_battle.Group, ...], ground: quick_battle.Ground, defending: bool) -> tuple[float, ...]:
+    """What is asked of one side whoever the other is. The same garrisons are met by army after army."""
+    return *_body(_soldiers(side)), *_heart(side, ground, defending), *_leaders(side), *_casters(side)
+
+
 def numbers(ours: quick_battle.Force, theirs: quick_battle.Force, ground: quick_battle.Ground = quick_battle.GROUND) -> list[float] | None:
     """Ours attack independents. *ground* says whose dominion the land has, which moves the courage of both."""
+    ours, theirs = tuple(ours), tuple(theirs)
     if not _soldiers(theirs):                   # mages alone still conjure and fight
-        theirs = [*theirs, *(g._replace(chief=False) for g in theirs if g.chief and game_tables.kind(g.kind).mage)]
+        theirs = *theirs, *(g._replace(chief=False) for g in theirs if g.chief and game_tables.kind(g.kind).mage)
     a, b = _soldiers(ours), _soldiers(theirs)
     if not a or not b:
         return None
     counted = {k: n * unit_roles.counts(k) for k, n in a.items()}
-    we, they = _against(a, b), _against(b, a)
-    return [math.log(max(0.01, matchups.margin(counted, b))), float(ground.dominion > 0), *we, *_body(a), *_heart(ours, ground, False), *_leaders(ours), *_casters(ours),
-            *they, *_body(b), *_heart(theirs, ground, True), *_leaders(theirs), *_casters(theirs), *(x - y for x, y in zip(we, they))]
+    we, they = _clash(a, b)
+    return [math.log(max(0.01, matchups.margin(counted, b))), float(ground.dominion > 0), *we, *_alone(ours, ground, False),
+            *they, *_alone(theirs, ground, True), *(x - y for x, y in zip(we, they))]

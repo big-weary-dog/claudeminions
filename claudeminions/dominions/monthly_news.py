@@ -11,6 +11,7 @@ import struct
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from . import fort_types
 from .order_file import readable
 
 HEAD = struct.Struct("<i8iHhB")         # number, eight values, to whom, from whom, what sort
@@ -39,6 +40,27 @@ class Sighting:
     units: int
     kinds: tuple[int, ...]      # the most common unit types
     text: str
+
+    @property
+    def powerful(self) -> bool:
+        """Whether somebody there "radiates power", as the report puts it: nearly always a god."""
+        return bool(re.search(r"radiate[sd] power|very powerful none the less", self.text))
+
+    @property
+    def alone(self) -> bool:
+        """Whether a commander stands there without anybody else."""
+        return "force appears to consist of only" in self.text
+
+    @property
+    def besieging(self) -> bool:
+        """Whether they stand before a fort there that somebody else holds."""
+        return "army is besieging a" in self.text
+
+    @property
+    def fort(self) -> int | None:
+        """The kind of fort there: scouts name it, whether its men are at home or besieged. None if they name none, or one that we can't tell."""
+        said = re.search(r"There is an? (.+?) located here|army is besieging an? (.+?)\.", self.text)
+        return fort_types.NAMES.get(said[1] or said[2]) if said else None
 
 
 def _unmasked(b: bytes, at: int) -> tuple[str, int] | None:

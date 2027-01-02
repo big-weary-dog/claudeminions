@@ -5,13 +5,13 @@ from copy import copy
 from dataclasses import replace
 
 from ...dominions import game_tables, order_codes
-from ...dominions.fort_types import kind, price as fort_price
+from ...dominions.fort_types import after, kind, price as fort_price
 from . import mage_value, recruitable_units
 
 
 def forts(view) -> list[int]:
-    """Our provinces with a fort, finished or begun."""
-    return [n for n in view.mine if view.reports[n].fort or view.reports[n].building]
+    """Our provinces with a fort of ours, finished or begun. In a land we hold, the fort can still be a rival's: that one we besiege."""
+    return [n for n in view.mine if (view.reports[n].fort or view.reports[n].building) and view.reports[n].fort_holder in (None, view.orders.nation)]
 
 
 def unfinished(view) -> list[int]:
@@ -49,6 +49,13 @@ def fort_sites(view, crowded: bool = False) -> list[int]:
     return [n for some in (free, rest) for _, _, n in sorted(some, reverse=True)]
 
 
+def raises(view) -> list[int]:
+    """Forts that train mages and get one more place for commanders if they are made a step bigger."""
+    me = view.orders.nation
+    return [n for n in forts(view) if (now := view.reports[n]).fort and now.lab and not now.building and (bigger := after(me, now.fort))
+            and kind(bigger).places > kind(now.fort).places and would_train(view, n)]
+
+
 def months_left(view, site: int) -> int:
     """How many months a fort that is going up still takes. The report counts those done."""
     now = view.reports[site]
@@ -56,9 +63,9 @@ def months_left(view, site: int) -> int:
 
 
 def would_train(view, site: int) -> bool:
-    """Whether a fort here could hire a mage once it has a laboratory. Holy mages need a temple too, and some nations have no others."""
+    """Whether a fort here could hire a mage once it has a laboratory and a temple: some nations have only holy mages."""
     then = copy(view)
-    then.reports = {**view.reports, site: replace(view.reports[site], lab=True, fort=view.reports[site].fort or 1)}
+    then.reports = {**view.reports, site: replace(view.reports[site], lab=True, temple=True, fort=view.reports[site].fort or 1)}
     return any(game_tables.kind(k).mage for k in recruitable_units.hiring(then, site)["commanders"])
 
 

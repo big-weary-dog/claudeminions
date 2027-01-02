@@ -27,6 +27,7 @@ GRANTS = {                      # why a province is seen -> what that shows
     "priest": ("holder", "fort", "building", "faith", "strength"),
     "spy": ("holder", "fort", "building", "population", "resources", "unrest", "defence", "lab", "temple"),
     "border": ("holder",),
+    "fort": ("holder", "fort", "fort_holder"),      # a fort of ours, also while somebody besieges it and the land counts as his
 }
 GLOBAL = 81                     # the effect of spells that lie over the whole world, which everyone is told about
 
@@ -102,7 +103,8 @@ def look(turn_file: bytes, links: dict[int, list[int]], news: list[News] | None 
     for n, f in known.items():
         seen = ("own",) if n in own else tuple(why for why, true in (
             ("dominion", f["faith"] == me and f["strength"] > 0), ("commander", n in present),
-            ("priest", n in priests), ("spy", n in spies), ("border", n in border)) if true)
+            ("priest", n in priests), ("spy", n in spies), ("border", n in border),
+            ("fort", f["fort"] and f["fort_holder"] == me)) if true)
         shown = {key for why in seen for key in GRANTS[why]}
         sites = tuple(v for v in struct.unpack_from("<12h", records[n], o._names_end(records[n])) if v > 0)
         cold = f["scales"]["cold"] if n in felt or "dominion" in seen else None

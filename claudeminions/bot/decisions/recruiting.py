@@ -5,6 +5,8 @@ from collections import Counter
 
 from ..questions.land_production import equipped, means
 from . import assign_leaders, building, hire_commanders, local_guards, mercenaries, raise_soldiers
+from .budget import allowance
+from .many_mages import MAGES, saves
 from .month import Month
 from .swappable_parts import Part
 
@@ -21,7 +23,8 @@ RECRUIT = Part("recruiting", "everything the month's gold is spent on, except bu
 
 @RECRUIT.version("rules")
 def purse(m: Month) -> None:
-    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands from one purse, mercenaries, other guards. In this order."""
+    """Scouts, commanders where there is a fort or a laboratory, local guards beside rivals, soldiers in all lands for what is not kept for a building,
+    mercenaries, other guards. In this order: a mage's place in a fort lapses with the month, and soldiers can be raised in the next."""
     before = m.f.gold
     assign_leaders.hire(m)
     hire_commanders.scouts(m)
@@ -31,12 +34,13 @@ def purse(m: Month) -> None:
     paid = before - m.f.gold
     m.memory["heads"] = (m.memory.get("heads", paid) + paid) // 2         # what a month's commanders cost, for `budget.hold`
     if m.f.gold < m.saving:
-        m.saving = min(m.f.gold, m.due)                 # the mages took so much that a building without a date cannot be paid next month
+        m.saving = min(m.f.gold, m.saving if MAGES(m) else m.due)      # in the first year a building without a date gives way to soldiers
     local_guards.beside_rivals(m)
-    raise_soldiers.soldiers(m)
+    raise_soldiers.soldiers(m, allowance(m))
     mercenaries.MERCS(m).last()
-    local_guards.guards(m)
-    local_guards.walls(m)
+    if not saves(m):
+        local_guards.guards(m)
+        local_guards.walls(m)
     building.with_idle_gold(m)
 
 

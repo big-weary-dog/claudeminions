@@ -11,14 +11,29 @@ The usual version comes first, in bold. List them with `python scripts/measure_e
 | `garrisons` | how many stand in a land | **`narrowed`**: every report so far narrows it down |
 | `forecast` | odds, chance to win and cost of a fight | **`learned`**: [learned from staged fights](findings.md#a-forecast-learned-from-staged-fights), averaged over every garrison that the reports allow. `taught`: rules plus lessons from recorded fights. `raw`: rules alone |
 | `plan` | which parties could take which land | **`ahead`**: also counts what the armies could take later. `together`: this attack only, by armies that meet first or that all reach the land this month. `careful`: only safe attacks early |
+| `split` | whether flyers leave behind the soldiers who walk | **`weighed`**, in the same way. `none` |
+| `war` | the orders of all armies | **`campaign`**: one plan for all squads and mages together, weighed against what the rivals may do in the same month; small armies that go the same way join. `plays`: the older way, attack by attack, and nobody joins. **Only it asks** `plan`, `watch`, `siege`, `onward` and `feeding`: to try a version of these, set `war=plays` on both sides |
 | `watch` | which armies stay with a threatened fort | **`enough`** |
+| `fort_probes` | whether somebody looks into a rival's fort before the storm | **`one captain`**: the one whom the army misses least goes in alone and [runs at once](findings.md#one-captain-looks-into-a-fort). `nobody` |
+| `siege` | what an army before a rival's fort does | **`by odds`**: storms only with a [good chance](findings.md#storming-a-fort), and calls the nearest armies until it has one. `at once`: storms when the walls are breached |
+| `summoned` | who leads undead, demons and magic beings | `nobody`. **`gifted`**: whoever in the land has a gift for it, a mage if the soldiers are worth his price |
+| `diving` | whether armies go under water | `never`. **`who can`**: those of whom all can breathe there |
+| `rings` | whether mages get rings to lead soldiers under water | **`none`**. `divers`: while others hold sea beside our land |
 | `onward` | where an army with nothing to attack goes | **`nearest`** |
+| `feeding` | whether armies without a task spread over lands that [can feed them](findings.md#hunger) | **`spread`**. `crowd`: all go where they would, fed or not |
 | `formation` | squads, places and orders | **`sorted`**: one squad for each role, [flyers in up to 3](findings.md#flyers-in-several-squads) |
 | `recruiting` | what all the gold buys, except buildings; the first new fort too, if the gold for it is left over | **`rules`**: land by land |
 | `mercenaries` | which companies to hire, and when | **`leftover`**: last of all. `worth`: first, if likely to win more land than it costs. `none`: nobody; the test games play this unless told otherwise |
 | `build` | forts, laboratories, builders, savings. The first new fort stands [by a date](findings.md#the-first-new-fort-has-a-date), `first_fort` | **`circles`** |
-| `study` | what to research | **`liked`** |
-| `magic` | rituals, forging, site searching | **`eager`** |
+| `study` | what to research | **`most gold`**: the school in which the mages of today gain most, counted in gold of soldiers over the next 24 months, with boosters and gems for one [great spell](findings.md#great-spells-turn-battles) |
+| `magic` | rituals and forging | **`eager`** |
+| `site_search` | which mages look for magic sites, and where | **`where they stand`**: whoever is in a land with nothing to do, one look at each land, on the toss of a coin. `sent out`: up to a third of the idle mages walk to where they find the most gems for the research they miss, rare paths first |
+| `distant_search` | for which paths mages look for magic sites from afar, by a ritual | **`worth it`**: only where the gems he may find are worth more than his month of study and the gems of the ritual; a path whose gems lie unused is not. `all` |
+| `lone_fighters` | who is armed to take lands by himself, and where he goes | **`none`**: nobody. `armed`: up to three commanders with a body and spells for it, one new one at a time, get plate, sword, shield and what frightens the enemy, forged from gems we hold. They go only where such a fighter won 70 of 100 staged fights: rivals' lands without a known fort, army or mage, then independents without great swords. See [thugs.md](thugs.md) |
+| `lone_mages` | what mages do who are attacked without an army around them | **`run away`**: they retreat, unless soldiers worth more than the mage are with him, or he is in our fort or on the attack. `fight`: they stay. Staged against 40 heavy foot or 20 knights, 20 of 20 who ran lived and 1 of 20 who stayed |
+| `battle_mages` | which mages go with the armies, their gems and what they cast | `beside`: up to two who stand beside an army and know something useful, without gems or script. **`called`**: every fight, attack or storm, calls for as many as raise its gain by more than they cost in study and in lives; the others study, and walk home for it. Three gems of each path, a script against an enemy whom we know, and a [place](findings.md#where-mages-stand) at the front where that wins more than the mages it costs. Those who can cast a [great spell](findings.md#great-spells-turn-battles) that has to be told get its boosters, gems, place and script. The war plan asks for mages before rituals, forging and searches do. `none` |
+| `mage_strength` | how many times as strong its mages make an army in the odds | **`counted`**: every battle mage who stands where the army stands is as good as so much [gold in soldiers](findings.md#what-mages-are-worth-to-an-army), by the mean level of his five best spells; one for each 100 gold of soldiers at most, in a storm one for each 20. `none` |
+| `spying` | how many scouts, and where they go | **`next door`**: a few who wander. `far`: enough to see every land behind the border once a year. `none` |
 | `errands` | scouts, priests, leaders left behind | **`household`** |
 | `faith` | prophet and thrones. In month 1 whoever is not sent out becomes the prophet. The text adventure asks its player instead, from month 2 | **`free`**: nobody with an army, nor the fort builder |
 | `talk` | letters, peace and war | **`moody`**. `silent`: writes nothing, makes no peace, declares no war |
@@ -43,7 +58,7 @@ A version gets the `Month`: the view, the temperament, the memory and what was d
 Fast tests first: `python -m pytest -q -m "not game"`. Then play it against today's bot:
 
 ```
-python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --b plan=together --win top=1.0 --keep mages=0.5
+python scripts/measure_expansion.py ab --maps out/mapnuke/nuke_? --seeds 3 4 --tag bold --a war=plays --b war=plays plan=bold --win top=1.0 --keep mages=0.5
 ```
 
 Both versions play in the same games, half the nations each, and swap in a second game from the same start. The margins are two standard errors, paired game by game. `versus bold_a bold_b` prints the result again.
@@ -51,7 +66,7 @@ Both versions play in the same games, half the nations each, and swap in a secon
 - **Say the win rule before playing.** `--win top=1.0`: the gain for the top half is at least 1 and larger than its margin. `--keep mages=0.5`: mages get worse by 0.5 at most. The verdict is MET, NOT MET or CANNOT BE TOLD YET. Under 5 games nothing is told.
 - **A hopeless comparison stops by itself.** With `--win`, `ab` asks after each start from the 6th on, in the order planned: if the version truly gained what is wanted, could the average over all starts still get there? When the chance is under 5%, no new games begin and the verdict is NOT MET, "stopped after 8 of 24 starts, by the rule". It never ends in MET. This costs a version that truly gains one land 1 to 2 of its about 50 chances in 100 to be MET. With 12 games side by side, a version that gains nothing plays about 11 of 12 starts, 14 of 24, or 17 of 48. `--play-all` plays every start.
 - **Use the same maps and seeds** to compare. One lucky nation moves an average more than most ideas do.
-- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set plan=together`, the same without `--set`, then `versus`.
+- A version that changes how we treat rivals needs whole games for each side: `play --tag x --set war=plays`, the same without `--set`, then `versus`.
 - The first turn of each map, seed and god is made once and kept in `out/starts`. On Linux with a C compiler the game's own dice are the same too (`dominions/fixed_dice.py`): two games are the same to the byte until the first other order, and only then luck parts them. So a game that a change never touched counts as no difference, and the first month that differs shows where the change acted. Elsewhere battles and events differ from the start. Another folder or computer draws other homes, so each game notes its first turn, and `versus` leaves out pairs that began differently.
 
 Test games start the installed Dominions. The standard runs use [MapNuke](https://github.com/nuke-haus/mapnuke) maps in `out/mapnuke` and 18 Middle Age nations. Every nation has an imprisoned god without a blessing: he sleeps through the first year, so nobody expands with his help. Nobody hires mercenaries (`STANDARD` in `measured_game.py`): a company on offer is luck. In 60 Caelum games one version of the buyer had hired in 2 and another in 21, which blurred the comparison.
@@ -66,7 +81,7 @@ Up to 27 December the test gods were awake, stayed at home, and had the Heat 3 o
 
 From the evening of 27 December until 28 December the sleeping gods had scales that no player could choose: order, production, growth and magic at 3 were mostly one step too many each, and two where the nation is attuned to the other side, such as order for Abysia. Comparisons of two versions from those games still count, for both had the same gods. Their numbers of lands are flattered and are not to be set beside later ones. On 28 December `imprisoned` was for a few hours the god that is now `imprisoned-rich`, and then became the usual one. So a search of `tune_bot.py` and a half-filled book of staged fights begun before the usual god each need a new start: nothing notices it for the search, and the book is refused if it is from an older stage.
 
-Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there.
+Make such maps with `python scripts/make_mapnuke_maps.py`: `nuke_a` to `nuke_f`, 6 players, 24 lands each, in seconds and without a window. It fetches MapNuke and runs its own code; the top of the script says what it needs and what is ours. `--nations 60 80 ...` makes the lands around each start suit its nation, and then only these nations play there. `--name dry --dry` makes `dry_a` to `dry_f`, the same without any water, above or in the caves.
 
 ## Run big batches
 
@@ -96,7 +111,7 @@ One run of 12 games for each line of the second computer, and the one with 4 als
 A comparison can be played as a whole on another Linux computer, so that several need not wait for one place:
 
 ```
-scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --b plan=together --win top=1.0
+scripts/compare_on.sh HOST ab --maps out/mapnuke/nuke_? --seeds 1 2 --tag bold --a war=plays --b war=plays plan=bold --win top=1.0
 ```
 
 HOST is a name that `ssh` knows. What follows it goes to `measure_expansion.py`. The script gives that computer a folder of its own with this very commit, which has to be pushed, sets it up, copies the maps and the first turns kept in `out/starts`, and starts nothing unless all of it is the same there. The results come back into `out/expansion`, for `versus`, `show` and `idle`.
@@ -119,7 +134,7 @@ Three games of six bots each were played on to month 150, on small `bench` maps 
 | Question | Command |
 |---|---|
 | Did a refactoring change any order? | `python scripts/check_same_orders.py record --maps ...` once, then `check COMMIT` |
-| What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change plan=together --tag plans`, then `show plans` |
+| What did one decision bring? | `python scripts/replay_decision.py play --maps out/mapnuke/big_a --change war=plays --tag plans`, then `show plans` |
 | What did the soldiers do all year? | `measure_expansion.py play ... --trace`, then `idle TAG` (`--nation`, `--who` for a diary) |
 | What looks like a blunder? | `python scripts/review_game.py play --maps out/mapnuke/nuke_a --tag mine`, then `warn mine` or `read mine --nation 60` |
 | What happened in a game? | `python scripts/write_game_report.py write TAG --best 3` |

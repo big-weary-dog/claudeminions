@@ -16,8 +16,8 @@ from dataclasses import asdict
 
 from ..dominions import order_codes
 from .decisions import (
-    assign_leaders, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, magic, mercenaries, merge_armies, split_armies,
-    prophets_and_thrones, recruiting, remembered_garrisons, research)
+    arming, assign_leaders, battle_mages, building, choose_attacks, diplomacy, idle_commanders, learn_from_battles, lone_fighters, lone_mages, magic, mercenaries,
+    split_armies, prophets_and_thrones, recruiting, remembered_forts, remembered_garrisons, research, spying)
 from .decisions.month import Month
 from .decisions.temperament import TEMPERS, Temper
 
@@ -41,23 +41,30 @@ class Bot:
         who the first prophet shall be, we name none in month 1."""
         self.month = m = Month(view, self.temper, self.memory, self.seed, self.nerve, taken, apart)
         m.closed = self.unmoved(m.f)
+        self.memory["sent"] = {}                           # who marches this month: `Month.do` fills it, for what battles teach
+        remembered_forts.remember(m)
         remembered_garrisons.GARRISONS(m)
+        lone_fighters.LONE_FIGHTERS(m)
+        battle_mages.BATTLE_MAGES(m)
         research.STUDY(m)
         diplomacy.TALK(m)
         prophets_and_thrones.FAITH(m)
         m.mark("faith")
         mercenaries.MERCS(m).keep()
         assign_leaders.fill(m)
-        merge_armies.merge(m)
-        split_armies.split(m)
+        split_armies.SPLIT(m)
         building.BUILD(m)
-        magic.MAGIC(m)
-        choose_attacks.war(m)
+        arming.arm(m)
+        spying.SPYING(m)
+        choose_attacks.WAR(m)
+        battle_mages.follow(m)
+        magic.MAGIC(m)                                  # whom no fight needs: a ritual never takes a battle mage from an army
         if not asks:
             prophets_and_thrones.first(m)
             m.mark("faith")
         idle_commanders.ERRANDS(m)
         recruiting.RECRUIT(m)
+        lone_mages.LONE_MAGES(m)
         self.memory["marches"] = {str(c.number): [c.unit.province, c.target] for c in m.f.commanders if c.order == order_codes.MOVE}
         return m.notes
 

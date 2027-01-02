@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..ai_wars.save_file import MAGIC, MASK, VERSION  # noqa: F403 - the order names
 from . import fort_types, game_tables  # noqa: F403 - the order names
+from .constants import FOREST
 from .order_codes import *  # noqa: F403 - the order names
 from .special_orders import Actions  # noqa: F403 - the order names
 
@@ -312,7 +313,7 @@ def facts(record: bytes) -> dict:
 
 class OrderFile(Actions):
     def __init__(self, data: bytes):
-        self.forests: frozenset[int] = frozenset()      # View fills this in from the map. Some nations build cheaper there
+        self.ground: dict[int, int] = {}                # the kind of ground of each province. View fills this in from the map
         self.body = bytearray(_opened(data))
         self.turn, = struct.unpack_from("<I", data, 14)
         self.nation, = struct.unpack_from("<I", data, 26)
@@ -343,6 +344,7 @@ class OrderFile(Actions):
             vars(known.setdefault(c.number, c)).update(vars(c))
         self.commanders = [known[c.number] for c in found]
         self.units = {u.number: u for u in units}
+        self._squads: dict[int, list[tuple[int, Unit]]] | None = None        # who is in which squad, see `army`
         self._land: dict[int, tuple[int, int]] = {}
         self.provinces: dict[int, Province] = {}
         b, at = bytes(self.body), self.body.index(b"\x02\x31\0\0", 38) + 4
@@ -382,7 +384,11 @@ class OrderFile(Actions):
         if not who.at:                      # not hired yet, see `assign_leaders.to_come`
             return []
         squads = {s for s in struct.unpack_from("<5i", self.body, who.at + SQUADS) if s >= 0}
-        return [u for u in self.units.values() if u.squad in squads]
+        if self._squads is None:
+            self._squads = {}
+            for place, u in enumerate(self.units.values()):
+                self._squads.setdefault(u.squad, []).append((place, u))
+        return [u for _, u in sorted((x for s in squads for x in self._squads.get(s, ())), key=lambda x: x[0])]
 
     def new_squad(self) -> int:
         """A squad number nobody has or ever had. Companies change their employer and take theirs along, and the game stops
@@ -398,6 +404,7 @@ class OrderFile(Actions):
         squads = struct.unpack_from("<5i", self.body, who.at + SQUADS)
         squad = squads[0] if squads[0] >= 0 else self.new_squad()
         struct.pack_into("<i", self.body, who.at + SQUADS, squad)
+        self._squads = None
         for u in troops:
             u.squad = squad
             struct.pack_into("<i", self.body, u.at + SQUAD, squad)
@@ -435,9 +442,20 @@ class OrderFile(Actions):
         for i, (before, now) in enumerate(((old.commanders, heads), (old.troops, bodies))):
             if before and now and before[0][0] == now[0][0]:
                 given[i::2] = astuple(old.begun[i])
-        self.body[start:stop] = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
-                                 + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
-        self._read()
+        new = (record[:counts] + struct.pack("<2H", len(heads), len(bodies))
+               + record[counts + 4:at] + entries + struct.pack("<6H", *given) + record[after + 12:])
+        self.body[start:stop] = new
+        self.provinces[province] = _read_province(new)
+        self._shift(start, len(new) - len(record))
+
+    def _shift(self, start: int, by: int) -> None:
+        """The record that begins at *start* has become longer *by* so much: everything behind it has moved along."""
+        self._land = {n: (a + by * (a > start), b + by * (b > start)) for n, (a, b) in self._land.items()}
+        self._page += by * (self._page > start)
+        for u in self.units.values():
+            u.at += by * (u.at > start)
+        for c in self.commanders:
+            c.at, c.start = c.at + by * (c.at > start), c.start + by * (c.start > start)
 
     def line_up(self, province: int, troops: list[int]) -> None:
         """The same soldiers in the queue of a province, in this order: the game equips them one after another."""
@@ -517,7 +535,7 @@ class OrderFile(Actions):
     def bill(self, province: int, what: int) -> int:
         """What a LAB, a TEMPLE or the next step of a FORT costs there. Nothing for a fort that is begun and paid for."""
         if what != FORT:
-            return fort_types.house(self.nation, "lab" if what == LAB else "temple", province in self.forests)
+            return fort_types.house(self.nation, "lab" if what == LAB else "temple", bool(self.ground.get(province, 0) & FOREST))
         now = self.facts(province)
         return 0 if now["building"] else fort_types.price(self.nation, now["fort"])
 

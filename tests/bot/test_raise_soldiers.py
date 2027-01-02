@@ -74,14 +74,14 @@ def test_no_land_buys_nothing():
 def month(monkeypatch, unrest, forts=(), gold=1000, saving=0, captains=None):
     """A month with a land for each number in *unrest*, where spearmen are for hire."""
     us, lands = 50, range(1, len(unrest) + 1)
-    orders = SimpleNamespace(nation=us, gold=gold, provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in lands})
-    view = SimpleNamespace(orders=orders, home=1, mine=set(lands), reports={n: SimpleNamespace(fort_holder=us, fort=n in forts, unrest=u) for n, u in zip(lands, unrest)})
+    orders = SimpleNamespace(nation=us, turn=1, gold=gold, provinces={n: SimpleNamespace(commanders=[], troops=[]) for n in lands})
+    view = SimpleNamespace(orders=orders, home=1, near=lambda n: [99], holders={}, mine=set(lands), reports={n: SimpleNamespace(fort_holder=us, fort=n in forts, unrest=u) for n, u in zip(lands, unrest)})
     for name, value in dict(means=Means(100, 100, 0), left=Means(100, 100, 0), places=1).items():
         monkeypatch.setattr(raise_soldiers, name, lambda *_, value=value: value)
     monkeypatch.setattr(raise_soldiers.recruitable_units, "hiring", lambda *_: {"troops": {SPEAR: 10}, "commanders": captains or {}})
     monkeypatch.setattr(raise_soldiers.commander_skills, "staying", lambda *_: [])
     monkeypatch.setattr(raise_soldiers.situation, "idle_troops", lambda *_: [])
-    return SimpleNamespace(view=view, f=orders, saving=saving, dials=STEWARD.dials, on_site=set())
+    return SimpleNamespace(view=view, temper=STEWARD, f=orders, saving=saving, dials=STEWARD.dials, on_site=set())
 
 
 def test_a_restless_fort_still_raises_soldiers_and_a_restless_village_does_not(monkeypatch):
@@ -103,6 +103,6 @@ def test_armour_is_bought_with_the_resources_that_are_there(monkeypatch):
     for name, value in dict(force=Counter({WARRIOR: 30}), chief=34, foes=(line,)).items():
         monkeypatch.setattr(raise_soldiers.army_future, name, lambda *_, value=value: value)
     nothing = dict.fromkeys(prices, 0.0)
-    rich, poor = [purchase(SimpleNamespace(view=None, dials=None), [Land(1, Offer.of(prices, Means(arms, 487, 0), nothing))], 300)[0] for arms in (900, 150)]
+    rich, poor = [purchase(SimpleNamespace(view=None, dials=None, memory={}, soldier_worth=1.0), [Land(1, Offer.of(prices, Means(arms, 487, 0), nothing))], 300)[0] for arms in (900, 150)]
     assert rich.troops.get(ICECLAD, 0) >= 15 and rich.gold > 270
     assert poor.troops.get(ICECLAD, 0) < rich.troops[ICECLAD] and poor.troops[WARRIOR] > rich.troops.get(WARRIOR, 0)

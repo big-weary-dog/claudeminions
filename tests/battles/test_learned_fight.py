@@ -60,7 +60,7 @@ def test_mages_without_soldiers_still_fight():
 def test_the_beasts_that_appear_beside_a_god_fight_too():
     """The Great Stag comes with 2d6 of them. Without them the forecast said 23% less than came."""
     beasts, n = game_tables.kind(STAG).appearing[0]
-    assert n == 7 and fight_traits._soldiers(drawn({STAG: 1}, {})) == {STAG: 1, beasts: 7}
+    assert n == 7 and fight_traits._soldiers(tuple(drawn({STAG: 1}, {}))) == {STAG: 1, beasts: 7}
 
 
 def test_who_wears_much_tires_in_a_long_fight():

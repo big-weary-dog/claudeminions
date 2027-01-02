@@ -15,11 +15,16 @@ from claudeminions.dominions import game_tables
 LINKS = {1: (2, 3), 2: (1,), 3: (1, 4), 4: (3, 5), 5: (4,)}
 
 
+class Men(int):
+    """An army of which only the number counts."""
+    aid = 1.0
+
+
 @pytest.fixture
 def realm(monkeypatch):
     guards = dict.fromkeys(LINKS, 20)
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
-    monkeypatch.setattr(fight_outcome.Army, "of", lambda view, team, more=Counter(): sum(c.men for c in team) + sum(more.values()))
+    monkeypatch.setattr(fight_outcome.Army, "of", lambda view, team, more=Counter(): Men(sum(c.men for c in team) + sum(more.values())))
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=guards[n]))
     monkeypatch.setattr(choose_attacks.unit_strength, "army", lambda view, team: sum(c.men for c in team))
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
@@ -27,7 +32,7 @@ def realm(monkeypatch):
     monkeypatch.setitem(win_chances.FORECAST.versions, "learned", lambda m, us, foe: win_chances.Guess(us / foe.units, Curve(even=0.8, steep=6, few=0)))
     view = SimpleNamespace(mine={1}, home=1, gods={}, near=LINKS.get, borders={}, holders={}, treaties={},
                            reports={n: SimpleNamespace(scouted=True, throne=False) for n in LINKS}, paths=lambda goal: {1: (0, 1)},
-                           orders=SimpleNamespace(nation=5, turn=6, commanders=[], army=lambda c: [SimpleNamespace(kind=7)] * c.men))
+                           orders=SimpleNamespace(nation=5, turn=6, commanders=[], army=lambda c: [SimpleNamespace(kind=7, rider=0)] * c.men))
     return view, guards
 
 

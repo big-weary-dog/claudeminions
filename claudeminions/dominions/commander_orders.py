@@ -16,6 +16,7 @@ PLAIN = {
     "search every month": (order_codes.SEARCH_ON, "Keep looking for magic sites."),
     "preach": (order_codes.PREACH, "Strengthen your faith in the province."),
     "become prophet": (order_codes.PROPHET, "Become your one prophet, with holy magic 3."),
+    "call god": (order_codes.CALL_GOD, "Help to call your dead god back to life: one point for each level of holy magic, and about 50 bring him home."),
     "claim throne": (order_codes.CLAIM_THRONE, "Claim the throne in this province. Takes holy magic 3."),
     "blood hunt": (order_codes.BLOOD_HUNT, "Hunt for blood slaves. Raises unrest."),
     "sacrifice": (order_codes.SACRIFICE, "Sacrifice carried blood slaves in a temple to spread your faith."),

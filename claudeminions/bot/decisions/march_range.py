@@ -10,13 +10,31 @@ from __future__ import annotations
 
 from collections import Counter, deque
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 
+from ...dominions.constants import SEA
 from ...dominions.order_file import Commander
 from ..questions import travel
 from .month import Month
+from .swappable_parts import Part
 
 Team = Iterable[Commander]
 Paths = dict[int, tuple[int, int]]
+
+
+DIVING = Part("diving", "whether armies go under water of whom all can breathe there", usual="who can")
+
+
+@DIVING.version("never")
+def dry(m: Month, who: travel.Pace) -> travel.Pace:
+    """The sea is closed to everybody."""
+    return replace(who, dives=False, bound=False)
+
+
+@DIVING.version("who can")
+def wet(m: Month, who: travel.Pace) -> travel.Pace:
+    """Amphibians and people of the sea."""
+    return who
 
 
 class Range:
@@ -27,7 +45,7 @@ class Range:
         m.view.far = True
 
     def pace(self, team: Team, more: Counter = Counter()) -> travel.Pace:
-        return travel.pace_of(self.m.f, team, more)
+        return DIVING(self.m, travel.pace_of(self.m.f, team, more))
 
     def reach(self, start: int, who: travel.Pace, won: bool = False) -> list[int]:
         """Where an army of this pace, standing in *start*, can be next month. *won*: suppose that *start* is ours by then."""
@@ -47,23 +65,35 @@ class Range:
         here = team[0].unit.province if team else 0
         return self.reach(start or here, self.pace(team, more), start not in (0, here))
 
+    def coast(self, team: Team, more: Counter = Counter()) -> set[int]:
+        """Our lands beside the sea of others, if this team can go under water. `View.near` leaves the sea out."""
+        v = self.view
+        return {n for n in v.mine if any(x not in v.mine and v.terrain.get(x, 0) & SEA for x in v.links.get(n, ()))} if self.pace(team, more).dives else set()
+
     def span(self, start: int, leader: int, troops: Iterable[int]) -> int:
         """In how many lands an army of these unit types, standing in *start*, can be next month."""
         return len(self.reach(start, travel.pace([leader], troops)))
 
     def paths(self, goal: int, team: Team, more: Counter = Counter()) -> Paths:
         """Own lands from which *goal* can be reached through own land: land -> (months, where to go this month)."""
-        who, known = self.pace(team, more), self.m.reaches
+        return self.routes(goal, self.pace(team, more))
+
+    def routes(self, goal: int, who: travel.Pace) -> Paths:
+        """The same for an army of this pace."""
+        known = self.m.reaches
         if ("to", goal, who) not in known:
             known["to", goal, who] = self.walk(goal, who)
         return known["to", goal, who]
 
     def walk(self, goal: int, who: travel.Pace) -> Paths:
         """Month by month backwards from *goal*."""
-        into: dict[int, list[int]] = {}
-        for p in sorted(self.view.mine):
-            for n in self.reach(p, who):
-                into.setdefault(n, []).append(p)
+        if ("into", who) not in self.m.reaches:
+            into: dict[int, list[int]] = {}
+            for p in sorted(self.view.mine):
+                for n in self.reach(p, who):
+                    into.setdefault(n, []).append(p)
+            self.m.reaches["into", who] = into
+        into = self.m.reaches["into", who]
         out, queue = {goal: (0, goal)}, deque([goal])
         while queue:
             p = queue.popleft()

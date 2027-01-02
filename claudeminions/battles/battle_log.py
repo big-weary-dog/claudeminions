@@ -137,8 +137,13 @@ def read_battles(log: str, names: dict[int, str] | None = None, turn: bytes | No
                  and {u.owner for u in units[1]} & set(b.sides)]
         if len(match) > 1:                                      # two battles in this land: the list with both sides of this one
             match = [units for units in match if {u.owner for u in units[1]} >= set(b.sides)]
+        twins = sum(x.province == b.province and {*x.sides} == {*b.sides} for x in out) > 1
+        if twins and len(match) > 1:                            # they fought twice, as when a fort is relieved in the month of a storm: whoever is in the log
+            there = [len(ids.keys() & {u.number for u in units[1]}) for units in match]
+            match = [units for units, n in zip(match, there) if n == max(there)]
+            twins = len(match) != 1 or not max(there)
         b.guards = _guards(b, match[0] if len(match) == 1 else None)
-        if len(match) == 1 and sum((x.province, x.sides) == (b.province, b.sides) for x in out) == 1 and b.attacker != b.defender:
+        if len(match) == 1 and not twins and b.attacker != b.defender:
             _from_turn(b, ids, match[0], kinds)
             b.places, b.stands = _deployed(turn, b.leaders)
         else:

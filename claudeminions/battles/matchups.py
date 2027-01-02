@@ -130,9 +130,18 @@ def _blows(who: int, whom: int, both: float, press: float, count: str = "harm", 
     return melee * thin, lance * thin, thrown * thin, shot * thin, trod * thin
 
 
+@lru_cache(None)
+def _dealt(w: Weights) -> dict[tuple[int, int], float]:
+    """What `deals` has said already, by (who, whom). Looked up by these two alone, for it is asked millions of times a month."""
+    return {}
+
+
 def deals(who: int, whom: int, w: Weights = WEIGHTS) -> float:
-    melee, lance, thrown, shot, trod = _blows(who, whom, w.both, w.press)
-    return max(0.02, melee + w.trample * trod + w.charge * lance + w.thrown * thrown + w.shot * shot)
+    known = _dealt(w)
+    if (who, whom) not in known:
+        melee, lance, thrown, shot, trod = _blows(who, whom, w.both, w.press)
+        known[who, whom] = max(0.02, melee + w.trample * trod + w.charge * lance + w.thrown * thrown + w.shot * shot)
+    return known[who, whom]
 
 
 @lru_cache(None)
@@ -162,8 +171,9 @@ def value(kind: int, foes: Army, w: Weights = WEIGHTS, line: float = 1.0) -> flo
     total = sum(foes.values())
     if not total:
         return 10 * _spirit(kind, w.morale)
-    ours = sum(n * deals(kind, foe, w) for foe, n in foes.items()) / total
-    theirs = sum(n * deals(foe, kind, w) for foe, n in foes.items()) / total
+    known = _dealt(w)
+    ours = sum([n * (known.get((kind, foe)) or deals(kind, foe, w)) for foe, n in foes.items()]) / total
+    theirs = sum([n * (known.get((foe, kind)) or deals(foe, kind, w)) for foe, n in foes.items()]) / total
     if shoots(kind):
         theirs *= 1 - (1 - w.behind) * line
     return 10 * (ours * game_tables.kind(kind).endures / theirs) ** w.exponent * _spirit(kind, w.morale)

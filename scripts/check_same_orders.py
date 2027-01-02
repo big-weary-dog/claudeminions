@@ -37,7 +37,7 @@ from claudeminions.dominions.month_view import View  # noqa: E402
 KEPT = ROOT / "out" / "same_orders"
 SET = json.loads(os.environ.get("BOT_SET", "{}"))              # settings on top of all others
 SEATS = ("steward", "raider", "steward", "schemer", "turtle", "reveller", "zealot", "sage")
-OTHER = {"nerve": 0.9, "split": False, "gather": 2, "play": 0.5, "shape": "box", "first_fort": 9, "unseen_care": 1.0}
+OTHER = {"nerve": 0.9, "separate": False, "gather": 2, "play": 0.5, "shape": "box", "first_fort": 9, "unseen_care": 1.0}
 
 
 def temper(name: str):

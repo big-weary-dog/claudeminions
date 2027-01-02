@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from ...dominions import game_tables
 from ...dominions.order_file import Commander
-from ..questions import commander_skills, fight_outcome, fighting_god, situation, unit_strength
-from . import formations, research, win_chances
+from ..questions import buildings, commander_skills, fight_outcome, fighting_god, situation, unit_strength
+from . import battle_mages, formations, mage_strength, win_chances
 from .march_range import Range
 from .month import Month
 from .swappable_parts import Part
@@ -25,23 +25,26 @@ def arrange(m: Month, c: Commander, land: int = 0, men: bool = False) -> None:
 def staffed(m: Month, team: list[Commander], to: int) -> list[Commander]:
     """The team on its way *to* a land, with up to two mages who get there too and know something useful in battle, if enough of them stay
     with their books. A team that comes from several lands takes them from any of these."""
+    if m.casters is not None:
+        return battle_mages.along(m, team, to)
     f, v = m.f, m.view
     here = {c.unit.province for c in team} & set(v.mine)
     if sum(len(situation.led(v, c)) for c in team) < 20 or not here:
         return team
     mages = [c for c in situation.present(v) if game_tables.kind(c.unit.kind).mage and c.name != v.gods.get(f.nation)]
     able = [c for c in mages if c.unit.province in here and c.number not in m.moved and not f.army(c) and c not in team]
-    able = sorted((c for c in able if research.battle_magic(v, c) >= 5 and to in Range(m).near([c])), key=lambda c: -research.battle_magic(v, c))[:2]
+    able = sorted((c for c in able if mage_strength.worth(m, c) > 0 and to in Range(m).near([c])), key=lambda c: -mage_strength.worth(m, c))[:2]
     if any(v.reports[c.unit.province].lab for c in able) and len(mages) - len(able) < 4:
         return team
     m.do(*({"do": "battle place", "who": c.number, "order": "cast spells", "x": -12} for c in able), quiet=True)
     return team + able
 
 
-def attack(m: Month, team: list[Commander], land: int) -> None:
+def attack(m: Month, team: list[Commander], land: int, men: bool = False) -> None:
+    """*men*: whether soldiers of others get there from elsewhere."""
     m.claimed.add(land)
     for c in team:
-        arrange(m, c, land, any(m.f.army(x) for x in team))
+        arrange(m, c, land, men or any(m.f.army(x) for x in team))
     m.all(staffed(m, team, land), "move", to=land)
 
 
@@ -109,6 +112,7 @@ ONWARD = Part("onward", "an army with nothing to attack: gathers, or goes where 
 def onward(m: Month, team: list[Commander]) -> None:
     """Where an army goes that has nothing to attack, not even with others."""
     v, f, here, aim, go = m.view, m.f, team[0].unit.province, m.memory.get("aim", 0), Range(m)
+    coast = go.coast(team)
     if here in v.mine:
         mass(m, team)
     if aim and aim not in go.near(team) and (step := go.seek(team, lambda p: aim in go.near(team, p))):
@@ -117,7 +121,7 @@ def onward(m: Month, team: list[Commander]) -> None:
         m.all(staffed(m, team, step), "move", to=step)         # towards the nearest place we can take
     elif stuck(m, here) and (step := to_the_others(m, team)):
         m.all(team, "move", to=step)                # stand by a stronger one
-    elif here != v.home and (step := go.seek(team, lambda p: any(n not in v.mine for n in v.near(p)))) and not at_border(m, here):
+    elif here != v.home and (step := go.seek(team, lambda p: p in coast or any(n not in v.mine for n in v.near(p)))) and not at_border(m, here):
         m.all(team, "move", to=step)
     elif here in v.mine and f.facts(here)["unrest"] > 20:
         m.all(team, "patrol")
@@ -132,7 +136,7 @@ def watch(m: Month) -> None:
     v, f = m.view, m.f
     rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine and v.treaties.get(v.holders[n], 0) >= 0      # noqa: E731
     teams = [t for t in ([c for c in team if c.number not in m.moved] for team in commander_skills.armies(v, 4)) if t]
-    for fort in sorted((n for n in v.mine if v.reports[n].fort), key=lambda n: (n != v.home, n)):
+    for fort in sorted(buildings.forts(v), key=lambda n: (n != v.home, n)):
         close = [n for n in v.near(fort) if rival(n) and v.reports[n].scouted and v.reports[n].scouted.units >= 15]
         if not close:
             continue
@@ -150,7 +154,7 @@ def watch(m: Month) -> None:
             if len(stay) == len(here) and have > 2 * threat and fit(m, here, m.nerve):
                 stay = []                                       # one strong army: it takes the place next door and is back in time
             for c in stay:                                      # no more than it takes: the others have land to win
-                arrange(m, c)
+                arrange(m, c, men=any(m.f.army(x) for x in stay))
                 m.moved.add(c.number)
             teams.remove(here)
         if have < 0.8 * threat and teams:
@@ -176,7 +180,7 @@ def errand(m: Month) -> None:
         near.sort(key=lambda c: -unit_strength.army(v, [c]))
         party = next((near[:n] for n in range(1, len(near) + 1) if odds(near[:n]) >= 1.8), near)    # no more than it needs
         for c in party:
-            arrange(m, c, aim)
+            arrange(m, c, aim, any(m.f.army(x) for x in party))
         m.claimed.add(aim)
         m.all(party, "move", to=aim)
     elif aim not in (go := Range(m)).near(teams[0]) and (step := go.seek(teams[0], lambda p: aim in go.near(teams[0], p))):

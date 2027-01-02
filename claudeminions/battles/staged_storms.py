@@ -15,7 +15,8 @@ men depend on the nation that holds it and on the kind of fort, see docs/bot/fin
 In the open (`field`) there is no fort and the two armies meet in the first month.
 
 Mages know the spells of the schools that their `Party` was taught, and carry the gems they are given. Both are written into the state of a game that this
-stage made itself and throws away, and into the orders alike, so the game finds nothing amiss.
+stage made itself and throws away, and into the orders alike, so the game finds nothing amiss. What
+a mage wears stands in the map.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from .battle_log import LEFT as ATTACKER, RIGHT as DEFENDER, Battle
 from .staged_battles import CAPTAIN, LEFT, RIGHT, TAXPAYERS, Squad, Stage, StageError
 
 LEADS, SQUADS = 50, 4           # men and squads that a plain commander takes. A map file gives him no more than four types
+GIFTS = {"undead": "#mag_death 3", "magic": "#mag_astral 3"}        # what a captain needs to lead undead and demons, or magic beings
 CAPTAINS = 2                    # at least, so that one dead commander does not end the fight
 SAPPER = 278                    # a Jotun Spearman, for his strength
 MOST_SAPPERS = 100
@@ -52,6 +54,7 @@ class Mage:
     learnt: tuple[tuple[str, int], ...] = ()        # levels of magic that his type has only with luck
     x: int = -15
     y: int = 0
+    items: tuple[int, ...] = ()                     # what he wears, by number
 
 
 @dataclass(frozen=True)
@@ -228,9 +231,10 @@ def _lines(land: int, nation: int, party: Party, more: int = 0) -> list[str]:
         men: Counter = Counter()
         for s in own:
             men[s.kind] += s.count
-        out += [f"#commander {CAPTAIN}", *(f"#units {n} {kind}" for kind, n in men.items())]
+        gifts = {GIFTS[need] for kind in men if (need := game_tables.kind(kind).needs_leader_for)}
+        out += [f"#commander {CAPTAIN}", *sorted(gifts), *(f"#units {n} {kind}" for kind, n in men.items())]
     for m in party.mages:
-        out += [f"#commander {m.kind}", *(f"#mag_{path} {n}" for path, n in m.learnt)]
+        out += [f"#commander {m.kind}", *(f"#mag_{path} {n}" for path, n in m.learnt), *(f'#additem "{game_tables.item(i).name}"' for i in m.items)]
     return out
 
 

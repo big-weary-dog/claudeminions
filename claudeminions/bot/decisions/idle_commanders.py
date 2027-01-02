@@ -10,13 +10,18 @@ from .swappable_parts import Part
 
 
 def household(view, wandered: dict[str, int]) -> list[dict]:
-    """What everyone does without being asked: mages study, priests preach, scouts look around."""
-    out, f = [], view.orders
+    """What everyone does without being asked: mages study, priests preach, scouts look around. While our god is dead,
+    every priest calls him back, mages too: nobody else spreads our faith as he does (manual, "Call God" and "Increasing your dominion")."""
+    out, f, mourning = [], view.orders, fighting_god.dead(view)
     for c in f.commanders:
-        if f.army(c) or c.order not in (order_codes.DEFEND, order_codes.HIDE):          # who hid last month still has that order, and moves on
-            continue
         kind, here = game_tables.kind(c.unit.kind), c.unit.province
-        if not f.why_not(c, order_codes.RESEARCH):
+        calls = mourning and here in view.mine and not f.why_not(c, order_codes.CALL_GOD)
+        # Orders last until there are new ones. Who hid last month moves on, and who called our god goes back to work once he lives.
+        if f.army(c) or c.order not in (order_codes.DEFEND, order_codes.HIDE, order_codes.CALL_GOD, *((order_codes.PREACH, order_codes.RESEARCH) if calls else ())):
+            continue
+        if calls:
+            out.append({"do": "call god", "who": c.number})
+        elif not f.why_not(c, order_codes.RESEARCH):
             out.append({"do": "research", "who": c.number})
         elif commander_skills.scouting(kind) and view.near(here):
             fresh = [n for n in view.near(here) if n not in view.mine]
@@ -48,8 +53,6 @@ def errands(m: Month) -> None:
     """The household goes about its work, and whoever was left behind goes where they are of use."""
     f, v = m.f, m.view
     wandered = m.memory.setdefault("wandered", {})
-    if god := fighting_god.awake(v):                    # the attack plan had nothing for him
-        magic.works(m, god)
     priests = [c for c in f.commanders if f.levels(c).get("holy") and c.number not in m.moved and c.unit.province in v.mine
                and not f.army(c)]
     for c in priests:                                   # those who love temples build them away from home
@@ -72,11 +75,10 @@ def errands(m: Month) -> None:
     for c in lost if v.home in v.mine else ():          # leaders without soldiers go home to fetch some
         if c.unit.province in (way := go.paths(v.home, [c])):
             m.do({"do": "move", "who": c.number, "to": way[c.unit.province][1]}, quiet=True)
-    busy = {c.unit.province for c in f.commanders if f.army(c)}
-    for c in f.commanders:                              # mages left behind by an army look for the nearest laboratory
+    for c in f.commanders:                              # mages whom nobody needs here look for the nearest laboratory, those too who preach
         here = c.unit.province
         if c.number in m.moved or not game_tables.kind(c.unit.kind).mage or f.army(c) or here not in v.mine or v.reports[here].lab \
-                or here in busy or c.order != order_codes.DEFEND:
+                or c.order not in (order_codes.DEFEND, order_codes.PREACH):
             continue
         if labs := [(way[here][0], n) for n in v.mine if v.reports[n].lab and here in (way := go.paths(n, [c]))]:
             m.do({"do": "move", "who": c.number, "to": go.paths(min(labs)[1], [c])[here][1]}, quiet=True)

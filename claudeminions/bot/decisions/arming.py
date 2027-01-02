@@ -21,8 +21,7 @@ from .month import Month
 
 MONTHS = 6                      # for so long a piece is reckoned to serve him, a guess: later the easy lands are gone
 LEAST = 0.03                    # a smaller rise is not worth gems or a mage's month
-VALUE = 50                      # what a land more in a month counts for in research.py, where a good battle spell counts 5 to 10
-HANDS = {"shield": 1, "one-handed weapon": 1, "two-handed weapon": 2}
+VALUE = 3000                    # gold that a land more in a month counts for in research.py, a guess
 
 
 def prospects(m: Month, god: Commander, items: tuple[int, ...] = (), casts: tuple[str, ...] = ()) -> float:
@@ -62,14 +61,11 @@ def prospects(m: Month, god: Commander, items: tuple[int, ...] = (), casts: tupl
 
 def is_arms(item: game_tables.Item) -> bool:
     """Nothing that makes him berserk at once: he would leave his men and run at the enemy, where he falls."""
-    return (item.slot in ("armor", "helmet") or item.slot in HANDS) and not item.frenzied
+    return (item.slot in ("armor", "helmet") or item.slot in game_tables.HANDS) and not item.frenzied
 
 
 def has_room(god: Commander, carried: list[int], item: game_tables.Item) -> bool:
-    slots, used = game_tables.kind(god.unit.kind).slots, Counter()
-    for i in [*map(game_tables.item, carried), item]:
-        used["hand" if i.slot in HANDS else i.slot] += HANDS.get(i.slot, 1)
-    return all(n <= slots.get(slot, 0) for slot, n in used.items())
+    return game_tables.kind(god.unit.kind).can_wear([*map(game_tables.item, carried), item])
 
 
 def pays(rise: float, now: float, away: int) -> bool:
@@ -79,6 +75,21 @@ def pays(rise: float, now: float, away: int) -> bool:
 
 def payable(m: Month, item: game_tables.Item) -> bool:
     return all(m.f.gems.get(p, 0) >= n for p, n in item.price(m.f.nation).items())
+
+
+def craftsmen(m: Month, *spared: Commander) -> list[Commander]:
+    """Who could forge something this month, without those *spared*."""
+    away = {c.number for c in spared}
+    return [c for c in situation.present(m.view) if c.number not in away | m.moved and not m.f.army(c) and not m.f.why_not(c, order_codes.FORGE)]
+
+
+def forges(m: Month, c: Commander, item: game_tables.Item) -> bool:
+    return all(m.f.skill(c).get(p, 0) >= n for p, n in item.needs.items())
+
+
+def smith_for(m: Month, item: game_tables.Item, smiths: list[Commander]) -> Commander | None:
+    """Who has the paths for it and the least other magic."""
+    return min((c for c in smiths if forges(m, c, item)), key=lambda c: sum(m.f.levels(c).values()), default=None)
 
 
 def best_piece(m: Month, god: Commander, ready: list[int], lot: list[game_tables.Item]) -> tuple[float, game_tables.Item | None]:
@@ -117,15 +128,14 @@ def arm(m: Month) -> None:
     away, now = max(0, 2 * steps - 1), prospects(m, god)                  # home, and back to the border, where the last step is an attack
     fetch = bool(ready) and pays(prospects(m, god, tuple(ready)) - now, now, away)
     known = [i for i in game_tables.items() if is_arms(i) and 0 < i.level <= f.research["Construction"] and (not i.nations or f.nation in i.nations) and payable(m, i)]
-    smiths = [c for c in situation.present(v) if c is not god and c.number not in m.moved and not f.army(c) and not f.why_not(c, order_codes.FORGE)]
-    forges = lambda c, i: all(f.levels(c).get(p, 0) >= n for p, n in i.needs.items())               # noqa: E731
-    rise, piece = best_piece(m, god, ready, [i for i in known if any(forges(c, i) for c in smiths)])
+    smiths = craftsmen(m, god)
+    rise, piece = best_piece(m, god, ready, [i for i in known if any(forges(m, c, i) for c in smiths)])
     if piece and pays(rise, now, 0 if fetch else away):
-        smith = min((c for c in smiths if forges(c, piece)), key=lambda c: sum(f.levels(c).values()))
+        smith = smith_for(m, piece, smiths)
         if m.do({"do": "forge", "who": smith.number, "item": piece.number}):
             m.moved.add(smith.number)
     elif not fetch:                                                         # nobody else can: he forges it himself, which takes one month more
-        rise, piece = best_piece(m, god, ready, [i for i in known if forges(god, i) and not any(forges(c, i) for c in smiths)])
+        rise, piece = best_piece(m, god, ready, [i for i in known if forges(m, god, i) and not any(forges(m, c, i) for c in smiths)])
         if piece and pays(rise, now, away + 1):
             if not steps:
                 if m.do({"do": "forge", "who": god.number, "item": piece.number}):

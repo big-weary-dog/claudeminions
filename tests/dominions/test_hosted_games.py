@@ -159,25 +159,10 @@ def test_the_long_view(world, tmp_path):
     assert set(research.queue(view, best[0].school, best[0].level)) == {best[0].school}
     near = view.near(view.home)
     assert view.home not in buildings.fort_sites(view) and not set(near) & set(buildings.fort_sites(view))     # one circle each
-    assert building.forts_wanted(view, 2) == 1
     captain = next(c for c in view.orders.commanders if game_tables.kind(c.unit.kind).leads >= 40)
     asked = {a["who"] for a in assign_leaders.muster(view)}
     assert not any(game_tables.kind(c.unit.kind).mage for c in view.orders.commanders if c.number in asked)
-    assert captain.number not in {a["who"] for a in assign_leaders.muster(view, spare=captain.number)}
-
-
-def _realm(turn: int, gold: int, lands: int, income: int = 600):
-    return SimpleNamespace(mine=set(range(lands)), scores={1: [SimpleNamespace(income=income)]},
-                           orders=SimpleNamespace(turn=turn, gold=gold, nation=1))
-
-
-def test_forts_follow_the_mages_we_want():
-    assert building.forts_wanted(_realm(1, 500, 1), 1, 4) == 1
-    assert building.forts_wanted(_realm(3, 500, 2), 1, 4) == 1                     # the first gold belongs to the armies
-    assert building.forts_wanted(_realm(5, 500, 2), 1, 4) == building.forts_wanted(_realm(7, 500, 3), 1, 4) == 2                    # to be looked for
-    assert building.forts_wanted(_realm(20, 500, 12), 0, 8) > building.forts_wanted(_realm(20, 500, 12), 0, 1)
-    assert building.forts_wanted(_realm(8, 2000, 12), 1, 4) == building.forts_wanted(_realm(12, 2000, 12), 2, 8) == 2             # one new fort in the first year
-    assert building.forts_wanted(_realm(13, 2000, 12), 1, 4) > building.forts_wanted(_realm(13, 200, 12), 1, 4)
+    assert captain.number not in {a["who"] for a in assign_leaders.muster(view, {captain.number})}
 
 
 @pytest.mark.skipif(find_install() is None, reason="reads the installed game")
@@ -203,7 +188,7 @@ def test_more_soldiers_make_better_odds_and_doubt_about_a_report_does_not_change
     from claudeminions.bot.questions import travel
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    seen = SimpleNamespace(units=40, kinds=(28,))
+    seen = SimpleNamespace(units=40, kinds=(28,), powerful=False)
     army = lambda n: [SimpleNamespace(kind=28)] * n                                                 # noqa: E731
     who = SimpleNamespace(name="Tom", unit=SimpleNamespace(kind=34, province=1), men=60)
     view = SimpleNamespace(gods={}, near=lambda n: [2], borders={}, holders={2: 0}, mine={1}, treaties={}, averages={2: 40}, unsure={2: 0.3}, counted={}, leaders={},

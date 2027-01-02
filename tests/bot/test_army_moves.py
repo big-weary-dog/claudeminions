@@ -28,7 +28,7 @@ def realm(monkeypatch):
     monkeypatch.setattr(game_tables, "gold", lambda kind, commander=False: 10)
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, gods={}, near=LINKS.get, borders={}, orders=SimpleNamespace(nation=5, commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1)] * c.men),
+    view = SimpleNamespace(mine={1, 2, 3}, home=1, treaties={}, holders={}, gods={}, near=LINKS.get, borders={}, orders=SimpleNamespace(nation=5, commanders=[], turn=1, army=lambda c: [SimpleNamespace(kind=1, rider=0)] * c.men),
                            paths=lambda start: {p: (abs(p - start), p + (start > p) - (start < p)) for p in (1, 2, 3)})
     return view, guards
 
@@ -109,7 +109,7 @@ def test_the_plan_takes_its_chances_from_the_forecast_that_was_chosen(realm, mon
     monkeypatch.setattr(unit_strength, "army", lambda view, team: 1)
     monkeypatch.setattr(march_range.Range, "pace", lambda self, team, more=Counter(): travel.Pace(0, frozenset(), False))
     monkeypatch.setattr(march_range.Range, "ways", lambda self, start, who, won: self.view.near(start))
-    monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: None)
+    monkeypatch.setattr(fight_outcome.Army, "of", lambda *a: SimpleNamespace(aid=1.0))
     monkeypatch.setattr(win_chances.Foe, "of", lambda m, n: SimpleNamespace(land=n, units=30))
     view.holders, view.reports, view.treaties, view.counted, view.leaders, view.near = {}, {}, {}, {}, {}, LINKS.get
     for name, odds in (("raw", 9.0), ("taught", 0.1)):
@@ -144,11 +144,11 @@ def test_mages_of_any_land_go_along_when_armies_attack_from_two(monkeypatch):
     people = [SimpleNamespace(number=n, name=str(n), unit=SimpleNamespace(province=1 if n == 1 else 2, kind=n)) for n in (1, 2, *magic)]
     monkeypatch.setattr(game_tables, "kind", lambda kind: SimpleNamespace(mage=kind in magic))
     monkeypatch.setattr(army_moves.situation, "led", lambda view, c: [0] * 15)
-    monkeypatch.setattr(army_moves.research, "battle_magic", lambda view, c: magic[c.number])
+    monkeypatch.setattr(army_moves.mage_strength, "worth", lambda m, c: magic[c.number])
     monkeypatch.setattr(army_moves, "Range", lambda m: SimpleNamespace(near=lambda team: [4]))
     orders = SimpleNamespace(nation=5, commanders=people, army=lambda c: [1] if c.number < 3 else [])
     view = SimpleNamespace(orders=orders, mine={1, 2}, gods={}, reports={1: SimpleNamespace(lab=False), 2: SimpleNamespace(lab=True)})
-    m = SimpleNamespace(f=orders, view=view, moved=set(), do=lambda *a, **k: True)
+    m = SimpleNamespace(f=orders, view=view, moved=set(), casters=None, do=lambda *a, **k: True)
     assert [c.number for c in army_moves.staffed(m, people[:2], 4)] == [1, 2, 3, 5]
     people[-1].unit.province = -7                       # one of those at home is dead: too few would stay
     assert [c.number for c in army_moves.staffed(m, people[:2], 4)] == [1, 2]
@@ -223,41 +223,13 @@ def test_a_rehearsal_changes_nothing(realm, monkeypatch):
     assert m.view is view and m.f is view.orders and m.dice.getstate() == dice
 
 
-@pytest.mark.parametrize("before_a_fort, walls, strength, order", [
-    (True, 5, 5000, "defend"), (True, 0, 5000, "storm"), (True, 0, 100, "defend"), (False, 0, 5000, None)])
-def test_an_army_before_a_fort_stays_there_and_storms_only_a_breached_one(monkeypatch, before_a_fort, walls, strength, order):
-    monkeypatch.setattr(army_moves, "arrange", lambda m, c, men: None)
-    monkeypatch.setattr(unit_strength, "army", lambda view, team: strength)
-    monkeypatch.setattr(choose_attacks, "hopeless", lambda m, land: False)
-    orders = SimpleNamespace(army=lambda c: [1], besieges=lambda land: before_a_fort, why_not=lambda c, what: "the walls still stand" if walls else "")
-    given = []
-    m = SimpleNamespace(f=orders, view=None, chance=lambda share: False, all=lambda team, what: given.append(what))
-    team = [SimpleNamespace(unit=SimpleNamespace(province=3))]
-    assert choose_attacks.besiege(m, team) == before_a_fort                 # whoever is not besieging is free for the plan
-    assert given == ([order] if order else [])
-
-
-@pytest.fixture
-def siege(monkeypatch):
-    """What an army of so many heavy foot does before a palisade: whether it besieges, and its order."""
-    monkeypatch.setattr(army_moves, "arrange", lambda m, c, men: None)
-    monkeypatch.setattr(unit_strength, "army", lambda view, team: 5000)
-
-    def ask(men, news=(), breached=False):
-        units = {n: SimpleNamespace(kind=67, province=3 if n < men else 4, owner=5) for n in range(200)}          # the others are elsewhere
-        orders = SimpleNamespace(nation=5, units=units, army=lambda c: [1], besieges=lambda land: True, facts=lambda land: {"fort": 1},
-                                 why_not=lambda c, what: "" if breached else "the walls still stand")
-        given = []
-        m = SimpleNamespace(f=orders, view=SimpleNamespace(news=news), chance=lambda share: False, all=lambda team, what: given.append(what))
-        return choose_attacks.besiege(m, [SimpleNamespace(unit=SimpleNamespace(province=3))]), given
-    return ask
-
-
-def test_an_army_too_weak_for_the_fort_alone_leaves_the_siege(siege):
-    assert siege(10) == (False, []) and siege(40) == (True, ["defend"])
-    assert siege(10, breached=True) == (True, ["storm"])                    # but not once the walls are down
-
-
-def test_an_army_that_the_game_calls_too_small_leaves_the_siege_that_month(siege):
-    news = lambda land: [SimpleNamespace(province=land, text="The fortification in Ulm is unharmed, we need more men to breach it.")]        # noqa: E731
-    assert siege(40, news(3)) == (False, []) and siege(40, news(4)) == (True, ["defend"])
+def test_a_rehearsal_moves_the_mages_along_when_its_file_grows(realm):
+    """Where they stand in the file was read before somebody was hired: whose magic was read there then was somebody else's."""
+    view, _ = realm
+    who = SimpleNamespace(number=4, at=100, order=0)
+    view.orders = SimpleNamespace(commanders=[who], turn=1)
+    m = Month(view, STEWARD, {})
+    m.casters = {4: who}
+    trial = m.rehearsal()
+    trial.f.commanders[0].at = 148
+    assert (trial.casters[4].at, m.casters[4].at) == (148, 100)

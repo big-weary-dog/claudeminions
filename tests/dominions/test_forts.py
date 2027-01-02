@@ -70,7 +70,7 @@ def fort_month(monkeypatch, fort):
             return True
         m = SimpleNamespace(f=f, view=SimpleNamespace(orders=f, reports={1: SimpleNamespace(fort=fort)}), memory={}, do=do)
         monkeypatch.setattr(hire_commanders.recruitable_units, "hiring", lambda view, n: {"commanders": {}, "troops": {}})
-        monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can: [(k, 100) for k in picks[len(ordered):]])
+        monkeypatch.setattr(hire_commanders, "wanted", lambda m, n, can, left_over=False: [(k, 100) for k in picks[len(ordered):]])
         hire_commanders.commander(m, 1)
         return ordered
     return month, here

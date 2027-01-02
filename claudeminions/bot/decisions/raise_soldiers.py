@@ -9,12 +9,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ...battles import fort_sieges
 from ...dominions import game_tables
+from ...dominions.order_file import Commander
 from ..questions import army_future, commander_skills, recruitable_units, situation
 from ..questions.land_production import beside, in_time, late, left, means, places
-from . import assign_leaders
+from . import assign_leaders, building, sieges
 from .budget import allowance
 from .choose_soldiers import MOST_A_MONTH, Offer, useful
+from .many_mages import MAGES
+from .march_range import Range
 from .month import Month
 
 RESTLESS = 30               # unrest from which nobody is raised in a land without a fort
@@ -92,9 +96,24 @@ def share_out(lands: list[Land], purse: float) -> list[Lot]:
     return lots
 
 
+def without_work(m: Month) -> list[Commander]:
+    """Captains on our land who lead nobody."""
+    f = m.f
+    return [c for c in f.commanders if c.unit.province in m.view.mine and not f.army(c) and c.number not in m.on_site and c.number not in building.known_masons(m.memory)
+            and not game_tables.kind(c.unit.kind).mage and game_tables.kind(c.unit.kind).leads >= commander_skills.CAPTAIN and c.name != m.view.gods.get(f.nation)]
+
+
+def nearest(m: Month, idle: list[Commander], land: int) -> Commander | None:
+    """Who of them can be in this *land* soonest, if within `assign_leaders.NEAR` months from where he is this month."""
+    go = Range(m)
+    months = {c.number: go.paths(land, [c]).get(c.unit.province, (99,))[0] for c in idle}
+    return min((c for c in idle if months[c.number] <= assign_leaders.NEAR), key=lambda c: (months[c.number], c.number), default=None)
+
+
 def able(m: Month) -> list[Land]:
     """The lands that can raise soldiers this month. What they are worth is not in it yet."""
     v, out = m.view, []
+    idle = without_work(m) if MAGES(m) else []
     for n in sorted(v.mine, key=lambda n: (n != v.home, n)):
         now = v.reports[n]
         if now.fort_holder != m.f.nation or not now.fort and (now.unrest or 0) >= RESTLESS:
@@ -110,45 +129,50 @@ def able(m: Month) -> list[Land]:
             land.room = (sum(k.leads for k in heads if k.leads >= commander_skills.CAPTAIN)
                          + sum(max(0, assign_leaders.room(c) - len(situation.led(v, c))) for c in commander_skills.staying(v, n, m.on_site)))
             land.waiting, land.fewest = len(situation.idle_troops(v, n)) + len(queue.troops), m.dials.locals_lot
-            if places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
+            if land.room <= land.waiting and (near := nearest(m, idle, n)):
+                idle.remove(near)                       # he is sent for them next month: see `assign_leaders.walk`
+                land.room += assign_leaders.room(near)
+            elif places(v, n) > sum(k.place for k in heads) and (lead := commander_skills.leader(v, n, allowance(m))):
                 land.captain, land.after = (*lead, game_tables.kind(lead[0]).leads), Offer.of(prices, beside(have, lead[0]), nothing)
         out.append(land)
     return out
 
 
-def rate(lands: list[Land], likes: dict[int, float]) -> None:
-    """Say what one more of each type adds."""
-    for on_offer in (o for land in lands for o in (land.offer, land.after) if o):
-        on_offer.likes = [likes[k.number] for k in on_offer.kinds]
-
-
 def purchase(m: Month, lands: list[Land], purse: int) -> list[Lot]:
-    """What to raise in each land."""
+    """What to raise in each land. In a war the best fighter for his gold is worth `Month.soldier_worth`, the others in proportion, and whoever tears
+    down walls brings the fall of the rival's fort nearer besides: what that is worth campaign.py has said, less the more of them there are."""
     prices = {k.number: price for land in lands for k, price in zip(land.offer.kinds, land.offer.prices)}
     ours, head = army_future.force(m.view), army_future.chief(m.view)
     lines = army_future.foes(m.view, m.dials, ours, head)
-    best, most, half = [Lot() for _ in lands], -1.0, dict(ours)
+    walls: dict[str, list[float]] = m.memory.get("sappers", {})
+    best, most, half, pulled, scale = [Lot() for _ in lands], -1.0, dict(ours), 0.0, 0.0
     for _ in range(ROUNDS):
-        rate(lands, army_future.each(half, prices, head, lines, prices))
+        fights = army_future.each(half, prices, head, lines, prices)
+        scale = scale or m.soldier_worth / max(1e-9, max((fights[k] / max(1, price) for k, price in prices.items()), default=1.0))
+        falls = [steps[min(int(pulled / 2 / sieges.PULLS), len(steps) - 1)] if (steps := walls.get(str(land.number))) else 0.0 for land in lands]
+        for land, fall in zip(lands, falls):
+            for on_offer in filter(None, (land.offer, land.after)):
+                on_offer.likes = [fights[k.number] * scale + fall * fort_sieges.pull({k.number: 1}) for k in on_offer.kinds]
         lots = share_out(lands, purse)
         more: dict[int, float] = dict(ours)
         for lot in lots:
             for k, n in lot.troops.items():
                 more[k] = more.get(k, 0) + n
-        if (wins := army_future.lands(more, head, lines)) > most:
+        torn = [fort_sieges.pull(lot.troops) for lot in lots]
+        if (wins := army_future.lands(more, head, lines) * scale + sum(x * fall for x, fall in zip(torn, falls))) > most:
             best, most = lots, wins
-        half = {k: (half.get(k, 0) + n) / 2 for k, n in more.items()}
+        half, pulled = {k: (half.get(k, 0) + n) / 2 for k, n in more.items()}, sum(torn)
     return best
 
 
-def soldiers(m: Month) -> None:
-    """Buy them, for all the gold that is not kept for a building. Says in `Month.unspent` why gold is left."""
+def soldiers(m: Month, purse: int) -> None:
+    """Buy them, for so much gold. Says in `Month.unspent` why gold is left."""
     f, v = m.f, m.view
     forts = [n for n in v.mine if v.reports[n].fort]
     for n in forts:                                                     # whoever would wait for months makes room for others
         if slow := late(v, n):
             m.do({"do": "unhire", "at": n, "troops": {str(k): many for k, many in slow.items()}}, quiet=True)
-    lands, purse = able(m), allowance(m)
+    lands = able(m)
     lots = purchase(m, lands, purse) if lands else []
     for land, lot in zip(lands, lots):
         if lot.captain:
@@ -161,4 +185,4 @@ def soldiers(m: Month) -> None:
         f.line_up(n, in_time(v, n, have))
         m.memory.setdefault("queued", {})[str(n)] = [round(have.arms), round(have.points), len(f.provinces[n].troops)]
     alone = any(not land.captain and land.room <= land.waiting for land in lands)
-    m.unspent = "" if cost(lots) >= purse else "no captain for more soldiers" if alone else "nobody left to raise"
+    m.unspent = "enough soldiers" if purse < allowance(m) else "" if cost(lots) >= purse else "no captain for more soldiers" if alone else "nobody left to raise"

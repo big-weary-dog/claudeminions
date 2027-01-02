@@ -19,7 +19,7 @@ def month(gold, saving=0, rival=RIVAL, defence=1):
     def do(order, quiet=False):
         orders.gold -= sum(range(held[order["at"]] + 1, order["level"] + 1))
         held[order["at"]] = order["level"]
-    return SimpleNamespace(f=orders, view=view, saving=saving, due=0, memory={}, do=do, temper=STEWARD, held=held)
+    return SimpleNamespace(f=orders, view=view, saving=saving, due=0, memory={}, do=do, temper=STEWARD, held=held, temples=[True])
 
 
 @pytest.mark.parametrize("gold, saving, rival, level", [
@@ -42,6 +42,6 @@ def test_the_soldiers_do_not_take_the_gold_first(monkeypatch):
     monkeypatch.setattr(recruiting, "offices", lambda m: [])
     monkeypatch.setattr(recruiting.mercenaries, "MERCS", lambda m: SimpleNamespace(first=lambda: None, last=lambda: None))
     monkeypatch.setattr(recruiting.building, "with_idle_gold", lambda m: None)
-    monkeypatch.setattr(recruiting.raise_soldiers, "soldiers", lambda m: setattr(m.f, "gold", 0))
+    monkeypatch.setattr(recruiting.raise_soldiers, "soldiers", lambda m, purse: setattr(m.f, "gold", 0))
     recruiting.purse(m)
     assert m.held[2] == 10

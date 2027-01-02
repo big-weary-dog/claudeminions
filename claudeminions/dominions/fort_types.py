@@ -30,6 +30,11 @@ class Fort:
     ice: bool = False       # it draws a tenth more or less of its share for each degree above or below a cold of 3
 
 
+# What scouts call each kind. The order is that of the names in the Linux program; 1, 2, 3, 10, 13, 15, 16 and 17 were also seen in our games.
+NAMES = {"Palisades": 1, "Fortress": 2, "Castle": 3, "Citadel": 4} | {name: 10 + n for n, name in enumerate((
+    "Bramble Fort", "City Palisades", "Walled City", "Fortified City", "Great Walled City", "Giant Palisades", "Giant Fortress", "Giant Castle", "Giant Citadel",
+    "Grand Citadel", "Ice Walls", "Ice Fortress", "Ice Castle", "Ice Citadel"))}
+
 OPEN = Fort(0, 0, 1, 1.0, 0.0)
 
 

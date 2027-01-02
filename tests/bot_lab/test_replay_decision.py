@@ -47,7 +47,7 @@ class Game:
 
 @pytest.fixture
 def made_up(monkeypatch):
-    """Nation 5 grows only if `split` is turned off, nation 6 does the same either way."""
+    """Nation 5 grows only if `split` is `none`, nation 6 does the same either way."""
     games = {}
 
     class Mind:
@@ -55,7 +55,7 @@ def made_up(monkeypatch):
             self.temper, self.seed, self.memory = temper, seed, memory
 
         def turn(self, view):
-            grows = view.nation == 5 and not self.temper.split
+            grows = view.nation == 5 and self.temper.parts.get("split") == "none"
             games["playing"].given[view.nation] = ["grow"] if grows else []
             self.month = SimpleNamespace(given=games["playing"].given[view.nation], promised={"dealing": 7.0} if grows else {})
 
@@ -74,7 +74,7 @@ def made_up(monkeypatch):
 
 
 def test_a_month_played_twice_shows_what_the_change_brought(made_up):
-    rows = replay_decision.play(Path("some map"), 1, [2], 2, {"split": False})
+    rows = replay_decision.play(Path("some map"), 1, [2], 2, {"split": "none"})
     five, six = sorted(rows, key=lambda r: r["nation"])
     assert five["changed"] and five["promised"] == 7.0 and not six["changed"]
     assert [x["lands"] for x in five["with"]] == [2, 2] and [x["lands"] for x in five["without"]] == [1, 1]
@@ -82,7 +82,7 @@ def test_a_month_played_twice_shows_what_the_change_brought(made_up):
 
 
 def test_a_month_in_which_nobody_would_do_otherwise_is_not_played_twice(made_up):
-    assert replay_decision.play(Path("some map"), 1, [2], 2, {"split": True}) == []
+    assert replay_decision.play(Path("some map"), 1, [2], 2, {"split": "weighed"}) == []
 
 
 def test_owned_counts_what_soldiers_and_leaders_cost(monkeypatch):

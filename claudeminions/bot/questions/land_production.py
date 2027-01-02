@@ -177,6 +177,14 @@ def income(view) -> int:
     return rows[-1].income if rows and rows[-1].income else sum(tax(view, n) for n in view.mine)
 
 
+def upkeep(view) -> float:
+    """What our soldiers and commanders cost a month: a fifteenth of their price, for sacred ones half of that (manual, "Upkeep")."""
+    f = view.orders
+    heads = {c.unit.number for c in f.commanders}
+    return sum(game_tables.gold(u.kind, u.number in heads) / (30 if game_tables.kind(u.kind).sacred else 15) for u in f.units.values()
+               if u.owner == f.nation and not u.rider)
+
+
 def late(view, province: int, have: Means | None = None) -> Counter:
     """Troops in the queue who would wait for more than another month."""
     f, have = view.orders, have or means(view, province)

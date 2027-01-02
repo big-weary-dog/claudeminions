@@ -5,24 +5,28 @@ from ...dominions import game_tables, order_codes
 from ..questions import commander_skills, land_production, recruitable_units, situation
 from ..questions.borders import front
 from ..questions.leaderless_soldiers import only_mages
-from . import assign_leaders, hire_mages
+from . import assign_leaders, building, hire_mages, raise_soldiers
+from .many_mages import MAGES
 from .march_range import Range
 from .month import Month
 
 
 ARMY = 600                      # gold of soldiers that is an army of its own
+A_MONTH = 2                     # lands that hire a scout in one month at most
 
 
 def spies_wanted(m: Month, local: bool) -> int:
     """How many should look around. Reports come from next door anyway, so one scout is worth a mage's place in a fort, and more only to
     those who love spying. *local* says that some can be hired elsewhere."""
+    if m.spies is not None:
+        return m.spies if local else min(sum(bool(m.view.reports[n].fort) for n in m.view.mine), m.spies)      # one from each fort
     return m.temper.scouts if local or m.temper.scouts > 2 else min(1, m.temper.scouts)
 
 
 def scouts(m: Month) -> None:
     """Hire scouts away from the forts, whose places for commanders are better spent on mages and captains."""
     f, v = m.f, m.view
-    m.local_scouts = False
+    m.local_scouts, hired = False, 0
     for n in sorted((n for n in v.mine if not v.reports[n].fort and v.reports[n].fort_holder == f.nation), key=lambda n: (-front(v, n), n)):
         pick = commander_skills.scout(v, n, plain=True)
         if not pick or (v.reports[n].unrest or 0) >= 30:
@@ -30,7 +34,8 @@ def scouts(m: Month) -> None:
         m.local_scouts = True
         if commander_skills.spies(v) < spies_wanted(m, True) and f.turn > 1 and pick[1] <= f.gold - 40 and not f.provinces[n].commanders:
             m.do({"do": "hire", "at": n, "commanders": {str(pick[0]): 1}})
-        return
+        if not m.spies or commander_skills.spies(v) >= m.spies or (hired := hired + 1) == A_MONTH:
+            return
 
 
 def queued(m: Month, n: int) -> list[game_tables.Kind]:
@@ -63,7 +68,7 @@ def freed_one_comes(m: Month, n: int, waiting: int) -> bool:
     """Send a captain whom merge_armies.py freed, if he is here next month and can lead all who wait. Then nobody has to be hired."""
     go = Range(m)
     for c in m.f.commanders:
-        if c.number in m.freed - m.moved and c.number != m.memory.get("mason") and not m.f.army(c) and c.unit.province != n:
+        if c.number in m.freed - m.moved and c.number not in building.known_masons(m.memory) and not m.f.army(c) and c.unit.province != n:
             months, step = go.paths(n, [c]).get(c.unit.province, (99, 0))
             if months <= 1 and room(m, n) + assign_leaders.room(c) >= waiting and m.do({"do": "move", "who": c.number, "to": step}, quiet=True):
                 m.moved.add(c.number)
@@ -84,12 +89,12 @@ def wanted(m: Month, n: int, can: dict[int, int]) -> list[tuple[int, int] | None
         wants.append(commander_skills.builder(can))
         m.builder = False
     elif fort and (queued(m, n) or m.memory.get("led", {}).get(str(n), -9) < f.turn) and (
-            few(m) or crowd(m, n, waiting) and not freed_one_comes(m, n, waiting)):
+            not MAGES(m) and few(m) or crowd(m, n, waiting) and not freed_one_comes(m, n, waiting) and not (MAGES(m) and raise_soldiers.without_work(m))):
         wants.append(commander_skills.leader(v, n))              # not two months in a row: mages want the place too
     if fort and not m.local_scouts and commander_skills.spies(v) < spies_wanted(m, False) and f.turn > 1 and m.chance(0.5):
         sly = [k for k in can if game_tables.kind(k).stealthy and (game_tables.kind(k).assassin or game_tables.kind(k).spy)]
         wants.append((sly[0], can[sly[0]]) if sly and t.scouts > 2 and m.chance(0.6) else commander_skills.scout(v, n))
-    return wants + hire_mages.specialists(m, n, can)
+    return wants + [w for w in hire_mages.specialists(m, n, can) if w]
 
 
 def commander(m: Month, n: int) -> None:

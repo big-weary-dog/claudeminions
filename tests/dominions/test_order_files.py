@@ -319,6 +319,15 @@ def test_a_commander_is_still_found_after_somebody_is_hired():
 
 
 @needs_game
+def test_after_hiring_everything_is_where_a_new_reader_finds_it():
+    f = o.OrderFile(order_file(gold=1000, commanders=[(114, 95)]))
+    for change in (lambda: f.hire(3, [114], [67, 67]), lambda: f.hire(9, [114]), lambda: f.unhire(3, [114], [67]), lambda: f.unhire(3, [114], [67])):
+        change()
+        again = o.OrderFile(f.data())
+        assert (f.units, f.commanders, f.provinces, f._land, f._page) == (again.units, again.commanders, again.provinces, again._land, again._page)
+
+
+@needs_game
 def test_a_province_queues_ten_commanders_and_no_more():
     f = o.OrderFile(order_file(gold=2000))
     f.hire(3, [114] * 9)
@@ -390,7 +399,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     """Some nations build cheaper there, also when the month's orders were saved before."""
     from claudeminions.dominions import hosted_game
     fresh = o.OrderFile(order_file())
-    fresh.forests = frozenset({3})
+    fresh.ground = {3: FOREST}
     ground = type("G", (), dict.fromkeys(("links", "blocked", "names", "borders", "terrain")))()
     monkeypatch.setattr(hosted_game.Ground, "read", lambda _: ground)
     monkeypatch.setattr(hosted_game, "View", lambda *_: type("V", (), {"orders": fresh})())
@@ -399,7 +408,7 @@ def test_orders_opened_again_still_know_where_the_forests_are(tmp_path, monkeypa
     fresh.write(game.order_file(60))
     game.turn_file(60).write_bytes(b"")                      # still in the game
     again = game.view(60).orders
-    assert again is not fresh and again.forests == {3}
+    assert again is not fresh and again.ground == {3: FOREST}
 
 
 @needs_game
@@ -453,6 +462,27 @@ def test_magic_is_paid_for_and_needs_the_skill():
         f.transmute("blood", 1)
     f.give_gems(who, "earth", 5)
     assert f.carried(who) == {"earth": 5} and f.gems["earth"] == 19
+
+
+@needs_game
+def test_a_booster_and_a_gem_lift_a_mage_to_a_great_spell(monkeypatch):
+    """He has earth 2 and Marble Army takes earth 4: boots for one level and a gem for the other. Neither gives him a path that he lacks."""
+    f, who = smith()
+    monkeypatch.setattr(type(f), "research", property(lambda self: dict.fromkeys(o.SCHOOLS, 9)))
+    marble = next(s for s in game_tables.spells() if s.name == "Marble Army")
+    boots, staff = (next(i.number for i in game_tables.items() if i.name == n) for n in ("Earth Boots", "Thistle Mace"))
+    f.give_gems(who, "earth", 4)
+    with pytest.raises(o.OrderError, match="cannot cast Marble Army"):
+        f.script(who, [marble.number])
+    f._put_away(-1, boots)
+    f._put_away(-1, staff)
+    f.equip(who, boots)
+    f.equip(who, staff)
+    assert f.levels(who) == {"fire": 1, "earth": 2} and f.skill(who) == {"fire": 1, "earth": 3}
+    f.script(who, [marble.number])
+    f.give_gems(who, "earth", -4)
+    with pytest.raises(o.OrderError, match="cannot cast Marble Army"):
+        f.script(who, [marble.number])
 
 
 @needs_game

@@ -55,18 +55,19 @@ class Course:
     temper: Temper
 
 
+REALM = replace(STEWARD, only_provoked=True)             # the player picks the wars
 COURSES = {
-    "balance": Course("a steady hand on everything", "Keep everything in balance", "A little of everything, then.", STEWARD),
+    "balance": Course("a steady hand on everything", "Keep everything in balance", "A little of everything, then.", REALM),
     "expand": Course("new land first", "Put new land first", "Every spare soldier is sent to the border.",
-                     replace(STEWARD, nerve=1.1, mages=2, mercs=0.9, forts=0)),
+                     replace(REALM, nerve=1.1, mages=2, mercs=0.9)),
     "build": Course("forts and temples first", "Build up: forts, temples and mages", "Masons and scaffolding, everywhere.",
-                    replace(STEWARD, nerve=1.5, mages=5, priests=3, defence=5, forts=3)),
+                    replace(REALM, nerve=1.5, mages=5, priests=3, defence=5)),
     "study": Course("the mages first", "Put the mages first", "The tower gets the gold, and the cook complains.",
-                    replace(STEWARD, nerve=1.35, mages=9)),
+                    replace(REALM, nerve=1.35, mages=9)),
     "guard": Course("safety first", "Guard what you have", "The gates are doubled, and the watch too.",
-                    replace(STEWARD, nerve=1.7, split=False, defence=15, forts=2)),
+                    replace(REALM, nerve=1.7, separate=False, defence=15)),
     "war": Course("the war first", "Put the war first", "The smiths work through the night.",
-                  replace(STEWARD, nerve=1.15, spite=2.0, mercs=1.0))}
+                  replace(REALM, nerve=1.15, spite=2.0, mercs=1.0))}
 HELP = ("Your steward runs the realm. People come to you when something needs a god: pick a number, or type one of these.",
         "  end         leave the rest to the steward and let the month pass",
         "  take X      send the armies to take X next",

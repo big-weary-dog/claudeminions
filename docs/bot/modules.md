@@ -40,9 +40,12 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `questions/borders.py` | Which lands are exposed, quiet or next to rivals? |
 | `questions/commander_skills.py` | Who is good at what, and who leads whom? |
 | `questions/army_future.py` | How many lands all our soldiers would win in the months to come, and what one more of a type adds |
+| `questions/magic_sites.py` | How many gems a month a search by a mage of some level can still bring |
 | `questions/leaderless_soldiers.py` | Which soldiers have no leader, and who could lead them? |
 | `questions/mage_value.py` | What does a mage bring? |
 | `questions/spells.py` | Which spells and items are within reach? |
+| `questions/great_spells.py` | How could a mage of ours get to a spell that is too high for him: boosters, gems, research? |
+| `questions/food.py` | How many men does a land feed, and how many will eat there? |
 | `questions/travel.py` | How far does an army get in a month? |
 | `questions/unit_strength.py` | What is a soldier worth in battle? |
 | `questions/good_parties.py` | How a party fares against independent garrisons, by battles fought out beforehand |
@@ -63,6 +66,10 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/recruiting.py` | What the gold is spent on, in which order |
 | `decisions/budget.py` | How much gold may be spent this month, and what a building may keep |
 | `decisions/hire_commanders.py` | Which commanders a fort hires, and where to hire scouts |
+| `decisions/battle_mages.py` | Which mages go with which army, with how many gems, and what they cast there |
+| `decisions/great_casters.py` | Who can cast a great spell in the next battle, what is that worth, and what does he need for it: gems, boosters, place, script? |
+| `decisions/mage_strength.py` | How much stronger do its mages make an army? |
+| `decisions/spying.py` | How many scouts there are, and where they go |
 | `decisions/hire_mages.py` | Which priest or mage a fort gets |
 | `decisions/raise_soldiers.py` | Which lands raise soldiers, from one purse |
 | `decisions/choose_soldiers.py` | Which soldiers a land raises |
@@ -70,19 +77,30 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `decisions/mercenaries.py` | Which mercenaries to hire |
 | `decisions/building.py` | Forts and laboratories: where, when, who |
 | `decisions/assign_leaders.py` | Who leads whom, and when to hire a captain |
-| `decisions/merge_armies.py` | Which small armies go over to the captain beside them, and so free their own |
+| `decisions/merge_armies.py` | Which small armies go over to a captain who goes the same way, and so free their own |
 | `decisions/split_armies.py` | Whether flyers leave behind the soldiers who walk, and who leads those from then on |
 | `decisions/march_range.py` | Where an army can be next month |
 | `decisions/remembered_garrisons.py` | What we remember about each garrison |
+| `decisions/remembered_forts.py` | Which rivals' forts do we know of, though nobody of ours stands there now? |
 | `decisions/win_chances.py` | Which forecast to go by |
 | `decisions/land_worth.py` | What a land is worth to us |
 | `decisions/choose_attacks.py` | Which armies take which lands |
+| `decisions/campaign.py` | Where does every army go, planned for all at once against what the rivals may do in the same month? |
+| `decisions/water_breathing.py` | Which mage gets a ring to lead soldiers under water, and who forges it |
+| `decisions/fort_probes.py` | Who holds a rival's fort, what are the mages inside worth, and who goes in to look? |
+| `decisions/sieges.py` | Whether an army before a rival's fort storms, waits or leaves, and who comes to help it |
 | `decisions/look_ahead.py` | The same, looking months further |
 | `decisions/follow_up_attack.py` | Who takes a garrison that lost its leaders |
+| `decisions/many_mages.py` | Whether the gold goes to mages, how many more forts could train one every month, who builds temples and where, and which foreign mages bring new magic |
+| `decisions/soldier_jobs.py` | The gold for the soldiers we lack to hold against the strongest rival army beside us, and to take the weakest rival fort |
+| `decisions/feeding.py` | Which armies without a task go where there is food |
 | `decisions/army_moves.py` | Where armies march, and which guard forts |
 | `decisions/formations.py` | How soldiers stand and fight |
-| `decisions/research.py` | What mages research |
-| `decisions/magic.py` | Rituals, forging, site searching |
+| `decisions/research.py` | What mages research: the school that brings most over the next two years |
+| `decisions/magic.py` | Rituals, forging |
+| `decisions/search_sites.py` | Which mages look for magic sites, and where |
+| `decisions/lone_fighters.py` | Who is armed to take lands alone, which piece is forged next, and which land he takes |
+| `decisions/lone_mages.py` | Which mages run from a battle |
 | `decisions/god_life.py` | What is our god's life worth, and what does an attack stake of it? |
 | `decisions/arming.py` | Which arms would make our god win more, who forges them, and is it worth going home for them? What could research do for him? |
 | `decisions/prophets_and_thrones.py` | Prophets and thrones |
@@ -107,10 +125,11 @@ A **decision** gets the `Month`, gives orders only through `Month.do`, and is us
 | `battles/unit_lessons.py` | What recorded fights taught about unit types |
 | `battles/unit_roles.py` | Where each sort of soldier stands, and its orders |
 | `battles/battle_lines.py` | How armies line up and what orders mean |
-| `battles/arrange_army.py` | Could an army stand better? An experiment the bot does not use |
 | `battles/staged_battles.py` | Fights staged in the real game |
 | `battles/fort_sieges.py` | How long until a fort is breached, and how much gold in soldiers does it take to storm it? |
-| `battles/army_spells.py` | What is a great spell of our mages worth to an army in the open, by its size and their number? |
+| `battles/soldier_worth.py` | What does one soldier count for, whoever he meets, and what does losing him cost? |
+| `battles/spell_effects.py` | What does one hit of a battle spell do to one sort of soldier? |
+| `battles/spell_worth.py` | What is a battle spell worth against exactly this enemy, and what should a mage be told to cast? |
 | `battles/staged_storms.py` | Storms of forts and battles in the open, staged in the real game, with mages, their gems and the spells they were taught |
 | `battles/garrison_lines.py` | Where do independents stand when a battle begins? |
 | `battles/battle_log.py` | What happened in each hosted battle |
@@ -129,6 +148,7 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | Module | Answers |
 |---|---|
 | `bot_lab/measured_game.py` | One measured game with the bot in every seat |
+| `bot_lab/against_computer.py` | Can the bot win a whole game against the game's own computer players? |
 | `bot_lab/replay_decision.py` | What did one decision really bring? |
 | `bot_lab/tuning.py` | Which settings help, from many noisy games? |
 | `bot_lab/soldier_trace.py` | Why did each soldier do what it did? |
@@ -140,7 +160,6 @@ The parts the bot leans on most: `dominions/order_file.py` (order files), `domin
 | `bot_lab/random_battles.py` | Random armies, to test forecasts on the unforeseen |
 | `bot_lab/fight_collection.py` | Which fights part the causes of a wrong forecast, and which armies does the bot really weigh? |
 | `bot_lab/forecast_check.py` | Is the stated chance right, from easy fights to hard ones? |
-| `bot_lab/dominion_of_lands.py` | Which lands had our dominion, among those attacked and those refused? From saved turns |
 | `bot_lab/real_armies.py` | Is the bot's chance right for its own mixed armies, on attacks it made and on those it refused? |
 | `bot_lab/learn_unit_lessons.py` | How good is each unit type, from recorded attacks? |
 | `bot_lab/learn_odds.py` | Scouting and battle, learned and judged apart |

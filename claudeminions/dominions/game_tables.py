@@ -12,17 +12,25 @@ from __future__ import annotations
 import re
 import struct
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
+
+from .constants import SEA
 
 PATHS = ("fire", "air", "water", "earth", "astral", "death", "nature", "glamour", "blood", "holy")
 SCHOOL_NAMES = ("Conjuration", "Alteration", "Evocation", "Construction", "Enchantment", "Thaumaturgy", "Blood", "Divine")
 SLOTS = {1: "one-handed weapon", 2: "two-handed weapon", 3: "missile weapon", 4: "shield", 5: "armor", 6: "helmet",
          7: "boots", 8: "misc", 9: "barding"}
+HANDS = {"shield": 1, "one-handed weapon": 1, "two-handed weapon": 2}           # how many hands it takes
 
 UNIT, SPELL, ITEM, WEAPON, ARMOR, SITE, NATION = 888, 280, 528, 152, 104, 312, 3000
 # leadership: which flag gives how many troops a commander can lead
 LEADS = {88: 0, 89: 10, 90: 100, 91: 150, 92: 200}
+MAGIC_LEADS = {67: 10, 68: 50, 69: 100, 70: 150, 71: 200}            # the same for magic beings, and for undead and demons
+UNDEAD_LEADS = {72: 10, 73: 50, 74: 100, 75: 150, 76: 200}
+MAGIC_LED_BY = {"fire": 10, "air": 10, "water": 10, "earth": 10, "astral": 20, "nature": 10, "glamour": 10, "blood": 10}    # more for each level, manual p. 75
+UNDEAD_LED_BY = {"death": 50, "blood": 10}
 LED = {214: 25, 2660: 20}                   # Beast Trainer and Mallqui, whose flags say 50: seen in staged fights
 LEAD_GOLD = {10: 15, 50: 30, 100: 60, 150: 100, 200: 150}
 TOP_PATH = (0, 15, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300)       # by half levels
@@ -44,6 +52,7 @@ WEAPON_ARMS, ARMOR_ARMS = 94, 68             # resources each weapon and each pi
 BODY_PLACES, WHOLE_BODY = {"head": 1, "chest": 2, "arms": 3, "legs": 4}, 6     # what a piece of armour covers
 OLDEST, START_DOMINION, PATH_COST, REGENERATES, DIVINE = 284, 242, 243, 1065, 1130     # of a type: the age it lives to, and what lengthens it
 MAGIC_BEING, ANIMAL, UNDEAD, DEMON, SPIRIT, COLD_BLOODED, INANIMATE = 0, 2, 5, 20, 25, 29, 30     # marks of a type that decide how old it gets
+RESISTS, HEATED, CHILLED = {"fire": 9, "cold": 6, "shock": 18, "poison": 10}, 7, 16               # marks of a type for what does it little harm
 AGEING = ((3, 6), (2, 5), (1.6, 4), (1.4, 3), (1.2, 2), (1, 1))     # this many times the age it lives to -> how many times old age counts
 OWN_BURDEN = 52                             # in a unit type: its encumbrance without any armour
 WEAPONS_AT, ARMOR_AT = 832, 852             # in a unit type: the numbers of what it wears
@@ -255,17 +264,24 @@ class Kind:
     def value(self, key: int, default: int = 0) -> int:
         return next((v for k, v in self.values if k == key), default)
 
-    @property
+    @cached_property
     def abilities(self) -> dict[str, int]:
         """Everything special about it, in the words mods use."""
         return _named(self.values)
 
-    @property
+    @cached_property
+    def resists(self) -> dict[str, int]:
+        """How well it withstands each sort of harm. The game's table lists only what is out of the ordinary: marks give 15 each, an aura of heat or
+        cold 10 more, and undead and lifeless beings 10 more against poison. That is what the manual prints for its creatures."""
+        more = {"fire": HEATED in self.flags, "cold": CHILLED in self.flags, "shock": False, "poison": UNDEAD in self.flags or INANIMATE in self.flags, "acid": False}
+        return {sort: self.abilities.get(sort + "res", 0) + 15 * (RESISTS.get(sort) in self.flags) + 10 * extra for sort, extra in more.items()}
+
+    @cached_property
     def stands_up(self) -> bool:
         """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
         return self.abilities.get("extralives", 0) > 0
 
-    @property
+    @cached_property
     def endures(self) -> float:
         """The health that has to be taken from it before it stays down."""
         return self.health * (1 + self.stands_up)
@@ -282,7 +298,7 @@ class Kind:
         ids = self.armour_rows
         return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
 
-    @property
+    @cached_property
     def burden(self) -> int:
         """What its armour weighs it down by."""
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
@@ -298,12 +314,12 @@ class Kind:
                 out.append((other, int(dice[1]) * ((1 + int(dice[2])) / 2 if dice[2] else 1)))
         return tuple(out)
 
-    @property
+    @cached_property
     def rides(self) -> Kind | None:
         mount = self.value(MOUNT)
         return kind(mount) if mount > 0 and mount != self.number else None
 
-    @property
+    @cached_property
     def crew(self) -> tuple["Kind", ...]:
         """Who else sits on the mount, such as the two archers on a mammoth."""
         more = self.abilities.get("coridermnr", 0)
@@ -532,6 +548,13 @@ class Kind:
         mask = self.value(SLOT_MASK) or DEFAULT_SLOTS
         return {name: sum(mask >> b & 1 for b in bits) for name, bits in SLOT_BITS.items()}
 
+    def can_wear(self, items: Iterable[Item]) -> bool:
+        """Whether it has room for all of them at once."""
+        used: dict[str, int] = defaultdict(int)
+        for i in items:
+            used["hand" if i.slot in HANDS else i.slot] += HANDS.get(i.slot, 1)
+        return all(n <= self.slots.get(slot, 0) for slot, n in used.items())
+
     @property
     def levels(self) -> dict[str, int]:
         """Magic every one of these has. Random paths are not included."""
@@ -567,6 +590,16 @@ class Kind:
     def rank(self) -> int:
         """What its flags say it leads, which is what its price goes by."""
         return next((n for flag, n in LEADS.items() if flag in self.flags), 50)
+
+    @property
+    def needs_leader_for(self) -> str:
+        """What its leader has to have a gift for: "undead", which goes for demons as well, "magic", or nothing. Who is both goes with the undead."""
+        return "undead" if self.undead or DEMON in self.flags else "magic" if self.magical else ""
+
+    def leads_summoned(self, sort: str, levels: dict[str, int]) -> int:
+        """How many "undead" or "magic" soldiers it leads, with these levels of magic."""
+        marks, paths = (UNDEAD_LEADS, UNDEAD_LED_BY) if sort == "undead" else (MAGIC_LEADS, MAGIC_LED_BY)
+        return max((n for mark, n in marks.items() if mark in self.flags), default=0) + sum(paths.get(p, 0) * n for p, n in levels.items())
 
     @property
     def stealthy(self) -> bool:
@@ -733,6 +766,9 @@ def gold(number: int, commander: bool = False) -> int:
     return price - price % 5 if commander or price > 30 else price
 
 
+UNDER_WATER, ONLY_UNDER_WATER = 23, 25          # among a spell's marks
+
+
 @dataclass(frozen=True)
 class Spell:
     number: int
@@ -749,12 +785,31 @@ class Spell:
     nations: tuple[int, ...]        # who may research it, besides those of its regions; empty for everyone, if it has no region either
     regions: tuple[int, ...]        # parts of the world whose nations may research it, by the game's number
     barred: tuple[int, ...]         # nations that may not, whatever else holds
+    area: int = 0                   # in battle: squares, 0 for a single target. From 1000 on more for a stronger caster, see `at_level`; 662 to 666 are parts of the field
+    shots: int = 1                  # how many missiles or creatures, written in the same way
+    distance: int = 0               # how far in battle, 5000 more where a stronger caster reaches farther
+    precision: int = 0
+    marks: frozenset = field(default=frozenset(), repr=False)       # its special attributes, by the numbers in the modding manual, "Spec bitmask"
+    only_on: int = 0                # the kinds of ground from which alone it can be cast, as in a map file; 0 for any
+    never_on: int = 0               # and those from which it cannot
+
+    def castable_on(self, ground: int) -> bool:
+        """Whether the game lets a mage cast it who stands on this kind of ground, given as in a map file. It takes the gems for others and nothing happens."""
+        if UNDER_WATER not in self.marks if ground & SEA else ONLY_UNDER_WATER in self.marks:
+            return False
+        return not ground & self.never_on and (not self.only_on or bool(ground & self.only_on))
 
     def open_to(self, number: int) -> bool:
         """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
         if number in self.barred:
             return False
-        return not (self.nations or self.regions) or number in self.nations or any(k == REGION and v in self.regions for k, v in nation(number).values)
+        return not (self.nations or self.regions) or number in self.nations or not _regions(number).isdisjoint(self.regions)
+
+
+@lru_cache(None)
+def _regions(number: int) -> frozenset[int]:
+    """The parts of the world that a nation belongs to."""
+    return frozenset(v for k, v in nation(number).values if k == REGION)
 
 
 @lru_cache(None)
@@ -765,13 +820,15 @@ def spell(number: int) -> Spell:
     if number <= 0 or not name or name == "end":
         raise DataError(f"There is no spell {number}.")
     school, level, first, second, n1, n2 = _read("6B", at + 36)
-    cost, _, effect, reach = _read("4h", at + 42)
+    cost, area, effect, distance, precision = _read("5h", at + 42)
     keys, values = _read("15i", at + 100), _read("15q", at + 160)
     special = [(k, v) for k, v in zip(keys, values) if k]
     needs = {PATHS[p]: n for p, n in ((first, n1), (second, n2)) if p < 10 and n}
     return Spell(number, name, SCHOOL_NAMES[school] if school < 8 else "", level, needs, cost // 100, cost % 100,
                  effect >= 10000, effect % 1000, _read("q", at + 56)[0],
-                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)))
+                 next((v for k, v in special if k == 700), 0), *(tuple(v for k, v in special if k == key) for key in (278, 602, 279)),
+                 area, _read("H", at + 64)[0], distance, precision, frozenset(i for i in range(64) if _read("Q", at + 80)[0] >> i & 1),
+                 next((v for k, v in special if k == 702), 0), next((v for k, v in special if k == 703), 0))
 
 
 @lru_cache(1)
@@ -804,6 +861,20 @@ class Item:
         return bool(dict(self.values).get(BERSERK_AT_ONCE))
 
     @property
+    def lifts(self) -> dict[str, int]:
+        """By how many levels it raises its bearer in each path. Only paths count in which he has magic of his own."""
+        out: dict[str, int] = defaultdict(int)
+        for mark, n in self.values:
+            for p in LIFTS.get(mark, ()):
+                out[p] += n
+        return dict(out)
+
+    @property
+    def battle_gems(self) -> dict[str, int]:
+        """The gems that it gives its bearer in every battle."""
+        return {p: n for p in PATHS[:9] if (n := self.abilities.get(f"tmp{p}gems", 0))}
+
+    @property
     def gems(self) -> dict[str, int]:
         """What forging it costs, before any discount."""
         return self.price()
@@ -822,6 +893,8 @@ class Item:
         return out
 
 
+# Which paths an item raises: one of them, the elements, the sorceries, or all but holy. The manual's table of boosters agrees.
+LIFTS = {10 + i: (p,) for i, p in enumerate(PATHS)} | {20: PATHS[:4], 21: PATHS[4:8], 22: PATHS[:9]}
 ITEM_GEMS = {1: 5, 2: 10, 3: 15, 4: 25, 5: 40, 6: 60, 7: 80, 8: 100, 9: 120}
 
 

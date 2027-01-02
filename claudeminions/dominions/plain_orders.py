@@ -228,8 +228,10 @@ def _gather(d, who, troops=None, squad=0):
             if len(some) < count:
                 raise BadAction(f"Only {len(some)} {game_tables.kind(kind).name} stand idle in {d.place(c.unit.province)}.")
             chosen += some
-        if len(chosen) > room and not any(game_tables.kind(u.kind).undead or game_tables.kind(u.kind).magical for u in chosen):
-            raise BadAction(f"{c.name} can lead {max(room, 0)} more.")
+        sorts = Counter(game_tables.kind(u.kind).needs_leader_for for u in chosen)
+        for sort, count in sorts.items():
+            if count > (free := situation.leads_summoned(d.view, c, sort) if sort else max(room, 0)):
+                raise BadAction(f"{c.name} can lead {free} more{f' for whom one needs a gift ({sort})' if sort else ''}.")
     else:
         chosen = idle[:max(room, 0)]
     if not chosen:

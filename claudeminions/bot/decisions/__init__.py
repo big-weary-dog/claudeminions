@@ -3,6 +3,6 @@
 from . import (
     look_ahead, building, choose_soldiers, idle_commanders, prophets_and_thrones,
     win_chances, formations, remembered_garrisons, assign_leaders, magic, army_moves, march_range,
-    mercenaries, land_worth, recruiting, research, diplomacy,
-    choose_attacks, follow_up_attack,
+    mercenaries, land_worth, recruiting, spying, research, diplomacy,
+    choose_attacks, campaign, follow_up_attack, sieges, feeding, many_mages,
 )
