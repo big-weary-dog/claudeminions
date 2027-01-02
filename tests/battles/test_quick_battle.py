@@ -177,8 +177,9 @@ def test_only_who_strikes_at_soldiers_strikes_at_the_commander_among_them(monkey
         crews.clear()
         us, them = (quick_battle._squads(side, quick_battle.GROUND) for side in ([squad], [troops(HEAVY, 30, x=soldiers_at), chief(LEADER)]))
         us[0].at, them[1].at = quick_battle.TUNING.gap - 1, 0.0
-        aims = quick_battle._aims(us[0], them, TUNING)
-        quick_battle._fight(0, us[0], aims, them, TUNING, TUNING.gap, 0.5, {})
+        foes = quick_battle._Foes(them)
+        aims = quick_battle._aims(us[0], foes, TUNING)
+        quick_battle._fight(0, us[0], aims, foes, TUNING, TUNING.gap, 0.5, {})
         return them[1].wounds, dict((f.chief, part) for f, part in aims)
     _, parts = fight(troops(HEAVY, 20, target="commanders"), 0)
     assert crews == [(pytest.approx(20 * 0.5 * parts[False]), 20)] and 0 < parts[False] < 1
@@ -210,6 +211,7 @@ def test_flyers_who_arrive_at_once_are_a_crowd_too(monkeypatch):
 def test_a_second_life_helps_soldiers_and_whoever_leads_them(monkeypatch):
     def fight(marked):
         monkeypatch.setattr(game_tables.Kind, "stands_up", property(lambda k: k.number in marked))
+        monkeypatch.setattr(game_tables.Kind, "endures", property(lambda k: k.health * (1 + k.stands_up)))        # which a type keeps once it is known
         for kept in (quick_battle._facts, quick_battle._outlook):
             kept.cache_clear()
         return quick_battle.play(army(HEAVY, 30), army(LIGHT, 40))

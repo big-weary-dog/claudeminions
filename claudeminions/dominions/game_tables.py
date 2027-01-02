@@ -264,7 +264,7 @@ class Kind:
     def value(self, key: int, default: int = 0) -> int:
         return next((v for k, v in self.values if k == key), default)
 
-    @property
+    @cached_property
     def abilities(self) -> dict[str, int]:
         """Everything special about it, in the words mods use."""
         return _named(self.values)
@@ -276,12 +276,12 @@ class Kind:
         more = {"fire": HEATED in self.flags, "cold": CHILLED in self.flags, "shock": False, "poison": UNDEAD in self.flags or INANIMATE in self.flags, "acid": False}
         return {sort: self.abilities.get(sort + "res", 0) + 15 * (RESISTS.get(sort) in self.flags) + 10 * extra for sort, extra in more.items()}
 
-    @property
+    @cached_property
     def stands_up(self) -> bool:
         """Whether it has a life to spare: when it falls it stands up again, with all its health. See "A second life" in docs/bot/findings.md."""
         return self.abilities.get("extralives", 0) > 0
 
-    @property
+    @cached_property
     def endures(self) -> float:
         """The health that has to be taken from it before it stays down."""
         return self.health * (1 + self.stands_up)
@@ -298,7 +298,7 @@ class Kind:
         ids = self.armour_rows
         return [name for n in ids if n > 0 and (name := _text(table + n * ARMOR))]
 
-    @property
+    @cached_property
     def burden(self) -> int:
         """What its armour weighs it down by."""
         table = _start(ARMOR, (1, "Buckler"), (3, "Kite Shield"))
@@ -314,12 +314,12 @@ class Kind:
                 out.append((other, int(dice[1]) * ((1 + int(dice[2])) / 2 if dice[2] else 1)))
         return tuple(out)
 
-    @property
+    @cached_property
     def rides(self) -> Kind | None:
         mount = self.value(MOUNT)
         return kind(mount) if mount > 0 and mount != self.number else None
 
-    @property
+    @cached_property
     def crew(self) -> tuple["Kind", ...]:
         """Who else sits on the mount, such as the two archers on a mammoth."""
         more = self.abilities.get("coridermnr", 0)
@@ -803,7 +803,13 @@ class Spell:
         """Whether this nation may research and cast it. The game refuses it to others without a word to the player."""
         if number in self.barred:
             return False
-        return not (self.nations or self.regions) or number in self.nations or any(k == REGION and v in self.regions for k, v in nation(number).values)
+        return not (self.nations or self.regions) or number in self.nations or not _regions(number).isdisjoint(self.regions)
+
+
+@lru_cache(None)
+def _regions(number: int) -> frozenset[int]:
+    """The parts of the world that a nation belongs to."""
+    return frozenset(v for k, v in nation(number).values if k == REGION)
 
 
 @lru_cache(None)
