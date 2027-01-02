@@ -5,6 +5,7 @@ Measured in staged fights, see docs/bot/findings.md, "What mages are worth to an
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 
 from ...battles import spell_worth
 from ...dominions import game_tables
@@ -15,13 +16,13 @@ from . import great_casters
 from .month import Month
 from .swappable_parts import Part
 
-WORTH = 218                     # gold in soldiers that a mage at the front is as good as, for each level that his best spells are above `USELESS` on average
-USELESS = 1.7                   # with such spells he adds nothing
+WORTH = 56                      # gold in soldiers that a mage at the front is as good as whose best spells are of level 1 on average
+RISES = 1.63                    # the power of that level with which it grows
 IN_WAR = 0.75                   # and so much of it showed in 1,066 battles of small wars
 IN_STORM = 0.8                  # and where they storm a fort (576 storms from the front)
 BEST = 5                        # so many of his spells count: he casts about as many in a fight
 LEAST = 200                     # gold in soldiers: with fewer the measured fights say nothing
-ORDINARY = WORTH * (9 - USELESS)                        # the most that anybody is good for without a great spell
+ORDINARY = WORTH * 9 ** RISES                           # the most that anybody is good for without a great spell
 SCREEN, SCREEN_IN_STORM = 100, 20           # gold in soldiers who stand before each mage: nobody has tried with fewer
 
 MAGE_STRENGTH = Part("mage_strength", "how many times as strong its mages make an army", scores="Odds, real attacks", usual="counted")
@@ -39,8 +40,13 @@ def skill(m: Month, levels: dict[str, int]) -> float:
     key, known = tuple(sorted(levels.items())), m.__dict__.setdefault("mages' worth", {})
     if key not in known:
         awake = [s.level for s in spells.for_battle(m.view, levels) if spell_worth.tires(s, levels[next(iter(s.needs))]) < spell_worth.TIRED]
-        known[key] = WORTH * max(0.0, sum(sorted(awake, reverse=True)[:BEST]) / BEST - USELESS)
+        known[key] = of_levels(awake)
     return known[key]
+
+
+def of_levels(levels: Iterable[int]) -> float:
+    """The same of whoever can cast battle spells of these levels and stay awake."""
+    return WORTH * (sum(sorted(levels, reverse=True)[:BEST]) / BEST) ** RISES
 
 
 def gold(m: Month, team: list[Commander], more: Counter = Counter()) -> float:

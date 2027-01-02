@@ -76,8 +76,7 @@ class Staff:
         """Of all of them together, if we knew so much."""
         total = 0.0
         for levels, many in self.ordinary.items():
-            best = [level for level, school in self.deep[levels] if level <= known.get(school, 0)][:mage_strength.BEST]
-            total += many * mage_strength.WORTH * max(0.0, sum(best) / mage_strength.BEST - mage_strength.USELESS)
+            total += many * mage_strength.of_levels(level for level, school in self.deep[levels] if level <= known.get(school, 0))
         great = max((min(n, CASTERS) * TESTED[w.spell.name].gold for w, n in self.ways if all(known.get(x, 0) >= level for x, level in w.levels.items())), default=0.0)
         return (total + great) * mage_strength.IN_WAR
 

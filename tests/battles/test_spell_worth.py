@@ -21,22 +21,29 @@ def test_a_gem_is_a_hundred_fatigue_and_a_stronger_mage_bears_it_better():
     assert [spell_worth.tires(s, level) for level in (1, 2, 4)] == [100, 50, 25]
 
 
-def test_nobody_is_told_to_cast_until_he_drops():
+def test_he_stays_awake_until_his_last_step():
     known = [spell("Summon Lesser Earth Elemental"), spell("Blade Wind"), spell("Poison Darts")]
     for level in range(1, 6):
         levels = {"earth": level, "nature": level}
-        steps = spell_worth.script([s for s in known if level >= next(iter(s.needs.values()))], levels, {"earth": 9}, KNIGHTS, OURS)
-        assert sum(spell_worth.tires(s, level) for s in steps) < 100
+        steps = spell_worth.script([s for s in known if level >= next(iter(s.needs.values()))], levels, {"earth": 9}, KNIGHTS, OURS, 14)
+        assert steps and sum(spell_worth.tires(s, level) for s in steps[:-1]) < 100
+
+
+def test_a_creature_that_costs_him_all_his_strength_is_his_last_step():
+    creature = spell("Summon Lesser Earth Elemental")                                               # a hundred fatigue for a mage of level 1
+    assert spell_worth.script([creature], {"earth": 1}, {"earth": 3}, KNIGHTS, OURS, 14) == [creature]
 
 
 def test_no_more_casts_than_gems_and_creatures_first():
     known = [spell("Summon Lesser Earth Elemental"), spell("Magma Bolts")]
-    steps = [s.name for s in spell_worth.script(known, {"earth": 5, "fire": 5}, {"earth": 2}, KNIGHTS, OURS)]
+    steps = [s.name for s in spell_worth.script(known, {"earth": 5, "fire": 5}, {"earth": 2}, KNIGHTS, OURS, 14)]
     assert steps[:2] == ["Summon Lesser Earth Elemental"] * 2 and set(steps[2:]) == {"Magma Bolts"}
 
 
-def test_what_reaches_nobody_from_behind_the_foot_is_worth_nothing():
-    assert spell_worth.worth(spell("Flame Eruption"), 3, KNIGHTS, OURS) == 0 < spell_worth.worth(spell("Lightning Bolt"), 3, KNIGHTS, OURS)
+def test_from_farther_forward_he_needs_less_reach():
+    near, far = spell("Flame Eruption"), spell("Lightning Bolt")
+    assert [spell_worth.worth(near, 3, KNIGHTS, OURS, x) > 0 for x in (-7, 14, 20)] == [False, False, True]
+    assert all(spell_worth.worth(far, 3, KNIGHTS, OURS, x) > 0 for x in (-7, 14))
 
 
 def test_who_becomes_a_slave():
@@ -52,8 +59,8 @@ def test_one_gem_lifts_a_mage_by_one_level_and_never_by_more():
 
 def test_a_script_pays_for_the_gem_that_lifts_him():
     bolt = spell("Lightning Bolt")                                                                  # air 2
-    assert [len(spell_worth.script([bolt], {"air": 1}, {"air": n}, KNIGHTS, OURS)) for n in (0, 1, 2)] == [0, 1, 2]
-    assert len(spell_worth.script([bolt], {"air": 2}, {}, KNIGHTS, OURS)) == spell_worth.STEPS
+    assert [len(spell_worth.script([bolt], {"air": 1}, {"air": n}, KNIGHTS, OURS, 14)) for n in (0, 1, 2)] == [0, 1, 2]
+    assert len(spell_worth.script([bolt], {"air": 2}, {}, KNIGHTS, OURS, 14)) == spell_worth.STEPS
 
 
 def test_there_are_no_holy_gems():

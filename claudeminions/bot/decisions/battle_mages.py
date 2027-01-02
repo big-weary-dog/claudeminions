@@ -282,9 +282,9 @@ def prepare(m: Month, mages: list[Commander], team: list[Commander], to: int) ->
     for i, c in enumerate(mages):
         supply(m, c)
         known, levels, steps = spells.for_battle(m.view, c), m.f.skill(c), []
-        if enemy or any(spell_worth.gives_himself_up(s) for s in known):
-            steps = [s.number for s in spell_worth.script(known, levels, m.f.battle_gems(c), enemy, ours)]
         great, x = great_casters.script(m, c) or ([], stand.x)
+        if enemy or any(spell_worth.gives_himself_up(s) for s in known):
+            steps = [s.number for s in spell_worth.script(known, levels, m.f.battle_gems(c), enemy, ours, x)]
         steps = [*great, *steps][:spell_worth.STEPS]
         m.do({"do": "battle place", "who": c.number, "order": "cast spells", "x": x, "y": (i % 9 - 4) * 2},
              {"do": "battle script", "who": c.number, "steps": steps}, quiet=True)

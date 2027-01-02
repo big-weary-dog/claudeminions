@@ -52,11 +52,12 @@ def test_a_mage_is_worth_more_the_deeper_the_spells_he_can_cast(monkeypatch):
     spell = lambda level, fatigue=10: SimpleNamespace(level=level, gems=0, fatigue=fatigue, needs={"fire": 1})        # noqa: E731
     known = []
     monkeypatch.setattr(mage_strength.spells, "for_battle", lambda view, c: known)
+    told = mage_strength.of_levels
     ask = lambda: mage_strength.worth(SimpleNamespace(view=None, f=SimpleNamespace(skill=lambda c: {"fire": 1, "air": 0})), person(1, 1))       # noqa: E731
     known[:] = [spell(1)] * 9
-    assert ask() == 0
+    assert ask() == told([1] * 5) > 0                                            # shallow spells win fights too: eight such mages did on the stage
     known += [spell(5)] * 5 + [spell(9, 200)] * 5                               # he would fall asleep over the deepest
-    assert ask() == mage_strength.WORTH * (5 - mage_strength.USELESS)
+    assert ask() == told([5] * 5) > told([1] * 5) * 5
 
 
 def test_a_fourth_great_caster_counts_as_an_ordinary_mage():
