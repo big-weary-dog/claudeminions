@@ -139,9 +139,10 @@ class Campaign:
         rival = lambda n: (v.holders.get(n) or 0) > 4 and n not in v.mine       # noqa: E731
         self.guards |= {n: 0.0 for n in self.sieges}
         self.shut_in = {n for n, now in v.reports.items() if n not in v.mine and now.fort and now.fort_holder == m.f.nation}      # our forts that he besieges
+        marching = {x.number for s in ours for c in s.team for x in m.f.army(c)}
         for n in self.mine:
             self.guards[n] = GUARD * m.f.facts(n)["defence"] + sum(unit_strength.worth(u.kind) for u in m.f.units.values() if u.province == n and u.owner == m.f.nation and not u.rider
-                                                                    and u.number not in {x.number for s in ours for c in s.team for x in m.f.army(c)}) / unit_strength.WORTH_OF_GOLD
+                                                                    and u.number not in marching) / unit_strength.WORTH_OF_GOLD
         for n in v.reports:
             if n in v.mine or not win_chances.open_to_us(m, n):
                 continue

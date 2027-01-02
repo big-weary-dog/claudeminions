@@ -98,7 +98,7 @@ The forecast is told what a unit is like where it stands (`dominions/as_he_stand
 ## Battle orders
 
 - **Cavalry charges archers where there are any, otherwise the rearmost.** Waiting and then taking the closest does badly.
-- **For the foot, holding or attacking at once, near (x 5) or forward (x 14), makes no clear difference** against garrisons: 5,200 fights, all within 3 points. Far back is worse.
+- **For the foot, holding or attacking at once, near (x 5) or forward (x 14), makes no clear difference** against garrisons: 5,200 fights, all within 3 points. Far back is worse. Nor does it in even fights between nations (+1 ± 12 points against no order). **Open:** there the order of the archers, fire at the closest, won 12 ± 11 points less than no order at all (72 fights each, three armies with many archers). Why is unknown, and no whole war has tried it, so the order stays.
 - **A militia screen in front does harm** (-0.35 on a scale from -1 to +1, side by side -0.02).
 
 ### Flyers in several squads
